@@ -524,6 +524,18 @@ ws_question_draft_imagemap#:#[Vorschau ILIAS-Frage, Bildfrage – hier die Berei
 ws_question_preview_imagemap#:#ILIAS-Frage (Bildfrage) – in der Lernansicht zum Beantworten:
 config_effort#:#Denktiefe der KI
 config_effort_info#:#Nur für Modelle, die vor der Antwort nachdenken (z. B. gpt-5, o-Modelle). Mehr Denktiefe liefert bei anspruchsvollen Seiten und Bildern oft bessere Ergebnisse, dauert aber länger und kostet mehr. „Automatisch“ wählt pro Aufgabe eine passende Stufe.
+config_page_plan#:#PDF-Import mit KI-Seitenplan (Versuch)
+config_page_plan_info#:#Die KI sieht jede Seite als Bild und legt fest, was zusammengehört und in welcher Reihenfolge es gelesen wird (Überschriften, Aufgaben, Kästen, Listen, Tabellen, Randnotizen). Der Wortlaut kommt unverändert aus dem PDF. Kostet pro Import einen zusätzlichen KI-Aufruf mit Bildern. Gescannte Seiten nutzen weiter den bisherigen Import.
+config_plan_model#:#Modell für den KI-Seitenplan
+config_plan_model_info#:#Der Seitenplan muss ganze Seiten als Bilder verstehen; ein größeres Modell (z. B. gpt-5) arbeitet dabei meist deutlich genauer als ein kleines, kostet aber mehr. Leer lassen, um das allgemeine Modell zu verwenden. Die Vorschläge kommen vom eingestellten KI-Dienst; jeder andere Modellname kann eingetragen werden.
+config_last_plan#:#Letzten Seitenplan ansehen (JSON, zur Fehlersuche)
+pdf_plan_failed#:#Der KI-Seitenplan konnte nicht erstellt werden. Versuche es erneut oder schalte den Seitenplan in der Administration aus.
+pdf_plan_restored#:#Text, den der Seitenplan nicht zugeordnet hatte, wurde an passender Stelle ergänzt.
+pdf_plan_ready#:#KI-Seitenplan ist eingeschaltet: Beim nächsten Schritt sieht die KI die Seiten als Bilder.
+pdf_plan_unavailable#:#KI-Seitenplan ist eingeschaltet, für diese Datei aber nicht möglich (gescannte Seiten oder keine Textebene) – es läuft der bisherige Import.
+pdf_plan_used#:#Diese Seite wurde mit dem KI-Seitenplan aufgebaut; der Wortlaut stammt unverändert aus dem PDF.
+pdf_plan_spelling#:#Rechtschreibung korrigiert: %s
+pdf_qr_link#:#Weiterführender Link
 config_effort_auto#:#Automatisch (empfohlen)
 config_effort_low#:#Niedrig – schnell und günstig
 config_effort_medium#:#Mittel
@@ -588,6 +600,8 @@ ws_import_restored#:#Beim Aufbereiten war aus deiner Datei etwas verloren gegang
 opt_task_duplicate#:#Aufgabe %s stand doppelt auf der Seite – die Wiederholung habe ich entfernt.
 opt_task_number#:#Die Nummer von Aufgabe %s war verändert – sie gilt wieder.
 opt_material_kept#:#Materialtext bleibt wörtlich erhalten: „%s“
+opt_task_kept#:#Zwei Aufgaben standen in einem Kasten – jede steht wieder für sich.
+opt_task_copy#:#Eine Aufgabe stand doppelt auf der Seite – die Kopie ist entfernt.
 ws_logic_auto#:#Logikprüfung – das korrigiere ich im Automatikmodus gleich selbst:
 import_chapter#:#Neues Kapitel
 ws_chain_one_pass#:#Ich wende alle drei Grundprompts in einem Durchgang an:

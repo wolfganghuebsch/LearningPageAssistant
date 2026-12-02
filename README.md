@@ -16,8 +16,7 @@ The assistant works in its own workspace: chat on the left, the learner view of 
    - graded hints,
    - flashcards,
    - glossary,
-   - starter,
-   - an additional, more demanding task for fast learners at the end of the page.
+   - starter.
 
    Interactive elements can be removed again. If enabled in the administration, learners get a **Lernhilfe** chat about the current page.
 5. **Automatic mode.** All three base prompts are applied in one pass. It is offered after an import or appended material, or started from the chat ("alle Grundprompts").
@@ -29,11 +28,6 @@ The assistant works in its own workspace: chat on the left, the learner view of 
    - duplicate tasks are removed.
 8. **Logic check.** After new questions are added, a check flags questions that give away solutions, sit in the wrong section, or have their answer right above them.
 9. **Feedback & wishes.** Teachers send messages from the workspace; the administration reads them in its own tab.
-10. **Pattern page.** The administration keeps one pattern page that shows how a well designed learning page looks at the school. It is edited with the normal ILIAS page editor (in a temporary, offline learning module that is removed afterwards) and goes along with every optimisation as a template for the design, never for the content.
-
-## Import and layout rules
-
-The rules for turning PDF and Word files into ILIAS pages, and for keeping pages sound when the AI revises them, are documented in [docs/IMPORT_RULES.md](docs/IMPORT_RULES.md). They are stated in terms of geometry and structure only, never in terms of particular documents, and every change is checked against a local collection of worksheets before it is accepted.
 
 ## Installation
 
@@ -43,6 +37,10 @@ The rules for turning PDF and Word files into ILIAS pages, and for keeping pages
 4. Configure the AI connection and the prompts under **Konfigurieren**.
 
 PDF import needs Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`, `pdftohtml`), Tesseract with German and English data, the `timeout` command, PHP `proc_open`, and Imagick. Set `SCHULASSISTENZ_CONFIG_KEY` to a 64-character hexadecimal value for encrypted key storage.
+
+QR codes on printed sheets are turned into links if `zbarimg` (package `zbar-tools`) is installed on the server, e.g. `apt-get install -y zbar-tools` in a Debian or Ubuntu based ILIAS container. A code next to a short reference such as "(§437 BGB)" turns that reference into a link; otherwise a link of its own takes the place of the code. Without `zbarimg`, QR codes stay pictures.
+
+**AI page plan (trial).** Under **Konfigurieren → KI-Verbindung**, "PDF-Import mit KI-Seitenplan (Versuch)" replaces the AI text cleanup for PDFs with a text layer: the AI sees every page as an image and only decides the structure (reading order, tasks, boxes, lists, tables, margin notes); the wording is taken unchanged from the PDF. Each import then costs one additional AI request with page images. Scanned pages and text inside pictures are read by OCR with word positions and planned the same way. The page plan can use its own model (e.g. a larger one than the general model); model names are suggested from the AI service's model list. For diagnosis, the last page plan (text pieces, AI answer, resulting blocks) is kept in the ILIAS data directory and can be viewed from the same settings tab. The rules of the import are listed in [docs/IMPORT_RULES.md](docs/IMPORT_RULES.md).
 
 ## AI connection and prompts
 

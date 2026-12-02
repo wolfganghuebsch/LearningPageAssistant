@@ -34,8 +34,10 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
 - **A5 Repeated images** (implemented). An image that recurs on several pages is decoration unless it is small
   and square enough to be a symbol; a wide repeated image is always decoration.
 - **A6 Tiny images** (implemented). Images below a minimum size (arrows, bullets, icons) are decoration.
-- **A7 Machine-readable codes** (planned). A small, square, high-contrast image with the regular pattern of a
-  matrix code is not content for the screen; if its target can be read it becomes a link, otherwise it goes.
+- **A7 Machine-readable codes** (implemented, needs zbarimg from zbar-tools on the server). Every picture is
+  checked for a QR code. A code that holds a web address becomes a link: on the short reference in brackets at
+  the end of one of the paragraphs just before it ("(§437 BGB)" becomes a link to the law), otherwise a link of
+  its own where the code stood. The picture of the code goes. A code that cannot be read stays as a picture.
 
 ## B Text flow
 
@@ -52,6 +54,10 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
 - **B6 Scanned pages** (implemented). A page covered by one picture, or with almost no text, is a scan: the
   text is recognised anew, drawings are cut out of the picture, and the page picture itself is dropped when it
   would only repeat the text.
+- **B7 Lead-in labels** (implemented). A short label on a line of its own that ends in a colon (at most five
+  words) is joined to the paragraph below it when that paragraph is a sentence of at least six words, so that a
+  term and its explanation stay one block. Task labels and labels before a list, table, picture or short title
+  line stay on their own.
 
 ## C Tables
 
@@ -75,7 +81,8 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
 
 - **D1 Margin column** (implemented). A page with at least six lines of running text (lines starting in the left
   third, spanning at least 45 % of the page width, without a column gap inside) may have a margin column. A line
-  is a margin note if it starts beyond the right edge of all running text and in the right part of the page, has
+  is a margin note if it starts at the right edge of the running text or beyond (it may reach up to 15 pt into
+  the column, as justified lines elsewhere run further right) and in the right part of the page, has
   at most four words, stands beside a line of running text, and lies outside the header and footer area; a
   short line directly below a note continues it. Margin notes are taken out before tables and paragraphs are
   formed and are attached in brackets to the paragraph beside them (or the nearest one above). Images in the
@@ -117,18 +124,85 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
   heading comes back as a heading.
 - **G5 Unique element ids** (implemented). Before saving, a duplicated element is removed if identical, or gets
   an id of its own if it differs.
+- **G6 One box, not many** (implemented). Paragraphs of the same box style in a row share one box. Tasks are
+  the exception: each task keeps a box of its own (T4).
 
 ## H Optimisation guards
 
 - **H1 Additions only** (implemented). Building blocks only add; the page itself stays as it was.
 - **H2 Base views do not add exercises** (implemented). The base perspectives restructure existing content;
   questions, hints, self-tests, flashcards and glossaries come only from building blocks.
+- **H2a No invented text** (implemented). In the base views and the automatic mode, a new text that is not mostly
+  the page's own wording may only be a short transition (at most two sentences, 45 words, no box for tasks). New
+  tasks, forms with blanks, aims, tips and hints are removed; building blocks the teacher chose are not affected.
+- **H2b Faithful rewording** (implemented). A reworded paragraph keeps at least 80 % of the longer words of its
+  original, every number and every reference with a number ("LS 3", "§ 437", "56.2") and about its length;
+  otherwise the original wording stays.
 - **H3 Placement** (implemented). Self-tests stand at the end of their section, behind its tasks and solutions;
   flashcards and glossary at the end of the page; the additional task for fast learners at the end of the
   page before flashcards and glossary.
 - **H4 Materials verbatim** (implemented). Numbered materials and their text stay word for word.
 - **H5 Pattern page** (implemented). The school's pattern page goes along with every optimisation as a
   template for the design, never for the content.
+
+## T Tasks
+
+A task is one unit: the work order, everything that belongs to it, and its solution.
+
+- **T1 Anchor** (implemented). A task starts at a work order: a block the AI step marked as a task, a
+  numbered work order, or a label such as "Aufgabe:" / "Aufgabe 3".
+- **T2 Membership** (implemented). The task takes along what directly follows it and belongs to it:
+  sub-tasks "a) …", entries of a list it announces (text ending in a colon, or a numbered run that
+  continues), tables, answer placeholders, writing lines and sentence starters, and further sentences that
+  address the learner. A picture belongs to it only when more of the task follows the picture. A heading, a
+  solution, the next work order or other running text ends the task.
+- **T3 Layout features** (partly implemented). Kept with the task: sub-tasks, lists, tables to fill in,
+  pictures. Planned: frames drawn around a task and material set side by side (needs the drawn lines of the
+  PDF, which the text reader does not supply).
+- **T4 One box per task** (implemented). Each task becomes one ILIAS task box (style Interaction) holding
+  its text, tables and pictures; its solution follows directly as a closed accordion.
+- **T5 No typed task numbers** (implemented). Task numbers and task labels are removed, because the box
+  order already shows the sequence and numbers break when tasks are moved. Exceptions: numbers stay in the
+  whole document when the text refers to a task by its number ("see task 3"); entries of lists, sub-task
+  letters and numbers inside the text always stay. Bare answer placeholders ("1)", "2)") go.
+- **T6 Tasks stay whole** (implemented). The AI may reword a task but not merge two tasks into one box or
+  cut one task into several boxes; a task box with a table or picture can only be kept or moved. Tasks
+  without a number are recognised by their box and wording, e.g. when one becomes an ILIAS question.
+
+## P Page plan (trial)
+
+An alternative import for PDFs, switched on in the administration. It replaces the text cleanup by the AI, for
+text PDFs as well as for scans (see P-9).
+
+- **P-1 The AI sees the page.** Every page goes to the AI as a picture, together with its text cut into small
+  numbered pieces (a line is cut at column gaps, so a piece belongs to one column, box or cell) and the position
+  of every piece and picture.
+- **P-2 The AI plans, it does not write.** It returns regions in reading order – heading, paragraph, list (one
+  entry per item), table (rows and cells), picture, margin note (with the region it belongs to), solution, and
+  print decoration to leave out – and marks which regions form one task and which stand in a box. It returns
+  piece numbers only.
+- **P-3 The wording comes from the PDF.** The page is built from the pieces word for word; words divided at the
+  line end are joined again. A piece used twice counts once.
+- **P-4 Nothing gets lost.** Pieces the plan leaves out come back after the piece that precedes them; pictures
+  the plan leaves out follow the text above them. If the plan leaves out much of the page, it is rejected.
+- **P-5 The page is built around its tasks.** Every region has a role: intro, material, work order, sub-task,
+  answer area, solution. The page keeps the order of the sheet; the parts of a task stay together in the order
+  own material, task box (work order, sub-tasks, area to fill in), solution. Material is not moved ahead of
+  other content: in a trial, moving shared material before the first task put an appendix above the situation.
+- **P-5a Margin references.** A short piece in the margin beside a paragraph goes to the paragraph's end in
+  brackets; a longer text beside the running text is a box of its own, not a bracketed note.
+- **P-6 Smoothed work orders.** The AI may smooth the wording of work orders and sub-tasks (punctuation,
+  grammar, clearer word order). The smoothed text is used only if it keeps at least 80 % of the longer words
+  and every number and has about the same length; otherwise the original stays. Material is never reworded.
+- **P-8 Spelling.** The AI names clearly misspelt single words. A word is corrected only where it stands as a
+  whole word and only if the correction changes at most two letters (or a fifth of a long word), so no word is
+  exchanged for another. Every correction is reported to the teacher.
+- **P-9 Scans and text in pictures.** Pages that are scans, pages with little text and pages where pictures
+  cover at least 15 % are also recognised by OCR, with the position of every word; words that lie on text the PDF
+  already has are left out. These pieces are marked for the AI as recognised text. For text inside a picture the
+  AI decides: a diagram whose meaning lies in its arrangement stays a picture, a text box or list becomes text.
+  On scanned pages the drawings are cut out as pictures with their position; the page picture itself is not used.
+- **P-7 After the plan** the rules of T (task boxes, numbers) and G6 apply as for every import.
 
 ## Verification
 

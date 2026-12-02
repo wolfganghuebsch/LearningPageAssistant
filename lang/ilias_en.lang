@@ -524,6 +524,18 @@ ws_question_draft_imagemap#:#[Preview of ILIAS question, image question – the 
 ws_question_preview_imagemap#:#ILIAS question (image question) – answerable in the learner view:
 config_effort#:#AI reasoning effort
 config_effort_info#:#Only for models that think before answering (e.g. gpt-5, o models). More effort often gives better results for demanding pages and images, but takes longer and costs more. "Automatic" chooses a suitable level per task.
+config_page_plan#:#PDF import with AI page plan (trial)
+config_page_plan_info#:#The AI sees each page as an image and decides what belongs together and in which order it is read (headings, tasks, boxes, lists, tables, margin notes). The wording comes unchanged from the PDF. Costs one additional AI call with images per import. Scanned pages still use the previous import.
+config_plan_model#:#Model for the AI page plan
+config_plan_model_info#:#The page plan has to understand whole pages as images; a larger model (e.g. gpt-5) is usually much more accurate than a small one, but costs more. Leave empty to use the general model. The suggestions come from the configured AI service; any other model name can be entered.
+config_last_plan#:#View the last page plan (JSON, for diagnosis)
+pdf_plan_failed#:#The AI page plan could not be made. Try again or switch the page plan off in the administration.
+pdf_plan_restored#:#Text that the page plan had not placed was added where it belongs.
+pdf_plan_ready#:#AI page plan is on: in the next step the AI sees the pages as images.
+pdf_plan_unavailable#:#AI page plan is on but not possible for this file (scanned pages or no text layer) – the previous import is used.
+pdf_plan_used#:#This page was built with the AI page plan; the wording comes unchanged from the PDF.
+pdf_plan_spelling#:#Spelling corrected: %s
+pdf_qr_link#:#Further link
 config_effort_auto#:#Automatic (recommended)
 config_effort_low#:#Low – fast and cheap
 config_effort_medium#:#Medium
@@ -588,6 +600,8 @@ ws_import_restored#:#The cleanup had lost something from your file – I put it 
 opt_task_duplicate#:#Task %s appeared twice on the page – I removed the repetition.
 opt_task_number#:#The number of task %s had been changed – it applies again.
 opt_material_kept#:#Material text stays word for word: “%s”
+opt_task_kept#:#Two tasks were in one box – each stands on its own again.
+opt_task_copy#:#A task appeared twice on the page – the copy has been removed.
 ws_logic_auto#:#Logic check – in automatic mode I correct this myself right away:
 import_chapter#:#New chapter
 ws_chain_one_pass#:#I apply all three base prompts in one pass:

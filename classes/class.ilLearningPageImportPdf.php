@@ -29,6 +29,8 @@ final class ilLearningPageImportPdf
                 $images = ['media' => [], 'entries' => []];
                 $imageWarning = true;
             }
+            $images['media'] = self::readQrCodes($images['media'], $directory);
+            $links = array_filter(array_map(static fn(array $item): ?string => $item['link'] ?? null, $images['media']));
             $deadline = microtime(true) + 45;
             $layout = self::readLayout($path, $directory, $pageCount);
             [$blocks, $usedOcr] = $layout === null
@@ -65,7 +67,18 @@ final class ilLearningPageImportPdf
                 $block['text'] = preg_replace(['/(\d)\h*\^\{[oO0°]\}\h*([CF])\b/u', '/(\d)\h*[oO°]([CF])\b/u'], '$1 °$2', (string) $block['text']) ?? $block['text'];
             }
             unset($block);
+            $blocks = self::joinLeadLabels($blocks);
+            $blocks = self::linkQrCodes($blocks, $links);
             $referenced = array_merge([], ...array_column($blocks, 'imageIds'));
+            // The AI page plan (trial): only for PDFs with a text layer on every page; scans keep the import above.
+            // Text read from a picture (usedOcr 'image') is no scan: the plan sees that picture as a picture.
+            $plan = null;
+            $planNotice = '';
+            if (ilLearningPageImportPlugin::settings()->get('page_plan', '0') === '1') {
+                $plan = $layout !== null ? self::planInput($path, $directory, $layout, $images) : null;
+                $referenced = array_merge($referenced, array_keys($plan['images'] ?? []));
+                $planNotice = ' ' . ilLearningPageImportPlugin::text($plan !== null ? 'pdf_plan_ready' : 'pdf_plan_unavailable');
+            }
             $media = array_map(static function (array $item): array {
                 unset($item['hash']);
                 return $item;
@@ -73,12 +86,13 @@ final class ilLearningPageImportPdf
             return [
                 'single' => [['title' => $title, 'text' => implode("\n", array_column($blocks, 'text')), 'blocks' => $blocks]],
                 'images' => (bool) $media, 'media' => $media, 'serverPdf' => true,
+                ...($plan !== null ? ['plan' => $plan] : []),
                 'importNotice' => ilLearningPageImportPlugin::text(match ($usedOcr) {
                     true => 'pdf_local_ocr_preview',
                     'image' => 'pdf_image_text_preview',
                     default => 'pdf_local_text_preview',
                 })
-                    . (isset($imageWarning) ? ' ' . ilLearningPageImportPlugin::text('pdf_image_warning') : ''),
+                    . (isset($imageWarning) ? ' ' . ilLearningPageImportPlugin::text('pdf_image_warning') : '') . $planNotice,
             ];
         } finally {
             self::removeDirectory($directory);
@@ -246,7 +260,8 @@ final class ilLearningPageImportPdf
             imagedestroy($crop);
             $displayWidth = min(720, max(200, (int) round($w * 0.6)));
             $crops[] = ['mime' => 'image/png', 'width' => $w, 'height' => $h, 'data' => base64_encode($data),
-                'displayWidth' => $displayWidth, 'displayHeight' => max(1, (int) round($h * $displayWidth / $w))];
+                'displayWidth' => $displayWidth, 'displayHeight' => max(1, (int) round($h * $displayWidth / $w)),
+                'relative' => [$x / imagesx($page), $y / imagesy($page), ($x + $w) / imagesx($page), ($y + $h) / imagesy($page)]];
         }
         imagedestroy($page);
         return $crops;
@@ -666,6 +681,258 @@ final class ilLearningPageImportPdf
      * and stands beside a line of running text that spans most of the text width. The notes are taken out of the
      * lines (so that no table is built from text and note) and returned with their vertical position.
      */
+    /**
+     * Rule A7: a QR code on a printed sheet stands for a link. Each picture is given to zbarimg (zbar-tools); a picture
+     * that holds a web address gets it as 'link'. Without zbarimg, or for a picture that is no QR code, nothing changes.
+     */
+    private static function readQrCodes(array $media, string $directory): array
+    {
+        foreach ($media as $id => $item) {
+            if (($item['width'] ?? 0) > 2000 || ($item['height'] ?? 0) > 2000 || !is_string($item['data'] ?? null)) {
+                continue;
+            }
+            $file = $directory . '/qr-' . preg_replace('/[^a-z0-9-]/i', '', (string) $id) . '.png';
+            file_put_contents($file, base64_decode($item['data']));
+            try {
+                self::runTool(['zbarimg', '--quiet', '--raw', $file], $file . '.txt', 5);
+            } catch (RuntimeException) {
+                // No QR code in the picture, or zbarimg is not installed: once missing, it is not tried again.
+                if (!is_file($file . '.txt.err') || str_contains((string) file_get_contents($file . '.txt.err'), 'zbarimg')) {
+                    break;
+                }
+                continue;
+            }
+            $value = trim(strtok((string) file_get_contents($file . '.txt'), "\n") ?: '');
+            if (preg_match('~^https?://\S+$~i', $value)) {
+                $media[$id]['link'] = $value;
+            }
+        }
+        return $media;
+    }
+
+    /**
+     * A QR code becomes a link: on the short reference in brackets at the end of one of the paragraphs just before it
+     * ("(§437 BGB)" becomes a link to the law), or else a link of its own where the code stood. The picture goes.
+     */
+    public static function linkQrCodes(array $blocks, array $links): array
+    {
+        if (!$links) {
+            return $blocks;
+        }
+        $result = [];
+        foreach ($blocks as $block) {
+            $ids = $block['imageIds'] ?? [];
+            $qr = array_values(array_filter($ids, static fn(string $id): bool => isset($links[$id])));
+            if (!$qr) {
+                $result[] = $block;
+                continue;
+            }
+            $block['imageIds'] = array_values(array_diff($ids, $qr));
+            foreach ($qr as $id) {
+                $placed = false;
+                for ($i = count($result) - 1; $i >= max(0, count($result) - 4) && !$placed; $i--) {
+                    $text = (string) ($result[$i]['text'] ?? '');
+                    if (!isset($result[$i]['rows']) && preg_match('/\((?!\[)([^()\[\]]{2,40})\)\s*$/u', $text, $match)
+                        && preg_match_all('/\S+/u', $match[1]) <= 4) {
+                        $result[$i]['text'] = mb_substr($text, 0, mb_strlen($text) - mb_strlen($match[0]))
+                            . '([' . trim($match[1]) . '](' . $links[$id] . '))';
+                        $placed = true;
+                    }
+                }
+                if (!$placed) {
+                    $result[] = ['text' => '[' . ilLearningPageImportPlugin::text('pdf_qr_link') . '](' . $links[$id] . ')',
+                        'heading' => 0, 'callout' => '', 'imageIds' => []] + (isset($block['task']) ? ['task' => $block['task']] : []);
+                }
+            }
+            if ($block['imageIds'] || trim((string) ($block['text'] ?? '')) !== '') {
+                $result[] = $block;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Material for the AI page plan: a picture of every page, the text of the pages in small numbered pieces with
+     * their position, and the pictures of the PDF with their position. A line is cut where a wide gap separates
+     * columns, so that each piece belongs to one column, one box or one table cell. The AI sees the pages and puts
+     * the numbered pieces in order; the wording of the page always comes from these pieces.
+     */
+    private static function planInput(string $path, string $directory, array $pages, array &$images): ?array
+    {
+        $result = ['pages' => [], 'fragments' => [], 'images' => []];
+        // Recognising scanned pages takes time; the plan has its own budget beside the import's.
+        @set_time_limit(240);
+        $deadline = microtime(true) + 150;
+        foreach ($pages as $number => $page) {
+            $entries = array_values(array_filter($images['entries'], static fn(array $entry): bool => $entry['page'] === $number));
+            $boxes = is_array($page['images']) && count($page['images']) === count($entries) ? $page['images'] : [];
+            // Text inside pictures and scanned pages: recognised with its position (rule P-9).
+            $area = $page['width'] * $page['height'];
+            $pictured = 0.0;
+            $scan = false;
+            foreach ($boxes as $ordinal => $box) {
+                $share = ($box['x1'] - $box['x0']) * ($box['y1'] - $box['y0']) / max(1.0, $area);
+                $pictured += min(1.0, $share);
+                if ($share >= 0.7) {
+                    $scan = true;
+                }
+            }
+            $textLength = mb_strlen(implode('', array_map(static fn(array $line): string => self::plainLine($line), $page['lines'])));
+            $recognised = [];
+            if (($scan || $pictured >= 0.15 || $textLength < 200) && microtime(true) < $deadline - 10) {
+                try {
+                    $recognised = self::recognisedLines($path, $number, $page, $directory, $deadline);
+                } catch (RuntimeException) {
+                    $recognised = [];
+                }
+            }
+            $page['lines'] = array_merge($page['lines'], $recognised);
+            $prefix = $directory . '/plan-' . $number;
+            try {
+                self::runTool(['pdftoppm', '-jpeg', '-jpegopt', 'quality=70', '-r', '80', '-f', (string) $number, '-l', (string) $number,
+                    '-singlefile', $path, $prefix], $directory . '/plan.log', 15);
+            } catch (RuntimeException) {
+                return null;
+            }
+            $picture = @file_get_contents($prefix . '.jpg');
+            if ($picture === false || $picture === '') {
+                return null;
+            }
+            $result['pages'][$number] = ['width' => $page['width'], 'height' => $page['height'], 'image' => base64_encode($picture)];
+            $count = 0;
+            $lines = $page['lines'];
+            usort($lines, static fn(array $a, array $b): int => [round($a['y0']), $a['x0']] <=> [round($b['y0']), $b['x0']]);
+            foreach ($lines as $line) {
+                $segments = [[]];
+                foreach ($line['words'] as $word) {
+                    $current = $segments[count($segments) - 1];
+                    $last = $current ? $current[count($current) - 1] : null;
+                    // OCR already keeps columns apart in its lines; only the text layer is cut at wide gaps.
+                    if ($last !== null && empty($line['ocr']) && $word['x0'] - $last['x1'] > max(12.0, 1.2 * ($word['y1'] - $word['y0']))) {
+                        $segments[] = [];
+                    }
+                    $segments[count($segments) - 1][] = $word;
+                }
+                foreach ($segments as $words) {
+                    // Recognised words are joined plainly: their box heights vary too much for sub- and superscripts.
+                    $text = trim(empty($line['ocr']) ? self::lineText($words) : implode(' ', array_column($words, 'text')));
+                    if ($text === '') {
+                        continue;
+                    }
+                    $count++;
+                    $result['fragments']['s' . $number . '.' . $count] = ['page' => $number, 'text' => $text,
+                        'ocr' => !empty($line['ocr']),
+                        'x0' => min(array_column($words, 'x0')), 'y0' => min(array_column($words, 'y0')),
+                        'x1' => max(array_column($words, 'x1')), 'y1' => max(array_column($words, 'y1'))];
+                }
+            }
+            foreach ($entries as $ordinal => $entry) {
+                $box = $boxes[$ordinal] ?? null;
+                // The picture of a scanned page is the page itself: its drawings are cut out below instead.
+                if ($box !== null && ($box['x1'] - $box['x0']) * ($box['y1'] - $box['y0']) >= 0.7 * $area) {
+                    continue;
+                }
+                if ($entry['mediaId'] !== null && isset($images['media'][$entry['mediaId']])) {
+                    $result['images'][$entry['mediaId']] = ['page' => $number, 'link' => $images['media'][$entry['mediaId']]['link'] ?? null]
+                        + ($boxes[$ordinal] ?? ['x0' => 0.0, 'y0' => 0.0, 'x1' => 0.0, 'y1' => 0.0]);
+                }
+            }
+            if ($scan && microtime(true) < $deadline - 10) {
+                try {
+                    $crops = self::figureCrops($path, $number, $directory, $directory . '/plan-figure.txt', $deadline);
+                } catch (Throwable) {
+                    $crops = [];
+                }
+                foreach ($crops as $crop) {
+                    $id = 'pdf-image-' . (count($images['media']) + 1);
+                    $relative = $crop['relative'] ?? [0, 0, 0, 0];
+                    unset($crop['relative']);
+                    $images['media'][$id] = $crop + ['alt' => '', 'align' => 'Left', 'sourcePage' => $number];
+                    $result['images'][$id] = ['page' => $number, 'link' => null,
+                        'x0' => $relative[0] * $page['width'], 'y0' => $relative[1] * $page['height'],
+                        'x1' => $relative[2] * $page['width'], 'y1' => $relative[3] * $page['height']];
+                }
+            }
+        }
+        return $result['fragments'] ? $result : null;
+    }
+
+    /**
+     * The words that OCR finds on a page, with their position in PDF points, as lines like those of the text layer.
+     * Words that lie on text the PDF already has are left out, so that only text in pictures and scans is added.
+     */
+    private static function recognisedLines(string $path, int $number, array $page, string $directory, float $deadline): array
+    {
+        $image = $directory . '/plan-ocr-' . $number;
+        self::runTool(['pdftoppm', '-f', (string) $number, '-l', (string) $number, '-scale-to', '2200', '-gray', '-png', '-singlefile',
+            $path, $image], $directory . '/plan-ocr.log', max(1, min(10, (int) floor($deadline - microtime(true)))));
+        $size = @getimagesize($image . '.png');
+        self::runTool(['tesseract', $image . '.png', $image, '-l', 'deu+eng', 'tsv'], $directory . '/plan-ocr.log',
+            max(1, min(25, (int) floor($deadline - microtime(true)))));
+        @unlink($image . '.png');
+        if ($size === false || !is_file($image . '.tsv')) {
+            return [];
+        }
+        $scale = $page['width'] / max(1, $size[0]);
+        $known = [];
+        foreach ($page['lines'] as $line) {
+            foreach ($line['words'] as $word) {
+                $known[] = $word;
+            }
+        }
+        $grouped = [];
+        foreach (preg_split('/\R/u', (string) file_get_contents($image . '.tsv')) ?: [] as $row) {
+            $field = explode("\t", $row);
+            if (count($field) < 12 || $field[0] !== '5' || trim($field[11]) === '' || (float) $field[10] < 40) {
+                continue;
+            }
+            [$left, $top, $width, $height] = array_map('intval', array_slice($field, 6, 4));
+            $word = ['text' => trim($field[11]), 'x0' => $left * $scale, 'y0' => $top * $scale,
+                'x1' => ($left + $width) * $scale, 'y1' => ($top + $height) * $scale];
+            $cx = ($word['x0'] + $word['x1']) / 2;
+            $cy = ($word['y0'] + $word['y1']) / 2;
+            foreach ($known as $other) {
+                if ($cx >= $other['x0'] - 1 && $cx <= $other['x1'] + 1 && $cy >= $other['y0'] - 1 && $cy <= $other['y1'] + 1) {
+                    continue 2;
+                }
+            }
+            $grouped[$field[2] . '.' . $field[3] . '.' . $field[4]][] = $word;
+        }
+        $lines = [];
+        foreach ($grouped as $words) {
+            $lines[] = self::lineFromWords($words) + ['ocr' => true];
+        }
+        return $lines;
+    }
+
+    /**
+     * Rule B7: a short label on a line of its own that ends in a colon ("Vorrangiges Recht:", a term of an info box)
+     * leads into the paragraph below it and is joined to it, so that term and explanation stay one block. A task label
+     * ("Aufgabe:"), a label before a list, a table, a picture or a short title line stay as they are.
+     */
+    private static function joinLeadLabels(array $blocks): array
+    {
+        $blocks = array_values($blocks);
+        $result = [];
+        for ($i = 0; $i < count($blocks); $i++) {
+            $block = $blocks[$i];
+            $next = $blocks[$i + 1] ?? null;
+            $label = trim((string) ($block['text'] ?? ''));
+            $plain = static fn(?array $item): bool => $item !== null && !isset($item['rows']) && empty($item['imageIds'])
+                && (int) ($item['heading'] ?? 0) === 0 && empty($item['solution']) && trim((string) ($item['text'] ?? '')) !== '';
+            if ($plain($block) && $plain($next) && ($block['page'] ?? null) === ($next['page'] ?? null)
+                && preg_match('/^\p{Lu}[^:\n]{1,60}:$/u', $label) && preg_match_all('/\S+/u', $label) <= 5
+                && !preg_match('/^Aufgabe\b/u', $label)
+                && preg_match('/^\h*\p{Lu}/u', (string) $next['text']) && preg_match_all('/\S+/u', (string) $next['text']) >= 6 && !preg_match('/^\h*(?:[•\-–]|\d{1,2}[.)]|[a-z]\))\h/u', (string) $next['text'])) {
+                $next['text'] = $label . ' ' . ltrim((string) $next['text']);
+                $blocks[$i + 1] = $next;
+                continue;
+            }
+            $result[] = $block;
+        }
+        return $result;
+    }
+
     private static function marginNotes(array $page): array
     {
         $width = $page['width'];
@@ -686,9 +953,10 @@ final class ilLearningPageImportPdf
         if (count($text) < 6) {
             return [$page['lines'], []];
         }
-        // The right edge of the running text: notes start beyond every line of it, not inside the text column.
+        // The right edge of the running text: notes start at it or beyond, not inside the text column. A note may
+        // reach a little into the column (up to 15 pt), as justified lines elsewhere on the page run further right.
         $edge = max(array_column($text, 'x1'));
-        $short = static fn(array $line): bool => $line['x0'] >= max(0.62 * $width, $edge - 5) && count($line['words']) <= 4
+        $short = static fn(array $line): bool => $line['x0'] >= max(0.62 * $width, $edge - 15) && count($line['words']) <= 4
             && mb_strlen(self::plainLine($line)) <= 30 && !preg_match('/^[\d\s\/.–-]+$/u', self::plainLine($line))
             && $line['y0'] > 0.11 * $page['height'] && $line['y1'] < 0.93 * $page['height'];
         $height = static fn(array $line): float => max(1.0, $line['y1'] - $line['y0']);
@@ -697,13 +965,22 @@ final class ilLearningPageImportPdf
             if (!$short($line)) {
                 continue;
             }
-            // Beside running text: a wide line of the text column at the same height ends clearly left of the note.
+            // Beside running text: a wide line of the text column at the same height ends clearly left of the note,
+            // and no line of the text column at that height reaches into it.
+            $beside = false;
             foreach ($lines as $other) {
-                if ($other !== $line && $wide($other) && $other['x1'] < $line['x0'] - 12
-                    && $other['y0'] < $line['y1'] + $height($line) && $other['y1'] > $line['y0'] - $height($line)) {
-                    $candidates[$index] = $line;
+                if ($other === $line || !$wide($other)
+                    || $other['y0'] >= $line['y1'] + $height($line) || $other['y1'] <= $line['y0'] - $height($line)) {
+                    continue;
+                }
+                if ($other['x1'] >= $line['x0'] - 12) {
+                    $beside = false;
                     break;
                 }
+                $beside = true;
+            }
+            if ($beside) {
+                $candidates[$index] = $line;
             }
         }
         if (!$candidates) {

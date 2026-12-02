@@ -938,6 +938,7 @@ final class ilLearningPageImportSavedPage
             || ilLMObject::_lookupType($pageId) !== 'pg') {
             throw new InvalidArgumentException(ilLearningPageImportPlugin::text('saved_page_unavailable'));
         }
+        ilLearningPageImportLearningModule::ensurePageObject($refId, $pageId);
         $page = new ilLMPage($pageId);
         $xml = $page->getXMLContent();
         $document = new DOMDocument();

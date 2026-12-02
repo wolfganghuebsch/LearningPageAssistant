@@ -61,7 +61,17 @@ final class ilLearningPageImportOptimizer
                     $entry['text'] = implode("\n", $lines);
                     $entry['style'] = $child->getAttribute('Characteristic');
                 } else {
-                    $entry['text'] = self::plain($child->textContent);
+                    // A task box with a table or picture is one task (T6): the AI can keep or move it, but not take it apart.
+                    // Its text shows paragraphs as lines and table rows with their cells, not run together.
+                    $parts = [];
+                    foreach ((new DOMXPath($child->ownerDocument))->query('.//Paragraph[not(ancestor::TableData)] | .//TableRow', $child) as $part) {
+                        $parts[] = $part->tagName === 'TableRow'
+                            ? implode(' | ', array_map(static fn(DOMNode $cell): string => self::plain($cell->textContent),
+                                iterator_to_array($part->getElementsByTagName('TableData'))))
+                            : self::plain($part->textContent);
+                    }
+                    $entry['text'] = implode("\n", array_filter($parts, static fn(string $part): bool => trim($part, " |") !== ''));
+                    $entry['style'] = $child->getAttribute('Characteristic');
                 }
             } elseif ($child?->tagName === 'Table') {
                 $entry['kind'] = 'table';
@@ -367,7 +377,7 @@ final class ilLearningPageImportOptimizer
         $issues = [];
         $used = self::usedIds($blocks);
         $newText = self::compact(self::pageText($blocks, $elements));
-        $asQuestion = self::questionTasks($blocks);
+        $asQuestion = self::questionTasks($blocks, $elements);
         $taskOf = self::taskParts($elements);
         foreach ($elements as $id => $element) {
             // A task that became an ILIAS question is there, in its new form, together with its answer lines.
@@ -554,8 +564,10 @@ final class ilLearningPageImportOptimizer
         $openStyle = '';
         foreach ($blocks as $block) {
             // A new numbered task opens a box of its own, so that two tasks do not run together.
+            // Every task is a box of its own (T4); only sub-tasks, answer lines and writing lines join the task before them.
             if ($block['type'] !== 'text' || $block['style'] === '' || $block['style'] !== $openStyle
-                || preg_match('/^(?:Aufgabe\h*)?\d+[a-z]?[.)]\h/iu', ltrim($block['text']))) {
+                || preg_match('/^(?:Aufgabe\h*)?\d+[a-z]?[.)]\h/iu', ltrim($block['text']))
+                || ($block['style'] === 'Interaction' && !preg_match('/^\h*[a-z]\)\h|(?:…|\.{3})\s*$|_{4,}/u', $block['text']))) {
                 $openBox = null;
                 $openStyle = '';
             }
@@ -883,7 +895,87 @@ final class ilLearningPageImportOptimizer
                 }
             }
         }
-        return [$result, array_values(array_unique($notes))];
+        [$result, $taskNotes] = self::keepTasksWhole($result, $elements);
+        return [$result, array_values(array_unique([...$notes, ...$taskNotes]))];
+    }
+
+    /**
+     * Rule T6: the AI may reword a task, but neither put two tasks into one box nor cut one task into several boxes.
+     * A new task box that holds most of the words of two or more tasks of the page gives way to those tasks; boxes
+     * in a row that all come from the same task become one box again.
+     */
+    private static function keepTasksWhole(array $blocks, array $elements): array
+    {
+        $notes = [];
+        $tasks = [];
+        foreach ($elements as $id => $element) {
+            $words = $element['style'] === 'Interaction' ? array_unique(self::longWords($element['text'])) : [];
+            if (count($words) >= 3) {
+                $tasks[$id] = $words;
+            }
+        }
+        if (!$tasks) {
+            return [$blocks, $notes];
+        }
+        $share = static function (array $words, array $present): float {
+            return count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / count($words);
+        };
+        $used = self::usedIds($blocks);
+        $result = [];
+        $origin = [];
+        foreach ($blocks as $block) {
+            if ($block['type'] !== 'text' || $block['style'] !== 'Interaction') {
+                $result[] = $block;
+                $origin[] = null;
+                continue;
+            }
+            $present = array_flip(self::longWords($block['text']));
+            $held = array_keys(array_filter($tasks, static fn(array $words, string $id): bool
+                => !isset($used[$id]) && $share($words, $present) >= 0.6, ARRAY_FILTER_USE_BOTH));
+            // A copy of a task that the answer already keeps goes.
+            $own = array_keys($present);
+            foreach ($own ? $tasks : [] as $id => $words) {
+                if (isset($used[$id]) && $share($words, $present) >= 0.8 && $share($own, array_flip($words)) >= 0.8) {
+                    $notes[] = ilLearningPageImportPlugin::text('opt_task_copy');
+                    continue 2;
+                }
+            }
+            // A task box with a table or picture written out as text: the box itself is kept instead.
+            $boxes = array_values(array_filter($held, static fn(string $id): bool => $elements[$id]['kind'] === 'other'));
+            if (count($held) === 1 && $boxes) {
+                $used[$boxes[0]] = true;
+                $result[] = ['type' => 'keep', 'id' => $boxes[0]];
+                $origin[] = null;
+                continue;
+            }
+            if (count($held) >= 2) {
+                foreach ($held as $id) {
+                    $used[$id] = true;
+                    $result[] = ['type' => 'keep', 'id' => $id];
+                    $origin[] = null;
+                }
+                $notes[] = ilLearningPageImportPlugin::text('opt_task_kept');
+                continue;
+            }
+            // The task this box comes from: the one that holds most of the box's words.
+            $own = array_keys($present);
+            $from = null;
+            $best = 0.7;
+            foreach ($own ? $tasks : [] as $id => $words) {
+                $value = $share($own, array_flip($words));
+                if ($value >= $best) {
+                    [$from, $best] = [$id, $value];
+                }
+            }
+            $last = array_key_last($result);
+            if ($from !== null && $last !== null && $origin[$last] === $from) {
+                $result[$last]['text'] .= "\n" . $block['text'];
+                continue;
+            }
+            $result[] = $block;
+            $origin[] = $from;
+        }
+        return [$result, $notes];
     }
 
     /**
@@ -896,7 +988,7 @@ final class ilLearningPageImportOptimizer
         $original = array_map(static fn(array $element): string => self::compact($element['text']), $elements);
         $taskOf = self::taskParts($elements);
         $pageTasks = array_flip(array_values($taskOf));
-        $asQuestion = self::questionTasks($blocks);
+        $asQuestion = self::questionTasks($blocks, $elements);
         $blocks = array_values(array_filter($blocks, static function (array $block) use ($perspective, $taskOf, $pageTasks, $asQuestion): bool {
             // Tasks as questions: a task the AI turned into a question goes, with its answer lines and solution,
             // even if the AI also kept it.
@@ -1036,18 +1128,37 @@ final class ilLearningPageImportOptimizer
             $found = count(array_filter($pairs, static fn(string $pair): bool => isset($present[$pair])));
             return $found / count($pairs) < 0.5;
         };
+        // Text blocks (rules H2a and H2b): a block that is mostly the page's own text is a rewording of it and must keep
+        // its substance; any other new text may only be a short transition, never a new task, form, aim or hint.
+        $originals = array_filter($elements, static fn(array $element): bool => in_array($element['kind'], ['text', 'other'], true) && $element['text'] !== '');
+        $inventedText = static function (array $block) use ($present): bool {
+            if ($block['type'] !== 'text') {
+                return false;
+            }
+            $pairs = self::wordPairs($block['text']);
+            if (count($pairs) >= 3 && count(array_filter($pairs, static fn(string $pair): bool => isset($present[$pair]))) / count($pairs) >= 0.5) {
+                return false;
+            }
+            $words = preg_match_all('/\S+/u', $block['text']);
+            $sentences = preg_match_all('/[.!?](?:\s|$)/u', $block['text']);
+            return $block['style'] === 'Interaction' || $words > 45 || $sentences > 2
+                || preg_match('/…|\.{3}|_{3,}|^\s*(?:Lernziel|Ziel|Wichtig|Tipp|Hinweis|Formulierungshilfe)\b/u', $block['text']) === 1;
+        };
         $result = [];
         $removed = 0;
         foreach ($blocks as $index => $block) {
-            if ($invented($block)) {
+            if ($invented($block) || $inventedText($block)) {
                 $removed++;
                 continue;
+            }
+            if ($block['type'] === 'text') {
+                $block['text'] = self::faithfulRewording($block['text'], $originals);
             }
             // A new heading followed only by removed additions (up to the next other block) goes with them.
             if ($block['type'] === 'heading') {
                 $next = $index + 1;
                 $dropped = 0;
-                while (isset($blocks[$next]) && $invented($blocks[$next])) {
+                while (isset($blocks[$next]) && ($invented($blocks[$next]) || $inventedText($blocks[$next]))) {
                     $next++;
                     $dropped++;
                 }
@@ -1059,6 +1170,49 @@ final class ilLearningPageImportOptimizer
             $result[] = $block;
         }
         return [$result, $removed];
+    }
+
+    /**
+     * A reworded paragraph of the page keeps its substance: at least 80 % of the longer words of the original it comes
+     * from, every number and every reference with a number ("LS 3", "§ 437", "56.2"), and about its length. Otherwise
+     * the original wording stays. A text that comes from no single paragraph is left as it is.
+     */
+    private static function faithfulRewording(string $text, array $originals): string
+    {
+        $own = array_unique(self::longWords($text));
+        if (count($own) < 3) {
+            return $text;
+        }
+        $present = array_flip($own);
+        $best = null;
+        $score = 0.6;
+        foreach ($originals as $element) {
+            $words = array_unique(self::longWords($element['text']));
+            if (count($words) < 3) {
+                continue;
+            }
+            $share = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / count($words);
+            if ($share >= $score) {
+                [$best, $score] = [$element, $share];
+            }
+        }
+        if ($best === null || trim($best['text']) === trim($text) || $best['kind'] !== 'text') {
+            return $text;
+        }
+        $original = $best['text'];
+        $references = static function (string $value): array {
+            preg_match_all('/(?:§\s*|\b\p{Lu}{1,4}\s?)?\d+(?:[.,]\d+)*/u', $value, $match);
+            return array_map(static fn(string $item): string => preg_replace('/\s+/u', '', $item) ?? $item, $match[0]);
+        };
+        $kept = preg_replace('/\s+/u', '', $text) ?? $text;
+        foreach ($references($original) as $reference) {
+            if (!str_contains($kept, $reference)) {
+                return $original;
+            }
+        }
+        $words = array_unique(self::longWords($original));
+        $retained = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / max(1, count($words));
+        return $retained >= 0.8 && mb_strlen($text) <= 1.4 * mb_strlen($original) + 20 ? $text : $original;
     }
 
     /**
@@ -1124,12 +1278,34 @@ final class ilLearningPageImportOptimizer
     }
 
     /** Numbers of tasks that question blocks took over ("6. Ergänzen Sie …" as an ILIAS question). */
-    private static function questionTasks(array $blocks): array
+    private static function questionTasks(array $blocks, array $elements = []): array
     {
         $numbers = [];
         foreach ($blocks as $block) {
-            if ($block['type'] === 'question' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)) {
+            if ($block['type'] !== 'question') {
+                continue;
+            }
+            if (preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)) {
                 $numbers[$match[1]] = true;
+                continue;
+            }
+            // A task without a number (T5) is found by its wording: most of its longer words are in the question.
+            $present = array_flip(self::longWords($block['question']));
+            $best = null;
+            $score = 0.6;
+            foreach ($elements as $element) {
+                $key = self::taskNumber($element);
+                $words = $key !== null && str_starts_with($key, 'box:') ? array_unique(self::longWords($element['text'])) : [];
+                if (count($words) < 3) {
+                    continue;
+                }
+                $share = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / count($words);
+                if ($share >= $score) {
+                    [$best, $score] = [$key, $share];
+                }
+            }
+            if ($best !== null) {
+                $numbers[$best] = true;
             }
         }
         return $numbers;
@@ -1195,7 +1371,7 @@ final class ilLearningPageImportOptimizer
     public static function untouched(array $blocks, array $elements): array
     {
         $used = self::usedIds($blocks);
-        $asQuestion = self::questionTasks($blocks);
+        $asQuestion = self::questionTasks($blocks, $elements);
         $taskOf = self::taskParts($elements);
         $issues = [];
         foreach ($elements as $id => $element) {
@@ -1212,8 +1388,12 @@ final class ilLearningPageImportOptimizer
     /** The task number an element starts with, or null. */
     private static function taskNumber(array $element): ?string
     {
-        return $element['kind'] === 'text' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+\S/u', $element['text'], $match)
-            ? $match[1] : null;
+        if ($element['kind'] === 'text' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+\S/u', $element['text'], $match)) {
+            return $match[1];
+        }
+        // A task box without a typed number (rule T5 removes them) is a task of its own.
+        return ($element['style'] ?? '') === 'Interaction' && in_array($element['kind'], ['text', 'other'], true)
+            ? 'box:' . $element['id'] : null;
     }
 
     private static function pageText(array $blocks, array $elements): string

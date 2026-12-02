@@ -225,6 +225,19 @@ class ilLearningPageImportPlugin extends ilUserInterfaceHookPlugin
         return preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model) ? $model : 'gpt-5-mini';
     }
 
+    /** The model for the AI page plan; without an own choice the general model. */
+    public static function planModel(): string
+    {
+        $model = trim(ilLearningPageImportPlugin::settings()->get('plan_model', ''));
+        return preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model) ? $model : self::aiModel();
+    }
+
+    /** Where the last AI page plan is kept for diagnosis (outside the web root, in the ILIAS data directory). */
+    public static function lastPlanFile(): string
+    {
+        return rtrim(ilFileUtils::getDataDir(), '/') . '/xlpa_last_page_plan.json';
+    }
+
     public static function learningPageGuidelines(ilSetting $settings): string
     {
         $guidelines = trim($settings->get('page_guidelines_prompt', ''));

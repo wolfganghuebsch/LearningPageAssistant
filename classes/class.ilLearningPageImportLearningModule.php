@@ -31,6 +31,23 @@ class ilLearningPageImportLearningModule
         . 'Interaction für eine konkrete Arbeitsanweisung mit einer erwarteten Handlung der Lernenden.';
     public const HEADING_STYLES = ['Headline1', 'Headline2', 'Headline3'];
 
+    /**
+     * A page created in the chapter list has no page content in the database until it is opened in the editor.
+     * Before the assistant reads or writes such a page, its empty content is created, as the ILIAS editor would do.
+     */
+    public static function ensurePageObject(int $refId, int $pageId): void
+    {
+        if ($pageId <= 0 || ilLMObject::_lookupType($pageId) !== 'pg'
+            || ilLMObject::_lookupContObjID($pageId) !== ilObject::_lookupObjId($refId) || ilPageObject::_exists('lm', $pageId)) {
+            return;
+        }
+        $page = new ilLMPage();
+        $page->setId($pageId);
+        $page->setParentId(ilObject::_lookupObjId($refId));
+        $page->setXMLContent('<PageObject></PageObject>');
+        $page->create(false);
+    }
+
     public static function canAppendPages(int $refId): bool
     {
         global $DIC;
@@ -562,6 +579,7 @@ class ilLearningPageImportLearningModule
             || ilLMObject::_lookupType($pageId) !== 'pg') {
             throw new InvalidArgumentException(ilLearningPageImportPlugin::text('saved_page_unavailable'));
         }
+        self::ensurePageObject($refId, $pageId);
         if (!$append && preg_match('/<(?:Paragraph|MediaObject|Table|Section|Tabs|Question|Plugged)\b/', (new ilLMPage($pageId))->getXMLContent())) {
             throw new InvalidArgumentException(ilLearningPageImportPlugin::text('ws_page_not_empty'));
         }
@@ -915,6 +933,14 @@ class ilLearningPageImportLearningModule
                     ? ['text' => $match[2], 'heading' => strlen($match[1])] : ['text' => $line, 'heading' => 0];
             }
         }
+        $blocks = self::groupTasks($blocks);
+        // A hint on a part of a task follows the whole task, so that it does not cut the task box in two.
+        foreach ($blocks as $index => $block) {
+            if (isset($block['task']) && !empty($block['hintAfter']) && ($blocks[$index + 1]['task'] ?? null) === $block['task']) {
+                $blocks[$index + 1]['hintAfter'] ??= $block['hintAfter'];
+                $blocks[$index]['hintAfter'] = null;
+            }
+        }
         // A table without a header row under a short title of its own ("Bereich A - Zone 1") gets
         // that title as its header row across all columns, as ILIAS tables usually have one.
         foreach ($blocks as $index => $block) {
@@ -943,13 +969,29 @@ class ilLearningPageImportLearningModule
         $solutionContent = null;
         $solutionTab = null;
         $solutionCaption = null;
+        // T4: the blocks of one task share one task box (an ILIAS block of style Interaction), with its tables and pictures.
+        $taskBox = null;
+        $taskKey = null;
         foreach ($blocks as $index => $block) {
+            $target = $root;
+            if (isset($block['task']) && empty($block['solution']) && (int) ($block['heading'] ?? 0) === 0) {
+                if ($taskBox === null || $taskKey !== $block['task'] || $root->lastChild !== $taskBox->parentNode) {
+                    $taskBox = $root->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Section'));
+                    $taskBox->setAttribute('Characteristic', 'Interaction');
+                    $taskKey = $block['task'];
+                }
+                $target = $taskBox;
+                $block['callout'] = '';
+            } else {
+                $taskBox = null;
+                $taskKey = null;
+            }
             foreach ($block['imageIds'] ?? [] as $id) {
                 if (!isset($media[$id])) {
                     continue;
                 }
                 $image = $media[$id];
-                $content = $root->appendChild($document->createElement('PageContent'));
+                $content = $target->appendChild($document->createElement('PageContent'));
                 $object = $content->appendChild($document->createElement('MediaObject'));
                 $alias = $object->appendChild($document->createElement('MediaAlias'));
                 $alias->setAttribute('OriginId', 'il__mob_' . $image['objectId']);
@@ -961,10 +1003,15 @@ class ilLearningPageImportLearningModule
                 $layout->setAttribute('Height', (string) $image['height']);
             }
             if (isset($block['rows'])) {
-                $content = $root->appendChild($document->createElement('PageContent'));
+                $content = $target->appendChild($document->createElement('PageContent'));
                 $table = $content->appendChild($document->createElement('Table'));
                 $table->setAttribute('Language', 'de');
                 $table->setAttribute('DataTable', 'y');
+                // A table to fill in (most cells below the header are empty) takes the full width, so there is room to write.
+                $cells = array_merge([], ...array_slice($block['rows'], max(1, (int) ($block['headerRows'] ?? 0))));
+                if (count($cells) >= 4 && count(array_filter($cells, static fn($cell): bool => trim((string) $cell) === '')) >= 0.5 * count($cells)) {
+                    $table->setAttribute('Width', '100%');
+                }
                 // Header rows get the header cell style of the content style, so that they stand out in colour.
                 // Marked header rows stay ordinary rows: without a cell style the default skin shows them faded.
                 // Rows that a PDF broke line by line are put back together first.
@@ -1023,11 +1070,18 @@ class ilLearningPageImportLearningModule
                 $addHint($block);
                 continue;
             }
-            $parent = $root;
+            $parent = $target;
             if (isset(self::CALLOUT_STYLES[$block['callout'] ?? ''])) {
-                $content = $root->appendChild($document->createElement('PageContent'));
-                $parent = $content->appendChild($document->createElement('Section'));
-                $parent->setAttribute('Characteristic', $block['callout']);
+                // Rule G6: paragraphs of the same box style in a row share one box instead of a box each; tasks keep a box each (T4).
+                $previous = $root->lastChild?->firstChild;
+                if ($block['callout'] !== 'Interaction' && $previous instanceof DOMElement && $previous->tagName === 'Section'
+                    && $previous->getAttribute('Characteristic') === $block['callout'] && $previous !== $taskBox) {
+                    $parent = $previous;
+                } else {
+                    $content = $root->appendChild($document->createElement('PageContent'));
+                    $parent = $content->appendChild($document->createElement('Section'));
+                    $parent->setAttribute('Characteristic', $block['callout']);
+                }
             }
             $style = $block['callout'] ?? '';
             $paragraphStyle = in_array($style, self::HEADING_STYLES, true)
@@ -1063,6 +1117,119 @@ class ilLearningPageImportLearningModule
         if ($pageContent->update() !== true) {
             throw new RuntimeException('ILIAS hat den Seiteninhalt abgelehnt.');
         }
+    }
+
+    /**
+     * Rules T1, T2 and T5: every task becomes one unit. A task starts at a work order (a block the cleanup marked as
+     * Interaction, or a label "Aufgabe …:") and takes along what directly follows it and belongs to it: sub-tasks
+     * "a) …", list entries, tables, answer placeholders, writing lines, sentences that address the learner and text
+     * announced by a colon. A heading, a solution, the next work order or other running text ends it. The blocks of a
+     * unit share the key 'task'. Typed task numbers are removed afterwards, unless the text refers to a task by its
+     * number ("siehe Aufgabe 3"); numbers of list entries, sub-task letters and numbers inside the text stay.
+     */
+    public static function groupTasks(array $blocks): array
+    {
+        $blocks = array_values($blocks);
+        $text = static fn(array $block): string => trim((string) ($block['text'] ?? ''));
+        $plain = static fn(array $block): bool => !isset($block['rows']) && empty($block['imageIds'])
+            && (int) ($block['heading'] ?? 0) === 0 && empty($block['solution']) && $text($block) !== '';
+        $label = '/^\h*Aufgabe(?:\h*\d{1,2}[a-z]?)?\h*[.:]?\h*$/u';
+        $labelPrefix = '/^\h*Aufgabe(?:\h*\d{1,2}[a-z]?)?\h*:\h*(?=\S)/u';
+        $number = '/^\h*(?:Aufgabe\h*)?\d{1,2}[a-z]?[.):]\h+(?=\S)/u';
+        $placeholder = '/^\h*(?:(?:\d{1,2}|[a-z])[.)]|[_.…\h]{3,})\h*$/u';
+        $subtask = '/^\h*[a-z]\)\h+\S/u';
+        $scaffold = '/(?:…|\.{3})\s*$|_{4,}/u';
+        $asks = '/\?\s*$|\b(?:Sie|Ihr|Ihre[nmrs]?|du|dein\w*|euch|eure?\w*)\b/u';
+        $continues = static fn(string $value): bool => preg_match($subtask, $value) === 1 || preg_match($placeholder, $value) === 1
+            || preg_match($scaffold, $value) === 1;
+        $anchor = static fn(array $block): bool => $plain($block) && empty($block['listItem'])
+            && (($block['callout'] ?? '') === 'Interaction' || preg_match($label, $text($block)) || preg_match($labelPrefix, $text($block)));
+        $member = static function (array $block, array $previous) use ($plain, $text, $continues, $asks): bool {
+            if (isset($block['rows'])) {
+                return !empty($block['rows']);
+            }
+            if (!$plain($block)) {
+                return false;
+            }
+            $value = $text($block);
+            $before = isset($previous['rows']) ? '' : $text($previous);
+            // The next entry of a numbered list that the task already holds ("2. …" after "1. …").
+            $nextEntry = preg_match('/^\h*(\d{1,2})[.)]\h/u', $before, $was) && preg_match('/^\h*(\d{1,2})[.)]\h+\S/u', $value, $is)
+                && (int) $is[1] === (int) $was[1] + 1 && ($previous['callout'] ?? '') === '';
+            return !empty($block['listItem']) || $nextEntry || $continues($value) || str_ends_with($before, ':')
+                || (preg_match($asks, $value) === 1 && preg_match_all('/\S+/u', $value) <= 40);
+        };
+        $count = count($blocks);
+        // Tasks the AI page plan already marked are taken as they are; only the numbers are handled below.
+        $planned = (bool) array_filter(array_column($blocks, 'task'));
+        $task = $planned ? 1 : 0;
+        for ($i = 0; $i < $count && !$planned; $i++) {
+            if (!$anchor($blocks[$i])) {
+                continue;
+            }
+            $members = [$i];
+            $last = $i;
+            for ($j = $i + 1; $j < $count; $j++) {
+                $block = $blocks[$j];
+                // The next work order is a task of its own; a sub-task or an answer line marked as one is not.
+                if ($anchor($block) && !$continues($text($block))) {
+                    break;
+                }
+                // A picture belongs to the task only when more of the task follows it.
+                if (!empty($block['imageIds']) && $text($block) === '' && !isset($block['rows'])) {
+                    $next = $blocks[$j + 1] ?? null;
+                    if ($next !== null && !$anchor($next) && $member($next, $blocks[$last])) {
+                        $members[] = $j;
+                        continue;
+                    }
+                    break;
+                }
+                if (!$member($block, $blocks[$last])) {
+                    break;
+                }
+                $members[] = $j;
+                $last = $j;
+            }
+            // A bare label without anything after it is no task.
+            if (count($members) === 1 && preg_match($label, $text($blocks[$i]))) {
+                continue;
+            }
+            $task++;
+            foreach ($members as $index) {
+                $blocks[$index]['task'] = $task;
+            }
+            $i = max($members);
+        }
+        if ($task === 0) {
+            return $blocks;
+        }
+        $starts = static fn(int $index): bool => isset($blocks[$index]['task'])
+            && ($index === 0 || ($blocks[$index - 1]['task'] ?? null) !== $blocks[$index]['task']);
+        // T5: numbers go, unless the text refers to a task by its number.
+        foreach ($blocks as $index => $block) {
+            $value = $text($block);
+            $rest = !$starts($index) ? $value
+                : (preg_match($label, $value) ? '' : (preg_replace([$labelPrefix, $number], '', $value, 1) ?? $value));
+            foreach (isset($block['rows']) ? array_merge(...$block['rows']) : [$rest] as $part) {
+                if (preg_match('/\b(?:Aufgabe|Aufg\.|Teilaufgabe|task|exercise)\h*\d{1,2}/iu', (string) $part)) {
+                    return $blocks;
+                }
+            }
+        }
+        foreach ($blocks as $index => $block) {
+            if (isset($block['rows']) || !empty($block['imageIds']) || !empty($block['listItem']) || !empty($block['solution'])) {
+                continue;
+            }
+            $value = $text($block);
+            if ($starts($index)) {
+                $value = preg_match($label, $value) ? '' : (preg_replace([$labelPrefix, $number], '', $value, 1) ?? $value);
+            } elseif (preg_match('/^\h*\d{1,2}[.)]\h*$/u', $value)) {
+                // Answer placeholders ("1)", "2)") and number markers standing alone.
+                $value = '';
+            }
+            $blocks[$index]['text'] = $value;
+        }
+        return $blocks;
     }
 
     public static function attachTaskNumbers(DOMDocument $document): void
@@ -1474,7 +1641,8 @@ class ilLearningPageImportLearningModule
     public static function appendParagraphText(DOMElement $paragraph, string $text, bool $nativeSuperscripts = false): void
     {
         $document = $paragraph->ownerDocument;
-        $text = self::normalizeFormulas(self::normalizeLineBreaks($text));
+        // A slash that the AI escaped once too often in its JSON answer ("Kaufmann\/ Kauffrau") is a plain slash.
+        $text = self::normalizeFormulas(self::normalizeLineBreaks(str_replace('\\/', '/', $text)));
         $lines = preg_split('/\R/u', $text);
         // Lines with nothing but a bullet sign are empty writing lines; they add nothing to the page.
         if ($lines && count($lines) > 1) {
@@ -1551,6 +1719,7 @@ class ilLearningPageImportLearningModule
     /** A line that starts with a short label such as "Zeit:" shows the label in bold. */
     public static function appendLabeledText(DOMElement $paragraph, string $line, bool $nativeSuperscripts = false): void
     {
+        $line = str_replace('\\/', '/', $line);
         if (preg_match(self::LABEL_PATTERN, $line, $match) && (str_starts_with($match[1], '§') || count(preg_split('/\h+/u', $match[1])) <= 4)) {
             $paragraph->appendChild($paragraph->ownerDocument->createElement('Strong'))
                 ->appendChild($paragraph->ownerDocument->createTextNode($match[1]));

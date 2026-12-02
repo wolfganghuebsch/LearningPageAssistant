@@ -8,6 +8,7 @@ require_once __DIR__ . '/class.ilLearningPageImportOptimizer.php';
 require_once __DIR__ . '/class.ilLearningPageImportDocuments.php';
 require_once __DIR__ . '/class.ilLearningPageImportFeedback.php';
 require_once __DIR__ . '/class.ilLearningPageImportPattern.php';
+require_once __DIR__ . '/class.ilLearningPageImportPagePlan.php';
 
 /**
  * @ilCtrl_IsCalledBy ilLearningPageImportChatGUI: ilUIPluginRouterGUI
@@ -371,6 +372,9 @@ class ilLearningPageImportChatGUI
                     }
                     $pendingImport['draft']['pdfCleanupStarted'] = true;
                     ilSession::set('schab_word_draft', $pendingImport);
+                    if (is_array($pendingImport['draft']['plan'] ?? null)) {
+                        $this->respondWithPagePlan($pendingImport, (string) $body['token']);
+                    }
                 }
                 $instructions = $pdfRebuild
                     ? 'Übertrage die ausgelesene Datei (PDF oder Word) möglichst originalgetreu in eine ILIAS-Seite. '
@@ -590,6 +594,7 @@ class ilLearningPageImportChatGUI
             $refId = $body['contextRef'];
             if (is_int($pageId) && $pageId > 0 && ilLMObject::_lookupType($pageId) === 'pg'
                 && ilLMObject::_lookupContObjID($pageId) === ilObject::_lookupObjId($refId)) {
+                ilLearningPageImportLearningModule::ensurePageObject($refId, $pageId);
                 $document = new DOMDocument();
                 $xml = (new ilLMPage($pageId))->getXMLContent();
                 if ($xml !== '' && stripos($xml, '<!DOCTYPE') === false
@@ -1115,7 +1120,9 @@ class ilLearningPageImportChatGUI
             ilSession::set('schab_chat_last_request', time());
         }
 
-        $payload['model'] = ilLearningPageImportPlugin::aiModel();
+        // A request may name its own model (the AI page plan); otherwise the model of the administration.
+        $payload['model'] = $payload['_model'] ?? ilLearningPageImportPlugin::aiModel();
+        unset($payload['_model']);
         if (!preg_match('/^(?:gpt-5|o\d)/i', $payload['model'])) {
             unset($payload['reasoning']);
         }
@@ -1289,7 +1296,63 @@ class ilLearningPageImportChatGUI
         foreach (ilLearningPageImportLearningModule::PRIMARY_CALLOUTS as $style) {
             $blockStyles[$style] = ilLearningPageImportLearningModule::CALLOUT_STYLES[$style];
         }
-        $this->respond(200, ['token' => $token, 'preview' => $draft, 'blockStyles' => $blockStyles]);
+        // The page pictures of the AI page plan stay on the server.
+        $this->respond(200, ['token' => $token, 'preview' => array_diff_key($draft, ['plan' => true]), 'blockStyles' => $blockStyles]);
+    }
+
+    /**
+     * The AI page plan (trial) in place of the text cleanup: the AI sees the pages and orders the numbered text pieces;
+     * the page is built from the original pieces (see ilLearningPageImportPagePlan).
+     */
+    private function respondWithPagePlan(array $pending, string $token): never
+    {
+        $plan = $pending['draft']['plan'];
+        $single = $pending['draft']['single'][0] ?? [];
+        // Many pages take a capable model several minutes.
+        @set_time_limit(420);
+        try {
+            $raw = $this->requestModel([
+                '_model' => ilLearningPageImportPlugin::planModel(),
+                'instructions' => ilLearningPageImportPagePlan::instructions(),
+                'input' => ilLearningPageImportPagePlan::input($plan),
+                'text' => ['format' => ilLearningPageImportPagePlan::format()],
+                'reasoning' => ['effort' => 'medium'],
+                'store' => false,
+                'max_output_tokens' => 32000,
+            ], 360, false, true);
+            $answer = json_decode($raw, true);
+            $draft = ilLearningPageImportPagePlan::build($answer, $plan, (string) ($single['title'] ?? ''));
+        } catch (Throwable $error) {
+            $reason = mb_substr($error->getMessage(), 0, 200);
+        }
+        // The last plan is kept for diagnosis: the numbered pieces, the answer of the AI and what was built from it.
+        @file_put_contents(ilLearningPageImportPlugin::lastPlanFile(), json_encode([
+            'time' => date('c'), 'model' => ilLearningPageImportPlugin::planModel(),
+            'fragments' => $plan['fragments'], 'images' => array_map(static fn(array $image): array => $image, $plan['images']),
+            'answer' => $answer ?? ($raw ?? null), 'error' => $reason ?? null,
+            'blocks' => $draft['blocks'] ?? null, 'restored' => $draft['restored'] ?? null,
+        ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        if (empty($draft)) {
+            $pending['draft']['pdfCleanupStarted'] = false;
+            ilSession::set('schab_word_draft', $pending);
+            $this->respond(502, ['error' => ilLearningPageImportPlugin::text('pdf_plan_failed') . (isset($reason) ? ' (' . $reason . ')' : '')]);
+        }
+        $current = ilSession::get('schab_word_draft');
+        if (!is_array($current) || !hash_equals($current['token'], $token)) {
+            $this->respond(409, ['error' => 'Das Arbeitsblatt wurde inzwischen gewechselt.']);
+        }
+        $current['originalText'] ??= $single['text'] ?? '';
+        $current['draft']['single'] = [$draft];
+        $current['draft']['pdfCleanupComplete'] = true;
+        $current['draft']['importNotice'] = ilLearningPageImportPlugin::text('pdf_plan_used');
+        unset($current['draft']['plan']);
+        ilSession::set('schab_word_draft', $current);
+        $this->respond(200, ['preview' => $current['draft'], 'suggestions' => [],
+            'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'], 0, 12)),
+            'openPoints' => array_values(array_filter([
+                $draft['restored'] ? ilLearningPageImportPlugin::text('pdf_plan_restored') : '',
+                $draft['spelling'] ? sprintf(ilLearningPageImportPlugin::text('pdf_plan_spelling'), implode(', ', $draft['spelling'])) : '',
+            ]))]);
     }
 
     private function wordDrafts(mixed $token, mixed $layout): array
@@ -1557,7 +1620,7 @@ class ilLearningPageImportChatGUI
         'block_tasks' => 'Baustein Aufgaben als ILIAS-Fragen: Suche Aufgaben der Seite mit eindeutiger Lösung – Lückentexte und Lückensätze, Zuordnungen, '
             . 'Reihenfolgen, Auswahl- und Richtig-oder-falsch-Aufgaben – und setze jede an ihrer Stelle als question-Block um (Format wie beim ILIAS-Selbsttest: '
             . 'kind single, multiple, cloze mit [gap]…[/gap], matching mit pairs oder ordering mit items; dazu right und wrong, die nicht mit „Richtig“ oder „Falsch“ beginnen). '
-            . 'question enthält die Aufgabennummer und die Arbeitsanweisung; die Textelemente, die die Frage ersetzt, gibst du nicht mehr aus. '
+            . 'question enthält die Arbeitsanweisung, davor die Aufgabennummer, falls die Aufgabe eine hat; die Textelemente, die die Frage ersetzt, gibst du nicht mehr aus. '
             . 'Die Lösung muss sich sicher ergeben: aus dem Material, einem Lösungsteil oder – wenn die Seite die Antwortmöglichkeiten selbst vorgibt (Wortspeicher, Begriffsliste, Erklärungen zum Zuordnen) – aus gesichertem Fachwissen; gleichwertige Antworten als [gap]A|B[/gap]. '
             . 'Typische Kandidaten sind Lückentexte mit Wortspeicher (kind cloze) und Zuordnungen von Begriffen zu Erklärungen (kind matching). '
             . 'Eine offene Frage, zu der die Seite eine Lösung enthält (Lösungsteil oder Lösungs-Akkordeon), wird zur Single-Choice-Frage: '
@@ -1663,7 +1726,7 @@ class ilLearningPageImportChatGUI
             . 'Verlangt ein Prompt Überleitungen, ordne zuerst die Seite nach der Aufgabenlogik und schreibe die Überleitungen erst für diese Reihenfolge: '
             . 'Jeder Abschnitt folgt dem Muster Überleitung – Arbeitsauftrag – Material – Fragen zur Selbstkontrolle. Eine Aufgabe steht beim Material, auf das sie sich bezieht '
             . '(„Lesen Sie M1 …“ direkt vor M1), nie gesammelt am Ende oder in einem anderen Abschnitt; Aufgaben, die mehrere Materialien verbinden, stehen nach dem letzten davon. '
-            . 'Behalte die Nummern der Aufgaben bei, auch wenn sich die Reihenfolge dadurch ändert. Eine Überleitung sagt, warum der Abschnitt kommt, und wiederholt den Arbeitsauftrag nicht; '
+            . 'Behalte vorhandene Nummern der Aufgaben bei, auch wenn sich die Reihenfolge dadurch ändert; Aufgaben ohne Nummer nummerierst du nicht. Eine Überleitung sagt, warum der Abschnitt kommt, und wiederholt den Arbeitsauftrag nicht; '
             . 'sie beschreibt nur, was auf der Seite tatsächlich als Nächstes folgt. Sie beginnt nie mit einer Bezeichnung wie „Überleitung:“, der Kasten zeigt das schon. Nach dem letzten Abschnitt steht keine Überleitung. '
             . 'Folgen gleichartige Aufgaben oder Prüfungsfragen ohne Material dazwischen aufeinander (Übungsblatt, Fragenkatalog), steht höchstens eine Überleitung vor der ganzen Folge, keine zwischen den einzelnen Fragen. '
             . 'Kopf- und Fußzeilen des gedruckten Blatts (Seitenzahlen, Verlagsadressen, Telefon, Web-Adressen) lässt du weg. '
@@ -1675,7 +1738,7 @@ class ilLearningPageImportChatGUI
             . 'die motiviert, das Material davor genau zu lesen oder anzusehen und dann das eigene Wissen zu prüfen, etwa vor einer Bildfrage zu einer Karte: '
             . '„Schauen Sie sich die Karte genau an – woran erkennen Sie, wo die meisten Menschen leben? Probieren Sie es gleich aus.“ Jede ID höchstens einmal. '
             . 'Textelemente darfst du umformulieren, gliedern, einem Block zuordnen, teilen oder zusammenfassen; unveränderte Texte übernimmst du am besten mit keep. '
-            . 'Erhalte alle Aufgaben mit Nummerierung und vollständigem Wortlaut, alle Zahlen, Zeitangaben, Sozialformen, Fachbegriffe, Formeln und Quellenangaben. Erfinde keine Fakten und ergänze keine Zeitangaben oder Sozialformen, die nicht auf der Seite stehen. '
+            . 'Erhalte alle Aufgaben mit vollständigem Wortlaut (und ihrer Nummer, falls sie eine haben), alle Zahlen, Zeitangaben, Sozialformen, Fachbegriffe, Formeln und Quellenangaben. Erfinde keine Fakten und ergänze keine Zeitangaben oder Sozialformen, die nicht auf der Seite stehen. '
             . 'In Überschriften, Überleitungen und neuen Texten benennst du alles mit den Begriffen, die die Seite selbst verwendet; führe keine Fachbegriffe oder Fremdwörter ein, die auf der Seite nicht vorkommen. '
             . 'Neue Merksätze, Hinweise, Beispiele und Überleitungen nehmen keine Lösung einer Aufgabe der Seite vorweg. '
             . 'ILIAS-Fragen und Selbsttests bleiben in dem Abschnitt, dessen Material sie prüfen, direkt nach Material und Aufgaben; sammle sie nicht am Seitenende. '
@@ -1694,7 +1757,7 @@ class ilLearningPageImportChatGUI
             . 'aufeinanderfolgende Gesetzesstellen eines Themas dürfen zusammen in einem Block stehen. Eine Seite, die fast nur aus normalem Text besteht, ist schlecht gegliedert. '
             . 'Schreiblinien und Satzanfänge zum Ausfüllen auf Papier (etwa „Die Tabelle 1 zeigt, dass …“ oder „muss ______ beachtet werden“) kann man am Bildschirm nicht ausfüllen: '
             . 'setze sie als eigene Zeile „Formulierungshilfe:“ mit den Satzanfängen direkt unter die Aufgabe, zu der sie gehören, und ersetze Schreiblinien durch „…“. '
-            . 'Jede nummerierte Aufgabe steht für sich; zwei Aufgaben kommen nicht in denselben Kasten. '
+            . 'Jede Aufgabe ist genau ein text-Block mit style Interaction: Teilaufgaben, Antwortzeilen und Satzanfänge schreibst du als weitere Zeilen in diesen Block; zwei Aufgaben kommen nie in denselben Block, eine Aufgabe nie in mehrere. '
             . 'Ein zusammenhängender Text, etwa ein Material wie ein Zeitungsartikel mit Autorenzeile, Absätzen und Quelle, bleibt beisammen: '
             . 'entweder alle Absätze ohne Kasten oder alle zusammen in einem Kasten, nie Absatz für Absatz eigene Kästen. Ein Material ist kein Hinweis; '
             . 'Kästen sind für das gedacht, was die Seite selbst den Lernenden sagt (Merksatz, Hinweis, Beispiel, Arbeitsauftrag). '
@@ -3198,6 +3261,9 @@ class ilLearningPageImportChatGUI
         $valid = ilLearningPageImportLearningModule::canAppendPages($refId) && $pageId > 0
             && ilLMObject::_lookupContObjID($pageId) === ilObject::_lookupObjId($refId)
             && ilLMObject::_lookupType($pageId) === 'pg';
+        if ($valid) {
+            ilLearningPageImportLearningModule::ensurePageObject($refId, $pageId);
+        }
         if (!$valid) {
             http_response_code(403);
             header('Content-Type: text/plain; charset=utf-8');
@@ -3348,6 +3414,7 @@ class ilLearningPageImportChatGUI
             $this->respond(409, ['error' => ilLearningPageImportPlugin::text('document_preview_expired')]);
         }
         $append = ($body['append'] ?? false) === true;
+        ilLearningPageImportLearningModule::ensurePageObject((int) $pending['target'], (int) $pageId);
         $before = (new ilLMPage($pageId))->getXMLContent();
         try {
             ilLearningPageImportLearningModule::fillPage($pending['target'], $pageId,

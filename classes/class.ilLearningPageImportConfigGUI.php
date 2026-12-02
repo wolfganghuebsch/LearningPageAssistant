@@ -58,6 +58,13 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             $template->setOnScreenMessage('failure', $this->txt('config_admin_only'));
             return;
         }
+        // The last AI page plan, for diagnosis (administrators only).
+        if ($DIC->http()->wrapper()->query()->has('xlpa_last_plan') && is_file(ilLearningPageImportPlugin::lastPlanFile())) {
+            header('Content-Type: application/json; charset=utf-8');
+            header('X-Content-Type-Options: nosniff');
+            readfile(ilLearningPageImportPlugin::lastPlanFile());
+            exit;
+        }
         $ctrl = $DIC->ctrl();
         $token = ilSession::get('schab_config_csrf');
         if (!is_string($token) || $token === '') {
@@ -140,6 +147,43 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         return ['success', $this->txt('config_feedback_cleared')];
     }
 
+    /**
+     * Models to choose from: the list of the AI service (asked at most once a day with the stored key), else a short
+     * list of common models. Any other model name can still be typed in.
+     */
+    private function availableModels(ilSetting $settings): array
+    {
+        $cached = json_decode($settings->get('ai_models_cache', ''), true);
+        if (is_array($cached) && ($cached['time'] ?? 0) > time() - 86400 && is_array($cached['models'] ?? null) && $cached['models']) {
+            return $cached['models'];
+        }
+        $models = [];
+        $key = ilLearningPageImportCredential::load();
+        if ($key !== null) {
+            $curl = curl_init(rtrim($settings->get('ai_base_url', '') ?: 'https://api.openai.com/v1', '/') . '/models');
+            curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 6,
+                CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $key]]);
+            $raw = curl_exec($curl);
+            $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            curl_close($curl);
+            foreach ($status === 200 && is_string($raw) ? (json_decode($raw, true)['data'] ?? []) : [] as $entry) {
+                $id = is_array($entry) && is_string($entry['id'] ?? null) ? $entry['id'] : '';
+                // Text models only: no audio, image, speech, embedding or moderation models.
+                if (preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $id)
+                    && !preg_match('/audio|realtime|tts|transcribe|whisper|dall-e|image|embedding|moderation|search|davinci|babbage|codex/i', $id)) {
+                    $models[] = $id;
+                }
+            }
+        }
+        if (!$models) {
+            return ['gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o', 'o3', 'o4-mini'];
+        }
+        rsort($models);
+        $models = array_slice(array_values(array_unique($models)), 0, 80);
+        $settings->set('ai_models_cache', json_encode(['time' => time(), 'models' => $models]));
+        return $models;
+    }
+
     private function txt(string $key): string
     {
         return $this->getPluginObject()->txt($key);
@@ -170,6 +214,12 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         $settings->set('ai_model', $model);
         $effort = in_array($body['ai_effort'] ?? '', ['low', 'medium', 'high'], true) ? $body['ai_effort'] : '';
         $settings->set('ai_effort', $effort);
+        $settings->set('page_plan', ($body['page_plan'] ?? '') === '1' ? '1' : '0');
+        $planModel = trim((string) ($body['plan_model'] ?? ''));
+        if ($planModel !== '' && !preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $planModel)) {
+            return ['failure', $this->txt('config_model_invalid')];
+        }
+        $settings->set('plan_model', $planModel);
         return ['success', $this->txt('config_connection_saved')];
     }
 
@@ -350,6 +400,16 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         $compatibleSelected = $provider === 'compatible' ? ' selected' : '';
         $baseUrl = $e($settings->get('ai_base_url', ''));
         $model = $e($settings->get('ai_model', ''));
+        $pagePlanChecked = $settings->get('page_plan', '0') === '1' ? ' checked' : '';
+        $planModel = $e($settings->get('plan_model', ''));
+        $modelOptions = '';
+        foreach ($this->availableModels($settings) as $name) {
+            $modelOptions .= '<option value="' . $e($name) . '"></option>';
+        }
+        $lastPlan = is_file(ilLearningPageImportPlugin::lastPlanFile())
+            ? '<p><a href="' . $action . (str_contains($formAction, '?') ? '&amp;' : '?') . 'xlpa_last_plan=1" target="_blank" rel="noopener">'
+                . $t('config_last_plan') . '</a> (' . $e(date('d.m.Y H:i', (int) filemtime(ilLearningPageImportPlugin::lastPlanFile()))) . ')</p>'
+            : '';
         $effortOptions = '';
         foreach (['' => 'config_effort_auto', 'low' => 'config_effort_low', 'medium' => 'config_effort_medium', 'high' => 'config_effort_high'] as $value => $key) {
             $selected = $settings->get('ai_effort', '') === $value ? ' selected' : '';
@@ -472,7 +532,8 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 </div>
                 <div class="form-group">
                     <label for="schab-ai-model">{$t('config_model')}</label>
-                    <input class="form-control" id="schab-ai-model" name="ai_model" maxlength="100" value="{$model}" placeholder="gpt-5-mini">
+                    <input class="form-control" id="schab-ai-model" name="ai_model" maxlength="100" value="{$model}" placeholder="gpt-5-mini" list="schab-models">
+                    <datalist id="schab-models">{$modelOptions}</datalist>
                 </div>
                 <div class="form-group">
                     <label for="schab-ai-effort">{$t('config_effort')}</label>
@@ -483,6 +544,16 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                     <label for="schab-ai-key">{$t('config_key')}</label>
                     <p class="help-block">{$t('config_key_info')}</p>
                     <input class="form-control" id="schab-ai-key" name="ai_key" type="password" maxlength="1024" autocomplete="new-password">
+                </div>
+                <div class="checkbox">
+                    <label><input type="checkbox" name="page_plan" value="1"{$pagePlanChecked}> {$t('config_page_plan')}</label>
+                    <p class="help-block">{$t('config_page_plan_info')}</p>
+                </div>
+                <div class="form-group">
+                    <label for="schab-plan-model">{$t('config_plan_model')}</label>
+                    <p class="help-block">{$t('config_plan_model_info')}</p>
+                    <input class="form-control" id="schab-plan-model" name="plan_model" maxlength="100" value="{$planModel}" placeholder="{$model}" list="schab-models">
+                    {$lastPlan}
                 </div>
                 <button class="btn btn-primary" name="cmd[saveConnection]" type="submit">{$t('config_save')}</button>
             </form>
