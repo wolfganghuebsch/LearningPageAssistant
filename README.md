@@ -36,6 +36,8 @@ Built-in prompts ship as plain-text language resources in [German](lang/ilias_de
 
 Under **Info** administrators can download and re-import a JSON backup of the plugin and school prompts, checklists, target levels, prompt assignments and supported general settings. AI connection credentials are excluded. The sample page and its media are managed separately in ILIAS. The [import rules](docs/IMPORT_RULES.md) describe how the plugin processes worksheets.
 
+The repository includes an [example prompt configuration](examples/learning-page-prompts.json) for the **Import prompts** action. It includes target levels and generic presets. Institution-specific checklists are kept out of this example. Importing the file updates the included prompts and replaces the target levels.
+
 AI features send the relevant page or document content to the configured provider. PDF OCR and the optional PDF page plan can involve page images. Configure the service and learner access according to your institution’s requirements.
 
 ## License
