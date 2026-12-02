@@ -97,7 +97,7 @@ final class ilLearningPageImportPreferences
         if (!$items) {
             return '';
         }
-        return "\nPersönliche Vorlieben dieser Lehrkraft (von ihr gepflegt, nachrangig zu den Vorgaben der Schule und zum konkreten Auftrag):\n- "
+        return "\n" . ilLearningPageImportPlugin::prompt('personal_preferences_scope_prompt') . "\n- "
             . implode("\n- ", array_column($items, 'text'));
     }
 }

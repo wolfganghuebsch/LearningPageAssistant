@@ -5,30 +5,25 @@ declare(strict_types=1);
 class ilLearningPageImportLearningModule
 {
     public const CALLOUT_STYLES = [
-        'Information' => 'Hinweis',
-        'Attention' => 'Achtung',
-        'Mnemonic' => 'Merksatz',
-        'Example' => 'Beispiel',
-        'Citation' => 'Zitat',
-        'Remark' => 'Bemerkung',
-        'Additional' => 'Zusatz',
-        'Background' => 'Hintergrund',
-        'AdvancedKnowledge' => 'Vertiefungswissen',
-        'Excursus' => 'Exkurs',
-        'Interaction' => 'Aufgabe',
-        'Literature' => 'Literatur',
-        'Confirmation' => 'Bestätigung',
-        'Block' => 'Neutraler Block',
-        'Special' => 'Spezial',
+        'Information' => 'native_block_information',
+        'Attention' => 'native_block_attention',
+        'Mnemonic' => 'native_block_mnemonic',
+        'Example' => 'native_block_example',
+        'Citation' => 'native_block_citation',
+        'Remark' => 'native_block_remark',
+        'Additional' => 'native_block_additional',
+        'Background' => 'native_block_background',
+        'AdvancedKnowledge' => 'native_block_advancedknowledge',
+        'Excursus' => 'native_block_excursus',
+        'Interaction' => 'native_block_interaction',
+        'Literature' => 'native_block_literature',
+        'Confirmation' => 'native_block_confirmation',
+        'Block' => 'native_block_block',
+        'Special' => 'native_block_special',
     ];
 
     public const PRIMARY_CALLOUTS = ['Information', 'Mnemonic', 'Attention', 'Example', 'Citation', 'Interaction'];
 
-    public const CALLOUT_GUIDANCE = 'Verwende ausschließlich diese sechs Textblockstile. Information für neutrale Hinweise und Begriffsklärungen. '
-        . 'Attention für echte Warnungen, häufige Fehler und folgenreiche Verwechslungen. '
-        . 'Mnemonic für eine zentrale Regel, die Lernende behalten sollen. Example für einen konkreten Anwendungsfall. '
-        . 'Citation nur für ein erkennbares wörtliches Zitat, mit vorhandener Quellenangabe. '
-        . 'Interaction für eine konkrete Arbeitsanweisung mit einer erwarteten Handlung der Lernenden.';
     public const HEADING_STYLES = ['Headline1', 'Headline2', 'Headline3'];
 
     /**
@@ -60,12 +55,12 @@ class ilLearningPageImportLearningModule
     {
         $zip = new ZipArchive();
         if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-            throw new InvalidArgumentException('Die Datei ist kein lesbares Word-Dokument.');
+            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('word_document_invalid'));
         }
         try {
             $entry = $zip->statName('word/document.xml');
             if ($entry === false || $entry['size'] > 4 * 1024 * 1024) {
-                throw new InvalidArgumentException('Der Word-Dokumenttext fehlt oder ist zu groß.');
+                throw new InvalidArgumentException(ilLearningPageImportPlugin::text('word_document_text_missing'));
             }
             $xml = $zip->getFromName('word/document.xml');
             $stylesEntry = $zip->statName('word/styles.xml');
@@ -80,7 +75,7 @@ class ilLearningPageImportLearningModule
         $document = new DOMDocument();
         if (!is_string($xml) || $xml === '' || stripos($xml, '<!DOCTYPE') !== false
             || !@$document->loadXML($xml, LIBXML_NONET) || $document->doctype !== null) {
-            throw new InvalidArgumentException('Der Word-Dokumenttext konnte nicht gelesen werden.');
+            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('word_document_read_failed'));
         }
         $xpath = new DOMXPath($document);
         $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
@@ -129,7 +124,14 @@ class ilLearningPageImportLearningModule
         }
         $text = static function (DOMNode $node) use ($xpath): string {
             $parts = [];
-            foreach ($xpath->query('.//w:t | .//w:br | .//w:tab', $node) as $part) {
+            $lastBox = null;
+            foreach ($xpath->query('.//*[self::w:t or self::w:br or self::w:tab]'
+                . '[not(ancestor::mc:Fallback[parent::mc:AlternateContent/mc:Choice//w:t])]', $node) as $part) {
+                $box = $xpath->query('ancestor::w:txbxContent[1]', $part)->item(0)?->getNodePath();
+                if ($box !== $lastBox && $parts) {
+                    $parts[] = "\n";
+                }
+                $lastBox = $box;
                 $value = match ($part->localName) { 'br' => "\n", 'tab' => "\t", default => $part->textContent };
                 if ($part->localName === 't'
                     && strcasecmp($xpath->evaluate('string(../w:rPr/w:rFonts/@w:ascii)', $part), 'Wingdings') === 0) {
@@ -228,7 +230,7 @@ class ilLearningPageImportLearningModule
                 if ($rows) {
                     $blocks[] = [
                         'text' => implode("\n", array_map(static fn(array $row): string => implode(' | ', $row), $rows)),
-                        'heading' => 0, 'rows' => $rows, 'headerRows' => $headerRows,
+                        'heading' => 0, 'rows' => $rows, 'headerRows' => $headerRows ?: (self::looksLikeHeaderRow($rows) ? 1 : 0),
                         'colSpans' => $colSpans, 'widths' => $widths,
                         'nestedTables' => $nestedTables,
                         'imageIds' => $imageIds,
@@ -321,7 +323,7 @@ class ilLearningPageImportLearningModule
             $blocks[$index]['heading'] = $subheading - 1;
         }
         if (!$blocks || count($blocks) > 1500 || array_sum(array_map(static fn(array $block): int => strlen($block['text']), $blocks)) > 100000) {
-            throw new InvalidArgumentException('Das Dokument enthält keinen lesbaren Text oder überschreitet den Umfang für einen Import.');
+            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('import_text_missing_or_too_long'));
         }
         $pageTitle = $topic;
         foreach ($headings as $heading) {
@@ -366,8 +368,8 @@ class ilLearningPageImportLearningModule
             $media = $anchors = $converted = [];
             $skipped = $bytes = 0;
             $bodyBlocks = '/w:document/w:body/*[self::w:p or self::w:tbl]';
-            foreach ($xpath->query($bodyBlocks . '//a:blip | ' . $bodyBlocks . '//v:imagedata'
-                . '[not(ancestor::mc:Fallback[parent::mc:AlternateContent/mc:Choice//a:blip])]') as $drawing) {
+            foreach ($xpath->query($bodyBlocks . '//*[self::a:blip or self::v:imagedata]'
+                . '[not(ancestor::mc:Fallback[parent::mc:AlternateContent/mc:Choice//*[self::a:blip or self::v:imagedata]])]') as $drawing) {
                 $container = $xpath->query('ancestor::*[self::w:p or self::w:tbl][parent::w:body][1]', $drawing)->item(0);
                 $legacy = $drawing->localName === 'imagedata';
                 $frame = $xpath->query($legacy ? 'ancestor::v:shape[1]'
@@ -408,6 +410,12 @@ class ilLearningPageImportLearningModule
                 $alt = trim($legacy ? $frame->getAttribute('alt') : $xpath->evaluate('string(./wp:docPr/@descr)', $frame));
                 if ($alt === '' || preg_match('~^https?://~i', $alt)) {
                     $alt = trim($xpath->evaluate('string(./wp:docPr/@title)', $frame));
+                }
+                if ($alt === '') {
+                    $label = trim($xpath->evaluate('string(ancestor::w:txbxContent[1])', $drawing));
+                    if (preg_match('/^Logo\h+.{1,70}:?$/iu', $label)) {
+                        $alt = rtrim($label, ':');
+                    }
                 }
                 if (preg_match('/^(?:(?:schul|school)[\s_-]*logo|logo[\s_-]*(?:schule|school))\d*$/iu', $alt)) {
                     continue;
@@ -499,7 +507,7 @@ class ilLearningPageImportLearningModule
     public static function appendPages(int $refId, array $drafts, array $media = [], int $anchorId = 0): array
     {
         if (!self::canAppendPages($refId)) {
-            throw new RuntimeException('Kein Schreibrecht für dieses Lernmodul.');
+            throw new RuntimeException(ilLearningPageImportPlugin::text('module_write_permission_missing'));
         }
         $module = new ilObjLearningModule($refId, true);
         $tree = $module->getLMTree();
@@ -537,7 +545,7 @@ class ilLearningPageImportLearningModule
                 self::writePage($page, $draft['text'], $draft['blocks'] ?? [], $pageMedia);
                 ilLMObject::putInTree($page, $chapterId, ilTree::POS_LAST_NODE);
                 if (!$tree->isInTree($page->getId())) {
-                    throw new RuntimeException('Die Seite wurde nicht in den Lernmodulbaum eingefügt.');
+                    throw new RuntimeException(ilLearningPageImportPlugin::text('page_tree_insert_failed'));
                 }
                 $result[] = [
                     'title' => $page->getTitle(),
@@ -648,7 +656,7 @@ class ilLearningPageImportLearningModule
         }
         $document = new DOMDocument('1.0', 'UTF-8');
         if (!$document->loadXML($xml, LIBXML_NONET)) {
-            throw new RuntimeException('Der Entwurf ließ sich nicht lesen.');
+            throw new RuntimeException(ilLearningPageImportPlugin::text('draft_read_failed'));
         }
         $xpath = new DOMXPath($document);
         foreach (iterator_to_array($xpath->query('//comment()[starts-with(., "' . ilLearningPageImportOptimizer::QUESTION_MARK . '")]')) as $comment) {
@@ -668,21 +676,21 @@ class ilLearningPageImportLearningModule
             $question->saveToDb();
             $id = $question->getId();
             if ($id <= 0) {
-                throw new RuntimeException('ILIAS hat die Frage nicht angelegt.');
+                throw new RuntimeException(ilLearningPageImportPlugin::text('question_creation_failed'));
             }
             if ($kind === 'imagemap') {
                 // The image is copied into the folder of the question, which exists only once the question has an id.
                 $image = self::mobImage((int) ($data['mob'] ?? 0));
                 if ($image === null) {
-                    throw new RuntimeException('Das Bild der Bildfrage ist nicht mehr lesbar.');
+                    throw new RuntimeException(ilLearningPageImportPlugin::text('question_image_unreadable'));
                 }
                 $folder = rtrim($question->getImagePath(), '/') . '/';
                 if (!is_dir($folder) && !mkdir($folder, 0775, true) && !is_dir($folder)) {
-                    throw new RuntimeException('Der Bildordner der Frage ließ sich nicht anlegen.');
+                    throw new RuntimeException(ilLearningPageImportPlugin::text('question_image_directory_failed'));
                 }
                 $name = 'imagemap_' . (int) $data['mob'] . '.' . $image['extension'];
                 if (file_put_contents($folder . $name, $image['bytes']) !== strlen($image['bytes'])) {
-                    throw new RuntimeException('Das Bild der Bildfrage ließ sich nicht speichern.');
+                    throw new RuntimeException(ilLearningPageImportPlugin::text('question_image_save_failed'));
                 }
                 $question->setImageFilename($name);
                 $question->saveToDb();
@@ -858,7 +866,7 @@ class ilLearningPageImportLearningModule
         $created = $chapter;
         ilLMObject::putInTree($chapter, $rootId, ilTree::POS_LAST_NODE);
         if (!$tree->isInTree($chapter->getId())) {
-            throw new RuntimeException('Das Kapitel für den Word-Import konnte nicht eingefügt werden.');
+            throw new RuntimeException(ilLearningPageImportPlugin::text('word_import_chapter_failed'));
         }
         return $chapter->getId();
     }
@@ -867,12 +875,12 @@ class ilLearningPageImportLearningModule
     {
         $file = tempnam(sys_get_temp_dir(), 'schab-media-');
         if ($file === false) {
-            throw new RuntimeException('Die Bilddatei konnte nicht vorbereitet werden.');
+            throw new RuntimeException(ilLearningPageImportPlugin::text('image_file_prepare_failed'));
         }
         try {
             $bytes = base64_decode($image['data'], true);
             if ($bytes === false || file_put_contents($file, $bytes) !== strlen($bytes)) {
-                throw new RuntimeException('Die Bilddatei konnte nicht geschrieben werden.');
+                throw new RuntimeException(ilLearningPageImportPlugin::text('image_file_write_failed'));
             }
             $name = $id . ($image['mime'] === 'image/png' ? '.png' : '.jpg');
             $object = new ilObjMediaObject();
@@ -886,7 +894,7 @@ class ilLearningPageImportLearningModule
             $item->setTextRepresentation($image['alt']);
             $item->setHAlign($image['align']);
             if (!$object->update()) {
-                throw new RuntimeException('ILIAS konnte das Bild nicht speichern.');
+                throw new RuntimeException(ilLearningPageImportPlugin::text('image_save_failed'));
             }
             return [
                 'objectId' => $object->getId(), 'align' => $image['align'],
@@ -1015,14 +1023,10 @@ class ilLearningPageImportLearningModule
                 // Header rows get the header cell style of the content style, so that they stand out in colour.
                 // Marked header rows stay ordinary rows: without a cell style the default skin shows them faded.
                 // Rows that a PDF broke line by line are put back together first.
-                if (!empty($block['titleRow'])) {
-                    [$body, $merged] = self::mergeWrappedRows(array_slice($block['rows'], 1));
-                    $block['rows'] = [$block['rows'][0], ...$body];
-                    $headerRows = 1;
-                } else {
-                    [$block['rows'], $merged] = self::mergeWrappedRows($block['rows']);
-                    $headerRows = $merged ? 0 : ((int) ($block['headerRows'] ?? 0) ?: (self::looksLikeHeaderRow($block['rows']) ? 1 : 0));
-                }
+                $headerRows = (int) ($block['headerRows'] ?? 0) ?: (self::looksLikeHeaderRow($block['rows']) ? 1 : 0);
+                $headers = array_slice($block['rows'], 0, $headerRows);
+                [$body] = self::mergeWrappedRows(array_slice($block['rows'], $headerRows));
+                $block['rows'] = [...$headers, ...$body];
                 foreach ($block['rows'] as $rowIndex => $row) {
                     $tableRow = $table->appendChild($document->createElement('TableRow'));
                     foreach ($row as $cellIndex => $value) {
@@ -1115,7 +1119,7 @@ class ilLearningPageImportLearningModule
         }
         $pageContent->setXMLContent($xml);
         if ($pageContent->update() !== true) {
-            throw new RuntimeException('ILIAS hat den Seiteninhalt abgelehnt.');
+            throw new RuntimeException(ilLearningPageImportPlugin::text('page_content_rejected'));
         }
     }
 
@@ -1695,22 +1699,31 @@ class ilLearningPageImportLearningModule
 
     /**
      * The first row is a header if the table has further rows and all its cells are short labels without numbers,
-     * e.g. "Größe | Einheit"; a row of tasks such as "a) 2 + 3 =" is content.
+     * e.g. "Quantity | Unit"; a row of tasks such as "a) 2 + 3 =" is content.
      */
     public static function looksLikeHeaderRow(array $rows): bool
     {
         if (count($rows) < 2 || !is_array($rows[0]) || count($rows[0]) < 2) {
             return false;
         }
-        foreach ($rows[0] as $cell) {
+        $numericColumns = 0;
+        $textLabels = 0;
+        foreach ($rows[0] as $column => $cell) {
             $cell = trim((string) $cell);
             // A leading number of the entry ("1. Gruppe A") does not make a label content.
             $cell = preg_replace('/^\d{1,2}[.)]\h+(?=\p{L})/u', '', $cell) ?? $cell;
-            if ($cell === '' || mb_strlen($cell) > 40 || preg_match('/[\p{N}=]|[:.]$/u', $cell)) {
+            if ($cell === '' || mb_strlen($cell) > 160 || !preg_match('/\p{L}/u', $cell) || preg_match('/[=]|[:.]$/u', $cell)) {
                 return false;
             }
+            if (mb_strlen($cell) <= 40 && !preg_match('/\p{N}/u', $cell)) {
+                $textLabels++;
+            }
+            if (!preg_match('/^\h*[+\-−]?\h*\d/u', $cell)
+                && preg_match('/^\h*[+\-−]?\h*\d/u', (string) ($rows[1][$column] ?? ''))) {
+                $numericColumns++;
+            }
         }
-        return true;
+        return $textLabels === count($rows[0]) || $numericColumns >= 2;
     }
 
     /** A short label with a colon at the start of a line, also a law reference such as "§ 433 Abs. 1 BGB:". */
@@ -1808,7 +1821,7 @@ class ilLearningPageImportLearningModule
             $module->createLMTree();
 
             $chapter = new ilStructureObject($module);
-            $chapter->setTitle('Einführung');
+            $chapter->setTitle(ilLearningPageImportPlugin::text('introductory_chapter_title'));
             $chapter->setLMId($module->getId());
             $chapter->create();
             ilLMObject::putInTree($chapter, $module->getLMTree()->getRootId(), ilTree::POS_LAST_NODE);

@@ -315,7 +315,8 @@
             if (block.rows) {
                 html += '<table class="ilc_table_StandardTable">' + block.rows.map((row, index) =>
                     "<tr>" + row.map(cell => (index < (block.headerRows ?? 1) ? "<th" : "<td")
-                        + ' class="ilc_table_cell_StandardCell1">' + lines(cell) + (index < (block.headerRows ?? 1) ? "</th>" : "</td>")).join("") + "</tr>"
+                        + ' class="ilc_table_cell_' + (index < (block.headerRows ?? 1) ? 'StandardHeader' : 'StandardCell1')
+                        + '">' + lines(cell) + (index < (block.headerRows ?? 1) ? "</th>" : "</td>")).join("") + "</tr>"
                 ).join("") + "</table>";
                 continue;
             }
@@ -419,22 +420,24 @@
                 let suggestions = [];
                 let openPoints = [];
                 let restored = [];
+                let ready = false;
                 try {
                     const result = await request({ action: "rebuild_word", token: importState.token, layout: "single",
-                        callouts: {}, edits: {}, hints: {}, faithful: true });
+                        callouts: {}, edits: {}, hints: {} });
                     importState.draft = result.preview;
                     suggestions = result.suggestions ?? [];
                     openPoints = result.openPoints ?? [];
                     restored = result.restored ?? [];
                     showFrame(draftHtml(result.preview.single[0], result.preview.media));
+                    ready = true;
                 } catch (error) {
                     message("assistant", t("ws_import_cleanup_failed") + "\n" + error.message);
                 }
-                const text = [t("ws_import_ready")];
+                const text = ready ? [t("ws_import_ready")] : [];
                 if (restored.length) text.push("", t("ws_import_restored"), ...restored.map(item => "• " + item));
                 if (openPoints.length) text.push("", t("ws_import_open_points"), ...openPoints.map(item => "• " + item));
                 if (suggestions.length) text.push("", t("ws_import_ideas"), ...suggestions.map(item => "• " + item));
-                message("assistant", text.join("\n"));
+                if (text.length) message("assistant", text.join("\n"));
                 showImportActions();
             });
         });
@@ -699,30 +702,92 @@
     }
 
     /* "Make interactive" offers the building blocks; each has its own base prompt and named prompts. */
-    const BLOCKS = ["block_selftest", "block_quiz", "block_tasks", "block_imagemap", "block_hints", "block_challenge", "block_flashcards", "block_glossary", "block_starter"];
+    const BLOCKS = ["block_selftest", "block_quiz", "block_tasks", "block_imagemap", "block_hints", "block_challenge", "block_flashcards", "block_glossary", "block_starter", "block_checklist"];
 
     function chooseBlock() {
         if (busy) return;
         message("user", t("ws_perspective_interactive"));
-        message("assistant", t("ws_block_question"), [
-            ...BLOCKS.map(block => [t("ws_" + block), () => block === "block_imagemap" ? chooseImage() : chooseBlockPrompt(block), false]),
+        const selected = new Map();
+        const item = message("assistant", t("ws_block_multi_question"), [
+            [t("ws_block_apply_selected"), () => optimizeSelected([...selected.values()]), true],
             [t("ws_block_all"), () => optimize("interactive", documentChoice.interactive ?? "", true), false],
             [t("ws_remove_interactive"), () => chooseRemoval(), false],
             [t("ws_solutions_hide"), () => toggleSolutions("off"), false],
             [t("ws_solutions_show"), () => toggleSolutions("on"), false]
         ]);
+        const actions = item.querySelector(".lpa-message-buttons");
+        const apply = actions.querySelector("button");
+        apply.disabled = true;
+        const choices = document.createElement("div");
+        choices.className = "lpa-block-choices";
+        for (const block of BLOCKS) {
+            const option = { block, document: "" };
+            const label = document.createElement("label");
+            label.className = "lpa-block-choice";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            label.append(checkbox, document.createTextNode(t("ws_" + block)));
+            choices.append(label);
+            const named = block === "block_imagemap" ? [] : config.documents?.[block] ?? [];
+            const select = document.createElement("select");
+            if (named.length) {
+                select.className = "form-control";
+                select.setAttribute("aria-label", t("ws_block_prompt_question", t("ws_" + block)));
+                select.add(new Option(t("ws_block_base_prompt"), ""));
+                for (const entry of named) {
+                    select.add(new Option(entry.title, entry.scope + ":" + entry.id));
+                }
+                select.hidden = true;
+                select.addEventListener("change", () => { option.document = select.value; });
+                choices.append(select);
+            }
+            checkbox.addEventListener("change", () => {
+                if (checkbox.checked) selected.set(block, option);
+                else selected.delete(block);
+                select.hidden = !checkbox.checked;
+                apply.disabled = !selected.size;
+            });
+        }
+        actions.prepend(choices);
+        log.scrollTop = log.scrollHeight;
     }
 
-    function chooseBlockPrompt(block) {
-        const named = config.documents?.[block] ?? [];
-        if (!named.length) {
-            optimize(block, "");
+    function optimizeSelected(selection) {
+        if (selection.some(({ block }) => block === "block_imagemap")) {
+            const remaining = selection.filter(({ block }) => block !== "block_imagemap");
+            message("user", t("ws_block_imagemap"));
+            chooseImage(remaining.length ? () => optimizeSelected(remaining) : null);
             return;
         }
-        message("assistant", t("ws_block_prompt_question", t("ws_" + block)), [
-            [t("ws_block_base_prompt"), () => optimize(block, ""), true],
-            ...named.map(item => [item.title, () => optimize(block, item.scope + ":" + item.id), false])
-        ]);
+        if (selection.length === 1) {
+            optimize(selection[0].block, selection[0].document);
+            return;
+        }
+        message("user", t("ws_block_apply_selected") + "\n" + selection.map(({ block, document }) =>
+            "• " + t("ws_" + block) + " – " + promptLabel(block, document)).join("\n"));
+        const level = storedLevel();
+        if (level) {
+            improveSelected(selection, level);
+            return;
+        }
+        const first = selection[0].block;
+        chooseTargetLevel(t("ws_perspective_" + first + "_request"), first, { selection });
+    }
+
+    function improveSelected(selection, level) {
+        run(t("ws_working"), async () => {
+            for (const [index, { block, document }] of selection.entries()) {
+                const indicator = working(t("ws_block_batch_step", index + 1, selection.length, t("ws_" + block)));
+                try {
+                    showDraft(await improveRequest("", block, level, document), false);
+                } catch (error) {
+                    message("assistant", t("ws_block_batch_failed", t("ws_" + block)) + "\n" + error.message);
+                } finally {
+                    indicator.remove();
+                }
+            }
+            if (draftLosses.length) warnLosses();
+        });
     }
 
     function optimize(perspective, documentId = documentChoice[perspective] ?? "", quiet = false) {
@@ -735,11 +800,23 @@
             improve("", perspective, level, documentId);
             return;
         }
+        chooseTargetLevel(revision, perspective, { revision, perspective, document: documentId });
+    }
+
+    function chooseTargetLevel(revision, perspective, pending) {
         run(t("ws_level_working"), async () => {
-            const result = await requestRevision({ revision, perspective, assessLevel: true });
-            pendingLevel = { level: result.level, revision, perspective, document: documentId };
+            let result;
+            try {
+                result = await requestRevision({ revision, perspective, assessLevel: true });
+            } catch {
+                pendingLevel = pending;
+                message("assistant", t("ws_level_manual"), (config.levels ?? []).map(({ name }) => [
+                    name, () => confirmLevel(name), false
+                ]));
+                return;
+            }
+            pendingLevel = { ...pending, level: result.level };
             message("assistant", t("saved_page_level_proposal", result.level) + "\n" + result.reason);
-            // "Yes" follows the analysis; every other level of the administration can be chosen directly.
             const others = (result.levels ?? []).filter(level => level !== result.level);
             message("assistant", t("ws_level_question"), [
                 [t("ws_level_yes_named", result.level), () => confirmLevel(result.level), true],
@@ -773,17 +850,7 @@
             improveChain(level);
             return;
         }
-        run(t("ws_level_working"), async () => {
-            const revision = t("ws_perspective_" + CHAIN[0] + "_request");
-            const result = await requestRevision({ revision, perspective: CHAIN[0], assessLevel: true });
-            pendingLevel = { level: result.level, chain: true };
-            message("assistant", t("saved_page_level_proposal", result.level) + "\n" + result.reason);
-            const others = (result.levels ?? []).filter(level => level !== result.level);
-            message("assistant", t("ws_level_question"), [
-                [t("ws_level_yes_named", result.level), () => confirmLevel(result.level), true],
-                ...others.map(level => [level, () => confirmLevel(level), false])
-            ]);
-        });
+        chooseTargetLevel(t("ws_perspective_" + CHAIN[0] + "_request"), CHAIN[0], { chain: true });
     }
 
     function improveChain(level) {
@@ -806,7 +873,7 @@
             showDraft(result, false);
             if (!result.changed) return;
             if (draftLosses.length) await autoRestore();
-            // One logic check; what it finds is corrected once, without a second check.
+            // Report problems without generating additional worksheet content.
             let indicator = working(t("ws_logic_working"));
             let problems;
             try {
@@ -815,15 +882,7 @@
                 indicator.remove();
             }
             if (problems?.length) {
-                const lines = logicLines(problems);
-                message("assistant", [t("ws_logic_auto"), ...lines].join("\n"));
-                const corrected = await request({
-                    action: "optimize_page", target: config.refId, pageId: config.pageId, version: page.version,
-                    token: draftToken, targetLevel: level, quick: true,
-                    request: (t("ws_logic_request") + "\n" + lines.join("\n")).slice(0, 1900)
-                });
-                showDraft(corrected, false);
-                if (corrected.changed && draftLosses.length) await autoRestore();
+                message("assistant", [t("ws_logic_title"), ...logicLines(problems)].join("\n"));
             } else if (problems) {
                 message("assistant", t("ws_logic_ok"));
             }
@@ -864,7 +923,11 @@
         }
         message("user", level);
         updateLevelInfo();
-        improve("", pending.perspective, level, pending.document);
+        if (pending.selection) {
+            improveSelected(pending.selection, level);
+        } else {
+            improve("", pending.perspective, level, pending.document);
+        }
     }
 
     /** The AI rebuilds the whole page; the plugin checks it and lists what really changes. */
@@ -975,33 +1038,40 @@
     }
 
     /* Image questions: the AI looks at one image and suggests areas; the teacher moves and resizes them before inserting. */
-    function chooseImage() {
-        if (draftToken) {
-            message("assistant", t("ws_remove_draft_open"));
-            return;
-        }
-        run(t("ws_working"), async () => {
-            const result = await request({ action: "imagemap_images", target: config.refId, pageId: config.pageId, version: page.version });
+    async function chooseImage(next = null) {
+        let offered = false;
+        await run(t("ws_working"), async () => {
+            const result = await request({ action: "imagemap_images", target: config.refId, pageId: config.pageId,
+                version: page.version, token: draftToken || undefined });
             if (!result.images?.length) {
                 message("assistant", t("ws_imagemap_none"));
                 return;
             }
-            message("assistant", t("ws_imagemap_choose"), result.images.map((image, index) =>
-                [image.label, () => suggestImageQuestion(image), index === 0]));
+            const choices = result.images.map((image, index) =>
+                [image.label, () => suggestImageQuestion(image, next), index === 0]);
+            if (next) choices.push([t("ws_imagemap_cancel"), next, false]);
+            message("assistant", t("ws_imagemap_choose"), choices);
+            offered = true;
         });
+        if (!offered) next?.();
     }
 
-    function suggestImageQuestion(image) {
+    async function suggestImageQuestion(image, next) {
         message("user", image.label);
-        run(t("ws_imagemap_looking"), async () => {
+        let opened = false;
+        await run(t("ws_imagemap_looking"), async () => {
             const suggestion = await request({ action: "imagemap_suggest", target: config.refId, pageId: config.pageId,
-                version: page.version, mob: image.mob, targetLevel: storedLevel() || undefined });
-            openImagemapEditor(image, suggestion);
+                version: page.version, token: draftToken || undefined, mob: image.mob, targetLevel: storedLevel() || undefined });
+            openImagemapEditor(image, suggestion, next);
+            opened = true;
             message("assistant", t("ws_imagemap_edit_hint"));
         });
+        if (!opened) next?.();
     }
 
-    function openImagemapEditor(image, suggestion) {
+    function openImagemapEditor(image, suggestion, next) {
+        const preview = [...stage.childNodes];
+        const previousStatus = { label: badge.textContent, kind: badge.dataset.kind };
         const node = (tag, className = "", text = "") => {
             const element = document.createElement(tag);
             if (className) element.className = className;
@@ -1098,16 +1168,22 @@
             drawBoxes();
             drawList();
         }
-        const insert = button(t("ws_imagemap_insert"), "btn-primary", () => {
-            run(t("ws_working"), async () => {
+        const insert = button(t("ws_imagemap_insert"), "btn-primary", async () => {
+            let inserted = false;
+            await run(t("ws_working"), async () => {
                 showDraft(await request({ action: "imagemap_insert", target: config.refId, pageId: config.pageId, version: page.version,
+                    token: draftToken || undefined,
                     mob: image.mob, question: questionInput.value, multiple: multipleBox.checked, right: rightInput.value,
                     wrong: wrongInput.value, areas: areas.map(area => ({ ...area, correct: !!area.correct })) }));
+                inserted = true;
             });
+            if (inserted) next?.();
         });
         const cancel = button(t("ws_imagemap_cancel"), "btn-link", () => {
             message("assistant", t("ws_discarded"));
-            refreshPreview();
+            stage.replaceChildren(...preview);
+            setStatus(previousStatus.label, previousStatus.kind);
+            next?.();
         });
         wrap.append(node("p", "lpa-imap-hint", t("ws_imagemap_editor_hint")), board, questionLabel, multipleLabel, list,
             rightLabel, wrongLabel, node("div", "lpa-imap-actions"));
@@ -1163,8 +1239,8 @@
     function revise(revision, perspective, level) {
         run(t("ws_working"), async () => {
             const result = await requestRevision({ revision, perspective: perspective || undefined, targetLevel: level || storedLevel() || undefined });
-            if (result.rejectedEdits) console.warn("Lernseiten-Assistent: verworfene Änderungen", result.rejectedEdits);
-            if (result.rejectedInserts) console.warn("Lernseiten-Assistent: verworfene Ergänzungen", result.rejectedInserts);
+            if (result.rejectedEdits) console.warn("Learning Page Assistant: rejected edits", result.rejectedEdits);
+            if (result.rejectedInserts) console.warn("Learning Page Assistant: rejected inserts", result.rejectedInserts);
             const before = changeCount();
             const summary = describeChanges(result);
             Object.assign(page.edits, result.edits ?? {});
@@ -1755,6 +1831,10 @@
         if (pendingLevel) {
             const answer = text.replace(/[.!]+$/u, "");
             const level = /^(?:ja|ja,?\s*passt|passt|ok(?:ay)?|genau|stimmt|yes)$/iu.test(answer) ? pendingLevel.level : text;
+            if (!level) {
+                message("assistant", t("ws_level_manual"));
+                return;
+            }
             log.querySelectorAll(".lpa-message-buttons").forEach(row => row.remove());
             confirmLevel(level);
             return;

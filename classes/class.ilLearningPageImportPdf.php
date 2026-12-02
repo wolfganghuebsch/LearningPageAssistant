@@ -1498,7 +1498,7 @@ final class ilLearningPageImportPdf
         }
         if (preg_match('/(\p{L}+)-$/u', $before, $left) && preg_match('/^(\p{Ll}[\p{L}-]*)/u', $after, $right)) {
             $stem = rtrim($right[1], '-');
-            // Keep a hyphen that the document also uses elsewhere, as in "E-Mail-gestützte".
+            // Keep a hyphen that the document also uses elsewhere, as in "email-based".
             foreach ([$stem, preg_replace('/(?:e|en|er|es|em|n|s)$/u', '', $stem)] as $candidate) {
                 foreach (array_keys($vocabulary) as $word) {
                     if (str_starts_with((string) $word, mb_strtolower($left[1] . '-' . $candidate)) && mb_strlen($candidate) >= 4) {

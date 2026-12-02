@@ -186,7 +186,7 @@ final class ilLearningPageImportOptimizer
         } catch (Throwable) {
             return 'ILIAS-Frage';
         }
-        $types = ['assSingleChoice' => 'Single Choice', 'assMultipleChoice' => 'Multiple Choice', 'assClozeTest' => 'Lückentext',
+        $types = ['assSingleChoice' => 'Single Choice', 'assMultipleChoice' => 'Multiple Choice', 'assClozeTest' => ilLearningPageImportPlugin::text('question_type_cloze'),
             'assMatchingQuestion' => 'Zuordnung', 'assOrderingQuestion' => 'Anordnung', 'assImagemapQuestion' => 'Bildfrage zum Bild davor'];
         $text = is_array($row) ? trim(html_entity_decode(strip_tags((string) $row['question_text']))) : '';
         return 'ILIAS-Frage (' . ($types[$row['type_tag'] ?? ''] ?? 'Frage') . '): ' . mb_strimwidth($text, 0, 400, '…');
@@ -206,7 +206,7 @@ final class ilLearningPageImportOptimizer
                 $entry['textblock'] = $element['style'];
             }
             if (!empty($element['suspect'])) {
-                $entry['verdacht'] = 'Druckkennung oder Dateiname: entfernen oder durch eine inhaltliche Überschrift ersetzen';
+                $entry['verdacht'] = ilLearningPageImportPlugin::text('optimization_print_label');
             }
             // A question of the current, unsaved draft: the assistant's own, which it may change or drop again.
             if ($element['kind'] === 'question' && $element['node']->firstChild instanceof DOMComment
@@ -289,7 +289,7 @@ final class ilLearningPageImportOptimizer
         return count($block['items']) >= 3 ? $block : null;
     }
 
-    public static function blocks(mixed $proposal, array $elements): array
+    public static function blocks(mixed $proposal, array $elements, bool $allowChecklist = false): array
     {
         $blocks = [];
         $used = [];
@@ -316,6 +316,20 @@ final class ilLearningPageImportOptimizer
                 if (is_string($id) && isset($elements[$id]) && !isset($used[$id])) {
                     $used[$id] = true;
                     $blocks[] = ['type' => 'keep', 'id' => $id];
+                }
+            } elseif ($type === 'checklist' && $allowChecklist && is_array($item['items'] ?? null)) {
+                $items = [];
+                foreach (array_slice($item['items'], 0, 8) as $entry) {
+                    if (!is_string($entry)) {
+                        continue;
+                    }
+                    $value = preg_replace('/\s+/u', ' ', $text($entry, 220)) ?? '';
+                    if ($value !== '') {
+                        $items[self::compact($value)] = $value;
+                    }
+                }
+                if ($items) {
+                    $blocks[] = ['type' => 'checklist', 'items' => array_values($items)];
                 }
             } elseif ($type === 'heading') {
                 $value = preg_replace('/\s+/u', ' ', $text($item['text'] ?? null, 200)) ?? '';
@@ -395,13 +409,13 @@ final class ilLearningPageImportOptimizer
                 continue;
             }
             if ($element['kind'] !== 'text') {
-                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => 'Element ' . $id . ' (' . $element['kind'] . ') fehlt; übernimm es mit keep.'];
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageImportPlugin::text('optimization_element_missing', $id, $element['kind'])];
                 continue;
             }
             // A numbered task has to keep the beginning of its wording; similar words elsewhere on the page do not replace it.
             $lost = self::lostTask($element['text'], $newText);
             if ($lost !== null) {
-                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => 'Aufgabe ' . $lost . ' aus ' . $id . ' fehlt: „' . $excerpt . '“. Übernimm sie vollständig.'];
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageImportPlugin::text('optimization_task_missing', (string) $lost, $id, $excerpt)];
                 continue;
             }
             if (!self::covered($element['text'], $newText, $blocks, $elements, $id)) {
@@ -413,7 +427,7 @@ final class ilLearningPageImportOptimizer
             }
             foreach (self::numbers($element['text']) as $number) {
                 if (!str_contains($newText, $number)) {
-                    $issues[] = ['id' => $id, 'kind' => 'number', 'text' => 'Die Angabe „' . $number . '“ aus ' . $id . ' („' . $excerpt . '“) fehlt oder wurde verändert.'];
+                    $issues[] = ['id' => $id, 'kind' => 'number', 'text' => ilLearningPageImportPlugin::text('optimization_number_changed', $number, $id, $excerpt)];
                     break;
                 }
             }
@@ -499,15 +513,17 @@ final class ilLearningPageImportOptimizer
     {
         $result = [];
         $content = false;
-        $previousHeading = self::compact($pageName);
+        $pageTitle = self::compact($pageName);
+        $previousHeading = $pageTitle;
         // If the page name already serves as the title, the content keeps its heading levels.
         $named = false;
         foreach ($blocks as $block) {
             $heading = $block['type'] === 'heading' ? $block['text']
                 : ($block['type'] === 'keep' && $elements[$block['id']]['heading'] > 0 ? $elements[$block['id']]['text'] : null);
-            // A heading that repeats the page name or the heading just before it is left out.
-            if ($heading !== null && $previousHeading !== '' && self::compact($heading) === $previousHeading) {
-                $named = $named || self::compact($heading) === self::compact($pageName);
+            $headingKey = $heading === null ? '' : self::compact($heading);
+            // The page name already serves as the title, even when a paragraph precedes its duplicate.
+            if ($headingKey !== '' && ($headingKey === $pageTitle || $headingKey === $previousHeading)) {
+                $named = $named || $headingKey === $pageTitle;
                 continue;
             }
             $text = $block['type'] === 'keep' ? $elements[$block['id']]['text'] : ($block['text'] ?? '');
@@ -536,6 +552,118 @@ final class ilLearningPageImportOptimizer
             break;
         }
         return $result;
+    }
+
+    public static function removeRedundantTaskPlaceholders(array $blocks, array $elements): array
+    {
+        $tasks = [];
+        foreach ($blocks as $index => $block) {
+            $element = $block['type'] === 'keep' ? $elements[$block['id']] : $block;
+            if (($element['style'] ?? '') === 'Interaction') {
+                $text = preg_replace('/\A[\s\p{Z}]+|[\s\p{Z}]+\z/u', '', $element['text'] ?? '') ?? '';
+                if (!in_array($text, ['', '…', '...'], true)) {
+                    $tasks[$index] = true;
+                } elseif ($block['type'] !== 'keep' || ($element['kind'] ?? '') === 'text') {
+                    $tasks[$index] = false;
+                } else {
+                    $section = $element['node']->firstElementChild;
+                    if ($section?->tagName === 'Section' && (new DOMXPath($section->ownerDocument))
+                        ->query('./PageContent/*[not(self::Paragraph)]', $section)->length === 0) {
+                        $tasks[$index] = false;
+                    }
+                }
+            }
+        }
+        foreach ($tasks as $index => $hasText) {
+            if (!$hasText && (($tasks[$index - 1] ?? false) || ($tasks[$index + 1] ?? false))) {
+                unset($blocks[$index]);
+            }
+        }
+        return array_values($blocks);
+    }
+
+    public static function ensureWorksheetTask(array $blocks, array $elements, string $taskHeading, string $materialsHeading): array
+    {
+        $taskPosition = null;
+        $materialPosition = null;
+        $firstTable = null;
+        foreach ($blocks as $index => $block) {
+            $element = $block['type'] === 'keep' ? $elements[$block['id']] : $block;
+            $heading = (int) ($element['heading'] ?? ($block['type'] === 'heading' ? $block['level'] : 0));
+            $text = trim($element['text'] ?? '');
+            if (($element['style'] ?? '') === 'Interaction') {
+                if ($block['type'] === 'text' && in_array($text, ['', '…', '...'], true)) {
+                    $blocks[$index]['text'] = "\u{00A0}";
+                }
+                return $blocks;
+            }
+            if ($heading > 0) {
+                $key = self::compact($text);
+                if ($key === self::compact($taskHeading)) {
+                    $taskPosition = $index;
+                } elseif ($key === self::compact($materialsHeading)) {
+                    $materialPosition ??= $index;
+                }
+            }
+            if (($element['kind'] ?? '') === 'table') {
+                $firstTable ??= $index;
+            }
+        }
+        $blank = ['type' => 'text', 'style' => 'Interaction', 'text' => "\u{00A0}"];
+        if ($taskPosition !== null) {
+            array_splice($blocks, $taskPosition + 1, 0, [$blank]);
+        } else {
+            array_splice($blocks, $materialPosition ?? $firstTable ?? count($blocks), 0, [
+                ['type' => 'heading', 'level' => 2, 'text' => $taskHeading],
+                $blank,
+            ]);
+        }
+        return $blocks;
+    }
+
+    public static function groupIntroducedQuotations(DOMDocument $document, array $speechTerms): int
+    {
+        $root = $document->documentElement;
+        if ($root === null) {
+            return 0;
+        }
+        $groups = 0;
+        foreach (iterator_to_array($root->childNodes) as $intro) {
+            $paragraph = $intro instanceof DOMElement ? $intro->firstElementChild : null;
+            if ($paragraph?->tagName !== 'Paragraph' || $paragraph->getAttribute('Characteristic') !== 'Standard') {
+                continue;
+            }
+            $text = mb_strtolower(trim($paragraph->textContent));
+            if (!str_ends_with($text, ':') || !array_filter($speechTerms, static fn(string $term): bool => $term !== '' && str_contains($text, $term))) {
+                continue;
+            }
+            $entries = [];
+            $next = $intro->nextElementSibling;
+            while ($next?->firstElementChild?->tagName === 'MediaObject') {
+                $next = $next->nextElementSibling;
+            }
+            while ($next?->firstElementChild?->tagName === 'Paragraph') {
+                $candidate = $next->firstElementChild;
+                $line = trim($candidate->textContent);
+                if ($candidate->getAttribute('Characteristic') !== 'Standard' || $line === ''
+                    || mb_strlen($line) > 400 || str_ends_with($line, ':') || preg_match('/^\d+[.)]\h/u', $line)) {
+                    break;
+                }
+                $entries[] = $next;
+                $next = $next->nextElementSibling;
+            }
+            $section = $next?->firstElementChild;
+            if (!$entries || $section?->tagName !== 'Section' || $section->getAttribute('Characteristic') !== 'Citation') {
+                continue;
+            }
+            $root->insertBefore($next, $entries[0]);
+            $firstChild = $section->firstChild;
+            foreach ($entries as $entry) {
+                $section->insertBefore($entry, $firstChild);
+            }
+            $groups++;
+        }
+        return $groups;
     }
 
     /** Builds the page XML from the blocks; kept elements are copied unchanged. */
@@ -589,6 +717,25 @@ final class ilLearningPageImportOptimizer
                     // Writing lines of a printed sheet cannot be filled in on screen; they become an ellipsis.
                     $paragraph($parent, trim(preg_replace('/_{4,}/u', '…', $line) ?? $line), 'Standard');
                 }
+            } elseif ($block['type'] === 'checklist') {
+                $title = ilLearningPageImportPlugin::text('ws_block_checklist');
+                $paragraph($root, $title, 'Headline2');
+                $table = $root->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Table'));
+                $table->setAttribute('Language', 'de');
+                $table->setAttribute('DataTable', 'y');
+                $headers = array_map(static fn(string $key): string => ilLearningPageImportPlugin::text('checklist_' . $key),
+                    ['criterion', 'confident', 'with_help', 'practice']);
+                $rows = [$headers, ...array_map(static fn(string $item): array => [$item, '☐', '☐', '☐'], $block['items'])];
+                foreach ($rows as $index => $row) {
+                    $tableRow = $table->appendChild($document->createElement('TableRow'));
+                    foreach ($row as $value) {
+                        $cell = $tableRow->appendChild($document->createElement('TableData'));
+                        if ($index === 0) {
+                            $cell->setAttribute('Class', 'StandardHeader');
+                        }
+                        $paragraph($cell, $value, 'Standard');
+                    }
+                }
             } elseif ($block['type'] === 'solution' || $block['type'] === 'accordion') {
                 if ($block['type'] === 'accordion' && $block['title'] !== '') {
                     $paragraph($root, $block['title'], 'Headline3');
@@ -627,7 +774,7 @@ final class ilLearningPageImportOptimizer
     }
 
     /**
-     * An accordion entry whose whole content is another accordion with a single entry ("Lösung" inside "Lösung")
+     * An accordion entry whose whole content is another accordion with a single entry ("Solution" inside "Solution")
      * arises when an existing solution accordion is put into a solution accordion again. The inner content moves up;
      * the outer caption stays.
      */
@@ -760,6 +907,9 @@ final class ilLearningPageImportOptimizer
                     break;
                 case 'accordion':
                     $lines[] = ilLearningPageImportPlugin::text('opt_accordion', $block['title'] !== '' ? $block['title'] : $block['items'][0]['caption'], count($block['items']));
+                    break;
+                case 'checklist':
+                    $lines[] = ilLearningPageImportPlugin::text('opt_checklist', count($block['items']));
                     break;
             }
         }
@@ -985,6 +1135,17 @@ final class ilLearningPageImportOptimizer
      */
     public static function onlyAdditions(array $blocks, array $elements, string $perspective): array
     {
+        if ($perspective === 'block_checklist') {
+            $kept = array_map(static fn(string $id): array => ['type' => 'keep', 'id' => $id], array_keys($elements));
+            $checklists = array_filter($blocks, static fn(array $block): bool => $block['type'] === 'checklist');
+            $title = self::compact(ilLearningPageImportPlugin::text('ws_block_checklist'));
+            foreach ($elements as $element) {
+                if (($element['heading'] ?? 0) > 0 && self::compact($element['text']) === $title) {
+                    return $kept;
+                }
+            }
+            return [...$kept, ...array_slice($checklists, 0, 1)];
+        }
         $original = array_map(static fn(array $element): string => self::compact($element['text']), $elements);
         $taskOf = self::taskParts($elements);
         $pageTasks = array_flip(array_values($taskOf));
@@ -1106,7 +1267,60 @@ final class ilLearningPageImportOptimizer
      * whose content is not taken from the page (an accordion holding an existing solution stays), together with
      * a heading that only announced what was removed.
      */
-    public static function onlyPageContent(array $blocks, array $elements): array
+    public static function overviewNotes(array $blocks): array
+    {
+        foreach ($blocks as $block) {
+            if (($block['callout'] ?? $block['style'] ?? '') === 'Information'
+                && preg_match('/^\h*Lernziel\h*:\h*\S/imu', $block['text'] ?? '') === 1) {
+                return [];
+            }
+        }
+        return ['Im Entwurf fehlt ein Informationsblock mit Lernziel.'];
+    }
+
+    public static function deduplicateImportedTasks(array $blocks): array
+    {
+        $seen = [];
+        return array_values(array_filter($blocks, static function (array $block) use (&$seen): bool {
+            if (($block['callout'] ?? '') !== 'Interaction' || !empty($block['imageIds'])) {
+                return true;
+            }
+            $key = self::taskTextKey($block['text']);
+            if (isset($seen[$key])) {
+                return false;
+            }
+            $seen[$key] = true;
+            return true;
+        }));
+    }
+
+    public static function deduplicateProposedTasks(array $blocks, array $elements): array
+    {
+        $seen = [];
+        foreach ($blocks as $block) {
+            if ($block['type'] === 'keep') {
+                $seen[self::taskTextKey($elements[$block['id']]['text'])] = true;
+            }
+        }
+        return array_values(array_filter($blocks, static function (array $block) use (&$seen): bool {
+            if ($block['type'] !== 'text' || $block['style'] !== 'Interaction') {
+                return true;
+            }
+            $key = self::taskTextKey($block['text']);
+            if (isset($seen[$key])) {
+                return false;
+            }
+            $seen[$key] = true;
+            return true;
+        }));
+    }
+
+    private static function taskTextKey(string $text): string
+    {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text) ?? $text));
+    }
+
+    public static function onlyPageContent(array $blocks, array $elements, bool $fillMissing = false): array
     {
         $present = [];
         foreach ($elements as $element) {
@@ -1131,8 +1345,18 @@ final class ilLearningPageImportOptimizer
         // Text blocks (rules H2a and H2b): a block that is mostly the page's own text is a rewording of it and must keep
         // its substance; any other new text may only be a short transition, never a new task, form, aim or hint.
         $originals = array_filter($elements, static fn(array $element): bool => in_array($element['kind'], ['text', 'other'], true) && $element['text'] !== '');
-        $inventedText = static function (array $block) use ($present): bool {
+        $isCompletion = static fn(array $block): bool => $fillMissing && $block['type'] === 'text'
+            && in_array($block['style'], ['Information', 'Interaction'], true);
+        $inventedText = static function (array $block) use ($present, $isCompletion): bool {
             if ($block['type'] !== 'text') {
+                return false;
+            }
+            if ($isCompletion($block)) {
+                return false;
+            }
+            if ($block['style'] === 'Information'
+                && preg_match('/\A\h*Lernziel\h*:\h*\S[^\r\n]*(?:\R\h*(?:Zeit|Sozialform)\h*:\h*\S[^\r\n]*){0,2}\z/iu', trim($block['text'])) === 1
+                && preg_match_all('/\S+/u', $block['text']) <= 45) {
                 return false;
             }
             $pairs = self::wordPairs($block['text']);
@@ -1151,7 +1375,7 @@ final class ilLearningPageImportOptimizer
                 $removed++;
                 continue;
             }
-            if ($block['type'] === 'text') {
+            if ($block['type'] === 'text' && !$isCompletion($block) && self::overviewNotes([$block])) {
                 $block['text'] = self::faithfulRewording($block['text'], $originals);
             }
             // A new heading followed only by removed additions (up to the next other block) goes with them.
@@ -1277,7 +1501,7 @@ final class ilLearningPageImportOptimizer
         return $used;
     }
 
-    /** Numbers of tasks that question blocks took over ("6. Ergänzen Sie …" as an ILIAS question). */
+    /** Numbers of tasks that question blocks took over ("6. Fill in …" as an ILIAS question). */
     private static function questionTasks(array $blocks, array $elements = []): array
     {
         $numbers = [];
@@ -1323,7 +1547,7 @@ final class ilLearningPageImportOptimizer
         foreach ($elements as $id => $element) {
             $number = self::taskNumber($element);
             $text = trim($element['text']);
-            // A part headed "Lösung(en)" repeats the tasks with their answers.
+            // A part headed "Solution(s)" repeats the tasks with their answers.
             if ($element['kind'] === 'text' && preg_match('/^(?:Musterl(?:ö|oe)sung|L(?:ö|oe)sung(?:en|shinweise?)?)\b/iu', $text)
                 && preg_match_all('/\S+/u', $text) <= 4) {
                 $solutions = true;
@@ -1405,6 +1629,7 @@ final class ilLearningPageImportOptimizer
                 'solution' => implode(' ', array_map(static fn(string $id): string => $elements[$id]['text'], $block['ids'])),
                 'accordion' => $block['title'] . ' ' . implode(' ', array_map(static fn(array $item): string => $item['caption'] . ' ' . $item['text'], $block['items'])),
                 'question' => $block['question'] . ' ' . implode(' ', self::questionLines($block)),
+                'checklist' => implode(' ', $block['items']),
                 default => $block['text'],
             };
         }

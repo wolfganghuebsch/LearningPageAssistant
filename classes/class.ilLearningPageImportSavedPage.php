@@ -886,7 +886,8 @@ final class ilLearningPageImportSavedPage
                 }
                 if (preg_match('/^h[1-6]$/', $child->tagName)) {
                     $flush();
-                    $lines[] = '[Überschrift ' . substr($child->tagName, 1) . '] ' . trim(preg_replace('/\s+/u', ' ', $child->textContent) ?? '');
+                    $lines[] = ilLearningPageImportPlugin::text('review_heading', substr($child->tagName, 1))
+                        . ' ' . trim(preg_replace('/\s+/u', ' ', $child->textContent) ?? '');
                     continue;
                 }
                 if (str_contains($class, ' il_VAccordionToggleDef ') || str_contains($class, ' il_HAccordionToggleDef ')) {
@@ -896,7 +897,7 @@ final class ilLearningPageImportSavedPage
                         $content = $content->nextSibling;
                     }
                     $closed = $content instanceof DOMElement && str_contains(' ' . $content->getAttribute('class') . ' ', ' ilAccHideContent ');
-                    $lines[] = '[Akkordeon, anfangs ' . ($closed ? 'geschlossen' : 'geöffnet') . '] '
+                    $lines[] = ilLearningPageImportPlugin::text($closed ? 'review_accordion_closed' : 'review_accordion_open') . ' '
                         . trim(preg_replace('/\s+/u', ' ', $child->textContent) ?? '');
                     continue;
                 }
@@ -906,7 +907,8 @@ final class ilLearningPageImportSavedPage
                     $flush();
                 }
                 if ($section !== null) {
-                    $lines[] = '[Block ' . (ilLearningPageImportLearningModule::CALLOUT_STYLES[$section] ?? $section) . ']';
+                    $lines[] = '[Block ' . (isset(ilLearningPageImportLearningModule::CALLOUT_STYLES[$section])
+                        ? ilLearningPageImportPlugin::text(ilLearningPageImportLearningModule::CALLOUT_STYLES[$section]) : $section) . ']';
                 }
                 $walk($child);
                 if ($block || $section !== null) {

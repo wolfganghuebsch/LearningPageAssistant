@@ -13,30 +13,33 @@ final class ilLearningPageImportPattern
      * The basic pattern: a neutral topic, one example of every element the design principles name.
      * Blocks in the format of the import (text, heading, callout, rows, headerRows, solution).
      */
-    private const BASIC = [
-        ['text' => 'Abfall im Betrieb richtig trennen', 'heading' => 1],
-        ['text' => "Lernziel: Sie ordnen Abfälle den richtigen Behältern zu und begründen die Trennung.\nZeit: 20 Minuten\nSozialform: Partnerarbeit", 'callout' => 'Information'],
-        ['text' => 'Bevor Sie selbst sortieren, lernen Sie die vier Behälter kennen, die im Betrieb stehen.', 'callout' => 'Block'],
-        ['text' => 'Die vier Behälter', 'heading' => 2],
-        ['text' => 'Jeder Behälter nimmt nur bestimmte Abfälle auf:'],
-        ['text' => '• Papier: Kartons, Zeitungen, Büropapier'],
-        ['text' => '• Gelber Sack: Verpackungen aus Kunststoff und Metall'],
-        ['text' => '• Bio: Speisereste, Kaffeesatz'],
-        ['text' => '• Restmüll: alles, was nicht verwertet werden kann'],
-        ['text' => 'Nur sauber getrennter Abfall kann wiederverwertet werden.', 'callout' => 'Mnemonic'],
-        ['text' => 'Batterien und Leuchtmittel gehören nie in den Restmüll, sondern in die Sammelbox am Empfang.', 'callout' => 'Attention'],
-        ['text' => '„Jede Abteilung trennt ihre Abfälle nach den vier Behältern.“ (Betriebsanweisung Abfall, Abschnitt 2)', 'callout' => 'Citation'],
-        ['text' => 'Mit diesem Wissen sortieren Sie jetzt die Abfälle der Kantine.', 'callout' => 'Block'],
-        ['text' => 'Abfälle der Kantine sortieren', 'heading' => 2],
-        ['text' => '1. Ordnen Sie jedem Abfall aus M1 den richtigen Behälter zu.', 'callout' => 'Interaction'],
-        ['text' => 'M1 Abfälle der Kantine in einer Woche', 'heading' => 3],
-        ['text' => '', 'rows' => [['Abfall', 'Menge pro Woche'], ['Kartons', '12 kg'], ['Joghurtbecher', '3 kg'], ['Kaffeesatz', '5 kg']], 'headerRows' => 1],
-        ['text' => "Kartons: Papier\nJoghurtbecher: Gelber Sack\nKaffeesatz: Bio", 'solution' => true],
-        ['text' => 'Ein Pizzakarton mit Essensresten gehört in den Restmüll, weil verschmutztes Papier nicht wiederverwertet werden kann.', 'callout' => 'Example'],
-        ['text' => "2. Begründen Sie, warum der Pizzakarton nicht ins Altpapier gehört.\nFormulierungshilfe: Verschmutztes Papier …", 'callout' => 'Interaction'],
-        ['text' => 'Essensreste verunreinigen das Altpapier; es lässt sich dann nicht mehr zu neuem Papier verarbeiten.', 'solution' => true],
-        ['text' => 'Sie wissen jetzt, welcher Abfall wohin gehört. Achten Sie im Betrieb darauf, und fragen Sie nach, wenn ein Behälter fehlt.', 'callout' => 'Block'],
-    ];
+    private static function basicBlocks(): array
+    {
+        return [
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_title'), 'heading' => 1],
+            ['text' => str_replace('\n', "\n", ilLearningPageImportPlugin::text('pattern_example_overview')), 'callout' => 'Information'],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_intro'), 'callout' => 'Block'],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_bins_heading'), 'heading' => 2],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_bins_intro')],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_paper')],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_packaging')],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_organic')],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_residual')],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_key_point'), 'callout' => 'Mnemonic'],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_warning'), 'callout' => 'Attention'],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_citation'), 'callout' => 'Citation'],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_transition'), 'callout' => 'Block'],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_canteen_heading'), 'heading' => 2],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_task_sort'), 'callout' => 'Interaction'],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_table_heading'), 'heading' => 3],
+            ['text' => '', 'rows' => [[ilLearningPageImportPlugin::text('pattern_table_waste'), ilLearningPageImportPlugin::text('pattern_table_amount')], [ilLearningPageImportPlugin::text('pattern_table_cardboard'), '12 kg'], [ilLearningPageImportPlugin::text('pattern_table_yoghurt'), '3 kg'], [ilLearningPageImportPlugin::text('pattern_table_coffee'), '5 kg']], 'headerRows' => 1],
+            ['text' => str_replace('\n', "\n", ilLearningPageImportPlugin::text('pattern_example_solution_sort')), 'solution' => true],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_example'), 'callout' => 'Example'],
+            ['text' => str_replace('\n', "\n", ilLearningPageImportPlugin::text('pattern_example_task_explain')), 'callout' => 'Interaction'],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_solution_explain'), 'solution' => true],
+            ['text' => ilLearningPageImportPlugin::text('pattern_example_closing'), 'callout' => 'Block'],
+        ];
+    }
 
     /** The pattern page as page XML, kept by the plugin itself. */
     public static function xml(): string
@@ -163,8 +166,8 @@ final class ilLearningPageImportPattern
             return self::editorUrl();
         }
         $module = new ilObjLearningModule();
-        $module->setTitle('Musterseite bearbeiten (Lernseiten-Assistent, temporär)');
-        $module->setDescription('Wird nach dem Übernehmen oder Verwerfen in der Plugin-Administration automatisch gelöscht.');
+        $module->setTitle(ilLearningPageImportPlugin::text('pattern_editor_module_title'));
+        $module->setDescription(ilLearningPageImportPlugin::text('pattern_editor_module_description'));
         $module->create();
         $module->createReference();
         $module->putInTree(ROOT_FOLDER_ID);
@@ -175,12 +178,12 @@ final class ilLearningPageImportPattern
         $module->update();
         $module->createLMTree();
         $chapter = new ilStructureObject($module);
-        $chapter->setTitle('Musterseite');
+        $chapter->setTitle(ilLearningPageImportPlugin::text('pattern_page_title'));
         $chapter->setLMId($module->getId());
         $chapter->create();
         ilLMObject::putInTree($chapter, $module->getLMTree()->getRootId(), ilTree::POS_LAST_NODE);
         $page = new ilLMPageObject($module);
-        $page->setTitle('Musterseite');
+        $page->setTitle(ilLearningPageImportPlugin::text('pattern_page_title'));
         $page->setLMId($module->getId());
         $page->create();
         ilLMObject::putInTree($page, $chapter->getId(), ilTree::POS_LAST_NODE);
@@ -250,7 +253,7 @@ final class ilLearningPageImportPattern
 
     private static function fill(ilLMPageObject $page): void
     {
-        $blocks = array_map(static fn(array $block): array => $block + ['heading' => 0, 'callout' => '', 'imageIds' => []], self::BASIC);
+        $blocks = array_map(static fn(array $block): array => $block + ['heading' => 0, 'callout' => '', 'imageIds' => []], self::basicBlocks());
         ilLearningPageImportLearningModule::writeBlocks($page, $blocks);
     }
 
@@ -296,16 +299,16 @@ final class ilLearningPageImportPattern
                     ? '[Liste] ' : (in_array($style, ['', 'Standard'], true) ? '' : '[' . $style . '] ')) . $plain($element),
                 'Section' => '[Kasten ' . ($style ?: 'Block') . '] ' . $plain($element),
                 'List' => '[Liste] ' . $plain($element),
-                'Table' => '[Tabelle] ' . implode(' / ', array_slice(array_map(
+                'Table' => '[Tabelle] ' . implode(' / ', array_map(
                     static fn(DOMElement $row): string => implode(' | ', array_map($plain, iterator_to_array($row->getElementsByTagName('TableData')))),
-                    iterator_to_array($element->getElementsByTagName('TableRow'))), 0, 3)),
+                    iterator_to_array($element->getElementsByTagName('TableRow')))),
                 'Tabs' => '[Klappe ' . implode(', ', array_map(static fn(DOMElement $caption): string => trim($caption->textContent),
                     iterator_to_array($element->getElementsByTagName('TabCaption')))) . '] ' . $plain($element),
                 'MediaObject' => '[Bild]',
                 'Question' => '[Frage]',
                 default => '[' . $element->tagName . '] ' . $plain($element),
             };
-            $lines[] = mb_substr(trim($line), 0, 400);
+            $lines[] = trim($line);
         }
         return $lines;
     }
@@ -327,6 +330,7 @@ final class ilLearningPageImportPattern
         $gui = new class (0) extends ilLMPageGUI {
             protected function addResourcesToTemplate(ilGlobalTemplateInterface $tpl): void
             {
+                // The admin preview is rendered outside a registered learning-module page route.
             }
         };
         $gui->setPageObject($page);
@@ -350,7 +354,7 @@ final class ilLearningPageImportPattern
         if (!$lines) {
             return '';
         }
-        return mb_substr("\nMusterseite der Schule – so sieht eine gut gestaltete Lernseite aus (eine Zeile je Element, in eckigen Klammern Kasten oder Form). "
-            . "Übernimm ihre Gestaltung, nie ihren Inhalt:\n" . implode("\n", $lines), 0, 4500);
+        $instructions = ilLearningPageImportPlugin::prompt('sample_page_application_prompt');
+        return "\n" . $instructions . "\n" . implode("\n", $lines);
     }
 }
