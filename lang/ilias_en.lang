@@ -1,0 +1,647 @@
+rights_confirm#:#I confirm that I have the necessary rights to import this document and use it for its intended purpose in ILIAS.
+rights_choose#:#Choose file
+rights_cancel#:#Cancel
+rights_required#:#Confirm that you have the necessary usage rights before importing this document.
+document_ai_notice#:#If you use AI to review or revise this draft, text from the document may be sent to the configured AI service.
+tool_name#:#Learning Page Assistant
+ask_assistant#:#Ask the assistant
+answer_assistant#:#Reply to the Learning Page Assistant
+assistant_unavailable#:#The Learning Page Assistant is currently unavailable.
+assistant_ai_request_rejected#:#OpenAI rejected the AI step, so it produced no suggestion. You can still apply any other suggestions.
+attach_document#:#Import file
+document_upload_required#:#Choose a DOCX or PDF file no larger than 4 MiB.
+document_processing_failed#:#The document could not be processed.
+document_preview_expired#:#The preview has expired. Select the file again.
+pdf_tools_missing#:#Local PDF or OCR tools are unavailable.
+pdf_read_failed#:#The PDF or one of its pages could not be read.
+pdf_too_many_pages#:#PDF files may have at most 20 pages.
+pdf_too_much_text#:#The PDF contains too much text for a single ILIAS page.
+pdf_timeout#:#PDF processing took too long. Try a file with fewer pages.
+pdf_no_text#:#No readable text could be extracted from this PDF.
+pdf_ocr_notice#:#OCR was used for this PDF. Check the recognized text and reading order.
+pdf_text_notice#:#Text was extracted from the PDF. Check the reading order.
+saved_page_edit_required#:#Switch this page to edit mode first. You can then request changes in the chat.
+saved_page_edit_on#:#Open edit mode
+saved_page_edit_switching#:#I am opening edit mode and will continue your request there.
+saved_page_edit_off#:#Leave editing mode
+saved_page_edit_pending#:#Save your changes or close the draft before leaving edit mode.
+saved_page_open#:#Optimize as teacher
+saved_page_preview#:#Draft changes
+saved_page_presentation_preview#:#Learner preview
+saved_page_preview_popup_blocked#:#Your browser blocked the preview tab. Allow pop-ups for this ILIAS site and open the preview again.
+saved_page_preview_loading#:#Loading the learner preview …
+saved_page_presentation_failed#:#ILIAS could not render the preview for this draft.
+saved_page_save#:#Save changes
+saved_page_cancel#:#Close draft
+saved_page_prompt#:#Tell me in the chat what you would like to change on this page.
+saved_page_improve_request#:#Optimize this learning page using the configured guidelines. Shorten dense paragraphs and split them with line breaks. Write direct task instructions. Remove repetition and teacher-facing notes from the learner text. Preserve factual content, tasks, solutions and sources. If no meaningful revision is possible, briefly explain why.
+saved_page_optimization_rejected#:#This run produced no suitable revision. The page has not been changed.
+saved_page_no_changes#:#There are no applicable changes for this request.
+saved_page_math_ready#:#The formula repair is ready in the draft. Select “Save changes” to apply it in ILIAS.
+saved_page_math_remaining#:#The follow-up check found remaining TeX. The highlighted formula needs a separate correction.
+saved_page_no_solutions#:#I checked this page and the learning module. I could not reliably identify answers for an accordion. Tell me the first sentence of the answer or the task number.
+saved_page_solutions_elsewhere#:#I could not reliably match answers on this page. I found solution sections on these pages in the same learning module.
+saved_page_solution_caption#:#Solution
+accordion_confirm#:#An ILIAS accordion is an expandable page element. Should I group the existing answers in accordions and leave the exercises visible?
+accordion_help_found#:#Related topics in ILIAS Help
+accordion_close_offer#:#Set the initial state of %d accordions on this page to “All closed”?
+accordion_close_ready#:#After saving, the accordions will start closed. Learners can still expand them.
+accordion_close_no_changes#:#There are no accordions on this page whose initial state still needs changing.
+editor_help_button#:#Page editor help
+editor_catalog_title#:#Available page elements
+editor_native_insert#:#Choose the insertion point for “%s” in the ILIAS page editor.
+editor_native_open#:#Use the ILIAS page editor
+editor_native_pending#:#Save or close the draft changes first.
+editor_proposal_cancelled#:#Suggestion dismissed.
+editor_proposal_unclear#:#The pending suggestion has not been applied. Confirm it below, dismiss it, or enter a new request.
+editor_proposal_changed#:#The draft text changed. Request a new suggestion for the current text.
+editor_changes_proposed#:#These are the proposed changes. They have not been applied yet.
+editor_changes_applied#:#These are the latest changes to the draft. Select “Save changes” to save them.
+editor_change_before#:#Before
+editor_change_after#:#Suggestion
+editor_change_delete#:#Remove this paragraph.
+editor_changes_more#:#Additional changes shown in the draft after applying: %d.
+editor_request_unresolved#:#I could not prepare a concrete suggestion yet. Which section or page element do you mean? A heading or the first few words are enough.
+editor_help_hide_target#:#What would you like to hide? Do you mean the answers on this page or another page element?
+editor_help_overview#:#Which page elements can I add and edit in the ILIAS learning module page editor?
+editor_help_refresh#:#Reload ILIAS Help
+editor_help_refresh_notice#:#The assistant searches the currently active ILIAS help packages for each help request. Use this button to check the available help again.
+editor_help_refresh_result#:#Current ILIAS Help checked. Available help pages: %d.
+accordion_import_first#:#Save the import draft first. Once the learning page is saved, I can prepare native ILIAS accordions for its existing answers.
+saved_page_media_unsupported#:#Images and their alignment cannot be edited in this draft.
+saved_page_ready#:#The draft changes are on the right. Select “Save changes” to apply them to the learning page.
+saved_page_working#:#Preparing a proposed revision …
+saved_page_saved#:#The changes were saved to this page.
+saved_page_ai_notice#:#When you request revisions in the chat, the editable page text and your request are sent to the configured AI service.
+saved_page_unavailable#:#This learning module page cannot be edited here.
+saved_page_no_editable_text#:#This page has no supported text paragraphs or is too long for a draft.
+saved_page_changed#:#The page has changed. Open a new draft before continuing.
+saved_page_invalid_edit#:#A text edit exceeds the allowed length or contains invalid characters.
+saved_page_save_failed#:#ILIAS could not save the changes to this page.
+chat_send#:#Send
+chat_more#:#More
+chat_api_notice#:#AI requests use the OpenAI API key configured in ILIAS. Depending on the action, page text may also be sent.
+chat_post_required#:#Submit this request through the Learning Page Assistant.
+chat_module_write_required#:#You need write access to this learning module.
+pdf_local_notice#:#ILIAS extracts text on the server and uses OCR for scanned pages.
+pdf_local_confirm#:#Extract on the ILIAS server
+pdf_local_ai#:#Format with AI
+pdf_local_text_preview#:#ILIAS extracted the existing PDF text. Check the reading order and illustrations.
+pdf_image_text_preview#:#ILIAS extracted the PDF text and used OCR for text inside images, such as headings or a word bank. Check these passages and the reading order.
+pdf_local_ocr_preview#:#ILIAS used OCR on scanned pages. Check tables, formulas, and reading order.
+pdf_local_page_limit#:#PDF import supports up to 25 pages per file.
+pdf_local_failed#:#ILIAS could not finish reading the PDF. Check the file or try a shorter extract.
+import_save_failed#:#ILIAS could not save the imported learning page. The preview remains open.
+request_in_progress#:#The Learning Page Assistant is working …
+import_chat_placeholder#:#Ask a question or describe a change …
+import_chat_ready#:#You can keep chatting here. Use the buttons below to review or save.
+import_chat_apply#:#Apply suggestion
+import_chat_dismiss#:#Dismiss suggestion
+import_chat_proposal#:#A suggested change is ready. Apply it below or keep chatting.
+import_audit_rebuilding#:#I am converting the print layout into a learning module page.
+import_audit_rebuilt#:#The redesigned learning page is on the right. I am now reviewing the new draft.
+pdf_image_warning#:#The PDF text was extracted. This ILIAS server could not extract the embedded images.
+saved_page_auditing#:#Reviewing the page from a learner's perspective …
+saved_page_next_finding#:#Show next finding
+page_guidelines_heading#:#Learning pages and AI guidelines
+page_guidelines_label#:#Guidelines for effective learning pages
+page_guidelines_description#:#The assistant follows these guidelines when building, revising and reviewing learning pages. Leave the field blank to restore the default.
+saved_page_level_language#:#English
+saved_page_level_working#:#Estimating the level of this learning page …
+saved_page_level_proposal#:#My suggested target level is %s.
+saved_page_level_confirm#:#Is this your target level? Reply “Yes” or tell me the intended level, for example “Grade 10, lower secondary”.
+saved_page_level_alternative#:#What target level should I use?
+saved_page_level_invalid#:#Please give a short description of the intended level.
+saved_page_level_cancelled#:#Optimization cancelled.
+saved_page_level_failed#:#I could not estimate the level of this page.
+pdf_cleanup_working#:#Cleaning up the extracted PDF text and placing its images …
+pdf_cleanup_ready#:#The cleaned-up PDF draft is ready on the right.
+pdf_cleanup_failed#:#AI cleanup returned an incomplete draft.
+pdf_cleanup_original#:#AI cleanup was not applied. The original extracted PDF draft is still shown on the right.
+pdf_cleanup_already_started#:#AI cleanup has already been started for this PDF draft.
+pdf_cleanup_scope#:#This step brings the PDF content into ILIAS. “Format with AI” cleans up the extracted text and places tables and images. Pedagogical revision comes later.
+import_step_notice#:#Step 1 imports the file into ILIAS, including its text, tables and images. In step 2, you can adapt the imported page for learners.
+proposal_review_failed#:#The proposed changes could not be fully reviewed.
+proposal_review_limit#:#The review still found issues after three revisions. No proposal was released for use.
+proposal_review_teacher#:#Open issues from the teacher’s perspective
+proposal_review_learner#:#Open issues from the learner’s perspective
+saved_page_media_moved#:#The new image position is staged in the draft. Open the learner preview to check the order.
+saved_page_inserts_ready#:#I added %d new blocks (hint, key rule, example, or warning) to the draft. Check them in the learner preview.
+saved_page_insert_Information#:#New hint
+saved_page_insert_Mnemonic#:#New key rule
+saved_page_insert_Example#:#New example
+saved_page_insert_Attention#:#New warning
+steps_label#:#Steps
+step_import#:#Bring in material
+step_edit#:#Revise for teaching
+step_view#:#What learners see
+step_open_page_hint#:#Open a page of the learning module to revise it.
+page_audit_button#:#Check as learner
+step_short_import#:#Import file
+step_short_teacher#:#Teacher view
+step_short_learner#:#Learner check
+step_short_preview#:#Preview
+step_chat_placeholder#:#Question or request for the assistant …
+launcher_intro#:#The Learning Page Assistant brings Word and PDF material into an empty page and helps you improve an existing page from the teacher's, a colleague's, and the learners' point of view.
+launcher_no_page#:#First open or create a page in this learning module.
+launcher_page#:#Page:
+launcher_open#:#Open assistant
+ai_key_missing#:#Please save an API key in the plugin administration first.
+ws_back#:#Back to editing mode
+ws_preview_title#:#What learners see
+ws_preview_empty#:#Empty page
+ws_preview_loading#:#Loading the page
+ws_drop_title#:#Drop a file here
+ws_drop_hint#:#Word (.docx) or PDF, up to 4 MB. The assistant extracts text, tables, images, and formulas and prepares them for ILIAS automatically.
+ws_choose_file#:#Choose file
+ws_rights#:#I confirm that I have the necessary rights to use this material.
+ws_import_reading#:#Reading the file
+ws_import_cleaning#:#Preparing the content with AI
+ws_import_ready#:#The prepared page is shown on the right. Check it and add it with "Add to this page".
+ws_import_save#:#Add to this page
+ws_import_discard#:#Discard
+ws_import_saved#:#The material is now saved on the page. You can optimize it for teaching now.
+ws_import_cleanup_failed#:#The AI preparation did not succeed. The extracted content is shown on the right.
+ws_page_not_empty#:#This page already has content. Create a new, empty page for an import.
+ws_optimize_title#:#Optimize the page from …
+ws_perspective_own#:#my view
+ws_perspective_colleague#:#a colleague's view
+ws_perspective_learner#:#the learners' view
+ws_perspective_own_request#:#Optimize the page from my point of view as the responsible teacher.
+ws_perspective_colleague_request#:#Optimize the page from the point of view of a colleague who sees it for the first time.
+ws_perspective_learner_request#:#Optimize the page from the learners' point of view.
+ws_level_question#:#Does the target level fit? Choose a level or write another one in the chat.
+ws_level_yes#:#Yes
+ws_level_working#:#Estimating the target level
+ws_working#:#Working
+ws_proposal_ready#:#The draft with %d changes is shown on the right; changes are highlighted in yellow. Save it, discard it, or tell me what else to change.
+ws_no_changes#:#I found nothing I would change for this.
+ws_nothing_applied#:#The AI proposed changes that did not fit the page. The page on the right is unchanged. Please try again.
+ws_nothing_proposed#:#The AI proposed no change this time. The page on the right is unchanged. Try again or write in the chat what should be changed.
+ws_save#:#Save
+ws_discard#:#Discard draft
+ws_saved#:#Saved.
+ws_discarded#:#The draft was discarded.
+ws_unsaved#:#Unsaved draft
+ws_send#:#Send
+ws_placeholder#:#Question or request, e.g. "Shorten the introduction"
+ws_welcome_empty#:#This page is empty. Drop a Word or PDF file on the right, and I will add and prepare it.
+ws_welcome_page#:#Choose a point of view above, or tell me directly what should change. Nothing is saved until you click "Save".
+ws_ai_notice#:#AI steps send page text to the AI service configured in the administration.
+ws_changes_count#:#%d changes
+ws_inserts_count#:#%d new blocks
+ws_open_editor#:#Open in page editor
+ws_status_draft#:#Draft – not saved
+ws_status_saved#:#Saved
+config_admin_only#:#This setting is reserved for system administrators.
+config_session_invalid#:#The form session is invalid. Please reload the page.
+config_connection_heading#:#AI connection
+config_provider#:#Provider
+config_provider_openai#:#OpenAI
+config_provider_compatible#:#Other service with an OpenAI-compatible interface (e.g. EU-hosted or school-operated)
+config_base_url#:#API address
+config_base_url_info#:#Leave empty for OpenAI. For other services, enter the base address, e.g. https://example.org/v1.
+config_model#:#Model
+config_key#:#API key
+config_key_info#:#Stored encrypted. Leave empty to keep the current key.
+config_key_none#:#No usable key has been saved yet.
+config_key_present#:#A key is saved.
+config_key_invalid#:#Please enter an API key without spaces.
+config_key_encryption_missing#:#Server-side encryption is missing (SCHULASSISTENZ_CONFIG_KEY).
+config_url_invalid#:#Please enter a valid https address.
+config_model_invalid#:#The model name contains invalid characters.
+config_connection_saved#:#The AI connection was saved.
+config_save#:#Save
+config_prompts_heading#:#Base prompts
+config_prompts_info#:#These texts control how the assistant works. Clearing a field restores the default.
+config_prompt_too_long#:#Please use at most %d characters per prompt.
+config_prompts_saved#:#The prompt has been saved.
+config_prompt_guidelines#:#Design rules of the school (central)
+config_prompt_guidelines_info#:#The only place for the look of the pages: when which text blocks (task, note, rule, example, attention, quote, Block for transitions), headings, accordions, images and formulas are used. Applies to every improvement and takes precedence over design statements in other prompts. Teachers see the rules under "My prompts" but cannot change them.
+config_prompt_import#:#Import
+config_prompt_import_info#:#How Word and PDF material is prepared when it is added to an empty page.
+config_prompt_own#:#Base prompt: my view
+config_prompt_own_info#:#Always applies to the button "my view". A prompt chosen there is added.
+config_prompt_colleague#:#Base prompt: colleague view
+config_prompt_colleague_info#:#Always applies to the button "colleague view". A prompt chosen there is added.
+config_prompt_learner#:#Base prompt: learner view
+config_prompt_learner_info#:#Always applies to the button "learner view", at the confirmed level. A prompt chosen there is added.
+config_prompt_audit#:#Review of proposals
+config_prompt_audit_info#:#How the independent review checks each proposal before it is shown.
+config_prompt_quality#:#Review strictness
+config_prompt_quality_info#:#What counts as a defect that blocks approval.
+config_prompt_learner_chat#:#AI chat for learners
+config_prompt_learner_chat_info#:#Behavior of the chat when learners may use it.
+config_learners_heading#:#Learners
+config_learner_chat#:#Enable the AI chat for learners
+config_learner_chat_info#:#Learners can then ask the AI questions on learning pages. Clarify the use with your school's data protection officer first.
+config_learners_saved#:#The learner setting was saved.
+ws_import_ideas#:#What you could work on next:
+ws_import_open_points#:#Please check:
+ws_change_removed#:#removed: "%s"
+ws_change_text#:#"%s" → "%s"
+ws_change_format#:#"%s" becomes %s
+ws_format_heading#:#heading %s
+ws_change_insert#:#%s: "%s"
+ws_change_images#:#Images or solutions are moved
+ws_style_Interaction#:#task block
+ws_style_Information#:#hint
+ws_style_Mnemonic#:#key rule
+ws_style_Example#:#example
+ws_style_Attention#:#warning
+ws_style_Citation#:#quote
+ws_style_Standard#:#plain paragraph without block
+ws_change_split#:#"%s" split into: %s
+ws_change_tidy#:#Paragraphs with labels such as "Time:" are divided into separate lines
+ws_dropped#:#%d changes no longer fitted the page and were removed from the draft.
+ws_perspective_interactive#:#Make interactive
+ws_perspective_interactive_request#:#Make the page interactive with a self-test, a glossary, and flash cards.
+ws_change_solutions#:#%d solutions go into accordions that start closed
+ws_change_accordion#:#%s with %d expandable entries
+ws_style_Accordion#:#accordion
+prefs_title#:#My prompts
+prefs_close#:#Back to the workspace
+prefs_info#:#The assistant learned these preferences from your requests, or you entered them yourself. It considers them in every import and optimization.
+prefs_save#:#Change
+prefs_delete#:#Delete
+prefs_empty#:#No preferences saved yet.
+prefs_add#:#Add
+prefs_add_placeholder#:#New preference, e.g. "Always put solutions in an accordion"
+prefs_manual#:#entered by you
+prefs_learned_label#:#learned
+prefs_learned#:#Remembered for future pages: "%s". You can change or delete it under "My prompts".
+prefs_unavailable#:#The preference database is not set up yet. Please update the plugin in the administration.
+prefs_invalid#:#Please enter a text of at most 300 characters.
+learner_chat_title#:#Learning help
+learner_chat_intro#:#Do you have a question about this page? The learning help explains terms and gives hints, but no finished solutions.
+learner_chat_placeholder#:#Your question about this page
+learner_chat_no_page#:#Open a page of the learning module to ask about it.
+learner_chat_notice#:#Your question and the page text are sent to an AI service of your school. Do not enter personal data.
+learner_chat_disabled#:#The AI chat for learners is not enabled.
+learner_chat_invalid#:#Please ask a short question.
+config_prompt_interactive#:#Base prompt: make interactive
+config_prompt_interactive_info#:#Always applies to the button "make interactive". A prompt chosen there is added.
+
+opt_heading#:#Heading (level %d): "%s"
+opt_text#:#New or reworded (%s): "%s"
+opt_restyle#:#"%s" becomes %s
+opt_solution#:#Solution placed in a closed accordion after its task: "%s"
+opt_accordion#:#New accordion "%s" with %d entries
+opt_removed#:#Removed: "%s"
+opt_order#:#Order of tables, images or texts changed
+opt_restored#:#Reset to the original text because a value had changed: "%s"
+opt_readded#:#Added back because the proposal left it out: %s
+opt_kind_media#:#an image
+opt_kind_table#:#a table
+opt_kind_accordion#:#an accordion
+opt_kind_other#:#a page element
+ws_opt_notes#:#Corrected by the plugin:
+opt_title#:#Page title: "%s" → "%s"
+ws_history_last#:#Undo last change
+ws_history_all#:#Undo all changes
+ws_history_confirm#:#The unsaved draft will be lost. Continue?
+ws_history_last_done#:#The last saved change has been undone.
+ws_history_all_done#:#The page is back to the state it had when the assistant was opened.
+ws_history_empty#:#There is nothing to undo in this assistant. Older versions are in the history of the ILIAS page editor.
+ws_history_changed#:#The page has been changed outside the assistant in the meantime. Please use the history of the ILIAS page editor.
+ws_document_choice#:#Prompt
+ws_document_prompt#:#without standard
+docs_heading#:#School prompts
+docs_info#:#Named prompts that teachers can choose under the ticked buttons. A prompt can have a file, such as a guideline or a list of operators; the AI derives a checklist from it once. Teachers see these prompts under "My prompts" and can copy and change them.
+docs_own_heading#:#Own prompts
+docs_own_info#:#Visible only to you. You choose them under the ticked buttons; they apply in addition to the base prompt of the button.
+docs_title#:#Name
+docs_checklist#:#Checklist
+docs_source#:#Source
+docs_file#:#File (optional: PDF, Word or text, at most 8 MB)
+docs_upload#:#Create prompt
+docs_rebuild#:#Create checklist again
+docs_delete#:#Delete
+docs_added#:#The prompt is saved and its checklist has been created.
+docs_saved#:#Saved.
+docs_missing#:#This prompt no longer exists. Please reload the page.
+docs_limit#:#30 prompts are stored already. Please delete one first.
+docs_format#:#Please upload a PDF, Word (.docx) or text file.
+docs_no_text#:#No text could be read from this file. Scanned PDFs without a text layer are not supported.
+docs_upload_failed#:#The file could not be uploaded (at most 8 MB).
+docs_checklist_failed#:#The checklist could not be created. Please try again.
+config_tab_connection#:#AI connection
+config_tab_prompts#:#Base prompts
+config_tab_documents#:#School prompts
+config_tab_learners#:#Learners
+config_tab_help#:#ILIAS help
+docs_table_missing#:#The table for prompts is missing. Please update the plugin under Administration → Plugins.
+docs_prompt#:#Prompt
+docs_prompt_info#:#What the AI should do in addition to the base prompt of the button. For a prompt with a file: how the checklist is applied; empty means check details such as operator or requirement level are not shown to learners.
+docs_school_heading#:#School prompts
+docs_school_info#:#Read-only. "Take over as my prompt" creates a copy you can change.
+docs_school_empty#:#The administration has not created any prompts yet.
+docs_copy#:#Take over as my prompt
+docs_copy_of#:#Copy of a school prompt
+docs_own_empty#:#No prompts of your own yet.
+ws_document_prompt_own#:#Base prompt
+ws_document_prompt_colleague#:#Base prompt
+ws_document_school#:#School: %s
+ws_document_own#:#My prompt: %s
+own_prompt_heading#:#My prompt: my view
+own_prompt_school#:#School prompt: my view (expand)
+own_prompt_info#:#Adds to the school prompt for the button "my view". If the field stays empty, only the school prompt applies.
+own_prompt_placeholder#:#e.g. I teach vocational computer science; please relate tasks to training practice.
+own_prompt_save#:#Save my prompt
+own_prompt_too_long#:#Please use at most %d characters.
+prefs_learned_heading#:#Learned preferences
+docs_buttons#:#Selectable under
+docs_base_heading#:#My base prompts
+docs_new#:#New prompt
+docs_file_info#:#Optional: the AI derives a checklist from a file (PDF, Word or text). Without a file the prompt is enough.
+docs_name_buttons_required#:#Please enter a name and tick at least one button.
+docs_prompt_required#:#Please write a prompt or choose a file.
+docs_no_source#:#This prompt has no file from which a checklist could be created.
+ws_document_prompt_learner#:#Base prompt
+ws_document_prompt_interactive#:#Base prompt
+prompts_intro_base#:#1. Base prompt: every button (my view, colleague view, learner view, make interactive) has an instruction to the AI that always applies. You get a copy of the school base prompt and can adapt it; the colleague view stays the same for everybody.
+prompts_intro_choice#:#2. Prompt: under every button you can choose an additional prompt, such as "BIF 2026". It adds to the base prompt. If "Base prompt" is shown, only that applies.
+prompts_intro_own#:#3. You create your own prompts on the left. The ticks decide under which buttons they can be chosen.
+docs_base_info#:#Always apply to their button. At first a copy of the school base prompt.
+docs_selectable#:#selectable under %s
+ws_document_button#:#Button "%s"
+base_copy#:#Copy of the school base prompt
+base_adapted#:#adapted by you
+base_fixed#:#the same for everybody, cannot be changed
+base_reset#:#Reset to the school base prompt
+prompt_copy#:#Copy to clipboard
+prompt_copied#:#Copied ✓
+config_prompt_level#:#Prompt: target level analysis
+config_prompt_level_info#:#How the AI recognises the learner group a page is meant for.
+config_level_list#:#Levels
+config_level_list_info#:#Each level has a name, which can be clicked in the chat, and a prompt: who are the learners, how to write for them, which tasks and operators fit? A level can also be a type of school or a course. Each box is saved on its own; add a new level in the last box.
+ws_level_yes_named#:#Yes, fits: %s
+ws_level_current#:#Target level: %s
+ws_level_change#:#change
+ws_level_reset#:#Before the next optimization I will estimate the target level again and ask you.
+prefs_tab_prompts#:#Prompts
+prefs_tab_levels#:#Levels
+levels_info#:#Before the first optimization of a page the assistant suggests one of these levels. In the chat you can click any of them or write your own. The prompt of the chosen level is sent with every optimization.
+levels_admin_only#:#You can only read and copy these prompts here. They can only be changed in the plugin administration (tab "Levels").
+levels_empty#:#No levels are stored in the administration.
+config_tab_levels#:#Levels
+config_levels_heading#:#Target level and levels
+config_levels_info#:#Before the first optimization of a page the AI estimates the learner group and suggests one of the levels. The prompt of the confirmed level is sent with every optimization. Teachers see this page under "My prompts" but cannot change it there.
+config_level_name#:#Name
+config_level_prompt#:#Prompt of the level
+config_level_new#:#New level
+config_levels_saved#:#The levels have been saved.
+config_levels_reset#:#Restore the suggestion of the plugin
+config_levels_reset_done#:#The suggestion of the plugin for analysis prompt and levels applies again.
+config_level_too_long#:#A name may have at most %d characters, a prompt at most %d characters.
+config_level_duplicate#:#The level "%s" appears twice.
+config_level_none#:#There has to be at least one level.
+config_level_too_many#:#At most %d levels are possible.
+levels_analysis#:#Prompt: target level analysis
+levels_no_prompt#:#No prompt is stored for this level.
+config_level_prompt_saved#:#The prompt for the target level analysis has been saved.
+config_level_saved#:#The level "%s" has been saved.
+config_level_deleted#:#The level "%s" has been deleted.
+config_level_missing#:#This level no longer exists. Please reload the page.
+config_level_name_missing#:#Please give the level a name.
+config_level_add#:#Add level
+config_level_delete#:#Delete
+config_levels_reset_info#:#Resets the analysis prompt and all levels to the suggestion of the plugin.
+ws_append_button#:#Append material (PDF/Word)
+ws_append_title#:#Append material to this page
+ws_append_hint#:#The material is read, prepared and inserted after the existing content. The existing content stays unchanged.
+ws_append_cancel#:#Back to the page
+ws_append_saved#:#The material has been appended at the end of the page.
+ws_visible_chapter#:#The page was not in any chapter; I appended it to the chapter "%s".
+ws_visible_activated#:#The page was offline and is now active.
+ws_visible_failed#:#The page could not be made visible automatically; please check chapter and activation in the editor.
+config_prompt_block_selftest#:#Building block prompt: self-test
+config_prompt_block_selftest_info#:#Applies to the building block "Self-test (question → answer)" under "Make interactive": number of questions, question types, self-check or quiz, form of the answers.
+ws_perspective_block_selftest#:#Building block self-test
+ws_perspective_block_selftest_request#:#Add self-tests as accordions: the question on top, the answer with a short reason when opened.
+ws_document_prompt_block_selftest#:#Building block prompt
+ws_block_question#:#Which building block would you like to add?
+ws_block_selftest#:#Self-test (question → answer)
+ws_block_all#:#Everything suitable at once
+ws_block_prompt_question#:#Which prompt should be used for "%s"?
+ws_block_base_prompt#:#Building block prompt
+config_prompt_block_hints#:#Building block prompt: graded hints
+config_prompt_block_hints_info#:#Applies to the building block "Graded hints": which tasks get hints, how many levels, whether the solution is given.
+config_prompt_block_flashcards#:#Building block prompt: flashcards
+config_prompt_block_flashcards_info#:#Applies to the building block "Flashcards": how many cards, what goes on front and back.
+config_prompt_block_glossary#:#Building block prompt: glossary
+config_prompt_block_glossary_info#:#Applies to the building block "Glossary": which terms and how they are explained.
+config_prompt_block_starter#:#Building block prompt: starter
+config_prompt_block_starter_info#:#Applies to the building block "Starter": how it activates prior knowledge and curiosity.
+ws_perspective_block_hints#:#Building block graded hints
+ws_perspective_block_hints_request#:#Add graded hints to the tasks without revealing the solution.
+ws_perspective_block_flashcards#:#Building block flashcards
+ws_perspective_block_flashcards_request#:#Add flashcards for revision at the end of the page.
+ws_perspective_block_glossary#:#Building block glossary
+ws_perspective_block_glossary_request#:#Add a glossary of technical terms at the end of the page.
+ws_perspective_block_starter#:#Building block starter
+ws_perspective_block_starter_request#:#Add a short starter below the main heading.
+ws_document_prompt_block_hints#:#Building block prompt
+ws_document_prompt_block_flashcards#:#Building block prompt
+ws_document_prompt_block_glossary#:#Building block prompt
+ws_document_prompt_block_starter#:#Building block prompt
+ws_block_hints#:#Graded hints (hint 1, hint 2)
+ws_block_flashcards#:#Flashcards
+ws_block_glossary#:#Glossary
+ws_block_starter#:#Starter
+config_prompt_block_quiz#:#Building block prompt: ILIAS self-test
+config_prompt_block_quiz_info#:#Applies to the building block "ILIAS self-test (with evaluation)": real ILIAS questions (single and multiple choice) with feedback, created on saving.
+ws_perspective_block_quiz#:#Building block ILIAS self-test
+ws_perspective_block_quiz_request#:#Add self-tests as ILIAS questions with automatic feedback.
+ws_document_prompt_block_quiz#:#Building block prompt
+ws_block_quiz#:#ILIAS self-test (with evaluation)
+opt_question#:#New ILIAS question "%s" with %d options (created on saving)
+ws_questions_failed#:#The ILIAS questions could not be created; the page was not changed.
+opt_restyle_group#:#"%s" and the following paragraphs (%d in all) go together into one box "%s"
+ws_remove_interactive#:#Remove interactive elements
+ws_remove_question#:#These interactive elements are on the page. Tick what should be removed. Solutions are not preselected.
+ws_remove_confirm#:#Remove selected
+ws_remove_none#:#I found no interactive elements on this page.
+ws_remove_nothing_chosen#:#Nothing selected; the page stays as it is.
+ws_remove_draft_open#:#Please save or discard the open draft first; then you can remove interactive elements.
+ws_interactive_question#:#ILIAS question "%s"
+ws_interactive_accordion#:#Accordion "%s" (%d entries)
+ws_interactive_hints#:#Graded hints "%s" (%d levels)
+ws_interactive_solution#:#Solution in accordion "%s" (%d entries)
+ws_interactive_starter#:#Starter "%s"
+ws_interactive_group#:#%s – with %d questions or accordions
+opt_removed_interactive#:#Removed: %s
+opt_question_single#:#New ILIAS question (single choice) "%s" – created on saving
+opt_question_multiple#:#New ILIAS question (multiple choice) "%s" – created on saving
+opt_question_cloze#:#New ILIAS question (cloze) "%s" – created on saving
+opt_question_matching#:#New ILIAS question (matching) "%s" – created on saving
+opt_question_ordering#:#New ILIAS question (ordering) "%s" – created on saving
+ws_question_preview_single#:#ILIAS question (single choice) – answerable in the learner view:
+ws_question_preview_multiple#:#ILIAS question (multiple choice) – answerable in the learner view:
+ws_question_preview_cloze#:#ILIAS question (cloze) – answerable in the learner view:
+ws_question_preview_matching#:#ILIAS question (matching) – answerable in the learner view:
+ws_question_preview_ordering#:#ILIAS question (ordering) – answerable in the learner view:
+ws_question_preview_other#:#ILIAS question – answerable in the learner view:
+config_prompt_block_tasks#:#Building block prompt: tasks as ILIAS questions
+config_prompt_block_tasks_info#:#Applies to the building block "Tasks of the page as ILIAS questions": which tasks become questions with feedback.
+ws_perspective_block_tasks#:#Building block tasks as ILIAS questions
+ws_perspective_block_tasks_request#:#Turn tasks of the page with a clear solution into ILIAS questions with feedback.
+ws_document_prompt_block_tasks#:#Building block prompt
+ws_block_tasks#:#Tasks of the page as ILIAS questions
+ws_question_draft_single#:#[Preview of ILIAS question, single choice – ✓ marks the solution, learners do not see it]
+ws_question_draft_multiple#:#[Preview of ILIAS question, multiple choice – ✓ marks the solutions, learners do not see them]
+ws_question_draft_cloze#:#[Preview of ILIAS question, cloze – solutions in brackets; learners see empty fields]
+ws_question_draft_matching#:#[Preview of ILIAS question, matching – the correct pairs; learners match them themselves]
+ws_question_draft_ordering#:#[Preview of ILIAS question, ordering – the correct order; learners see it shuffled]
+ws_block_imagemap#:#Image question (image map)
+ws_perspective_block_imagemap#:#Building block image question
+ws_perspective_block_imagemap_request#:#Create an image question for an image of the page.
+ws_document_prompt_block_imagemap#:#Building block prompt
+config_prompt_block_imagemap#:#Building block prompt: image question (image map)
+config_prompt_block_imagemap_info#:#Applies to the building block "Image question": what is asked about the image. The AI suggests question and areas; the teacher corrects the areas before inserting.
+ws_imagemap_no_image#:#This image is no longer on the page or cannot be read (only PNG, JPEG and GIF).
+ws_imagemap_failed#:#The AI could not analyse the image.
+ws_imagemap_invalid#:#The image question needs a question text and at least one correct area; exactly one without "several areas".
+ws_imagemap_none#:#There is no image on this page for an image question.
+ws_imagemap_choose#:#Which image should the question be about?
+ws_imagemap_looking#:#Looking at the image
+ws_imagemap_edit_hint#:#My suggestion is on the right. Move the areas, resize them at the corner and check which one is correct. Then "Insert as question".
+ws_imagemap_editor_hint#:#Move areas by dragging them. Resize at the square in the lower right corner. Green = correct answer.
+ws_imagemap_question#:#Question
+ws_imagemap_multiple#:#Several areas are correct
+ws_imagemap_right#:#Feedback for a correct answer
+ws_imagemap_wrong#:#Feedback for a wrong answer
+ws_imagemap_areas#:#Click areas
+ws_imagemap_correct#:#correct
+ws_imagemap_remove#:#remove
+ws_imagemap_add#:#Add area
+ws_imagemap_new_area#:#New area
+ws_imagemap_insert#:#Insert as question
+ws_imagemap_cancel#:#Cancel
+ws_imagemap_status#:#Edit image question
+opt_question_imagemap#:#New ILIAS question (image question) "%s" – created on saving
+ws_question_draft_imagemap#:#[Preview of ILIAS question, image question – the areas, ✓ marks the solution; learners click into the image above]
+ws_question_preview_imagemap#:#ILIAS question (image question) – answerable in the learner view:
+config_effort#:#AI reasoning effort
+config_effort_info#:#Only for models that think before answering (e.g. gpt-5, o models). More effort often gives better results for demanding pages and images, but takes longer and costs more. "Automatic" chooses a suitable level per task.
+config_effort_auto#:#Automatic (recommended)
+config_effort_low#:#Low – fast and cheap
+config_effort_medium#:#Medium
+config_effort_high#:#High – thorough, slower and more expensive
+config_frame_media#:#Highlight images, questions and transitions in learning modules
+config_frame_media_info#:#Images get a subtle frame, ILIAS questions a box with a coloured edge and transitions (text blocks in the style "Block") a soft grey floating background without border. This changes only the look in all learning modules, not the content; switched off, everything looks as before.
+ws_document_group_school#:#Prompts of the school
+ws_document_group_own#:#Own prompts
+ws_document_base_school#:#Base prompt of the school
+ws_document_base_own#:#My base prompt
+ws_style_Block#:#Transition
+design_title#:#Design rules of the school
+design_fixed#:#applies to all pages · changeable only in the administration
+design_info#:#These rules set how every page looks: which box is used for what, headings, lists, images, formulas and transitions. They apply to every improvement, whatever button and prompt are chosen. Your prompts only decide what happens with the content.
+loss_task#:#Task %s is missing in the draft
+loss_material#:#Material %s is missing in the draft
+loss_kind#:#The draft is missing %s
+loss_sentence#:#This sentence is missing: “%s”
+loss_more#:#… and %d more sentences
+loss_restored#:#%d missing parts were put back in place.
+opt_kind_question#:#an ILIAS question
+ws_losses_title#:#Attention – the draft is missing content of the saved page:
+ws_losses_restore#:#Restore missing content
+ws_losses_force#:#Save anyway
+guide_title#:#Quick guide
+guide_1_title#:#Improve the page
+guide_1_text#:#Under “Improve the page from …” choose a view: my view, colleague view, learner view or “Make interactive”. The selection below decides which prompt applies – the base prompt, a school prompt or one of your own.
+guide_2_title#:#Confirm the target level
+guide_2_text#:#The first time, the assistant estimates the level of the page. Confirm it or choose another level; it then applies to this page.
+guide_3_title#:#Check the draft
+guide_3_text#:#On the right you see the draft, changes are highlighted in yellow. The chat lists what changed. Nothing is saved yet.
+guide_4_title#:#Refine
+guide_4_text#:#Write in the chat what should change, or apply further views to the same draft – as often as you like, without saving.
+guide_5_title#:#Red notice
+guide_5_text#:#If the draft lacks tasks, materials, images, questions or sentences of the saved page, the assistant warns you. “Restore missing content” puts them back.
+guide_6_title#:#Save or discard
+guide_6_text#:#“Save” takes over the draft, the page is visible to learners at once; questions become real ILIAS questions. “Discard draft” leaves the page unchanged.
+guide_7_title#:#Undo
+guide_7_text#:#“Undo last change” restores the state before the last save, “Undo all changes” the state before the assistant's first change.
+guide_8_title#:#Attach material
+guide_8_text#:#“Attach material (PDF/Word)” adds a file as new content at the end of the page.
+guide_9_title#:#My prompts
+guide_9_text#:#Create your own prompts here and see the school's prompts, the levels and the design rules. The school's design rules always apply.
+ws_menu_module#:#Learning module
+ws_menu_presentation#:#Presentation of this page
+ws_menu_pages#:#Pages of this chapter (add a page)
+ws_menu_chapters#:#Chapter overview (add a chapter)
+ws_logic_working#:#Checking the draft for logical errors
+ws_logic_ok#:#Logic check: no logical errors found.
+ws_logic_title#:#Logic check – this does not fit together in the draft:
+ws_logic_fix#:#Have it corrected
+ws_logic_ignore#:#Leave as is
+ws_logic_request#:#Fix only these logical errors in the draft and leave everything else unchanged:
+ws_chain_button#:#All one after another
+ws_chain_step#:#Step %s of %s: %s
+ws_chain_done#:#Done: all three base prompts have been applied. The draft is not saved yet.
+ws_chain_offer#:#Shall I apply all base prompts one after another now (my view, colleague view, learner view)? You get a draft; nothing is saved until you click.
+ws_chain_yes#:#Yes, all one after another
+ws_chain_no#:#No, thanks
+ws_losses_auto#:#In automatic mode I restored missing content myself:
+ws_import_restored#:#The cleanup had lost something from your file – I put it back:
+opt_task_duplicate#:#Task %s appeared twice on the page – I removed the repetition.
+opt_task_number#:#The number of task %s had been changed – it applies again.
+opt_material_kept#:#Material text stays word for word: “%s”
+ws_logic_auto#:#Logic check – in automatic mode I correct this myself right away:
+import_chapter#:#New chapter
+ws_chain_one_pass#:#I apply all three base prompts in one pass:
+feedback_title#:#Feedback & wishes
+feedback_info#:#What works well, what bothers you, what else should the assistant be able to do? Your message goes to the administration.
+feedback_placeholder#:#For example: The flashcards should … / I would like a building block for …
+feedback_send#:#Send
+feedback_thanks#:#Thank you! Your message has reached the administration.
+feedback_failed#:#The message could not be saved. Has the plugin been updated in the administration?
+config_tab_feedback#:#Feedback & wishes
+config_feedback_info#:#Messages from teachers sent from the assistant, newest first. You can select and copy the text.
+config_feedback_empty#:#No messages yet.
+config_feedback_update#:#The table for messages is missing: please update the plugin under Administration → Plugins.
+config_feedback_clear#:#Delete all messages
+config_feedback_clear_info#:#Deletes all messages permanently, e.g. after you have taken them over.
+config_feedback_clear_confirm#:#Really delete all messages permanently?
+config_feedback_cleared#:#All messages have been deleted.
+solutions_hidden#:#%d solutions are hidden from learners (deactivated). Write “show solutions” in the chat to bring them back.
+solutions_shown#:#%d solutions are visible to learners again (activated).
+solutions_none_off#:#All solutions are already visible – or the page has no solution accordions.
+solutions_none_on#:#All solutions are already hidden – or the page has no solution accordions.
+ws_solutions_group#:#Solutions
+ws_solutions_hide#:#Hide all solutions
+ws_solutions_show#:#Show all solutions
+block_only_repeats#:#The proposed questions would only have repeated the tasks of this page. Use “Tasks of the page as ILIAS questions” instead – then your tasks themselves become ILIAS questions.
+ws_page_renamed#:#The page was only named like a page number – it is now called “%s”.
+ws_import_prompt_info#:#The import prompt is running now: the file is transferred as faithfully as possible – wording, tasks and solutions stay; only reading errors, line breaks and headers are cleaned up, plus the school's import guidelines. Content and layout are optimised afterwards with the basic prompts (my view, colleague view, learner view) and the building blocks.
+config_tab_pattern#:#Pattern page
+config_pattern_outline#:#How the AI sees the pattern page
+config_pattern_enabled#:#Give the pattern page to the AI with every optimisation
+config_pattern_view_presentation#:#Presentation view
+config_pattern_view_ai#:#AI view
+config_pattern_info#:#The pattern page shows with a neutral example what a well designed learning page looks like. The plugin keeps it itself; its outline goes to the AI with every optimisation as a template – the design is taken over, never the content. It applies to all teachers.
+config_pattern_create_info#:#No pattern page yet. The plugin creates it from its basic pattern; afterwards you can design it with the ILIAS editor.
+config_pattern_create#:#Create pattern page
+config_pattern_created#:#The pattern page has been created.
+config_pattern_view_edit#:#Edit view
+config_pattern_editing#:#The pattern page is open for editing.
+config_pattern_editing_info#:#For this the plugin created a temporary, offline learning module. Design the page in the ILIAS editor and then take it over here; the temporary learning module is deleted. “Discard” deletes it without changing the pattern page.
+config_pattern_continue#:#Continue editing
+config_pattern_commit#:#Take over changes
+config_pattern_discard#:#Discard
+config_pattern_committed#:#The pattern page has been taken over; the temporary learning module is deleted.
+config_pattern_discarded#:#Discarded – the pattern page is unchanged, the temporary learning module deleted.
+config_pattern_reset_info#:#Opens the pattern page with the basic pattern of the plugin in the editor. Only “Take over changes” replaces the current one.
+config_pattern_reset#:#Start again from the basic pattern
+config_pattern_reset_confirm#:#The pattern page opens with the basic pattern for editing. Continue?
+config_pattern_missing#:#No pattern page is open to take over.
+config_pattern_failed#:#The pattern page could not be edited.
+config_pattern_render_failed#:#The presentation view could not be created here; the AI view shows the content.
+config_pattern_saved#:#Saved.
+config_prompt_block_challenge#:#Building block prompt: additional task for fast learners
+config_prompt_block_challenge_info#:#Applies to the building block "Additional task for fast learners": how demanding the task at the end of the page is and what the expected answer contains.
+ws_perspective_block_challenge#:#Building block additional task for fast learners
+ws_perspective_block_challenge_request#:#Add a demanding additional task for learners who finish early at the end of the page, with the expected answer.
+ws_document_prompt_block_challenge#:#Building block prompt
+ws_block_challenge#:#Additional task for fast learners

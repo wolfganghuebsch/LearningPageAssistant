@@ -1,0 +1,1642 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Optimizing a saved page: the AI returns the whole page as an ordered list of blocks. Text may be rewritten and
+ * regrouped; tables, media, accordions and anything else the plugin cannot rewrite safely are only referenced
+ * by their id and copied unchanged. The plugin checks the result, repairs gaps and describes the real changes.
+ */
+final class ilLearningPageImportOptimizer
+{
+    private const MAX_BLOCKS = 200;
+
+    /** Top-level elements of a page in reading order, keyed by id (p:0, p:1, …). */
+    public static function elements(DOMDocument $document): array
+    {
+        $elements = [];
+        $number = 0;
+        foreach ($document->documentElement->childNodes as $node) {
+            if (!$node instanceof DOMElement) {
+                continue;
+            }
+            $id = 'p:' . $number++;
+            $entry = ['id' => $id, 'node' => $node, 'kind' => 'other', 'text' => '', 'heading' => 0, 'style' => ''];
+            $child = $node->tagName === 'PageContent' ? $node->firstElementChild : null;
+            // A question of an unsaved draft is kept as a whole; as text it would lose the question it carries.
+            if ($node->tagName === 'PageContent' && $node->firstChild instanceof DOMComment
+                && str_starts_with($node->firstChild->data, self::QUESTION_MARK)) {
+                $entry['kind'] = 'question';
+                $entry['text'] = self::plain($node->textContent);
+                $elements[$id] = $entry;
+                continue;
+            }
+            if ($child?->tagName === 'Paragraph') {
+                $text = self::paragraphText($child);
+                $style = $child->getAttribute('Characteristic');
+                if ($text !== null && trim($text) !== '') {
+                    $entry['kind'] = 'text';
+                    $entry['text'] = $text;
+                    $entry['heading'] = preg_match('/^Headline([1-3])$/', $style, $match) ? (int) $match[1] : 0;
+                }
+            } elseif ($child?->tagName === 'Section') {
+                $lines = [];
+                $simple = true;
+                foreach ($child->childNodes as $part) {
+                    if (!$part instanceof DOMElement) {
+                        continue;
+                    }
+                    $paragraph = $part->tagName === 'PageContent' ? $part->firstElementChild : null;
+                    $text = $paragraph?->tagName === 'Paragraph' ? self::paragraphText($paragraph) : null;
+                    if ($text === null) {
+                        $simple = false;
+                        break;
+                    }
+                    if (trim($text) !== '') {
+                        $lines[] = $text;
+                    }
+                }
+                if ($simple && $lines) {
+                    $entry['kind'] = 'text';
+                    $entry['text'] = implode("\n", $lines);
+                    $entry['style'] = $child->getAttribute('Characteristic');
+                } else {
+                    $entry['text'] = self::plain($child->textContent);
+                }
+            } elseif ($child?->tagName === 'Table') {
+                $entry['kind'] = 'table';
+                $rows = [];
+                foreach ($child->getElementsByTagName('TableRow') as $row) {
+                    $cells = [];
+                    foreach ($row->getElementsByTagName('TableData') as $cell) {
+                        $cells[] = self::plain($cell->textContent);
+                    }
+                    $rows[] = implode(' | ', $cells);
+                }
+                $entry['text'] = implode("\n", $rows);
+            } elseif ($child?->tagName === 'Question') {
+                // A saved ILIAS question: its text lets the AI see what the learners are asked here.
+                $entry['kind'] = 'question';
+                $entry['text'] = self::questionText((int) preg_replace('/^il__qst_/', '', $child->getAttribute('QRef')));
+            } elseif ($child?->tagName === 'MediaObject') {
+                $entry['kind'] = 'media';
+            } elseif ($child?->tagName === 'Tabs') {
+                $entry['kind'] = 'accordion';
+                $parts = [];
+                foreach ($child->getElementsByTagName('Tab') as $tab) {
+                    $caption = $tab->getElementsByTagName('TabCaption')->item(0)?->textContent ?? '';
+                    $parts[] = '[' . self::plain($caption) . '] ' . self::plain(str_replace($caption, '', $tab->textContent));
+                }
+                $entry['text'] = implode("\n", $parts);
+            } elseif ($child !== null) {
+                $entry['text'] = self::plain($child->textContent);
+            }
+            $elements[$id] = $entry;
+        }
+        // Lines at the top of a worksheet and headings are suspected of being print labels or file names.
+        $top = true;
+        foreach ($elements as &$element) {
+            $words = preg_match_all('/\S+/u', $element['text']);
+            if ($element['kind'] === 'text' && !$element['heading'] && $words >= 6) {
+                $top = false;
+            }
+            $element['suspect'] = $element['kind'] === 'text' && ((($top || $element['heading'] > 0)
+                && self::printLabel($element['text'], $top)) || self::footerLine($element['text']));
+        }
+        unset($element);
+        return $elements;
+    }
+
+    /**
+     * Whether a short line looks like a print label or a file name rather than a topic: section or sheet numbers
+     * such as "1.2 / Blatt 2", file names with underscores or extensions, or (at the top of a page) lines that are
+     * mostly numbers. Applies to any document, independent of particular words.
+     */
+    public static function printLabel(string $text, bool $top = true): bool
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+        if ($text === '' || mb_strlen($text) > 80) {
+            return false;
+        }
+        $tokens = preg_split('/[\s\/|,;]+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        if (count($tokens) > 8) {
+            return false;
+        }
+        if (preg_match('/\.(?:docx?|pdf|odt|pptx?|xlsx?)$/iu', $text) || str_contains($text, '_')
+            || preg_match('/(?<![\p{L}\d])\d+(?:\.\d+)+(?![\d])/u', $text) || preg_match('/^\d+\s*[-–—\/]\s*/u', $text)) {
+            return true;
+        }
+        $numeric = count(array_filter($tokens, static fn(string $token): bool => preg_match('/\d/u', $token) === 1));
+        return $top && $tokens && $numeric / count($tokens) > 0.5;
+    }
+
+    /**
+     * Running heads and footers of a printed sheet: a bare page number, or a line that is mostly a publisher's contact
+     * data (web address, e-mail, phone, fax). A source reference with a title and authors is not one.
+     */
+    public static function footerLine(string $text): bool
+    {
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+        if ($text === '' || mb_strlen($text) > 200) {
+            return false;
+        }
+        if (preg_match('/^(?:Seite\h*)?\d{1,3}(?:\h*(?:\/|von)\h*\d{1,3})?$/iu', $text)) {
+            return true;
+        }
+        // A worksheet's head line, which a scan repeats on every page: parts set apart by dashes or bars and an empty field at the end ("Fach – Thema – Datum:").
+        if (preg_match('/[:：]\h*_*\h*$/u', $text) && (preg_match_all('/\h[–—|]\h/u', $text) >= 2 || str_contains($text, ' | '))
+            && preg_match_all('/\S+/u', $text) <= 12) {
+            return true;
+        }
+        // ... or the cells of such a head line run together: only names in capitals (subject, topic) and an empty
+        // field at the end ("Fach Thema Unterthema Datum:"), no sentence.
+        if (preg_match('/^(.+?)\h+\p{Lu}\p{Ll}{2,10}\h*:\h*_*\h*$/u', $text, $head)) {
+            $words = preg_split('/\h+/u', trim($head[1])) ?: [];
+            $names = array_filter($words, static fn(string $word): bool
+                => preg_match('/^\p{Lu}/u', $word) === 1 || in_array($word, ['und', 'für', 'der', 'die', 'das', 'von', 'im', 'in', '&', '–', '-', '|'], true));
+            if (count($words) >= 3 && count($words) <= 10 && count($names) === count($words)) {
+                return true;
+            }
+        }
+
+        if (!preg_match('~(?:https?://|www\.)\S+|\S+@\S+\.\w+|\b(?:Tel|Fax|Telefon)\b~iu', $text)) {
+            return false;
+        }
+        $rest = preg_replace(['~(?:https?://|www\.)\S+~iu', '~\S+@\S+~u', '~\b(?:Tel|Fax|Telefon)\b\.?:?~iu', '~[\d\s/+().:-]{4,}~u', '~[/|•·]+~u'], ' ', $text) ?? $text;
+        return preg_match_all('/\p{L}{2,}/u', $rest) <= 4;
+    }
+
+    private static function questionText(int $id): string
+    {
+        global $DIC;
+        try {
+            $db = $DIC->database();
+            $row = $db->fetchAssoc($db->queryF('SELECT q.question_text, t.type_tag FROM qpl_questions q '
+                . 'LEFT JOIN qpl_qst_type t ON t.question_type_id = q.question_type_fi WHERE q.question_id = %s', ['integer'], [$id]));
+        } catch (Throwable) {
+            return 'ILIAS-Frage';
+        }
+        $types = ['assSingleChoice' => 'Single Choice', 'assMultipleChoice' => 'Multiple Choice', 'assClozeTest' => 'Lückentext',
+            'assMatchingQuestion' => 'Zuordnung', 'assOrderingQuestion' => 'Anordnung', 'assImagemapQuestion' => 'Bildfrage zum Bild davor'];
+        $text = is_array($row) ? trim(html_entity_decode(strip_tags((string) $row['question_text']))) : '';
+        return 'ILIAS-Frage (' . ($types[$row['type_tag'] ?? ''] ?? 'Frage') . '): ' . mb_strimwidth($text, 0, 400, '…');
+    }
+
+    /** The page as the AI sees it. */
+    public static function describe(array $elements): array
+    {
+        $kinds = ['text' => 'text', 'table' => 'tabelle', 'media' => 'bild', 'accordion' => 'akkordeon', 'question' => 'ilias-frage', 'other' => 'sonstiges'];
+        $result = [];
+        foreach ($elements as $element) {
+            $entry = ['id' => $element['id'], 'art' => $kinds[$element['kind']]];
+            if ($element['heading']) {
+                $entry['ueberschrift'] = $element['heading'];
+            }
+            if ($element['style'] !== '') {
+                $entry['textblock'] = $element['style'];
+            }
+            if (!empty($element['suspect'])) {
+                $entry['verdacht'] = 'Druckkennung oder Dateiname: entfernen oder durch eine inhaltliche Überschrift ersetzen';
+            }
+            // A question of the current, unsaved draft: the assistant's own, which it may change or drop again.
+            if ($element['kind'] === 'question' && $element['node']->firstChild instanceof DOMComment
+                && str_starts_with($element['node']->firstChild->data, self::QUESTION_MARK)) {
+                $entry['entwurf'] = true;
+            }
+            if ($element['text'] !== '') {
+                $entry[$element['kind'] === 'text' ? 'text' : 'inhalt'] = mb_strimwidth($element['text'], 0, $element['kind'] === 'text' ? 4000 : 1500, '…');
+            }
+            $result[] = $entry;
+        }
+        return $result;
+    }
+
+    /** Reads the AI proposal; invalid entries are left out. */
+    public const QUESTION_MARK = 'xlpa-question:';
+
+    /** Checks a proposed question; kinds: single, multiple, cloze, matching, ordering. Returns null if it is not usable. */
+    private static function question(array $item, Closure $text): ?array
+    {
+        $line = static fn(mixed $value, int $limit = 300): string => preg_replace('/\s+/u', ' ', $text($value, $limit)) ?? '';
+        $kind = in_array($item['kind'] ?? null, ['single', 'multiple', 'cloze', 'matching', 'ordering'], true) ? $item['kind'] : 'single';
+        $question = $text($item['question'] ?? null, 1000);
+        $block = ['type' => 'question', 'kind' => $kind, 'question' => $question, 'options' => [], 'cloze' => '', 'pairs' => [], 'items' => [],
+            'right' => $text($item['right'] ?? null, 600), 'wrong' => $text($item['wrong'] ?? null, 600)];
+        if ($question === '') {
+            return null;
+        }
+        if ($kind === 'single' || $kind === 'multiple') {
+            // Models also write options as plain strings with the solution beside them, as index, text or list.
+            $options = $item['options'] ?? $item['answers'] ?? $item['choices'] ?? null;
+            $solution = $item['correct'] ?? $item['answer'] ?? $item['solution'] ?? null;
+            $solutions = is_array($solution) ? $solution : ($solution === null ? [] : [$solution]);
+            foreach (array_slice(is_array($options) ? array_values($options) : [], 0, 8) as $index => $option) {
+                $label = is_string($option) ? $line($option) : (is_array($option) ? $line($option['text'] ?? $option['answer'] ?? $option['label'] ?? null) : '');
+                if ($label === '') {
+                    continue;
+                }
+                $correct = is_array($option) && ($option['correct'] ?? false) === true;
+                foreach ($solutions as $entry) {
+                    $correct = $correct || (is_int($entry) && $entry === $index)
+                        || (is_string($entry) && mb_strtolower(trim($entry)) === mb_strtolower($label));
+                }
+                $block['options'][] = ['text' => $label, 'correct' => $correct];
+            }
+            $right = count(array_filter(array_column($block['options'], 'correct')));
+            return count($block['options']) >= 2 && $right >= 1 && $right < count($block['options']) && ($kind === 'multiple' || $right === 1) ? $block : null;
+        }
+        if ($kind === 'cloze') {
+            // Gaps as [gap]answer|alternative[/gap]; ILIAS separates alternatives by commas, so commas inside answers go.
+            $cloze = $line($item['text'] ?? $item['cloze'] ?? null, 1500);
+            $cloze = preg_replace_callback('~\[gap\](.*?)\[/gap\]~iu', static function (array $match): string {
+                $answers = array_values(array_filter(array_map(static fn(string $answer): string => trim(preg_replace('/\s+/u', ' ', str_replace(',', ' ', $answer)) ?? ''),
+                    explode('|', $match[1])), static fn(string $answer): bool => $answer !== ''));
+                return $answers ? '[gap]' . implode('|', array_slice($answers, 0, 5)) . '[/gap]' : '';
+            }, $cloze) ?? '';
+            $gaps = preg_match_all('~\[gap\].+?\[/gap\]~u', $cloze);
+            $block['cloze'] = $cloze;
+            return $gaps >= 1 && $gaps <= 8 && trim(preg_replace('~\[gap\].*?\[/gap\]~u', '', $cloze) ?? '') !== '' ? $block : null;
+        }
+        if ($kind === 'matching') {
+            $terms = [];
+            foreach (array_slice(is_array($item['pairs'] ?? null) ? $item['pairs'] : [], 0, 8) as $pair) {
+                $term = is_array($pair) ? $line($pair['term'] ?? $pair[0] ?? null, 200) : '';
+                $definition = is_array($pair) ? $line($pair['definition'] ?? $pair[1] ?? null, 300) : '';
+                if ($term !== '' && $definition !== '' && !isset($terms[mb_strtolower($term)])) {
+                    $terms[mb_strtolower($term)] = true;
+                    $block['pairs'][] = ['term' => $term, 'definition' => $definition];
+                }
+            }
+            return count($block['pairs']) >= 2 ? $block : null;
+        }
+        $steps = $item['items'] ?? $item['steps'] ?? $item['order'] ?? null;
+        foreach (array_slice(is_array($steps) ? $steps : [], 0, 10) as $entry) {
+            $entry = $line($entry, 200);
+            if ($entry !== '') {
+                $block['items'][] = $entry;
+            }
+        }
+        return count($block['items']) >= 3 ? $block : null;
+    }
+
+    public static function blocks(mixed $proposal, array $elements): array
+    {
+        $blocks = [];
+        $used = [];
+        // Block is reserved for transitions between sections, which the plugin highlights softly.
+        $styles = [...ilLearningPageImportLearningModule::PRIMARY_CALLOUTS, 'Block'];
+        $text = static function (mixed $value, int $limit = 6000): string {
+            if (is_array($value)) {
+                $value = implode("\n", array_filter($value, 'is_string'));
+            }
+            if (!is_string($value) || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $value)) {
+                return '';
+            }
+            // Element IDs and notes about them belong to the exchange with the plugin, never to the page.
+            $value = preg_replace(['/\((?:ID|Id|id)\b[^)]{0,40}\)\h*/u', '/(?<![\p{L}\d])p:\d+\b:?\h*/u'], '', $value) ?? $value;
+            return mb_substr(trim(ilLearningPageImportLearningModule::normalizeLineBreaks($value)), 0, $limit);
+        };
+        foreach (array_slice(is_array($proposal['blocks'] ?? null) ? $proposal['blocks'] : [], 0, self::MAX_BLOCKS) as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $type = is_string($item['type'] ?? null) ? strtolower($item['type']) : '';
+            if ($type === 'keep') {
+                $id = $item['id'] ?? null;
+                if (is_string($id) && isset($elements[$id]) && !isset($used[$id])) {
+                    $used[$id] = true;
+                    $blocks[] = ['type' => 'keep', 'id' => $id];
+                }
+            } elseif ($type === 'heading') {
+                $value = preg_replace('/\s+/u', ' ', $text($item['text'] ?? null, 200)) ?? '';
+                if ($value !== '') {
+                    $level = is_numeric($item['level'] ?? null) ? max(1, min(3, (int) $item['level'])) : 2;
+                    $blocks[] = ['type' => 'heading', 'level' => $level, 'text' => $value];
+                }
+            } elseif ($type === 'text' || $type === 'paragraph' || $type === 'block') {
+                $value = $text($item['text'] ?? null);
+                $style = is_string($item['style'] ?? null) ? ucfirst(strtolower($item['style'])) : '';
+                if ($value !== '') {
+                    $blocks[] = ['type' => 'text', 'style' => in_array($style, $styles, true) ? $style : '', 'text' => $value];
+                }
+            } elseif ($type === 'solution') {
+                $ids = [];
+                foreach (is_array($item['ids'] ?? null) ? $item['ids'] : [] as $id) {
+                    if (is_string($id) && isset($elements[$id]) && !isset($used[$id])) {
+                        $used[$id] = true;
+                        $ids[] = $id;
+                    }
+                }
+                if ($ids) {
+                    $caption = preg_replace('/\s+/u', ' ', $text($item['caption'] ?? null, 120)) ?? '';
+                    $blocks[] = ['type' => 'solution', 'ids' => $ids, 'caption' => $caption];
+                }
+            } elseif ($type === 'accordion') {
+                $items = [];
+                foreach (array_slice(is_array($item['items'] ?? null) ? $item['items'] : [], 0, 12) as $entry) {
+                    if (!is_array($entry)) {
+                        continue;
+                    }
+                    $caption = preg_replace('/\s+/u', ' ', $text($entry['caption'] ?? $entry['question'] ?? $entry['front'] ?? $entry['term'] ?? null, 300)) ?? '';
+                    $content = $text($entry['text'] ?? $entry['answer'] ?? $entry['back'] ?? $entry['definition'] ?? null, 1500);
+                    if ($caption !== '' && $content !== '') {
+                        $items[] = ['caption' => $caption, 'text' => $content];
+                    }
+                }
+                if ($items) {
+                    $title = preg_replace('/\s+/u', ' ', $text($item['title'] ?? null, 120)) ?? '';
+                    $blocks[] = ['type' => 'accordion', 'title' => $title, 'items' => $items];
+                }
+            } elseif ($type === 'question') {
+                // A self-assessment question of ILIAS; it is created when the draft is saved.
+                $question = self::question($item, $text);
+                if ($question !== null) {
+                    $blocks[] = $question;
+                }
+            }
+        }
+        return $blocks;
+    }
+
+    /**
+     * Problems that the plugin can see itself: elements that must be kept but are missing, text that is no longer
+     * covered by the new page and numbers (times, values) that disappeared.
+     */
+    public static function issues(array $blocks, array $elements): array
+    {
+        $issues = [];
+        $used = self::usedIds($blocks);
+        $newText = self::compact(self::pageText($blocks, $elements));
+        $asQuestion = self::questionTasks($blocks);
+        $taskOf = self::taskParts($elements);
+        foreach ($elements as $id => $element) {
+            // A task that became an ILIAS question is there, in its new form, together with its answer lines.
+            if (isset($used[$id]) || isset($asQuestion[$taskOf[$id] ?? ''])) {
+                continue;
+            }
+            $excerpt = mb_strimwidth(self::plain($element['text']), 0, 80, '…');
+            // A question of the unsaved draft may be dropped again, e.g. after the logic check.
+            if ($element['kind'] === 'question' && $element['node']->firstChild instanceof DOMComment
+                && str_starts_with($element['node']->firstChild->data, self::QUESTION_MARK)) {
+                continue;
+            }
+            // Running heads, footers and page numbers of the printed sheet may go.
+            if (!empty($element['suspect'])) {
+                continue;
+            }
+            if ($element['kind'] !== 'text') {
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => 'Element ' . $id . ' (' . $element['kind'] . ') fehlt; übernimm es mit keep.'];
+                continue;
+            }
+            // A numbered task has to keep the beginning of its wording; similar words elsewhere on the page do not replace it.
+            $lost = self::lostTask($element['text'], $newText);
+            if ($lost !== null) {
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => 'Aufgabe ' . $lost . ' aus ' . $id . ' fehlt: „' . $excerpt . '“. Übernimm sie vollständig.'];
+                continue;
+            }
+            if (!self::covered($element['text'], $newText, $blocks, $elements, $id)) {
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => 'Inhalt von ' . $id . ' fehlt: „' . $excerpt . '“.'];
+                continue;
+            }
+            if (self::label($element)) {
+                continue;
+            }
+            foreach (self::numbers($element['text']) as $number) {
+                if (!str_contains($newText, $number)) {
+                    $issues[] = ['id' => $id, 'kind' => 'number', 'text' => 'Die Angabe „' . $number . '“ aus ' . $id . ' („' . $excerpt . '“) fehlt oder wurde verändert.'];
+                    break;
+                }
+            }
+        }
+        return $issues;
+    }
+
+    /**
+     * Puts missing elements back near their old position; a text block that changed numbers gives way to the original.
+     * Returns the blocks and short notes for the teacher about every repair.
+     */
+    public static function repair(array $blocks, array $elements, array $issues, bool $beforeNext = false): array
+    {
+        $notes = [];
+        foreach ($issues as $issue) {
+            $id = $issue['id'];
+            if (isset(self::usedIds($blocks)[$id])) {
+                continue;
+            }
+            if ($issue['kind'] === 'number') {
+                $best = null;
+                $score = 30.0;
+                foreach ($blocks as $index => $block) {
+                    if ($block['type'] !== 'text') {
+                        continue;
+                    }
+                    similar_text(self::compact($block['text']), self::compact($elements[$id]['text']), $percent);
+                    if ($percent > $score) {
+                        [$best, $score] = [$index, $percent];
+                    }
+                }
+                if ($best !== null) {
+                    $blocks[$best] = ['type' => 'keep', 'id' => $id];
+                    $notes[] = ilLearningPageImportPlugin::text('opt_restored', mb_strimwidth(self::plain($elements[$id]['text']), 0, 70, '…'));
+                    continue;
+                }
+            }
+            $order = array_flip(array_keys($elements));
+            $position = 0;
+            foreach ($blocks as $index => $block) {
+                foreach ($block['type'] === 'keep' ? [$block['id']] : ($block['type'] === 'solution' ? $block['ids'] : []) as $other) {
+                    if ($order[$other] < $order[$id]) {
+                        $position = $index + 1;
+                    }
+                }
+            }
+            // With building blocks the additions after an element stay with it: the element goes right before the
+            // next original element instead.
+            if ($beforeNext) {
+                $position = count($blocks);
+                $taskIds = [];
+                foreach ($elements as $other => $element) {
+                    $number = self::taskNumber($element);
+                    if ($number !== null) {
+                        $taskIds[$number] ??= $other;
+                    }
+                }
+                foreach ($blocks as $index => $block) {
+                    $ids = $block['type'] === 'keep' ? [$block['id']] : ($block['type'] === 'solution' ? $block['ids'] : []);
+                    // A question that took over a task stands where the task stood.
+                    if ($block['type'] === 'question' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)
+                        && isset($taskIds[$match[1]])) {
+                        $ids = [$taskIds[$match[1]]];
+                    }
+                    if (array_filter($ids, static fn(string $other): bool => $order[$other] > $order[$id])) {
+                        $position = $index;
+                        break;
+                    }
+                }
+            }
+            array_splice($blocks, $position, 0, [['type' => 'keep', 'id' => $id]]);
+            $notes[] = ilLearningPageImportPlugin::text('opt_readded', $elements[$id]['kind'] === 'text'
+                ? mb_strimwidth(self::plain($elements[$id]['text']), 0, 70, '…') : ilLearningPageImportPlugin::text('opt_kind_' . $elements[$id]['kind']));
+        }
+        return [$blocks, $notes];
+    }
+
+    /**
+     * The heading check: print labels and file names are removed even if the proposal kept them, and the page
+     * gets exactly one main heading at its start.
+     */
+    public static function headings(array $blocks, array $elements, string $pageName = ''): array
+    {
+        $result = [];
+        $content = false;
+        $previousHeading = self::compact($pageName);
+        // If the page name already serves as the title, the content keeps its heading levels.
+        $named = false;
+        foreach ($blocks as $block) {
+            $heading = $block['type'] === 'heading' ? $block['text']
+                : ($block['type'] === 'keep' && $elements[$block['id']]['heading'] > 0 ? $elements[$block['id']]['text'] : null);
+            // A heading that repeats the page name or the heading just before it is left out.
+            if ($heading !== null && $previousHeading !== '' && self::compact($heading) === $previousHeading) {
+                $named = $named || self::compact($heading) === self::compact($pageName);
+                continue;
+            }
+            $text = $block['type'] === 'keep' ? $elements[$block['id']]['text'] : ($block['text'] ?? '');
+            $suspect = $block['type'] === 'keep' ? !empty($elements[$block['id']]['suspect'])
+                : in_array($block['type'], ['heading', 'text'], true) && self::printLabel($text, !$content);
+            if ($suspect && ($block['type'] !== 'text' || mb_strlen($text) <= 80)) {
+                continue;
+            }
+            $previousHeading = $heading !== null ? self::compact($heading) : ($block['type'] === 'text' && trim($text) === '' ? $previousHeading : '');
+            if ($block['type'] !== 'heading' && !($block['type'] === 'keep' && $elements[$block['id']]['heading'] > 0)) {
+                $content = $content || preg_match_all('/\S+/u', $text) >= 6 || $block['type'] !== 'text';
+            }
+            $result[] = $block;
+        }
+        foreach ($named ? [] : $result as $index => $block) {
+            $level = $block['type'] === 'heading' ? $block['level']
+                : ($block['type'] === 'keep' ? $elements[$block['id']]['heading'] : 0);
+            if ($level === 0) {
+                continue;
+            }
+            if ($level !== 1) {
+                // The first heading becomes the main heading of the page.
+                $result[$index] = ['type' => 'heading', 'level' => 1,
+                    'text' => $block['type'] === 'heading' ? $block['text'] : self::plain($elements[$block['id']]['text'])];
+            }
+            break;
+        }
+        return $result;
+    }
+
+    /** Builds the page XML from the blocks; kept elements are copied unchanged. */
+    public static function build(DOMDocument $base, array $elements, array $blocks): string
+    {
+        $document = new DOMDocument();
+        $document->loadXML($base->saveXML($base->documentElement));
+        $root = $document->documentElement;
+        $originals = [];
+        foreach ($elements as $id => $element) {
+            $originals[$id] = $document->importNode($element['node'], true);
+        }
+        while ($root->firstChild !== null) {
+            $root->removeChild($root->firstChild);
+        }
+        $paragraph = static function (DOMElement $parent, string $line, string $style) use ($document): void {
+            $content = $parent->appendChild($document->createElement('PageContent'));
+            $node = $content->appendChild($document->createElement('Paragraph'));
+            $node->setAttribute('Characteristic', $style);
+            $node->setAttribute('Language', 'de');
+            ilLearningPageImportLearningModule::appendLabeledText($node, $line);
+        };
+        $lines = static fn(string $text): array => preg_split('/\R/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        // Text blocks of the same box style in a row share one box, so that a text is not cut into boxes paragraph by paragraph.
+        $openBox = null;
+        $openStyle = '';
+        foreach ($blocks as $block) {
+            // A new numbered task opens a box of its own, so that two tasks do not run together.
+            if ($block['type'] !== 'text' || $block['style'] === '' || $block['style'] !== $openStyle
+                || preg_match('/^(?:Aufgabe\h*)?\d+[a-z]?[.)]\h/iu', ltrim($block['text']))) {
+                $openBox = null;
+                $openStyle = '';
+            }
+            if ($block['type'] === 'keep') {
+                $root->appendChild($originals[$block['id']]);
+            } elseif ($block['type'] === 'heading') {
+                $paragraph($root, $block['text'], 'Headline' . $block['level']);
+            } elseif ($block['type'] === 'text') {
+                $parent = $root;
+                if ($block['style'] !== '') {
+                    if ($openBox === null) {
+                        $openBox = $root->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Section'));
+                        $openBox->setAttribute('Characteristic', $block['style']);
+                        $openStyle = $block['style'];
+                    }
+                    $parent = $openBox;
+                }
+                foreach ($lines($block['text']) as $line) {
+                    // Writing lines of a printed sheet cannot be filled in on screen; they become an ellipsis.
+                    $paragraph($parent, trim(preg_replace('/_{4,}/u', '…', $line) ?? $line), 'Standard');
+                }
+            } elseif ($block['type'] === 'solution' || $block['type'] === 'accordion') {
+                if ($block['type'] === 'accordion' && $block['title'] !== '') {
+                    $paragraph($root, $block['title'], 'Headline3');
+                }
+                $tabs = $root->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Tabs'));
+                $tabs->setAttribute('Type', 'VerticalAccordion');
+                $tabs->setAttribute('Behavior', 'AllClosed');
+                $entries = $block['type'] === 'solution'
+                    ? [['caption' => $block['caption'] !== '' ? $block['caption'] : ilLearningPageImportPlugin::text('saved_page_solution_caption'), 'ids' => $block['ids']]]
+                    : $block['items'];
+                foreach ($entries as $entry) {
+                    $tab = $tabs->appendChild($document->createElement('Tab'));
+                    if (isset($entry['ids'])) {
+                        foreach ($entry['ids'] as $id) {
+                            $tab->appendChild($originals[$id]);
+                        }
+                    } else {
+                        foreach ($lines($entry['text']) as $line) {
+                            $paragraph($tab, trim($line), 'Standard');
+                        }
+                    }
+                    $tab->appendChild($document->createElement('TabCaption'))->appendChild($document->createTextNode($entry['caption']));
+                }
+            } elseif ($block['type'] === 'question') {
+                $root->appendChild(self::questionPlaceholder($document, $block));
+            }
+        }
+        self::flattenNestedAccordions($document);
+        ilLearningPageImportLearningModule::embedCaptions($document);
+        ilLearningPageImportLearningModule::mergeBulletLists($document);
+        $xml = $document->saveXML($root);
+        if ($xml === false) {
+            throw new RuntimeException('Could not serialize the page');
+        }
+        return $xml;
+    }
+
+    /**
+     * An accordion entry whose whole content is another accordion with a single entry ("Lösung" inside "Lösung")
+     * arises when an existing solution accordion is put into a solution accordion again. The inner content moves up;
+     * the outer caption stays.
+     */
+    public static function flattenNestedAccordions(DOMDocument $document): void
+    {
+        $xpath = new DOMXPath($document);
+        do {
+            $changed = false;
+            foreach (iterator_to_array($xpath->query('//Tab')) as $tab) {
+                $children = array_values(array_filter(iterator_to_array($tab->childNodes),
+                    static fn(DOMNode $node): bool => $node instanceof DOMElement && $node->tagName !== 'TabCaption'));
+                if (count($children) !== 1 || $children[0]->tagName !== 'PageContent') {
+                    continue;
+                }
+                $inner = $children[0]->firstElementChild;
+                if (!$inner instanceof DOMElement || $inner->tagName !== 'Tabs') {
+                    continue;
+                }
+                $innerTabs = array_values(array_filter(iterator_to_array($inner->childNodes),
+                    static fn(DOMNode $node): bool => $node instanceof DOMElement && $node->tagName === 'Tab'));
+                if (count($innerTabs) !== 1) {
+                    continue;
+                }
+                foreach (iterator_to_array($innerTabs[0]->childNodes) as $node) {
+                    if (!($node instanceof DOMElement && $node->tagName === 'TabCaption')) {
+                        $tab->insertBefore($node, $children[0]);
+                    }
+                }
+                $tab->removeChild($children[0]);
+                $changed = true;
+            }
+        } while ($changed);
+    }
+
+    /**
+     * Placeholder of a question for the preview; the comment carries the question until it is created on saving.
+     * The preview shows the solution, and its first line says so, because learners will not see it.
+     */
+    public static function questionPlaceholder(DOMDocument $document, array $block): DOMElement
+    {
+        $content = $document->createElement('PageContent');
+        $content->appendChild($document->createComment(self::QUESTION_MARK . base64_encode(json_encode($block, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR))));
+        $section = $content->appendChild($document->createElement('Section'));
+        $section->setAttribute('Characteristic', 'Interaction');
+        $lines = [ilLearningPageImportPlugin::text('ws_question_draft_' . $block['kind']), $block['question'], ...self::questionLines($block)];
+        foreach ($lines as $line) {
+            $node = $section->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Paragraph'));
+            $node->setAttribute('Characteristic', 'Standard');
+            $node->setAttribute('Language', 'de');
+            ilLearningPageImportLearningModule::appendLabeledText($node, $line);
+        }
+        return $content;
+    }
+
+    /** How a question is shown in the preview, with its solution, so that the teacher can check it before saving. */
+    public static function questionLines(array $block): array
+    {
+        return match ($block['kind']) {
+            'single', 'multiple' => array_map(static fn(array $option): string => ($block['kind'] === 'multiple' ? '☐ ' : '○ ')
+                . $option['text'] . ($option['correct'] ? ' ✓' : ''), $block['options']),
+            'cloze' => [preg_replace_callback('~\[gap\](.*?)\[/gap\]~u', static fn(array $match): string => '___ (' . str_replace('|', ' / ', $match[1]) . ') ___', $block['cloze']) ?? ''],
+            'matching' => array_map(static fn(array $pair): string => $pair['term'] . ' → ' . $pair['definition'], $block['pairs']),
+            'imagemap' => array_map(static fn(array $area): string => '▭ ' . $area['label'] . ($area['correct'] ? ' ✓' : ''), $block['areas'] ?? []),
+            default => array_map(static fn(string $item, int $index): string => ($index + 1) . '. ' . $item, $block['items'], array_keys($block['items'])),
+        };
+    }
+
+    /** What the new page really changes, in short lines for the chat. */
+    public static function summary(array $blocks, array $elements): array
+    {
+        $originalTexts = [];
+        foreach ($elements as $element) {
+            if ($element['kind'] === 'text') {
+                $originalTexts[self::compact($element['text'])] = $element;
+            }
+        }
+        $short = static fn(string $text): string => mb_strimwidth(self::plain($text), 0, 70, '…');
+        $lines = [];
+        $restyle = null;
+        $previous = -1;
+        $reordered = false;
+        $order = array_flip(array_keys($elements));
+        foreach ($blocks as $block) {
+            if ($block['type'] !== 'text') {
+                $restyle = null;
+            }
+            switch ($block['type']) {
+                case 'keep':
+                    $reordered = $reordered || $order[$block['id']] < $previous;
+                    $previous = max($previous, $order[$block['id']]);
+                    break;
+                case 'heading':
+                    $original = $originalTexts[self::compact($block['text'])] ?? null;
+                    if ($original === null || $original['heading'] !== $block['level']) {
+                        $lines[] = ilLearningPageImportPlugin::text('opt_heading', $block['level'], $short($block['text']));
+                    }
+                    break;
+                case 'text':
+                    $original = $originalTexts[self::compact($block['text'])] ?? null;
+                    // A paragraph taken unchanged out of a larger original element is no new text.
+                    if ($original === null && mb_strlen(self::compact($block['text'])) >= 8) {
+                        foreach ($originalTexts as $compact => $candidate) {
+                            if (str_contains($compact, self::compact($block['text']))) {
+                                $original = $candidate + ['part' => true];
+                                break;
+                            }
+                        }
+                    }
+                    $label = $block['style'] !== '' ? ilLearningPageImportPlugin::text('ws_style_' . $block['style'])
+                        : ilLearningPageImportPlugin::text('ws_style_Standard');
+                    if ($original === null) {
+                        $lines[] = ilLearningPageImportPlugin::text('opt_text', $label, $short($block['text']));
+                    } elseif ($original['style'] !== $block['style'] || ($original['heading'] > 0 && empty($original['part']))) {
+                        // Several paragraphs in a row that go into the same box are one change.
+                        if ($restyle !== null && $restyle['label'] === $label && $restyle['line'] === array_key_last($lines)) {
+                            $restyle['count']++;
+                            $lines[$restyle['line']] = ilLearningPageImportPlugin::text('opt_restyle_group', $restyle['first'], $restyle['count'], $label);
+                        } else {
+                            $lines[] = ilLearningPageImportPlugin::text('opt_restyle', $short($block['text']), $label);
+                            $restyle = ['label' => $label, 'line' => array_key_last($lines), 'first' => $short($block['text']), 'count' => 1];
+                        }
+                        break;
+                    }
+                    break;
+                case 'solution':
+                    $lines[] = ilLearningPageImportPlugin::text('opt_solution', $short($elements[$block['ids'][0]]['text'] ?: $block['caption']));
+                    break;
+                case 'question':
+                    $lines[] = ilLearningPageImportPlugin::text('opt_question_' . $block['kind'], $short($block['question']));
+                    break;
+                case 'accordion':
+                    $lines[] = ilLearningPageImportPlugin::text('opt_accordion', $block['title'] !== '' ? $block['title'] : $block['items'][0]['caption'], count($block['items']));
+                    break;
+            }
+        }
+        $used = self::usedIds($blocks);
+        $newText = self::compact(self::pageText($blocks, $elements));
+        foreach ($elements as $id => $element) {
+            $rewritten = !empty($element['suspect']) ? false : self::covered($element['text'], $newText, $blocks, $elements, $id)
+                && !self::label($element);
+            if (!isset($used[$id]) && $element['kind'] === 'text' && !str_contains($newText, self::compact($element['text'])) && !$rewritten) {
+                $lines[] = ilLearningPageImportPlugin::text('opt_removed', $short($element['text']));
+            }
+            // Questions and accordions that go are changes too, e.g. a draft question the logic check asked to drop.
+            if (!isset($used[$id]) && in_array($element['kind'], ['question', 'accordion'], true)) {
+                $label = preg_replace('/^\[[^\]]*\]\s*/u', '', self::plain($element['text'])) ?? '';
+                $lines[] = ilLearningPageImportPlugin::text('opt_removed', $short($label !== '' ? $label : ilLearningPageImportPlugin::text('opt_kind_' . $element['kind'])));
+            }
+        }
+        if ($reordered) {
+            $lines[] = ilLearningPageImportPlugin::text('opt_order');
+        }
+        return array_slice($lines, 0, 25);
+    }
+
+    /**
+     * What the AI may never change, enforced by the plugin: numbered tasks keep their numbers and appear only once,
+     * and the text of materials (M1, M2, …: articles, sources, data) stays word for word; only its look may change.
+     * Returns the blocks and short notes about every correction.
+     */
+    public static function guard(array $blocks, array $elements): array
+    {
+        $notes = [];
+        $taskPattern = '/^(\h*(?:Aufgabe\h*)?)(\d{1,2}[a-z]?)([.)]\h+)(\S.*)$/u';
+        $key = static fn(string $rest): string => self::compact(mb_substr(self::plain($rest), 0, 40));
+        // Numbers of the saved tasks, found by the beginning of their wording.
+        $numbers = [];
+        foreach ($elements as $element) {
+            foreach ($element['kind'] === 'text' ? preg_split('/\R/u', $element['text']) ?: [] : [] as $line) {
+                if (preg_match($taskPattern, $line, $task) && mb_strlen($key($task[4])) >= 10) {
+                    $numbers[$key($task[4])] ??= $task[2];
+                }
+            }
+        }
+        // Tasks the page keeps unchanged; new text must not repeat them.
+        $seen = [];
+        foreach (self::usedIds($blocks) as $id => $true) {
+            foreach (preg_split('/\R/u', $elements[$id]['text']) ?: [] as $line) {
+                if (preg_match($taskPattern, $line, $task)) {
+                    $seen[$key($task[4])] = true;
+                }
+            }
+        }
+        foreach ($blocks as $index => &$block) {
+            if ($block['type'] !== 'text') {
+                continue;
+            }
+            $lines = [];
+            foreach (preg_split('/\R/u', $block['text']) ?: [] as $line) {
+                if (preg_match($taskPattern, $line, $task) && mb_strlen($key($task[4])) >= 10) {
+                    $taskKey = $key($task[4]);
+                    if (isset($seen[$taskKey])) {
+                        $notes[] = ilLearningPageImportPlugin::text('opt_task_duplicate', $numbers[$taskKey] ?? $task[2]);
+                        continue;
+                    }
+                    $seen[$taskKey] = true;
+                    if (isset($numbers[$taskKey]) && $numbers[$taskKey] !== $task[2]) {
+                        $notes[] = ilLearningPageImportPlugin::text('opt_task_number', $numbers[$taskKey]);
+                        $line = $task[1] . $numbers[$taskKey] . $task[3] . $task[4];
+                    }
+                }
+                $lines[] = $line;
+            }
+            $block['text'] = trim(implode("\n", $lines));
+            if ($block['text'] === '') {
+                unset($blocks[$index]);
+            }
+        }
+        unset($block);
+        $blocks = array_values($blocks);
+        // Materials: from a line "M1 …" up to the next heading, task, question or transition.
+        $protected = [];
+        $inMaterial = false;
+        foreach ($elements as $id => $element) {
+            $first = trim((string) strtok($element['text'], "\n"));
+            $title = $element['kind'] === 'text' && mb_strlen($first) <= 150 && preg_match('/^\h*M\h?\d{1,2}(?![\p{L}\d])/u', $first);
+            if ($title) {
+                $inMaterial = true;
+                continue;
+            }
+            // A sub-heading inside the material (the title of an article) belongs to it; a section heading ends it.
+            if (($element['heading'] > 0 && $element['heading'] < 3) || in_array($element['kind'], ['question', 'accordion'], true)
+                || $element['style'] === 'Block' || ($element['kind'] === 'text' && preg_match($taskPattern, $first))) {
+                $inMaterial = false;
+                continue;
+            }
+            if ($inMaterial && $element['kind'] === 'text' && empty($element['suspect'])) {
+                $words = array_unique(self::longWords($element['text']));
+                if ($words) {
+                    $protected[$id] = $words;
+                }
+            }
+        }
+        // A rewritten block that holds material gives way to the original elements it holds, in their order;
+        // a block the AI merged from several material parts brings all of them back.
+        $used = self::usedIds($blocks);
+        $result = [];
+        foreach ($blocks as $block) {
+            // Transitions are the assistant's own text and never hold material.
+            if ($block['type'] !== 'text' || $block['style'] === 'Block') {
+                $result[] = $block;
+                continue;
+            }
+            $present = array_flip(self::longWords($block['text']));
+            $held = [];
+            foreach ($protected as $id => $words) {
+                if (isset($used[$id])) {
+                    continue;
+                }
+                $share = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / count($words);
+                // A short part (a title, a byline) only counts in a block that is not much longer than itself.
+                if ($share >= 0.6 && (count($words) >= 4 || count($present) <= 2 * count($words) + 2)) {
+                    $held[] = $id;
+                }
+            }
+            if (!$held) {
+                $result[] = $block;
+                continue;
+            }
+            foreach ($held as $id) {
+                $used[$id] = true;
+                $result[] = ['type' => 'keep', 'id' => $id];
+                if ($elements[$id]['heading'] === 0 && mb_strlen($elements[$id]['text']) >= 40) {
+                    $notes[] = ilLearningPageImportPlugin::text('opt_material_kept', mb_strimwidth(self::plain($elements[$id]['text']), 0, 70, '…'));
+                }
+            }
+        }
+        return [$result, array_values(array_unique($notes))];
+    }
+
+    /**
+     * For building blocks: only the new questions, accordions and the block's own additions stay; text the AI rewrote
+     * on the way is dropped, so the original element comes back unchanged. With "tasks as questions" the rest of an
+     * element that held a task may stay, if it is taken from the element word for word.
+     */
+    public static function onlyAdditions(array $blocks, array $elements, string $perspective): array
+    {
+        $original = array_map(static fn(array $element): string => self::compact($element['text']), $elements);
+        $taskOf = self::taskParts($elements);
+        $pageTasks = array_flip(array_values($taskOf));
+        $asQuestion = self::questionTasks($blocks);
+        $blocks = array_values(array_filter($blocks, static function (array $block) use ($perspective, $taskOf, $pageTasks, $asQuestion): bool {
+            // Tasks as questions: a task the AI turned into a question goes, with its answer lines and solution,
+            // even if the AI also kept it.
+            if ($perspective === 'block_tasks') {
+                return !($block['type'] === 'keep' && isset($asQuestion[$taskOf[$block['id']] ?? '']));
+            }
+            return true;
+        }));
+        // Every other block adds questions of its own; a task number in front would make it look like the task itself.
+        if ($perspective !== 'block_tasks') {
+            foreach ($blocks as &$block) {
+                if ($block['type'] === 'question' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.):]\h+/u', $block['question'], $match)
+                    && isset($pageTasks[$match[1]])) {
+                    $block['question'] = mb_substr($block['question'], mb_strlen($match[0]));
+                }
+            }
+            unset($block);
+        }
+        return array_values(array_filter($blocks, static function (array $block) use ($perspective, $original): bool {
+            if (in_array($block['type'], ['keep', 'question', 'accordion', 'solution'], true)) {
+                return true;
+            }
+            if ($block['type'] === 'heading') {
+                // "Selbsttest:" alone, without a topic, is an empty heading.
+                return $block['level'] >= 3 && preg_match('/^Selbsttest\b\h*:?\h*[^\s:]/iu', $block['text']) === 1;
+            }
+            if ($block['type'] !== 'text') {
+                return false;
+            }
+            if ($perspective === 'block_starter') {
+                return preg_match('/^Einstieg\b/iu', $block['text']) === 1;
+            }
+            if ($perspective === 'block_challenge') {
+                return preg_match('/^Zusatzaufgabe\b/iu', $block['text']) === 1;
+            }
+            if ($perspective === 'block_tasks') {
+                $text = self::compact($block['text']);
+                return $text !== '' && (bool) array_filter($original, static fn(string $value): bool => str_contains($value, $text));
+            }
+            return false;
+        }));
+    }
+
+    /**
+     * The additional task for fast learners and its expectation accordion go to the end of the page; only
+     * flashcards and glossary (new or kept) stay behind them.
+     */
+    public static function placeChallenge(array $blocks, array $elements): array
+    {
+        $moved = [];
+        $rest = [];
+        foreach ($blocks as $index => $block) {
+            $previous = $blocks[$index - 1] ?? null;
+            if (($block['type'] === 'text' && preg_match('/^Zusatzaufgabe\b/iu', (string) $block['text']))
+                || ($block['type'] === 'accordion' && $previous !== null && $previous['type'] === 'text'
+                    && preg_match('/^Zusatzaufgabe\b/iu', (string) $previous['text']))) {
+                $moved[] = $block;
+                continue;
+            }
+            $rest[] = $block;
+        }
+        if (!$moved) {
+            return $blocks;
+        }
+        $isTail = static function (array $block) use ($elements): bool {
+            $title = $block['type'] === 'accordion' ? (string) $block['title']
+                : ($block['type'] === 'keep' ? (string) ($elements[$block['id']]['text'] ?? '') : '');
+            return in_array($block['type'], ['accordion', 'keep'], true) && preg_match('/^\h*(?:Lernkarten|Glossar)\b/iu', $title) === 1;
+        };
+        $position = count($rest);
+        while ($position > 0 && $isTail($rest[$position - 1])) {
+            $position--;
+        }
+        array_splice($rest, $position, 0, $moved);
+        return $rest;
+    }
+
+    /**
+     * An entry of a numbered list ("2. Zweites Verfahren, kurz benannt") is no box of its own: a list
+     * cut into single highlighted blocks reads as unrelated notes. Such a block goes back to the original paragraph
+     * when the page has it word for word, otherwise it stays as plain text.
+     */
+    public static function plainListEntries(array $blocks, array $elements): array
+    {
+        $byText = [];
+        foreach ($elements as $id => $element) {
+            $byText[trim(preg_replace('/\s+/u', ' ', (string) $element['text']) ?? '')] ??= $id;
+        }
+        $used = [];
+        foreach ($blocks as $block) {
+            if ($block['type'] === 'keep') {
+                $used[$block['id']] = true;
+            }
+        }
+        foreach ($blocks as $index => $block) {
+            $text = trim(preg_replace('/\s+/u', ' ', (string) ($block['text'] ?? '')) ?? '');
+            if ($block['type'] !== 'text' || ($block['style'] ?? '') === '' || ($block['style'] ?? '') === 'Block'
+                || !preg_match('/^\d{1,2}[.)]\h+\S/u', $text) || preg_match('/[.!?:]$/u', $text) || preg_match_all('/\S+/u', $text) > 14) {
+                continue;
+            }
+            $id = $byText[$text] ?? null;
+            if ($id !== null && !isset($used[$id])) {
+                $blocks[$index] = ['type' => 'keep', 'id' => $id];
+                $used[$id] = true;
+            } else {
+                $blocks[$index]['style'] = '';
+            }
+        }
+        return $blocks;
+    }
+
+    /**
+     * The base perspectives (own, colleague, learner, automatic mode) restructure the page; tips, self-tests and
+     * other interactive additions are the building blocks' work. New questions go, and so does a new accordion
+     * whose content is not taken from the page (an accordion holding an existing solution stays), together with
+     * a heading that only announced what was removed.
+     */
+    public static function onlyPageContent(array $blocks, array $elements): array
+    {
+        $present = [];
+        foreach ($elements as $element) {
+            foreach (self::wordPairs($element['text']) as $pair) {
+                $present[$pair] = true;
+            }
+        }
+        $invented = static function (array $block) use ($present): bool {
+            if ($block['type'] === 'question') {
+                return true;
+            }
+            if ($block['type'] !== 'accordion') {
+                return false;
+            }
+            $pairs = self::wordPairs(implode(' ', array_map(static fn(array $item): string => $item['text'], $block['items'])));
+            if (count($pairs) < 4) {
+                return false;
+            }
+            $found = count(array_filter($pairs, static fn(string $pair): bool => isset($present[$pair])));
+            return $found / count($pairs) < 0.5;
+        };
+        $result = [];
+        $removed = 0;
+        foreach ($blocks as $index => $block) {
+            if ($invented($block)) {
+                $removed++;
+                continue;
+            }
+            // A new heading followed only by removed additions (up to the next other block) goes with them.
+            if ($block['type'] === 'heading') {
+                $next = $index + 1;
+                $dropped = 0;
+                while (isset($blocks[$next]) && $invented($blocks[$next])) {
+                    $next++;
+                    $dropped++;
+                }
+                if ($dropped > 0 && (!isset($blocks[$next]) || $blocks[$next]['type'] === 'heading' || ($blocks[$next]['type'] === 'keep' && $elements[$blocks[$next]['id']]['heading'] > 0))) {
+                    $removed++;
+                    continue;
+                }
+            }
+            $result[] = $block;
+        }
+        return [$result, $removed];
+    }
+
+    /**
+     * A self-test belongs behind the tasks and solutions of its section: each run of new questions (with its
+     * "Selbsttest" heading) moves forward to the end of its section, that is before the next section heading or
+     * transition; without one, to the end of the page but before closing accordions such as flashcards.
+     */
+    public static function placeSelfTests(array $blocks, array $elements): array
+    {
+        $isNew = static fn(array $block): bool => $block['type'] === 'question'
+            || ($block['type'] === 'heading' && preg_match('/^Selbsttest\b/iu', $block['text']) === 1)
+            || ($block['type'] === 'accordion' && preg_match('/^Selbsttest\b/iu', $block['title']) === 1);
+        $boundary = static function (array $block) use ($elements): bool {
+            if ($block['type'] === 'heading') {
+                return $block['level'] <= 2;
+            }
+            if ($block['type'] === 'text') {
+                return $block['style'] === 'Block';
+            }
+            if ($block['type'] !== 'keep') {
+                return false;
+            }
+            $element = $elements[$block['id']];
+            return ($element['heading'] > 0 && $element['heading'] <= 2) || $element['style'] === 'Block';
+        };
+        $result = [];
+        $pending = [];
+        $flush = static function () use (&$result, &$pending): void {
+            array_push($result, ...$pending);
+            $pending = [];
+        };
+        foreach ($blocks as $block) {
+            if ($isNew($block)) {
+                $pending[] = $block;
+                continue;
+            }
+            if ($pending && $boundary($block)) {
+                $flush();
+            }
+            $result[] = $block;
+        }
+        if ($pending) {
+            // At the end of the page: before the closing accordions (flashcards, glossary), if any.
+            $position = count($result);
+            while ($position > 0 && $result[$position - 1]['type'] === 'keep' && $elements[$result[$position - 1]['id']]['kind'] === 'accordion'
+                && !self::solutionAccordion($elements[$result[$position - 1]['id']]['node'])) {
+                $position--;
+            }
+            array_splice($result, $position, 0, $pending);
+        }
+        return $result;
+    }
+
+    private static function usedIds(array $blocks): array
+    {
+        $used = [];
+        foreach ($blocks as $block) {
+            foreach ($block['type'] === 'keep' ? [$block['id']] : ($block['type'] === 'solution' ? $block['ids'] : []) as $id) {
+                $used[$id] = true;
+            }
+        }
+        return $used;
+    }
+
+    /** Numbers of tasks that question blocks took over ("6. Ergänzen Sie …" as an ILIAS question). */
+    private static function questionTasks(array $blocks): array
+    {
+        $numbers = [];
+        foreach ($blocks as $block) {
+            if ($block['type'] === 'question' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)) {
+                $numbers[$match[1]] = true;
+            }
+        }
+        return $numbers;
+    }
+
+    /**
+     * Which task each element belongs to: a numbered task and the answer lines after it (a), b), [ ], bullets and
+     * short continuations), up to the next task, heading or other element.
+     */
+    public static function taskParts(array $elements): array
+    {
+        $parts = [];
+        $current = null;
+        $solutions = false;
+        foreach ($elements as $id => $element) {
+            $number = self::taskNumber($element);
+            $text = trim($element['text']);
+            // A part headed "Lösung(en)" repeats the tasks with their answers.
+            if ($element['kind'] === 'text' && preg_match('/^(?:Musterl(?:ö|oe)sung|L(?:ö|oe)sung(?:en|shinweise?)?)\b/iu', $text)
+                && preg_match_all('/\S+/u', $text) <= 4) {
+                $solutions = true;
+                $current = null;
+                continue;
+            }
+            if ($number !== null) {
+                $current = $number;
+                $parts[$id] = $number;
+                continue;
+            }
+            // The solution accordion right after a task, and the answers in a solution part, belong to that task.
+            if ($current !== null && $element['kind'] === 'accordion' && self::solutionAccordion($element['node'])) {
+                $parts[$id] = $current;
+                continue;
+            }
+            if ($current !== null && $element['kind'] === 'text' && $element['heading'] === 0 && $element['style'] !== 'Block'
+                && ($solutions || preg_match('/^(?:[a-z]\)|\[\h?\]|☐|□|[•▪◦–-])\h/u', $text) || preg_match_all('/\S+/u', $text) <= 6)) {
+                $parts[$id] = $current;
+                continue;
+            }
+            $current = null;
+            if ($element['heading'] > 0 && $element['heading'] < 3) {
+                $solutions = false;
+            }
+        }
+        return $parts;
+    }
+
+    /** Whether an accordion holds solutions: all its sections are called solution, answer or the like. */
+    public static function solutionAccordion(DOMElement $node): bool
+    {
+        $captions = [];
+        foreach ($node->getElementsByTagName('TabCaption') as $caption) {
+            $captions[] = trim($caption->textContent);
+        }
+        return $captions && !array_filter($captions, static fn(string $caption): bool
+            => !preg_match('/^(?:Musterl(?:ö|oe)sung|L(?:ö|oe)sung|L(?:ö|oe)sungen|L(?:ö|oe)sungshinweise?|Antwort|Antworten|Erwartungshorizont)\b/iu', $caption));
+    }
+
+    /**
+     * For building blocks: every original element comes back unless the block replaced it, that is unless it belongs
+     * to a task that became an ILIAS question. Returns the missing elements as issues for repair().
+     */
+    public static function untouched(array $blocks, array $elements): array
+    {
+        $used = self::usedIds($blocks);
+        $asQuestion = self::questionTasks($blocks);
+        $taskOf = self::taskParts($elements);
+        $issues = [];
+        foreach ($elements as $id => $element) {
+            if (isset($used[$id]) || isset($asQuestion[$taskOf[$id] ?? '']) || !empty($element['suspect'])
+                || ($element['kind'] === 'question' && $element['node']->firstChild instanceof DOMComment
+                    && str_starts_with($element['node']->firstChild->data, self::QUESTION_MARK))) {
+                continue;
+            }
+            $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ''];
+        }
+        return $issues;
+    }
+
+    /** The task number an element starts with, or null. */
+    private static function taskNumber(array $element): ?string
+    {
+        return $element['kind'] === 'text' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+\S/u', $element['text'], $match)
+            ? $match[1] : null;
+    }
+
+    private static function pageText(array $blocks, array $elements): string
+    {
+        $parts = [];
+        foreach ($blocks as $block) {
+            $parts[] = match ($block['type']) {
+                'keep' => $elements[$block['id']]['text'],
+                'solution' => implode(' ', array_map(static fn(string $id): string => $elements[$id]['text'], $block['ids'])),
+                'accordion' => $block['title'] . ' ' . implode(' ', array_map(static fn(array $item): string => $item['caption'] . ' ' . $item['text'], $block['items'])),
+                'question' => $block['question'] . ' ' . implode(' ', self::questionLines($block)),
+                default => $block['text'],
+            };
+        }
+        return implode("\n", $parts);
+    }
+
+    /**
+     * Text counts as covered if it reappears or if most of its longer words reappear (a rewording);
+     * a near copy of another kept text, e.g. a task repeated on a solution sheet, may be left out.
+     */
+    private static function covered(string $text, string $newText, array $blocks, array $elements, string $id): bool
+    {
+        $compact = self::compact($text);
+        if ($compact === '' || str_contains($newText, $compact)) {
+            return true;
+        }
+        // Short headings and labels such as a sheet number or "Solutions:" may be left out.
+        if (self::label($elements[$id])) {
+            return true;
+        }
+        $words = array_unique(array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text)) ?: [], static fn(string $word): bool => mb_strlen($word) >= 4));
+        if ($words) {
+            $found = count(array_filter($words, static fn(string $word): bool => str_contains($newText, $word)));
+            if ($found / count($words) >= 0.6) {
+                return true;
+            }
+        }
+        foreach ($elements as $other => $element) {
+            if ($other !== $id && $element['kind'] === 'text' && isset(self::usedIds($blocks)[$other])) {
+                similar_text($compact, self::compact($element['text']), $percent);
+                if ($percent >= 80) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private static function label(array $element): bool
+    {
+        return !empty($element['suspect']) || ($element['kind'] === 'text' && preg_match_all('/\p{L}{4,}/u', $element['text']) < 4
+            && ($element['heading'] > 0 || preg_match('/:\s*$/u', $element['text']) === 1));
+    }
+
+    private static function numbers(string $text): array
+    {
+        preg_match_all('/(?<![\p{L}\p{N}^_{])\d+(?:[.,]\d+)?(?![\p{L}}])/u', preg_replace('/\[tex\].*?\[\/tex\]/is', ' ', $text) ?? $text, $matches);
+        return array_values(array_unique($matches[0]));
+    }
+
+    /**
+     * What a draft loses compared with the saved page, without the AI: numbered tasks, materials (M1, M2 …), images,
+     * tables, questions and accordions by count, and every sentence that reappears neither word for word nor reworded in one place.
+     * Print labels the page check removes on purpose are left out. Returns readable lines and the ids of the saved elements to restore.
+     */
+    public static function lossReport(DOMDocument $saved, DOMDocument $draft): array
+    {
+        $old = self::elements($saved);
+        $new = self::elements($draft);
+        $lines = [];
+        $ids = [];
+        $tasks = static function (array $elements): array {
+            $found = [];
+            foreach ($elements as $id => $element) {
+                foreach (preg_split('/\R/u', $element['text']) ?: [] as $line) {
+                    if (preg_match('/^\h*(?:Aufgabe\h*)?(\d+[a-z]?)[.)]\h+\S/u', $line, $match)) {
+                        $found[$match[1]] ??= $id;
+                    }
+                }
+                // A task that became an ILIAS question keeps its number in the question text.
+                if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
+                    $found[$match[1]] ??= $id;
+                }
+            }
+            return $found;
+        };
+        // Tasks that became ILIAS questions take their solutions with them (into the feedback).
+        $newQuestions = [];
+        foreach ($new as $element) {
+            if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
+                $newQuestions[$match[1]] = true;
+            }
+        }
+        $oldTaskOf = self::taskParts($old);
+        $replaced = static fn(string $id): bool => isset($newQuestions[$oldTaskOf[$id] ?? '']) && self::taskNumber($old[$id]) === null;
+        foreach (array_diff_key($tasks($old), $tasks($new)) as $number => $id) {
+            $lines[] = ilLearningPageImportPlugin::text('loss_task', (string) $number);
+            $ids[$id] = true;
+        }
+        $materials = static function (array $elements): array {
+            $found = [];
+            foreach ($elements as $id => $element) {
+                if (preg_match_all('/(?<![\p{L}\d])M(\d{1,2})(?![\p{L}\d])/u', $element['text'], $matches)) {
+                    foreach ($matches[1] as $number) {
+                        $found['M' . $number] ??= $id;
+                    }
+                }
+            }
+            return $found;
+        };
+        foreach (array_diff_key($materials($old), $materials($new)) as $name => $id) {
+            $lines[] = ilLearningPageImportPlugin::text('loss_material', $name);
+            $ids[$id] = true;
+        }
+        $xmlNew = $draft->saveXML() ?: '';
+        foreach ($old as $id => $element) {
+            $node = $element['node'];
+            if ($element['kind'] === 'media') {
+                $alias = $node->getElementsByTagName('MediaAlias')->item(0)?->getAttribute('OriginId') ?? '';
+                if ($alias !== '' && !str_contains($xmlNew, '"' . $alias . '"')) {
+                    $lines[] = ilLearningPageImportPlugin::text('loss_kind', ilLearningPageImportPlugin::text('opt_kind_media'));
+                    $ids[$id] = true;
+                }
+            } elseif ($element['kind'] === 'question') {
+                $reference = $node->getElementsByTagName('Question')->item(0)?->getAttribute('QRef') ?? '';
+                if ($reference !== '' && !str_contains($xmlNew, '"' . $reference . '"')) {
+                    $lines[] = ilLearningPageImportPlugin::text('loss_kind', ilLearningPageImportPlugin::text('opt_kind_question'));
+                    $ids[$id] = true;
+                }
+            }
+        }
+        foreach (['table', 'accordion'] as $kind) {
+            $count = static fn(array $elements): int => count(array_filter($elements, static fn(array $element): bool => $element['kind'] === $kind));
+            $oldCount = count(array_filter($old, static fn(array $element, string $id): bool => $element['kind'] === $kind && !$replaced($id), ARRAY_FILTER_USE_BOTH));
+            if ($count($new) < $oldCount) {
+                $lines[] = ilLearningPageImportPlugin::text('loss_kind', ilLearningPageImportPlugin::text('opt_kind_' . $kind));
+            }
+        }
+        // Sentences: word for word somewhere, or reworded with most of their long words in one element of the draft.
+        $newText = self::compact(implode("\n", array_column($new, 'text')));
+        $newWords = array_map(static fn(array $element): array => array_flip(self::longWords($element['text'])), $new);
+        $sentences = 0;
+        foreach ($old as $id => $element) {
+            // Transition boxes (style Block) are written by the assistant itself and may be replaced freely.
+            if ($element['kind'] !== 'text' || $element['heading'] > 0 || $element['style'] === 'Block' || !empty($element['suspect']) || $replaced($id)) {
+                continue;
+            }
+            // A sentence ends before a capital letter or quote only, so "Abb. 1" or "z. B. die" stay whole.
+            foreach (preg_split('/(?<=[.!?…])\s+(?=[\p{Lu}„"«‚\'(])|\R/u', $element['text']) ?: [] as $sentence) {
+                $sentence = self::plain($sentence);
+                if (mb_strlen($sentence) < 25 || preg_match_all('/\S+/u', $sentence) < 4 || str_contains($newText, self::compact($sentence))) {
+                    continue;
+                }
+                $words = array_unique(self::longWords($sentence));
+                $kept = false;
+                foreach ($newWords as $present) {
+                    if (count($words) >= 3 && count(array_filter($words, static fn(string $word): bool => self::wordPresent($word, $present))) / count($words) >= 0.6) {
+                        $kept = true;
+                        break;
+                    }
+                }
+                if (!$kept) {
+                    $ids[$id] = true;
+                    if (++$sentences <= 4) {
+                        $lines[] = ilLearningPageImportPlugin::text('loss_sentence', mb_strimwidth($sentence, 0, 90, '…'));
+                    }
+                }
+            }
+        }
+        if ($sentences > 4) {
+            $lines[] = ilLearningPageImportPlugin::text('loss_more', $sentences - 4);
+        }
+        return ['lines' => array_values(array_unique($lines)), 'ids' => array_keys($ids)];
+    }
+
+    /**
+     * The import balance: every task, heading line and sentence of the read document has to reappear in the cleaned-up
+     * import, word for word or clearly reworded. What is missing is put back as its own block after the block that
+     * holds the text before it. Returns the blocks and the restored pieces. Independent of particular words.
+     */
+    public static function importGaps(array $sourceBlocks, array $blocks): array
+    {
+        $plainText = static fn(array $block): string => self::plain(str_replace("\n", ' ', (string) ($block['text'] ?? '')));
+        $wordsOf = static fn(array $block): array => array_flip(self::longWords((string) ($block['text'] ?? '')));
+        $restored = [];
+        $insert = [];
+        $last = -1;
+        foreach ($sourceBlocks as $source) {
+            $text = trim((string) ($source['text'] ?? ''));
+            if ($text === '' || isset($source['rows'])) {
+                continue;
+            }
+            $all = self::compact(implode("\n", array_map($plainText, $blocks)));
+            $blockWords = array_map($wordsOf, $blocks);
+            $blockPairs = array_map(static fn(array $block): array => array_flip(self::wordPairs((string) ($block['text'] ?? ''))), $blocks);
+            // Where this source block went: the block sharing most of its long words, not before the previous one.
+            $words = array_unique(self::longWords($text));
+            $best = null;
+            $bestShare = 0.0;
+            foreach ($blockWords as $index => $present) {
+                if ($index < $last || !$words) {
+                    continue;
+                }
+                $share = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / count($words);
+                if ($share > $bestShare) {
+                    [$best, $bestShare] = [$index, $share];
+                }
+            }
+            $missing = [];
+            $checked = 0;
+            $joined = ilLearningPageImportPdf::joinWrappedLines(ilLearningPageImportLearningModule::normalizeLineBreaks($text));
+            foreach (preg_split('/\R/u', $joined) ?: [] as $line) {
+                $line = self::plain($line);
+                if ($line === '' || self::printLabel($line, true) || self::footerLine($line)) {
+                    continue;
+                }
+                // A heading of the document has to stay a line of its own, not only a phrase inside another sentence.
+                if (($source['heading'] ?? 0) > 0) {
+                    $checked++;
+                    $head = self::compact($line);
+                    $own = array_filter($blocks, static fn(array $block): bool
+                        => str_starts_with(self::compact(strtok((string) ($block['text'] ?? ''), "\n") ?: ''), $head));
+                    if (!$own) {
+                        $missing[] = $line;
+                    }
+                    continue;
+                }
+                // A numbered task keeps its number and the beginning of its wording.
+                if (preg_match('/^(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
+                    $checked++;
+                    $start = self::compact(mb_substr($task[2], 0, 40));
+                    if (mb_strlen($start) >= 10 && !str_contains($all, $start)) {
+                        $missing[] = $line;
+                        continue;
+                    }
+                }
+                foreach (preg_split('/(?<=[.!?…])\s+(?=[\p{Lu}„"«‚\'(])/u', $line) ?: [] as $piece) {
+                    $piece = self::plain($piece);
+                    $checked++;
+                    $count = preg_match_all('/\S+/u', $piece);
+                    if ($count < 2 || mb_strlen($piece) < 8 || str_contains($all, self::compact($piece))) {
+                        continue;
+                    }
+                    $pieceWords = array_unique(self::longWords($piece));
+                    $piecePairs = array_unique(self::wordPairs($piece));
+                    // Short lines with a colon are form labels of the sheet ("Name:", "Datum:"); without long words they say nothing.
+                    if ($count < 4 && (str_contains($piece, ':') || !$pieceWords)) {
+                        continue;
+                    }
+                    // The import is faithful: a sentence keeps most of its word pairs in one block (OCR fixes change few);
+                    // short lines count word for word.
+                    $kept = false;
+                    if ($count >= 4 && $piecePairs) {
+                        foreach ($blockPairs as $present) {
+                            $hits = count(array_filter($piecePairs, static fn(string $pair): bool => isset($present[$pair])));
+                            if ($hits / count($piecePairs) >= 0.5) {
+                                $kept = true;
+                                break;
+                            }
+                        }
+                    } elseif ($pieceWords && !array_filter($pieceWords, static fn(string $word): bool => !str_contains($all, self::compact($word)))) {
+                        $kept = true;
+                    }
+                    if (!$kept) {
+                        $missing[] = $piece;
+                    }
+                }
+            }
+            // Most of the block is still there: missing parts go to where the rest went. A block missing as a whole
+            // goes after the text before it.
+            $whole = $checked > 0 && count($missing) >= $checked;
+            if (!$whole && $best !== null && $bestShare >= 0.3) {
+                $last = $best;
+            }
+            if ($missing) {
+                $heading = $whole && count($missing) === 1 ? (int) ($source['heading'] ?? 0) : 0;
+                $insert[$last][] = ['text' => implode("\n", $missing), 'heading' => min(3, $heading), 'callout' => '', 'imageIds' => []];
+                array_push($restored, ...$missing);
+            }
+        }
+        if (!$insert) {
+            return [$blocks, []];
+        }
+        $result = $insert[-1] ?? [];
+        foreach ($blocks as $index => $block) {
+            $result[] = $block;
+            array_push($result, ...($insert[$index] ?? []));
+        }
+        return [$result, $restored];
+    }
+
+    /** Puts saved elements that a draft lost back after the nearest earlier element the draft still has. */
+    public static function restoreLosses(DOMDocument $saved, DOMDocument $draft, array $ids): string
+    {
+        $old = self::elements($saved);
+        $new = self::elements($draft);
+        $order = array_keys($old);
+        $signature = static function (array $element): string {
+            if ($element['kind'] === 'media') {
+                return 'm:' . ($element['node']->getElementsByTagName('MediaAlias')->item(0)?->getAttribute('OriginId') ?? '');
+            }
+            if ($element['kind'] === 'question' && $element['node']->getElementsByTagName('Question')->length > 0) {
+                return 'q:' . $element['node']->getElementsByTagName('Question')->item(0)->getAttribute('QRef');
+            }
+            return 't:' . self::compact($element['text']);
+        };
+        $draftNodes = [];
+        foreach ($new as $element) {
+            $draftNodes[$signature($element)] ??= $element['node'];
+        }
+        $root = $draft->documentElement;
+        foreach ($ids as $id) {
+            $anchor = null;
+            for ($index = array_search($id, $order, true) - 1; $index >= 0 && $anchor === null; $index--) {
+                $anchor = $draftNodes[$signature($old[$order[$index]])] ?? null;
+            }
+            $node = $draft->importNode($old[$id]['node'], true);
+            $anchor !== null ? $root->insertBefore($node, $anchor->nextSibling) : $root->insertBefore($node, $root->firstChild);
+            $draftNodes[$signature($old[$id])] = $node;
+        }
+        return (string) $draft->saveXML($root);
+    }
+
+    /** @return list<string> lower-case words of at least five letters */
+    /**
+     * Whether a word, or a word of the same family, is among the given words: "Reihe" counts as present in
+     * "Messreihe", "Messung" in "Messungsart", "bestimmen" in "bestimmt".
+     */
+    private static function wordPresent(string $word, array $present): bool
+    {
+        if (isset($present[$word])) {
+            return true;
+        }
+        $stem = mb_substr($word, 0, 6);
+        foreach (array_keys($present) as $other) {
+            $other = (string) $other;
+            if (str_contains($other, $word) || str_contains($word, $other) || (mb_strlen($stem) === 6 && str_starts_with($other, $stem))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Neighbouring words in order, lower case: what a faithful copy keeps even when single words are corrected. */
+    private static function wordPairs(string $text): array
+    {
+        $words = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $pairs = [];
+        for ($index = 1; $index < count($words); $index++) {
+            $pairs[] = $words[$index - 1] . ' ' . $words[$index];
+        }
+        return $pairs;
+    }
+
+    private static function longWords(string $text): array
+    {
+        preg_match_all('/\p{L}{5,}/u', mb_strtolower($text), $matches);
+        return $matches[0];
+    }
+
+    /** The number of a task in the text whose beginning no longer appears on the new page, or null. */
+    private static function lostTask(string $text, string $newText): ?string
+    {
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            if (!preg_match('/^\h*(?:Aufgabe\h*)?(\d+[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
+                continue;
+            }
+            $start = self::compact(mb_substr(self::plain($task[2]), 0, 40));
+            if (mb_strlen($start) >= 12 && !str_contains($newText, $start)) {
+                return $task[1];
+            }
+        }
+        return null;
+    }
+
+    private static function compact(string $text): string
+    {
+        // Dashes of every kind and soft hyphens do not count: models like to swap them for non-breaking ones.
+        return mb_strtolower(preg_replace('/[\s*_{}^\[\]\p{Pd}\x{00AD}]+/u', '', $text) ?? $text);
+    }
+
+    private static function plain(string $text): string
+    {
+        return trim(preg_replace('/\s+/u', ' ', $text) ?? $text);
+    }
+
+    /** Text of a paragraph with line breaks, powers and indices; null if it holds links or other elements to keep. */
+    private static function paragraphText(DOMElement $paragraph): ?string
+    {
+        $text = '';
+        foreach ($paragraph->childNodes as $part) {
+            if ($part instanceof DOMText) {
+                $text .= $part->nodeValue;
+            } elseif (!$part instanceof DOMElement) {
+                continue;
+            } elseif ($part->tagName === 'br') {
+                $text .= "\n";
+            } elseif ($part->tagName === 'Sup' || $part->tagName === 'Sub') {
+                $text .= ($part->tagName === 'Sup' ? '^{' : '_{') . $part->textContent . '}';
+            } elseif (in_array($part->tagName, ['Strong', 'Emph', 'Important', 'Accent', 'Quotation', 'Code', 'Mnemonic'], true)) {
+                if ($part->getElementsByTagName('*')->length > 0) {
+                    return null;
+                }
+                $text .= $part->textContent;
+            } elseif ($part->tagName === 'ExtLink' && $part->getElementsByTagName('*')->length === 0 && $part->getAttribute('Href') !== '') {
+                // A link that shows its own address is written back from the address, any other as [text](address).
+                $href = self::plain($part->getAttribute('Href'));
+                $label = self::plain($part->textContent);
+                $text .= in_array($href, [$label, 'https://' . $label], true) ? $part->textContent : '[' . $label . '](' . $href . ')';
+            } elseif ($part->tagName === 'SimpleBulletList' || $part->tagName === 'SimpleNumberedList') {
+                foreach ($part->getElementsByTagName('SimpleListItem') as $number => $item) {
+                    $value = self::plain($item->textContent);
+                    // An item that brings its own number or letter ("1. …", "a) …") needs no bullet in front.
+                    $marker = preg_match('/^(?:\d{1,2}[.)]|[a-z]\))\h/u', $value) ? ''
+                        : ($part->tagName === 'SimpleBulletList' ? '• ' : ($number + 1) . '. ');
+                    $text .= "\n" . $marker . $value;
+                }
+                $text .= "\n";
+            } else {
+                return null;
+            }
+        }
+        return trim($text);
+    }
+}

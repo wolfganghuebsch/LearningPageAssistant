@@ -1,0 +1,867 @@
+html,
+body.lpa {
+    height: 100%;
+}
+
+body.lpa {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: #eef2f6;
+    color: #1d2b36;
+    font-size: 15px;
+}
+
+.lpa-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+.lpa-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 1.25rem;
+    background: #fff;
+    border-bottom: 1px solid #d6dde5;
+}
+
+.lpa-logo {
+    width: 2.25rem;
+    height: 2.25rem;
+}
+
+.lpa-heading {
+    display: grid;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.lpa-name {
+    font-size: 1.05rem;
+}
+
+.lpa-context {
+    overflow: hidden;
+    color: #56677a;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.lpa-main {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr);
+    gap: 1rem;
+    min-height: 0;
+    padding: 1rem 1.25rem;
+}
+
+.lpa-chat,
+.lpa-preview {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: #fff;
+    border: 1px solid #d6dde5;
+    border-radius: 8px;
+}
+
+.lpa-actions {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.75rem;
+    border-bottom: 1px solid #e3e8ee;
+}
+
+.lpa-actions:empty {
+    display: none;
+}
+
+.lpa-actions-title {
+    grid-column: 1 / -1;
+    color: #4c6586;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.lpa-perspectives {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.375rem;
+}
+
+.lpa-perspectives .btn,
+.lpa-draft-actions .btn {
+    white-space: normal;
+}
+
+.lpa-draft-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.lpa-log {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.75rem;
+}
+
+.lpa-message {
+    max-width: 92%;
+    padding: 0.55rem 0.8rem;
+    border-radius: 0.9rem 0.9rem 0.9rem 0.25rem;
+    background: #edf2f7;
+}
+
+.lpa-message p {
+    margin: 0;
+    white-space: pre-line;
+}
+
+.lpa-message-user {
+    align-self: flex-end;
+    border-radius: 0.9rem 0.9rem 0.25rem 0.9rem;
+    background: #174c42;
+    color: #fff;
+}
+
+.lpa-message-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    margin-top: 0.5rem;
+}
+
+.lpa-working {
+    color: #56677a;
+    font-style: italic;
+}
+
+.lpa-working {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.lpa-working::before {
+    content: "";
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid #c5d0dc;
+    border-top-color: #4c6586;
+    border-radius: 50%;
+    animation: lpa-spin 0.9s linear infinite;
+}
+
+.lpa-working-label::after {
+    content: " …";
+    animation: lpa-pulse 1.2s infinite;
+}
+
+.lpa-working-time {
+    font-style: normal;
+    font-variant-numeric: tabular-nums;
+}
+
+@keyframes lpa-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes lpa-pulse {
+    50% {
+        opacity: 0.3;
+    }
+}
+
+.lpa-composer {
+    display: flex;
+    gap: 0.5rem;
+    align-items: flex-end;
+    padding: 0.75rem;
+    border-top: 1px solid #e3e8ee;
+}
+
+.lpa-composer textarea {
+    flex: 1 1 auto;
+    min-height: 2.75rem;
+    max-height: 10rem;
+    padding: 0.5rem;
+    border: 1px solid #b9c4d0;
+    border-radius: 6px;
+    resize: vertical;
+    font: inherit;
+}
+
+.lpa-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.6rem 1rem;
+    border-bottom: 1px solid #e3e8ee;
+}
+
+.lpa-preview-bar h2 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.lpa-badge {
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    background: #e3e8ee;
+    font-size: 0.8rem;
+}
+
+.lpa-badge[data-kind="draft"] {
+    background: #fff1c2;
+    color: #6a4b00;
+}
+
+.lpa-badge[data-kind="saved"] {
+    background: #dcefe6;
+    color: #174c42;
+}
+
+.lpa-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+}
+
+.lpa-stage.lpa-loading::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgb(255 255 255 / 60%);
+}
+
+.lpa-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+
+.lpa-drop {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 0.75rem;
+    height: calc(100% - 3rem);
+    margin: 1.5rem;
+    padding: 2rem;
+    border: 2px dashed #9fb2c6;
+    border-radius: 12px;
+    text-align: center;
+}
+
+.lpa-drop img {
+    width: 4rem;
+    height: 4rem;
+    opacity: 0.8;
+}
+
+.lpa-drop h3 {
+    margin: 0;
+}
+
+.lpa-drop-hint {
+    max-width: 32rem;
+    margin: 0;
+    color: #56677a;
+}
+
+.lpa-drop-active {
+    border-color: #174c42;
+    background: #f1f8f5;
+}
+
+.lpa-drop-rights .lpa-rights {
+    outline: 2px solid #b3261e;
+    outline-offset: 4px;
+}
+
+.lpa-rights {
+    display: flex;
+    gap: 0.5rem;
+    align-items: baseline;
+    max-width: 32rem;
+    font-weight: normal;
+    text-align: left;
+}
+
+.lpa-choose.disabled {
+    opacity: 0.55;
+}
+
+body.lpa-busy .lpa-perspective,
+body.lpa-busy .lpa-draft-actions .btn {
+    cursor: progress;
+}
+
+@media (max-width: 900px) {
+    .lpa-main {
+        grid-template-columns: 1fr;
+        grid-template-rows: minmax(22rem, 1fr) minmax(24rem, 1fr);
+        overflow: auto;
+    }
+}
+
+.lpa-choose input[type="file"] {
+    display: none;
+}
+
+.lpa [hidden] {
+    display: none !important;
+}
+
+.lpa-perspectives {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.lpa-chat {
+    position: relative;
+}
+
+.lpa-prefs {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    grid-column: 1 / -1;
+    min-height: 0;
+    padding: 1rem 1.25rem;
+    overflow-y: auto;
+    background: #fff;
+    border: 1px solid #d6dde5;
+    border-radius: 8px;
+}
+
+.lpa-prefs[hidden] {
+    display: none;
+}
+
+/* While "My prompts" is open, chat and preview step aside. */
+body.lpa-prefs-active .lpa-chat,
+body.lpa-prefs-active .lpa-preview {
+    display: none;
+}
+
+.lpa-prefs-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .lpa-prefs-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.lpa-prefs-column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.lpa-prefs-head h2 {
+    margin: 0;
+    font-size: 1.35rem;
+}
+
+.lpa-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.lpa-card {
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #e3e8ee;
+    border-radius: 6px;
+    background: #fbfcfd;
+}
+
+.lpa-card > summary,
+.lpa-card details > summary {
+    cursor: pointer;
+}
+
+.lpa-card summary small {
+    color: #56677a;
+    font-weight: 400;
+}
+
+.lpa-card-body {
+    display: grid;
+    gap: 0.35rem;
+    padding-top: 0.5rem;
+}
+
+.lpa-card-body textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem;
+    border: 1px solid #b9c4d0;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.lpa-card-body .btn {
+    justify-self: start;
+}
+
+.lpa-card-new > summary {
+    font-weight: 600;
+    color: #2f5d8a;
+}
+
+.lpa-prefs-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.lpa-prefs-head h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.lpa-prefs-info {
+    margin: 0;
+    color: #56677a;
+}
+
+.lpa-prefs ul {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.lpa-prefs li {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 0.25rem 0.5rem;
+    align-items: center;
+    padding: 0.5rem;
+    border: 1px solid #e3e8ee;
+    border-radius: 6px;
+}
+
+.lpa-prefs li textarea,
+.lpa-prefs-add textarea {
+    grid-column: 1 / -1;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem;
+    border: 1px solid #b9c4d0;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.lpa-prefs li small {
+    color: #56677a;
+}
+
+.lpa-prefs-add {
+    display: grid;
+    gap: 0.375rem;
+    justify-items: start;
+}
+
+.lpa-header .lpa-prefs-open {
+    margin-inline-start: auto;
+}
+
+/* A perspective with its optional check document. */
+.lpa-perspective-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.lpa-perspective-cell .lpa-perspective {
+    width: 100%;
+}
+
+.lpa-document-select {
+    width: 100%;
+    height: auto;
+    padding: 0.15rem 0.35rem;
+    font-size: 0.8rem;
+}
+
+.lpa-draft-actions {
+    flex-wrap: wrap;
+}
+
+.lpa-docs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid #e3e8ee;
+}
+
+.lpa-docs h3 {
+    margin: 0;
+    font-size: 1.05rem;
+}
+
+.lpa-docs li input {
+    grid-column: 1 / -1;
+}
+
+.lpa-docs-upload {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.lpa-docs.lpa-loading {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+.lpa-docs pre {
+    max-height: 12rem;
+    margin: 0.25rem 0 0.5rem;
+    overflow: auto;
+    font: inherit;
+    font-size: 0.85rem;
+    white-space: pre-wrap;
+    background: #f5f7fa;
+}
+
+.lpa-docs summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.lpa-docs li details {
+    grid-column: 1 / -1;
+}
+
+.lpa-docs li small {
+    grid-column: 1 / -1;
+}
+
+.lpa-own-prompt {
+    padding-top: 0;
+    border-top: 0;
+}
+
+.lpa-own-prompt textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 0.4rem;
+    border: 1px solid #b9c4d0;
+    border-radius: 4px;
+    font: inherit;
+}
+
+.lpa-prefs > h3 {
+    margin: 0.5rem 0 0;
+    font-size: 1.05rem;
+}
+
+.lpa-docs-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.75rem;
+    grid-column: 1 / -1;
+    font-size: 0.85rem;
+}
+
+.lpa-docs-buttons small {
+    flex-basis: 100%;
+}
+
+.lpa-docs h4 {
+    margin: 0.5rem 0 0;
+    font-size: 0.95rem;
+}
+
+.lpa-docs-upload textarea {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.lpa-prefs-intro {
+    padding: 0.75rem 1rem;
+    border-left: 4px solid #4c6586;
+    background: #f2f5f9;
+    border-radius: 4px;
+}
+
+.lpa-prefs-intro p {
+    margin: 0.15rem 0;
+}
+
+.lpa-card-preview {
+    display: block;
+    margin: 0.15rem 0 0 1.1rem;
+    color: #56677a;
+    font-weight: 400;
+}
+
+.lpa-level-info {
+    grid-column: 1 / -1;
+    font-size: 0.85rem;
+    color: #56677a;
+}
+
+.lpa-level-info .btn {
+    padding: 0;
+    vertical-align: baseline;
+}
+
+.lpa-message-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+}
+
+.lpa-prefs-tabs {
+    display: flex;
+    gap: 0.25rem;
+    border-bottom: 1px solid #d5dde6;
+    margin-bottom: 1rem;
+}
+
+.lpa-prefs-tabs .btn {
+    border-radius: 4px 4px 0 0;
+    border: 1px solid transparent;
+    margin-bottom: -1px;
+    text-decoration: none;
+}
+
+.lpa-prefs-tabs .btn.active {
+    border-color: #d5dde6 #d5dde6 #fff;
+    background: #fff;
+    color: #1f2d3d;
+    font-weight: 600;
+}
+
+.lpa-levels-note {
+    background: #f4f7fa;
+    border-left: 3px solid #8aa4bf;
+    padding: 0.5rem 0.75rem;
+}
+
+.lpa-levels-list li {
+    padding: 0.3rem 0;
+}
+
+.lpa-append {
+    display: block;
+    padding-left: 0;
+}
+
+.lpa-append[hidden] {
+    display: none;
+}
+
+.lpa-remove-list {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0.5rem 0;
+}
+
+.lpa-remove-list label {
+    font-weight: normal;
+    display: flex;
+    gap: 0.4rem;
+    align-items: baseline;
+}
+
+.lpa-imap {
+    display: grid;
+    gap: 0.75rem;
+    padding: 1rem 1rem 2rem;
+    height: 100%;
+    overflow: auto;
+    align-content: start;
+}
+
+.lpa-imap-hint {
+    margin: 0;
+    color: #56677a;
+}
+
+.lpa-imap-board {
+    position: relative;
+    width: fit-content;
+    max-width: 100%;
+    user-select: none;
+    touch-action: none;
+}
+
+/* The image stays small enough that question and areas below remain in view. */
+.lpa-imap-board img {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: 45vh;
+}
+
+.lpa-imap-field textarea {
+    min-height: 5rem;
+    resize: vertical;
+    font-weight: normal;
+}
+
+.lpa-imap-box {
+    position: absolute;
+    border: 2px solid #c0392b;
+    background: rgba(192, 57, 43, 0.15);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.8rem;
+    cursor: move;
+}
+
+.lpa-imap-box.lpa-imap-correct {
+    border-color: #2e7d32;
+    background: rgba(46, 125, 50, 0.2);
+}
+
+.lpa-imap-box::first-line {
+    background: inherit;
+}
+
+.lpa-imap-handle {
+    position: absolute;
+    right: -6px;
+    bottom: -6px;
+    width: 12px;
+    height: 12px;
+    background: #fff;
+    border: 2px solid #333;
+    cursor: nwse-resize;
+}
+
+.lpa-imap-field {
+    display: grid;
+    gap: 0.25rem;
+    font-weight: 600;
+}
+
+.lpa-imap-list {
+    display: grid;
+    gap: 0.4rem;
+}
+
+.lpa-imap-row {
+    display: grid;
+    grid-template-columns: 2rem 1fr auto auto;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+.lpa-imap-number {
+    font-weight: 700;
+    text-align: center;
+}
+
+.lpa-imap-check {
+    font-weight: normal;
+    margin: 0;
+}
+
+.lpa-imap-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.lpa-message.lpa-message-warning {
+    background: #fdecea;
+    border-left: 4px solid #c0392b;
+}
+
+.lpa-guide-steps {
+    max-width: 52rem;
+    margin: 0;
+    padding-left: 1.4rem;
+}
+
+.lpa-guide-steps li {
+    margin-bottom: 0.8rem;
+}
+
+.lpa-guide-steps p {
+    margin: 0.2rem 0 0;
+}
+
+.lpa-header .lpa-prefs-open ~ .lpa-prefs-open {
+    margin-inline-start: 0;
+}
+
+.lpa-menu {
+    position: relative;
+}
+
+.lpa-menu > summary {
+    list-style: none;
+}
+
+.lpa-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.lpa-menu > summary::after {
+    content: " ▾";
+}
+
+.lpa-menu-list {
+    position: absolute;
+    right: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    min-width: 18rem;
+    margin-top: 0.25rem;
+    padding: 0.3rem 0;
+    background: #fff;
+    border: 1px solid #d6dde5;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.lpa-menu-list a {
+    padding: 0.45rem 0.9rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.lpa-menu-list a:hover,
+.lpa-menu-list a:focus {
+    background: #eef2f6;
+}
+
+.lpa-message.lpa-message-logic {
+    background: #fff6e0;
+    border-left: 4px solid #d68910;
+}
+
+.lpa-feedback > .btn {
+    align-self: flex-start;
+}

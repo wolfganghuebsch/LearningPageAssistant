@@ -1,0 +1,87 @@
+<#1>
+<?php
+// Personal preferences that the Learning Page Assistant has learned for each user.
+if (!$ilDB->tableExists('xlpa_prefs')) {
+    $ilDB->createTable('xlpa_prefs', [
+        'id' => ['type' => 'integer', 'length' => 4, 'notnull' => true],
+        'usr_id' => ['type' => 'integer', 'length' => 4, 'notnull' => true],
+        'pref_text' => ['type' => 'text', 'length' => 500, 'notnull' => true],
+        'source' => ['type' => 'text', 'length' => 20, 'notnull' => true, 'default' => 'learned'],
+        'created' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+        'updated' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+    ]);
+    $ilDB->addPrimaryKey('xlpa_prefs', ['id']);
+    $ilDB->createSequence('xlpa_prefs');
+    $ilDB->addIndex('xlpa_prefs', ['usr_id'], 'i1');
+}
+?>
+<#2>
+<?php
+// Settings of earlier versions were stored under the provisional plugin ID "schab".
+$result = $ilDB->query("SELECT keyword, value FROM settings WHERE module = " . $ilDB->quote('schab', 'text'));
+while ($row = $ilDB->fetchAssoc($result)) {
+    $exists = $ilDB->fetchAssoc($ilDB->query('SELECT keyword FROM settings WHERE module = ' . $ilDB->quote('xlpa', 'text')
+        . ' AND keyword = ' . $ilDB->quote($row['keyword'], 'text')));
+    if (!$exists) {
+        $ilDB->insert('settings', [
+            'module' => ['text', 'xlpa'],
+            'keyword' => ['text', $row['keyword']],
+            'value' => ['clob', $row['value']],
+        ]);
+    }
+}
+?>
+<#3>
+<?php
+// Documents such as guidelines or lists of operators that pages can be checked against.
+if (!$ilDB->tableExists('xlpa_docs')) {
+    $ilDB->createTable('xlpa_docs', [
+        'id' => ['type' => 'integer', 'length' => 4, 'notnull' => true],
+        'usr_id' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+        'title' => ['type' => 'text', 'length' => 200, 'notnull' => true],
+        'source_name' => ['type' => 'text', 'length' => 255, 'notnull' => false],
+        'source_text' => ['type' => 'clob', 'notnull' => false],
+        'checklist' => ['type' => 'clob', 'notnull' => false],
+        'created' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+        'updated' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+    ]);
+    $ilDB->addPrimaryKey('xlpa_docs', ['id']);
+    $ilDB->createSequence('xlpa_docs');
+    $ilDB->addIndex('xlpa_docs', ['usr_id'], 'i1');
+}
+?>
+<#4>
+<?php
+// How a document is applied (prompt) and, for a teacher's copy, the document of the administration it came from.
+if ($ilDB->tableExists('xlpa_docs')) {
+    if (!$ilDB->tableColumnExists('xlpa_docs', 'prompt')) {
+        $ilDB->addTableColumn('xlpa_docs', 'prompt', ['type' => 'clob', 'notnull' => false]);
+    }
+    if (!$ilDB->tableColumnExists('xlpa_docs', 'origin_id')) {
+        $ilDB->addTableColumn('xlpa_docs', 'origin_id', ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0]);
+    }
+}
+?>
+<#5>
+<?php
+// Named prompts: under which buttons an entry can be chosen.
+if ($ilDB->tableExists('xlpa_docs') && !$ilDB->tableColumnExists('xlpa_docs', 'buttons')) {
+    $ilDB->addTableColumn('xlpa_docs', 'buttons', ['type' => 'text', 'length' => 100, 'notnull' => false]);
+}
+?>
+<#6>
+<?php
+// Feedback and wishes of teachers for the plugin, read by the administration.
+if (!$ilDB->tableExists('xlpa_feedback')) {
+    $ilDB->createTable('xlpa_feedback', [
+        'id' => ['type' => 'integer', 'length' => 4, 'notnull' => true],
+        'usr_id' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+        'ref_id' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+        'page_id' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+        'feedback' => ['type' => 'clob', 'notnull' => false],
+        'created' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+    ]);
+    $ilDB->addPrimaryKey('xlpa_feedback', ['id']);
+    $ilDB->createSequence('xlpa_feedback');
+}
+?>

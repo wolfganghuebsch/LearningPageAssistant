@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{TITLE}}</title>
+    <link rel="icon" href="{{ICON}}" type="image/svg+xml">
+    {{STYLES}}
+    <link rel="stylesheet" href="{{CSS}}">
+</head>
+<body class="lpa" data-config="{{CONFIG}}">
+<header class="lpa-header">
+    <img class="lpa-logo" src="{{ICON}}" alt="">
+    <div class="lpa-heading">
+        <strong class="lpa-name"></strong>
+        <span class="lpa-context"></span>
+    </div>
+    <span class="lpa-status" role="status"></span>
+    <a class="lpa-editor btn btn-default" href="#"></a>
+</header>
+<main class="lpa-main">
+    <section class="lpa-chat" aria-labelledby="lpa-chat-title">
+        <h2 id="lpa-chat-title" class="lpa-visually-hidden"></h2>
+        <div class="lpa-actions"></div>
+        <div class="lpa-log" role="log" aria-live="polite"></div>
+        <form class="lpa-composer">
+            <label class="lpa-visually-hidden" for="lpa-input"></label>
+            <textarea id="lpa-input" rows="2"></textarea>
+            <button class="btn btn-primary" type="submit"></button>
+        </form>
+    </section>
+    <section class="lpa-preview" aria-labelledby="lpa-preview-title">
+        <div class="lpa-preview-bar">
+            <h2 id="lpa-preview-title"></h2>
+            <span class="lpa-badge"></span>
+        </div>
+        <div class="lpa-stage"></div>
+    </section>
+</main>
+<script src="{{JS}}"></script>
+</body>
+</html>

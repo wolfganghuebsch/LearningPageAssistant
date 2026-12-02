@@ -1,0 +1,356 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * The school's pattern page: shows how a well designed learning page looks. The plugin keeps it itself (as page XML);
+ * for editing it opens a temporary learning module with the ILIAS editor and takes the page back afterwards.
+ * Its outline goes along with every optimisation as a template for the design, never for the content.
+ */
+final class ilLearningPageImportPattern
+{
+    /**
+     * The basic pattern: a neutral topic, one example of every element the design principles name.
+     * Blocks in the format of the import (text, heading, callout, rows, headerRows, solution).
+     */
+    private const BASIC = [
+        ['text' => 'Abfall im Betrieb richtig trennen', 'heading' => 1],
+        ['text' => "Lernziel: Sie ordnen Abfälle den richtigen Behältern zu und begründen die Trennung.\nZeit: 20 Minuten\nSozialform: Partnerarbeit", 'callout' => 'Information'],
+        ['text' => 'Bevor Sie selbst sortieren, lernen Sie die vier Behälter kennen, die im Betrieb stehen.', 'callout' => 'Block'],
+        ['text' => 'Die vier Behälter', 'heading' => 2],
+        ['text' => 'Jeder Behälter nimmt nur bestimmte Abfälle auf:'],
+        ['text' => '• Papier: Kartons, Zeitungen, Büropapier'],
+        ['text' => '• Gelber Sack: Verpackungen aus Kunststoff und Metall'],
+        ['text' => '• Bio: Speisereste, Kaffeesatz'],
+        ['text' => '• Restmüll: alles, was nicht verwertet werden kann'],
+        ['text' => 'Nur sauber getrennter Abfall kann wiederverwertet werden.', 'callout' => 'Mnemonic'],
+        ['text' => 'Batterien und Leuchtmittel gehören nie in den Restmüll, sondern in die Sammelbox am Empfang.', 'callout' => 'Attention'],
+        ['text' => '„Jede Abteilung trennt ihre Abfälle nach den vier Behältern.“ (Betriebsanweisung Abfall, Abschnitt 2)', 'callout' => 'Citation'],
+        ['text' => 'Mit diesem Wissen sortieren Sie jetzt die Abfälle der Kantine.', 'callout' => 'Block'],
+        ['text' => 'Abfälle der Kantine sortieren', 'heading' => 2],
+        ['text' => '1. Ordnen Sie jedem Abfall aus M1 den richtigen Behälter zu.', 'callout' => 'Interaction'],
+        ['text' => 'M1 Abfälle der Kantine in einer Woche', 'heading' => 3],
+        ['text' => '', 'rows' => [['Abfall', 'Menge pro Woche'], ['Kartons', '12 kg'], ['Joghurtbecher', '3 kg'], ['Kaffeesatz', '5 kg']], 'headerRows' => 1],
+        ['text' => "Kartons: Papier\nJoghurtbecher: Gelber Sack\nKaffeesatz: Bio", 'solution' => true],
+        ['text' => 'Ein Pizzakarton mit Essensresten gehört in den Restmüll, weil verschmutztes Papier nicht wiederverwertet werden kann.', 'callout' => 'Example'],
+        ['text' => "2. Begründen Sie, warum der Pizzakarton nicht ins Altpapier gehört.\nFormulierungshilfe: Verschmutztes Papier …", 'callout' => 'Interaction'],
+        ['text' => 'Essensreste verunreinigen das Altpapier; es lässt sich dann nicht mehr zu neuem Papier verarbeiten.', 'solution' => true],
+        ['text' => 'Sie wissen jetzt, welcher Abfall wohin gehört. Achten Sie im Betrieb darauf, und fragen Sie nach, wenn ein Behälter fehlt.', 'callout' => 'Block'],
+    ];
+
+    /** The pattern page as page XML, kept by the plugin itself. */
+    public static function xml(): string
+    {
+        $xml = self::bare(self::load());
+        // Only a complete page counts; anything else is treated as no pattern page.
+        $document = new DOMDocument('1.0', 'UTF-8');
+        return $xml !== '' && @$document->loadXML($xml, LIBXML_NONET) ? $xml : '';
+    }
+
+    /** Page XML as ILIAS stores it may carry a declaration and a doctype; kept and used is the bare PageObject. */
+    private static function bare(string $xml): string
+    {
+        if (trim($xml) === '' || !str_contains($xml, '<!DOCTYPE') && !str_starts_with(ltrim($xml), '<?xml')) {
+            return $xml;
+        }
+        $xml = preg_replace(['/^\s*<\?xml[^>]*\?>/u', '/<!DOCTYPE[^>]*>/u'], '', $xml) ?? $xml;
+        $document = new DOMDocument('1.0', 'UTF-8');
+        return $document->loadXML(trim($xml), LIBXML_NONET) && $document->documentElement !== null
+            ? (string) $document->saveXML($document->documentElement) : trim($xml);
+    }
+
+    public static function exists(): bool
+    {
+        return trim(self::xml()) !== '';
+    }
+
+    public static function enabled(): bool
+    {
+        return ilLearningPageImportPlugin::settings()->get('pattern_enabled', '1') === '1' && self::exists();
+    }
+
+    private const TABLE = 'xlpa_pattern';
+
+    /** The plugin's own table for the page XML (a setting is too short for a page); created here if missing. */
+    private static function available(): bool
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($db->tableExists(self::TABLE)) {
+            return true;
+        }
+        try {
+            $db->createTable(self::TABLE, [
+                'id' => ['type' => 'integer', 'length' => 4, 'notnull' => true],
+                'body' => ['type' => 'clob', 'notnull' => false],
+                'created' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+            ]);
+            $db->addPrimaryKey(self::TABLE, ['id']);
+            $db->createSequence(self::TABLE);
+            // The first version kept the page in the table of the learned examples, which is gone.
+            if ($db->tableExists('xlpa_corrections')) {
+                $result = $db->queryF('SELECT body FROM xlpa_corrections WHERE kind = %s ORDER BY id DESC', ['text'], ['pattern']);
+                $row = $db->fetchAssoc($result);
+                if ($row && trim((string) $row['body']) !== '') {
+                    $db->insert(self::TABLE, ['id' => ['integer', $db->nextId(self::TABLE)], 'body' => ['clob', (string) $row['body']],
+                        'created' => ['integer', time()]]);
+                }
+            }
+        } catch (Throwable $error) {
+            error_log('LearningPageImport pattern table: ' . $error->getMessage());
+        }
+        return $db->tableExists(self::TABLE);
+    }
+
+    private static function load(): string
+    {
+        global $DIC;
+        try {
+            if (!self::available()) {
+                return '';
+            }
+            $db = $DIC->database();
+            $db->setLimit(1, 0);
+            $result = $db->query('SELECT body FROM ' . self::TABLE . ' ORDER BY id DESC');
+            return (string) ($db->fetchAssoc($result)['body'] ?? '');
+        } catch (Throwable) {
+            return '';
+        }
+    }
+
+    private static function store(string $xml): void
+    {
+        global $DIC;
+        if (!self::available()) {
+            throw new RuntimeException('Die Tabelle des Plugins fehlt.');
+        }
+        $db = $DIC->database();
+        $db->manipulate('DELETE FROM ' . self::TABLE);
+        $db->insert(self::TABLE, ['id' => ['integer', $db->nextId(self::TABLE)], 'body' => ['clob', $xml], 'created' => ['integer', time()]]);
+    }
+
+    /** The temporary learning module for editing: [ref id, page id], or null when none is open. */
+    public static function editing(): ?array
+    {
+        global $DIC;
+        $settings = ilLearningPageImportPlugin::settings();
+        $refId = (int) $settings->get('pattern_temp_ref', '0');
+        $pageId = (int) $settings->get('pattern_temp_page', '0');
+        try {
+            if ($refId > 0 && $pageId > 0 && $DIC->repositoryTree()->isInTree($refId) && ilPageObject::_exists('lm', $pageId)) {
+                return [$refId, $pageId];
+            }
+        } catch (Throwable) {
+        }
+        return null;
+    }
+
+    public static function editorUrl(): string
+    {
+        $editing = self::editing();
+        return $editing === null ? '' : rtrim(ILIAS_HTTP_PATH, '/') . '/ilias.php?' . http_build_query([
+            'baseClass' => 'ilLMEditorGUI', 'ref_id' => $editing[0], 'obj_id' => $editing[1], 'to_page' => 1,
+        ]);
+    }
+
+    /**
+     * Opens the pattern page for editing: a temporary, offline learning module in the repository root with one page
+     * holding the pattern (or the basic pattern). Returns the editor address.
+     */
+    public static function startEditing(bool $basic = false): string
+    {
+        if (self::editing() !== null) {
+            return self::editorUrl();
+        }
+        $module = new ilObjLearningModule();
+        $module->setTitle('Musterseite bearbeiten (Lernseiten-Assistent, temporär)');
+        $module->setDescription('Wird nach dem Übernehmen oder Verwerfen in der Plugin-Administration automatisch gelöscht.');
+        $module->create();
+        $module->createReference();
+        $module->putInTree(ROOT_FOLDER_ID);
+        $module->setPermissions(ROOT_FOLDER_ID);
+        if (method_exists($module, 'setOfflineStatus')) {
+            $module->setOfflineStatus(true);
+        }
+        $module->update();
+        $module->createLMTree();
+        $chapter = new ilStructureObject($module);
+        $chapter->setTitle('Musterseite');
+        $chapter->setLMId($module->getId());
+        $chapter->create();
+        ilLMObject::putInTree($chapter, $module->getLMTree()->getRootId(), ilTree::POS_LAST_NODE);
+        $page = new ilLMPageObject($module);
+        $page->setTitle('Musterseite');
+        $page->setLMId($module->getId());
+        $page->create();
+        ilLMObject::putInTree($page, $chapter->getId(), ilTree::POS_LAST_NODE);
+        $settings = ilLearningPageImportPlugin::settings();
+        $settings->set('pattern_temp_ref', (string) $module->getRefId());
+        $settings->set('pattern_temp_page', (string) $page->getId());
+        if ($basic || !self::exists()) {
+            self::fill($page);
+        } else {
+            $content = new ilLMPage($page->getId());
+            $content->setXMLContent(self::xml());
+            if ($content->update() !== true) {
+                self::fill($page);
+            }
+        }
+        return self::editorUrl();
+    }
+
+    /** Takes over the edited page as the new pattern and removes the temporary learning module. */
+    public static function commitEditing(): bool
+    {
+        $editing = self::editing();
+        if ($editing === null) {
+            return false;
+        }
+        $xml = self::bare((new ilLMPage($editing[1]))->getXMLContent());
+        if (trim($xml) === '') {
+            return false;
+        }
+        self::store($xml);
+        self::discardEditing();
+        return true;
+    }
+
+    /** Removes the temporary learning module; the stored pattern stays as it was. */
+    public static function discardEditing(): void
+    {
+        global $DIC;
+        $settings = ilLearningPageImportPlugin::settings();
+        $refId = (int) $settings->get('pattern_temp_ref', '0');
+        $settings->set('pattern_temp_ref', '0');
+        $settings->set('pattern_temp_page', '0');
+        if ($refId <= 0) {
+            return;
+        }
+        try {
+            $tree = $DIC->repositoryTree();
+            $object = ilObjectFactory::getInstanceByRefId($refId, false);
+            if ($tree->isInTree($refId)) {
+                $tree->deleteTree($tree->getNodeData($refId));
+            }
+            if ($object instanceof ilObject) {
+                $object->delete();
+            }
+        } catch (Throwable $error) {
+            error_log('LearningPageImport pattern discard: ' . $error->getMessage());
+        }
+    }
+
+    /** Creates the basic pattern without leaving anything behind. */
+    public static function createBasic(): void
+    {
+        self::discardEditing();
+        self::startEditing(true);
+        self::commitEditing();
+    }
+
+    private static function fill(ilLMPageObject $page): void
+    {
+        $blocks = array_map(static fn(array $block): array => $block + ['heading' => 0, 'callout' => '', 'imageIds' => []], self::BASIC);
+        ilLearningPageImportLearningModule::writeBlocks($page, $blocks);
+    }
+
+    /** The pattern page as one line per element, complete enough to see every block and its text. */
+    public static function outline(): array
+    {
+        return self::exists() ? self::outlineOf(self::xml()) : [];
+    }
+
+    /** One line per element of a page: its kind, its style and its text. */
+    private static function outlineOf(string $xml): array
+    {
+        $document = new DOMDocument('1.0', 'UTF-8');
+        if ($xml === '' || !$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING) || $document->documentElement === null) {
+            return [];
+        }
+        // Text of an element; paragraphs, list items and line breaks are kept apart by " / ", captions left out.
+        $plain = static function (DOMNode $node): string {
+            $copy = $node->cloneNode(true);
+            if ($copy instanceof DOMElement) {
+                foreach (iterator_to_array($copy->getElementsByTagName('TabCaption')) as $caption) {
+                    $caption->parentNode->removeChild($caption);
+                }
+                foreach (['Paragraph', 'SimpleListItem', 'ListItem', 'br'] as $tag) {
+                    foreach (iterator_to_array($copy->getElementsByTagName($tag)) as $part) {
+                        $part->appendChild($part->ownerDocument->createTextNode("\u{241E}"));
+                    }
+                }
+            }
+            $text = trim(preg_replace('/\s+/u', ' ', $copy->textContent) ?? '');
+            $text = preg_replace("~\\s*(?:\u{241E}\\s*)+~u", ' / ', $text) ?? $text;
+            return trim(trim($text), '/ ');
+        };
+        $lines = [];
+        foreach ($document->documentElement->childNodes as $content) {
+            $element = $content instanceof DOMElement ? $content->firstElementChild : null;
+            if (!$element instanceof DOMElement) {
+                continue;
+            }
+            $style = $element->getAttribute('Characteristic');
+            $line = match ($element->tagName) {
+                'Paragraph' => ($element->getElementsByTagName('SimpleBulletList')->length || $element->getElementsByTagName('SimpleNumberedList')->length
+                    ? '[Liste] ' : (in_array($style, ['', 'Standard'], true) ? '' : '[' . $style . '] ')) . $plain($element),
+                'Section' => '[Kasten ' . ($style ?: 'Block') . '] ' . $plain($element),
+                'List' => '[Liste] ' . $plain($element),
+                'Table' => '[Tabelle] ' . implode(' / ', array_slice(array_map(
+                    static fn(DOMElement $row): string => implode(' | ', array_map($plain, iterator_to_array($row->getElementsByTagName('TableData')))),
+                    iterator_to_array($element->getElementsByTagName('TableRow'))), 0, 3)),
+                'Tabs' => '[Klappe ' . implode(', ', array_map(static fn(DOMElement $caption): string => trim($caption->textContent),
+                    iterator_to_array($element->getElementsByTagName('TabCaption')))) . '] ' . $plain($element),
+                'MediaObject' => '[Bild]',
+                'Question' => '[Frage]',
+                default => '[' . $element->tagName . '] ' . $plain($element),
+            };
+            $lines[] = mb_substr(trim($line), 0, 400);
+        }
+        return $lines;
+    }
+
+    /** The pattern page as learners see it, rendered by ILIAS from the stored XML with the default content style. */
+    public static function render(): string
+    {
+        $page = new class (0) extends ilLMPage {
+            public function getRenderedTime(): string
+            {
+                return '';
+            }
+
+            public function writeRenderedContent(string $a_content, string $a_md5): void
+            {
+            }
+        };
+        $page->setXMLContent(self::xml());
+        $gui = new class (0) extends ilLMPageGUI {
+            protected function addResourcesToTemplate(ilGlobalTemplateInterface $tpl): void
+            {
+            }
+        };
+        $gui->setPageObject($page);
+        $gui->setOutputMode(ilPageObjectGUI::PRESENTATION);
+        $gui->setTemplateOutput(false);
+        $gui->setPresentationTitle('');
+        $gui->setProfileBackUrl('#');
+        $gui->setFileDownloadLink('#');
+        $gui->setFullscreenLink('#');
+        $gui->setSourcecodeDownloadScript('#');
+        $gui->setStyleId(0);
+        return $gui->showPage();
+    }
+
+    public static function promptBlock(): string
+    {
+        if (!self::enabled()) {
+            return '';
+        }
+        $lines = self::outline();
+        if (!$lines) {
+            return '';
+        }
+        return mb_substr("\nMusterseite der Schule – so sieht eine gut gestaltete Lernseite aus (eine Zeile je Element, in eckigen Klammern Kasten oder Form). "
+            . "Übernimm ihre Gestaltung, nie ihren Inhalt:\n" . implode("\n", $lines), 0, 4500);
+    }
+}

@@ -1,0 +1,1635 @@
+<?php
+
+declare(strict_types=1);
+
+final class ilLearningPageImportPdf
+{
+    private const LIST_MARKER = '/^(?:\d{1,3}[.)]|[a-zA-Z][.)]|[•▪◦●■–-])(?:\h|$)/u';
+    private const CAPTION = '/^(?:(?:Abb(?:ildung)?|Fig(?:ure)?|Tab(?:elle)?|Grafik|Diagramm)\.?\h*\d+[a-z]?\b|\d+[a-z]?\h*:?\h+\p{Lu})/u';
+
+    public static function readText(string $path, string $title): ?array
+    {
+        $directory = sys_get_temp_dir() . '/ilias-ocr-' . bin2hex(random_bytes(12));
+        if (!mkdir($directory, 0700)) {
+            throw new RuntimeException('Could not create OCR directory');
+        }
+        $output = $directory . '/output.txt';
+        try {
+            self::runTool(['pdfinfo', $path], $output, 5);
+            if (!preg_match('/^Pages:\s+(\d+)\s*$/m', file_get_contents($output), $match)) {
+                throw new RuntimeException('Invalid PDF page count');
+            }
+            $pageCount = (int) $match[1];
+            if ($pageCount > 25) {
+                throw new InvalidArgumentException(ilLearningPageImportPlugin::text('pdf_local_page_limit'));
+            }
+            try {
+                $images = self::readImageList($path);
+            } catch (RuntimeException | ImagickException) {
+                $images = ['media' => [], 'entries' => []];
+                $imageWarning = true;
+            }
+            $deadline = microtime(true) + 45;
+            $layout = self::readLayout($path, $directory, $pageCount);
+            [$blocks, $usedOcr] = $layout === null
+                ? self::legacyBlocks($path, $output, $directory, $pageCount, $images['media'], $deadline)
+                : self::layoutBlocks($path, $output, $directory, $layout, $images, $deadline);
+            if (!array_filter(array_column($blocks, 'text'))) {
+                return null;
+            }
+            $blocks = self::dropRepeatedContent($blocks, $images['media']);
+            // Row numbers that the extraction set apart below a table ("3", "4", "5" after rows 1 and 2) are its further rows.
+            $joined = [];
+            foreach ($blocks as $block) {
+                $last = $joined ? array_key_last($joined) : null;
+                $table = $last !== null ? ($joined[$last]['rows'] ?? null) : null;
+                if (is_array($table) && $table && !isset($block['rows']) && !($block['imageIds'] ?? [])
+                    && preg_match('/^\d{1,2}$/', trim((string) $block['text'])) && trim((string) end($table)[0]) === (string) ((int) trim((string) $block['text']) - 1)) {
+                    $width = max(array_map('count', $table));
+                    $joined[$last]['rows'][] = array_pad([trim((string) $block['text'])], $width, '');
+                    $joined[$last]['text'] .= "\n" . trim((string) $block['text']) . ' | ';
+                    continue;
+                }
+                $joined[] = $block;
+            }
+            $blocks = $joined;
+            // A first row of short labels ("1. Gruppe A | 2. Gruppe B") is the table's header row.
+            foreach ($blocks as &$block) {
+                if (isset($block['rows']) && (int) ($block['headerRows'] ?? 0) === 0 && ilLearningPageImportLearningModule::looksLikeHeaderRow($block['rows'])) {
+                    $block['headerRows'] = 1;
+                }
+            }
+            unset($block);
+            // A raised o or 0 after a number is the degree sign of the original: "-30^{o}C", "130 oC" become "-30 °C", "130 °C".
+            foreach ($blocks as &$block) {
+                $block['text'] = preg_replace(['/(\d)\h*\^\{[oO0°]\}\h*([CF])\b/u', '/(\d)\h*[oO°]([CF])\b/u'], '$1 °$2', (string) $block['text']) ?? $block['text'];
+            }
+            unset($block);
+            $referenced = array_merge([], ...array_column($blocks, 'imageIds'));
+            $media = array_map(static function (array $item): array {
+                unset($item['hash']);
+                return $item;
+            }, array_intersect_key($images['media'], array_flip($referenced)));
+            return [
+                'single' => [['title' => $title, 'text' => implode("\n", array_column($blocks, 'text')), 'blocks' => $blocks]],
+                'images' => (bool) $media, 'media' => $media, 'serverPdf' => true,
+                'importNotice' => ilLearningPageImportPlugin::text(match ($usedOcr) {
+                    true => 'pdf_local_ocr_preview',
+                    'image' => 'pdf_image_text_preview',
+                    default => 'pdf_local_text_preview',
+                })
+                    . (isset($imageWarning) ? ' ' . ilLearningPageImportPlugin::text('pdf_image_warning') : ''),
+            ];
+        } finally {
+            self::removeDirectory($directory);
+        }
+    }
+
+    /**
+     * Text-only extraction, used when Poppler cannot provide word positions.
+     */
+    private static function legacyBlocks(string $path, string $output, string $directory, int $pageCount, array $media, float $deadline): array
+    {
+        // Poppler's default mode follows text columns; -layout interleaves them line by line.
+        self::runTool(['pdftotext', '-enc', 'UTF-8', $path, '-'], $output, 10);
+        $pages = explode("\f", file_get_contents($output));
+        $blocks = [];
+        $textBytes = 0;
+        $usedOcr = false;
+        for ($page = 1; $page <= $pageCount; $page++) {
+            $text = trim($pages[$page - 1] ?? '');
+            if (mb_strlen(preg_replace('/\s+/u', '', $text) ?? '') < 16) {
+                $text = self::ocrPage($path, $page, $output, $directory, $deadline) ?: $text;
+                $usedOcr = true;
+            }
+            $text = self::cleanPageText($text);
+            $textBytes += strlen($text);
+            if ($textBytes > 150000) {
+                throw new RuntimeException('PDF extracted text limit exceeded');
+            }
+            array_push($blocks, ...self::textBlocks($text));
+            foreach ($media as $id => $item) {
+                if ($item['sourcePage'] === $page) {
+                    $blocks[] = self::imageBlock($id);
+                }
+            }
+        }
+        return [$blocks, $usedOcr];
+    }
+
+    private static function cleanPageText(string $text): string
+    {
+        $text = preg_replace('/^\h*(?:(?:Name|Vorname|Klasse|Datum)\h*:\h*[_.-]*\h*)+(?:Arbeitsblatt)?\h*$/imu', '', $text) ?? $text;
+        $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $text) ?? $text;
+        return self::joinFragmentedClozeText($text);
+    }
+
+    private static function textBlocks(string $text): array
+    {
+        $blocks = [];
+        foreach (preg_split('/\R\h*\R/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $paragraph) {
+            $paragraph = self::joinWrappedLines(trim($paragraph));
+            if ($paragraph !== '') {
+                array_push($blocks, ...self::readingBlocks(['text' => $paragraph, 'heading' => 0, 'callout' => '', 'imageIds' => []]));
+            }
+        }
+        return $blocks;
+    }
+
+    /**
+     * Drawings on a scanned page: the page is rendered small, the words that OCR finds are blanked out, and dense
+     * dark areas that remain (a cartoon, a diagram) are cut out of a larger rendering. Thin frames and table lines
+     * are too sparse to count. Returns media entries (PNG).
+     */
+    private static function figureCrops(string $path, int $page, string $directory, string $output, float $deadline): array
+    {
+        if (!function_exists('imagecreatefrompng')) {
+            return [];
+        }
+        $small = $directory . '/figure-small';
+        self::runTool(['pdftoppm', '-f', (string) $page, '-l', (string) $page, '-scale-to', '1100', '-gray', '-png', '-singlefile', $path, $small],
+            $output, max(1, min(8, (int) floor($deadline - microtime(true)))));
+        self::runTool(['tesseract', $small . '.png', 'stdout', '-l', 'deu+eng', 'tsv'], $output, max(1, min(12, (int) floor($deadline - microtime(true)))));
+        $image = @imagecreatefrompng($small . '.png');
+        @unlink($small . '.png');
+        if ($image === false) {
+            return [];
+        }
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $cell = 8;
+        $columns = intdiv($width, $cell) + 1;
+        $rows = intdiv($height, $cell) + 1;
+        $dark = array_fill(0, $rows, array_fill(0, $columns, 0));
+        for ($y = 0; $y < $height; $y += 2) {
+            for ($x = 0; $x < $width; $x += 2) {
+                if ((imagecolorat($image, $x, $y) & 0xFF) < 110) {
+                    $dark[intdiv($y, $cell)][intdiv($x, $cell)]++;
+                }
+            }
+        }
+        imagedestroy($image);
+        // Words found by OCR do not count as drawing.
+        foreach (preg_split('/\R/u', (string) file_get_contents($output)) ?: [] as $line) {
+            $field = explode("\t", $line);
+            if (count($field) < 12 || $field[0] !== '5' || trim($field[11]) === '' || (float) $field[10] < 30) {
+                continue;
+            }
+            [$left, $top, $boxWidth, $boxHeight] = array_map('intval', array_slice($field, 6, 4));
+            for ($row = max(0, intdiv($top - 4, $cell)); $row <= min($rows - 1, intdiv($top + $boxHeight + 4, $cell)); $row++) {
+                for ($column = max(0, intdiv($left - 4, $cell)); $column <= min($columns - 1, intdiv($left + $boxWidth + 4, $cell)); $column++) {
+                    $dark[$row][$column] = 0;
+                }
+            }
+        }
+        // Connected areas of dark cells (a cell counts with a few dark samples).
+        $seen = [];
+        $regions = [];
+        for ($row = 0; $row < $rows; $row++) {
+            for ($column = 0; $column < $columns; $column++) {
+                if ($dark[$row][$column] < 3 || isset($seen[$row][$column])) {
+                    continue;
+                }
+                $stack = [[$row, $column]];
+                $seen[$row][$column] = true;
+                $box = [$column, $row, $column, $row];
+                $count = 0;
+                while ($stack) {
+                    [$r, $c] = array_pop($stack);
+                    $count++;
+                    $box = [min($box[0], $c), min($box[1], $r), max($box[2], $c), max($box[3], $r)];
+                    // Neighbours up to two cells away, so that a drawing with gaps stays one area.
+                    for ($dr = -2; $dr <= 2; $dr++) {
+                        for ($dc = -2; $dc <= 2; $dc++) {
+                            $nr = $r + $dr;
+                            $nc = $c + $dc;
+                            if ($nr >= 0 && $nr < $rows && $nc >= 0 && $nc < $columns && !isset($seen[$nr][$nc]) && $dark[$nr][$nc] >= 3) {
+                                $seen[$nr][$nc] = true;
+                                $stack[] = [$nr, $nc];
+                            }
+                        }
+                    }
+                }
+                $boxCells = ($box[2] - $box[0] + 1) * ($box[3] - $box[1] + 1);
+                if (($box[2] - $box[0] + 1) * $cell >= $width * 0.12 && ($box[3] - $box[1] + 1) * $cell >= $height * 0.06
+                    && $count / $boxCells >= 0.2) {
+                    $regions[] = $box;
+                }
+            }
+        }
+        if (!$regions || count($regions) > 6) {
+            return [];
+        }
+        // Cut the areas out of a larger rendering in colour.
+        $large = $directory . '/figure-large';
+        self::runTool(['pdftoppm', '-f', (string) $page, '-l', (string) $page, '-scale-to', '2200', '-png', '-singlefile', $path, $large],
+            $output, max(1, min(8, (int) floor($deadline - microtime(true)))));
+        $page = @imagecreatefrompng($large . '.png');
+        @unlink($large . '.png');
+        if ($page === false) {
+            return [];
+        }
+        $factor = imagesx($page) / $width;
+        $crops = [];
+        foreach ($regions as [$c0, $r0, $c1, $r1]) {
+            $x = (int) max(0, ($c0 * $cell - 9) * $factor);
+            $y = (int) max(0, ($r0 * $cell - 9) * $factor);
+            $w = (int) min(imagesx($page) - $x, (($c1 - $c0 + 1) * $cell + 18) * $factor);
+            $h = (int) min(imagesy($page) - $y, (($r1 - $r0 + 1) * $cell + 18) * $factor);
+            $crop = imagecrop($page, ['x' => $x, 'y' => $y, 'width' => $w, 'height' => $h]);
+            if ($crop === false) {
+                continue;
+            }
+            ob_start();
+            imagepng($crop, null, 6);
+            $data = (string) ob_get_clean();
+            imagedestroy($crop);
+            $displayWidth = min(720, max(200, (int) round($w * 0.6)));
+            $crops[] = ['mime' => 'image/png', 'width' => $w, 'height' => $h, 'data' => base64_encode($data),
+                'displayWidth' => $displayWidth, 'displayHeight' => max(1, (int) round($h * $displayWidth / $w))];
+        }
+        imagedestroy($page);
+        return $crops;
+    }
+
+    private static function ocrPage(string $path, int $page, string $output, string $directory, float $deadline): string
+    {
+        $remaining = (int) floor($deadline - microtime(true));
+        if ($remaining < 1) {
+            throw new RuntimeException('PDF OCR time limit exceeded');
+        }
+        $image = $directory . '/page';
+        self::runTool(['pdftoppm', '-f', (string) $page, '-l', (string) $page,
+            '-scale-to', '2200', '-gray', '-png', '-singlefile', $path, $image], $output, min(8, $remaining));
+        $remaining = (int) floor($deadline - microtime(true));
+        if ($remaining < 1) {
+            throw new RuntimeException('PDF OCR time limit exceeded');
+        }
+        self::runTool(['tesseract', $image . '.png', 'stdout', '-l', 'deu+eng'], $output, min(12, $remaining));
+        unlink($image . '.png');
+        return trim(file_get_contents($output));
+    }
+
+    /**
+     * Reads word boxes (pdftotext -bbox-layout) and image boxes (pdftohtml -xml) for every page.
+     * Returns null when Poppler cannot supply word positions.
+     */
+    private static function readLayout(string $path, string $directory, int $pageCount): ?array
+    {
+        $bbox = $directory . '/bbox.xml';
+        try {
+            self::runTool(['pdftotext', '-enc', 'UTF-8', '-bbox-layout', $path, $bbox], $directory . '/bbox.log', 15);
+        } catch (RuntimeException) {
+            return null;
+        }
+        $document = self::loadPopplerXml((string) file_get_contents($bbox));
+        if ($document === null) {
+            return null;
+        }
+        $pages = [];
+        foreach ($document->getElementsByTagName('page') as $pageIndex => $pageNode) {
+            $lines = [];
+            $labels = [];
+            foreach ($pageNode->getElementsByTagName('line') as $lineNode) {
+                $words = [];
+                foreach ($lineNode->getElementsByTagName('word') as $wordNode) {
+                    $word = [
+                        'text' => preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $wordNode->textContent) ?? '',
+                        'x0' => (float) $wordNode->getAttribute('xMin'), 'y0' => (float) $wordNode->getAttribute('yMin'),
+                        'x1' => (float) $wordNode->getAttribute('xMax'), 'y1' => (float) $wordNode->getAttribute('yMax'),
+                    ];
+                    if ($word['text'] === '') {
+                        continue;
+                    }
+                    // Vertical text such as a rotated box label must not split the running text around it.
+                    if (mb_strlen($word['text']) >= 3 && $word['y1'] - $word['y0'] > 2.5 * ($word['x1'] - $word['x0'])) {
+                        $labels[] = ['kind' => 'label'] + $word;
+                        continue;
+                    }
+                    $words[] = $word;
+                }
+                if ($words) {
+                    $lines[] = self::lineFromWords($words);
+                }
+            }
+            $pages[$pageIndex + 1] = [
+                'width' => (float) $pageNode->getAttribute('width'),
+                'height' => (float) $pageNode->getAttribute('height'),
+                'lines' => $lines, 'labels' => $labels, 'images' => null,
+            ];
+        }
+        if (count($pages) !== $pageCount) {
+            return null;
+        }
+        $html = $directory . '/html';
+        mkdir($html, 0700);
+        try {
+            self::runTool(['pdftohtml', '-xml', '-zoom', '2', '-q', '-nodrm', $path, $html . '/layout'], $directory . '/html.log', 20);
+            $positions = self::loadPopplerXml((string) @file_get_contents($html . '/layout.xml'));
+        } catch (RuntimeException) {
+            $positions = null;
+        }
+        foreach ($positions?->getElementsByTagName('page') ?? [] as $pageNode) {
+            $number = (int) $pageNode->getAttribute('number');
+            if (!isset($pages[$number])) {
+                continue;
+            }
+            $boxes = [];
+            foreach ($pageNode->getElementsByTagName('image') as $image) {
+                $left = (float) $image->getAttribute('left') / 2;
+                $top = (float) $image->getAttribute('top') / 2;
+                $width = (float) $image->getAttribute('width') / 2;
+                $height = (float) $image->getAttribute('height') / 2;
+                $boxes[] = [
+                    'x0' => min($left, $left + $width), 'x1' => max($left, $left + $width),
+                    'y0' => min($top, $top + $height), 'y1' => max($top, $top + $height),
+                ];
+            }
+            $pages[$number]['images'] = $boxes;
+        }
+        return $pages;
+    }
+
+    private static function loadPopplerXml(string $xml): ?DOMDocument
+    {
+        if ($xml === '') {
+            return null;
+        }
+        $xml = preg_replace(['/<!DOCTYPE[^>]*>/i', '/\sxmlns="[^"]*"/'], '', $xml) ?? '';
+        $document = new DOMDocument();
+        return $document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_COMPACT) ? $document : null;
+    }
+
+    private static function lineFromWords(array $words): array
+    {
+        return [
+            'words' => $words,
+            'x0' => min(array_column($words, 'x0')), 'x1' => max(array_column($words, 'x1')),
+            'y0' => min(array_column($words, 'y0')), 'y1' => max(array_column($words, 'y1')),
+        ];
+    }
+
+    private static function layoutBlocks(string $path, string $output, string $directory, array $pages, array &$images, float $deadline): array
+    {
+        $usedOcr = false;
+        $pages = self::removeRunningHeaders($pages);
+        $heights = [];
+        foreach ($pages as $page) {
+            foreach ($page['lines'] as $line) {
+                $heights[] = [round($line['y1'] - $line['y0'], 1), mb_strlen(self::plainLine($line))];
+            }
+        }
+        $bodySize = self::weightedMedian($heights) ?: 10.0;
+        $vocabulary = self::vocabulary($pages);
+
+        $items = [];
+        $textBytes = 0;
+        foreach ($pages as $number => $page) {
+            [$page['lines'], $notes] = self::marginNotes($page);
+            $paragraphs = self::attachNotes(self::paragraphs($page['lines'], $vocabulary), $notes);
+            $text = implode('', array_column($paragraphs, 'text'));
+            $pageEntries = array_values(array_filter($images['entries'], static fn(array $entry): bool => $entry['page'] === $number));
+            // A page covered by one picture is a scan, even if a scanner already put a text layer on it: that layer is
+            // often broken into single words, so the page is recognised anew.
+            $scanBackground = false;
+            foreach (is_array($page['images']) && count($page['images']) === count($pageEntries) ? $page['images'] : [] as $ordinal => $box) {
+                if ($pageEntries[$ordinal]['mediaId'] !== null
+                    && ($box['x1'] - $box['x0']) * ($box['y1'] - $box['y0']) >= 0.7 * $page['width'] * $page['height']) {
+                    $scanBackground = true;
+                }
+            }
+            if ($scanBackground || mb_strlen(preg_replace('/\s+/u', '', $text) ?? '') < 16) {
+                // Scanned page: recognise the full page and keep its images below the text.
+                $ocr = self::cleanPageText(self::ocrPage($path, $number, $output, $directory, $deadline));
+                $usedOcr = true;
+                foreach (self::textBlocks($ocr) as $block) {
+                    $items[] = ['kind' => 'block', 'block' => $block];
+                }
+                // A scan is one picture of the whole page: its text is read above, so only the drawings on it are
+                // cut out. If none is found the page picture stays, unless the page held enough text.
+                $crops = [];
+                if (mb_strlen($ocr) > 40 && microtime(true) < $deadline - 6) {
+                    try {
+                        $crops = self::figureCrops($path, $number, $directory, $output, $deadline);
+                    } catch (Throwable) {
+                        $crops = [];
+                    }
+                }
+                foreach ($crops as $crop) {
+                    $id = 'pdf-image-' . (count($images['media']) + 1);
+                    $images['media'][$id] = $crop + ['alt' => '', 'align' => 'Left', 'sourcePage' => $number];
+                    $items[] = ['kind' => 'image', 'mediaId' => $id];
+                }
+                foreach ($crops || mb_strlen($ocr) > 200 ? [] : $pageEntries as $entry) {
+                    if ($entry['mediaId'] !== null) {
+                        $items[] = ['kind' => 'image', 'mediaId' => $entry['mediaId']];
+                    }
+                }
+                continue;
+            }
+            $textBytes += strlen($text);
+            if ($textBytes > 150000) {
+                throw new RuntimeException('PDF extracted text limit exceeded');
+            }
+            $placed = [];
+            $unplaced = [];
+            $boxes = $page['images'];
+            $positioned = is_array($boxes) && count($boxes) === count($pageEntries);
+            foreach ($pageEntries as $ordinal => $entry) {
+                $box = $positioned ? $boxes[$ordinal] : null;
+                // A searchable scan: the page picture lies under the recognised text. Only the drawings on it are
+                // cut out; the picture itself would repeat the text.
+                if ($entry['mediaId'] !== null && $box !== null
+                    && ($box['x1'] - $box['x0']) * ($box['y1'] - $box['y0']) >= 0.7 * $page['width'] * $page['height']) {
+                    $crops = [];
+                    if (microtime(true) < $deadline - 6) {
+                        try {
+                            $crops = self::figureCrops($path, $number, $directory, $output, $deadline);
+                        } catch (Throwable) {
+                            $crops = [];
+                        }
+                    }
+                    foreach ($crops as $crop) {
+                        $id = 'pdf-image-' . (count($images['media']) + 1);
+                        $images['media'][$id] = $crop + ['alt' => '', 'align' => 'Left', 'sourcePage' => $number];
+                        $unplaced[] = $id;
+                    }
+                    continue;
+                }
+                if ($entry['mediaId'] !== null) {
+                    if ($box === null) {
+                        $unplaced[] = $entry['mediaId'];
+                    } else {
+                        $placed[] = ['kind' => 'image', 'mediaId' => $entry['mediaId']] + $box;
+                    }
+                } elseif ($entry['textCandidate'] && $box !== null && microtime(true) < $deadline - 3) {
+                    $recognized = self::recognizeRegion($path, $number, $box, $directory, $bodySize);
+                    if ($recognized !== null) {
+                        $placed[] = ['kind' => 'text', 'text' => self::restoreUmlauts($recognized, $vocabulary)] + $box;
+                        $usedOcr = $usedOcr ?: 'image';
+                    }
+                }
+            }
+            array_push($placed, ...$page['labels']);
+            array_push($items, ...self::placeElements($paragraphs, $placed, $bodySize));
+            foreach ($unplaced as $id) {
+                $items[] = ['kind' => 'image', 'mediaId' => $id];
+            }
+        }
+        return [self::finishBlocks($items, $bodySize), $usedOcr];
+    }
+
+    /**
+     * A worksheet followed by its solution sheet repeats tasks and pictures. Of content that comes again later, the
+     * later copy stays, since it stands with the solution: an image with the same data, a passage of at least
+     * 30 characters that recurs (or is the start of a later passage, or the other way round), and the lines that
+     * follow such a passage in the same order in both places.
+     */
+    public static function dropRepeatedContent(array $blocks, array $media): array
+    {
+        $norm = static fn(string $text): string => mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $text) ?? '');
+        $keys = array_map(static fn(array $block): string => $norm((string) $block['text']), $blocks);
+        $count = count($blocks);
+        $drop = [];
+        $matches = 0;
+        $firstLater = $count;
+        for ($i = 0; $i < $count; $i++) {
+            if (isset($drop[$i]) || mb_strlen($keys[$i]) < 30) {
+                continue;
+            }
+            for ($j = $i + 1; $j < $count; $j++) {
+                if (mb_strlen($keys[$j]) < 30 || !(str_starts_with($keys[$i], $keys[$j]) || str_starts_with($keys[$j], $keys[$i]))) {
+                    continue;
+                }
+                $drop[$i] = true;
+                $matches++;
+                $firstLater = min($firstLater, $j);
+                // The following lines go too while they recur in the same order; pictures in between do not count.
+                $a = $i + 1;
+                $b = $j + 1;
+                while (true) {
+                    while ($a < $j && $keys[$a] === '') {
+                        $a++;
+                    }
+                    while ($b < $count && $keys[$b] === '') {
+                        $b++;
+                    }
+                    if ($a >= $j || $b >= $count || $keys[$a] !== $keys[$b]) {
+                        break;
+                    }
+                    $drop[$a++] = true;
+                    $b++;
+                }
+                break;
+            }
+        }
+        // One recurring passage is a repetition in the text, not a worksheet followed by its solution sheet.
+        if ($matches < 2) {
+            $drop = [];
+        }
+        // Pictures: the last copy of the same data stays.
+        // On the solution sheet, what the worksheet did not have is the solution: it is marked, so that the import
+        // can close it in an accordion behind its task. A passage that starts with the task and goes on with the answer
+        // ("Nennen Sie … Begriffe. Begriff A, Begriff B …") is split there.
+        if ($drop) {
+            $earlier = implode('|', array_intersect_key($keys, $drop));
+            $start = $firstLater;
+            $marked = [];
+            foreach ($blocks as $index => $block) {
+                if ($index < $start || isset($drop[$index]) || $keys[$index] === '' || isset($block['rows']) || ($block['heading'] ?? 0) > 0
+                    || preg_match('/^\h*https?:\/\//u', (string) $block['text'])) {
+                    $marked[] = $block;
+                    continue;
+                }
+                $sentences = preg_split('/(?<=\p{L}{2}[.!?:])\h+(?=\S)/u', (string) $block['text']) ?: [(string) $block['text']];
+                $task = 0;
+                while ($task < count($sentences) && $norm(implode(' ', array_slice($sentences, 0, $task + 1))) !== ''
+                    && str_contains($earlier, $norm(implode(' ', array_slice($sentences, 0, $task + 1))))) {
+                    $task++;
+                }
+                if ($task === count($sentences)) {
+                    $marked[] = $block;
+                    continue;
+                }
+                if ($task > 0) {
+                    $marked[] = ['text' => implode(' ', array_slice($sentences, 0, $task)), 'imageIds' => []] + $block;
+                    $block['imageIds'] = [];
+                }
+                $marked[] = ['text' => implode(' ', array_slice($sentences, $task)), 'solution' => true] + $block;
+            }
+            $blocks = $marked;
+            $keys = array_map(static fn(array $block): string => $norm((string) $block['text']), $blocks);
+            $shifted = [];
+            // Indexes moved by the splits: the dropped passages are found again by their place before the solution sheet.
+            foreach ($blocks as $index => $block) {
+                if ($index < $start && isset($drop[$index])) {
+                    $shifted[$index] = true;
+                }
+            }
+            $drop = $shifted;
+        }
+        // The hash of the source pixels where known: a masked picture is re-encoded with a timestamp each time.
+        $hash = static fn(string $id): ?string => isset($media[$id]) ? (string) ($media[$id]['hash'] ?? md5((string) ($media[$id]['data'] ?? ''))) : null;
+        $last = [];
+        foreach ($blocks as $block) {
+            foreach ($block['imageIds'] ?? [] as $id) {
+                if ($hash($id) !== null) {
+                    $last[$hash($id)] = $id;
+                }
+            }
+        }
+        $result = [];
+        foreach ($blocks as $index => $block) {
+            if (isset($drop[$index])) {
+                // The text goes; its pictures are judged on their own.
+                $block['text'] = '';
+            }
+            $block['imageIds'] = array_values(array_filter($block['imageIds'] ?? [], static fn(string $id): bool
+                => $hash($id) === null || $last[$hash($id)] === $id));
+            if (trim((string) $block['text']) === '' && !$block['imageIds']) {
+                continue;
+            }
+            $result[] = $block;
+        }
+        return $result;
+    }
+
+    private static function imageBlock(string $id): array
+    {
+        return ['text' => '', 'heading' => 0, 'callout' => '', 'imageIds' => [$id]];
+    }
+
+    /**
+     * Removes header and footer lines that repeat on several pages, such as name fields and page labels.
+     */
+    private static function removeRunningHeaders(array $pages): array
+    {
+        $key = static fn(string $text): string => preg_replace('/\d+/u', '#', mb_strtolower(trim($text))) ?? $text;
+        // Top and bottom margins, and labels in capitals that a booklet repeats on its pages ("ARBEITSMATERIAL").
+        $margin = static fn(array $line, array $page): bool => $line['y1'] < $page['height'] * 0.11 || $line['y0'] > $page['height'] * 0.93
+            || preg_match('/^[\p{Lu}\d\h()\/.\-–]{10,}$/u', self::plainLine($line)) === 1;
+        $seen = [];
+        foreach ($pages as $number => $page) {
+            foreach ($page['lines'] as $line) {
+                if ($margin($line, $page)) {
+                    $seen[$key(self::plainLine($line))][$number] = true;
+                }
+            }
+            // The same mark may come as a rotated label on some pages and as a line on others.
+            foreach ($page['labels'] ?? [] as $label) {
+                $seen[$key($label['text'] ?? '')][$number] = true;
+            }
+        }
+        foreach ($pages as $number => $page) {
+            foreach ($page['lines'] as $index => $line) {
+                // A short label followed by ": value" on the same baseline is a form field of the print header.
+                foreach ($page['lines'] as $other) {
+                    if (abs($other['y0'] - $line['y0']) < 2 && $other['x0'] > $line['x1'] && $other['x0'] - $line['x1'] < 80
+                        && str_word_count(self::plainLine($line)) <= 2 && preg_match('/^:/u', self::plainLine($other))
+                        && $margin($line, $page)) {
+                        $page['lines'][$index]['formLabel'] = true;
+                    }
+                }
+            }
+            $pages[$number]['lines'] = array_values(array_filter(
+                $page['lines'],
+                static function (array $line) use ($number, $page, $seen, $key, $margin, $pages): bool {
+                    $text = self::plainLine($line);
+                    if (!empty($line['formLabel']) || preg_match('/^(?:(?:Name|Vorname|Klasse|Datum)\h*:\h*[_.-]*\h*)+$/iu', $text)) {
+                        return false;
+                    }
+                    if (!$margin($line, $page) || count($pages) < 2 || count($seen[$key($text)] ?? []) < 2) {
+                        return true;
+                    }
+                    // The first copy of a running title stays; repeated copies and form fields are print artefacts.
+                    // A line on three or more pages is the running head of a booklet: no copy stays.
+                    return count($seen[$key($text)]) < 3 && $number === array_key_first($seen[$key($text)]) && $line['y1'] < $page['height'] * 0.11
+                        && !preg_match('/^\p{L}{1,14}\h*:\h*\S{0,14}$|^\S{0,14}\h*:\h*\S{0,14}$|^[\d\h\/.-]+$/u', $text)
+                        && !preg_match('/^(?:Seite|Page)\b|^(?:Arbeitsblatt|Worksheet)$/iu', $text);
+                }
+            ));
+            // A rotated label that comes back on three or more pages is a print mark of the booklet as well.
+            $pages[$number]['labels'] = array_values(array_filter($page['labels'] ?? [], static fn(array $label): bool
+                => count($seen[$key($label['text'] ?? '')] ?? []) < 3));
+            foreach ($pages[$number]['lines'] as $index => $line) {
+                if ($margin($line, $page) && count($seen[$key(self::plainLine($line))] ?? []) > 1) {
+                    $pages[$number]['lines'][$index]['runningTitle'] = true;
+                }
+            }
+        }
+        return $pages;
+    }
+
+    /**
+     * Rule D1 (margin column): a narrow column beside wide lines of running text, with a few short entries, holds
+     * margin notes, not table cells. Decided by geometry only: the note starts right of the text column, is short,
+     * and stands beside a line of running text that spans most of the text width. The notes are taken out of the
+     * lines (so that no table is built from text and note) and returned with their vertical position.
+     */
+    private static function marginNotes(array $page): array
+    {
+        $width = $page['width'];
+        $lines = array_values($page['lines']);
+        // Running text: a wide line without the large inner gap that separates table columns.
+        $wide = static function (array $line) use ($width): bool {
+            if ($line['x0'] >= 0.35 * $width || $line['x1'] - $line['x0'] < 0.45 * $width) {
+                return false;
+            }
+            for ($i = 1; $i < count($line['words']); $i++) {
+                if ($line['words'][$i]['x0'] - $line['words'][$i - 1]['x1'] > 15) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        $text = array_values(array_filter($lines, $wide));
+        if (count($text) < 6) {
+            return [$page['lines'], []];
+        }
+        // The right edge of the running text: notes start beyond every line of it, not inside the text column.
+        $edge = max(array_column($text, 'x1'));
+        $short = static fn(array $line): bool => $line['x0'] >= max(0.62 * $width, $edge - 5) && count($line['words']) <= 4
+            && mb_strlen(self::plainLine($line)) <= 30 && !preg_match('/^[\d\s\/.–-]+$/u', self::plainLine($line))
+            && $line['y0'] > 0.11 * $page['height'] && $line['y1'] < 0.93 * $page['height'];
+        $height = static fn(array $line): float => max(1.0, $line['y1'] - $line['y0']);
+        $candidates = [];
+        foreach ($lines as $index => $line) {
+            if (!$short($line)) {
+                continue;
+            }
+            // Beside running text: a wide line of the text column at the same height ends clearly left of the note.
+            foreach ($lines as $other) {
+                if ($other !== $line && $wide($other) && $other['x1'] < $line['x0'] - 12
+                    && $other['y0'] < $line['y1'] + $height($line) && $other['y1'] > $line['y0'] - $height($line)) {
+                    $candidates[$index] = $line;
+                    break;
+                }
+            }
+        }
+        if (!$candidates) {
+            return [$page['lines'], []];
+        }
+        // A short line directly below a note, in the same column, continues it ("§ 323" + "BGB").
+        $left = min(array_column($candidates, 'x0'));
+        foreach ($lines as $index => $line) {
+            if (!isset($candidates[$index]) && $short($line) && abs($line['x0'] - $left) < 40) {
+                foreach ($candidates as $note) {
+                    if ($line['y0'] >= $note['y1'] - 1 && $line['y0'] - $note['y1'] < 1.2 * $height($note)) {
+                        $candidates[$index] = $line;
+                        break;
+                    }
+                }
+            }
+        }
+        uasort($candidates, static fn(array $a, array $b): int => $a['y0'] <=> $b['y0']);
+        $notes = [];
+        foreach ($candidates as $line) {
+            $last = $notes ? count($notes) - 1 : null;
+            if ($last !== null && $line['y0'] - $notes[$last]['y1'] < 1.2 * $height($line)) {
+                $notes[$last]['text'] .= ' ' . self::plainLine($line);
+                $notes[$last]['y1'] = max($notes[$last]['y1'], $line['y1']);
+                continue;
+            }
+            $notes[] = ['text' => self::plainLine($line), 'y0' => $line['y0'], 'y1' => $line['y1']];
+        }
+        $kept = [];
+        foreach ($lines as $index => $line) {
+            if (!isset($candidates[$index])) {
+                $kept[] = $line;
+            }
+        }
+        return [$kept, $notes];
+    }
+
+    /** A margin note follows the paragraph it stands beside, as a reference in brackets. */
+    private static function attachNotes(array $paragraphs, array $notes): array
+    {
+        foreach ($notes as $note) {
+            $target = null;
+            $above = null;
+            foreach ($paragraphs as $index => $paragraph) {
+                if (isset($paragraph['rows'])) {
+                    continue;
+                }
+                if ($paragraph['y0'] <= $note['y1'] + 2 && $paragraph['y1'] >= $note['y0'] - 2) {
+                    $target = $index;
+                    break;
+                }
+                if ($paragraph['y1'] <= $note['y0'] && ($above === null || $paragraph['y1'] > $paragraphs[$above]['y1'])) {
+                    $above = $index;
+                }
+            }
+            $target ??= $above;
+            if ($target !== null) {
+                $paragraphs[$target]['text'] = rtrim($paragraphs[$target]['text']) . ' (' . trim($note['text']) . ')';
+            }
+        }
+        return $paragraphs;
+    }
+
+    private static function plainLine(array $line): string
+    {
+        return implode(' ', array_column($line['words'], 'text'));
+    }
+
+    private static function weightedMedian(array $values): float
+    {
+        usort($values, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
+        $total = array_sum(array_column($values, 1));
+        $sum = 0;
+        foreach ($values as [$value, $weight]) {
+            $sum += $weight;
+            if ($sum * 2 >= $total) {
+                return (float) $value;
+            }
+        }
+        return 0.0;
+    }
+
+    private static function vocabulary(array $pages): array
+    {
+        $words = [];
+        foreach ($pages as $page) {
+            foreach ($page['lines'] as $line) {
+                foreach ($line['words'] as $word) {
+                    $clean = mb_strtolower(trim($word['text'], " \t.,;:!?()[]„“\"'»«"));
+                    if ($clean !== '') {
+                        $words[$clean] = true;
+                    }
+                }
+            }
+        }
+        return $words;
+    }
+
+    /**
+     * OCR of small text images sometimes drops umlauts. A spelling found in the document's text layer wins.
+     */
+    private static function restoreUmlauts(string $text, array $vocabulary): string
+    {
+        $plain = static fn(string $word): string => strtr($word, ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'Ä' => 'A', 'Ö' => 'O', 'Ü' => 'U']);
+        $spellings = [];
+        foreach (array_keys($vocabulary) as $word) {
+            foreach (preg_split('/[^\p{L}]+/u', (string) $word, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $segment) {
+                if (mb_strlen($segment) >= 5 && $plain($segment) !== $segment) {
+                    $spellings[$plain($segment)] = $segment;
+                }
+            }
+        }
+        return preg_replace_callback('/\p{L}{5,}/u', static function (array $match) use ($spellings): string {
+            $known = $spellings[mb_strtolower($match[0])] ?? null;
+            if ($known === null) {
+                return $match[0];
+            }
+            return preg_match('/^\p{Lu}/u', $match[0]) ? mb_strtoupper(mb_substr($known, 0, 1)) . mb_substr($known, 1) : $known;
+        }, $text) ?? $text;
+    }
+
+    /**
+     * Joins the word boxes of one line. Word-generated PDFs sometimes draw the diaeresis as a separate
+     * glyph without text mapping, which leaves touching fragments such as "fu" and "r".
+     */
+    private static function lineText(array $words): string
+    {
+        $text = '';
+        $previous = null;
+        foreach ($words as $word) {
+            $part = $word['text'];
+            if ($previous !== null) {
+                $gap = $word['x0'] - $previous['x1'];
+                $height = $previous['y1'] - $previous['y0'];
+                $smaller = $word['y1'] - $word['y0'] < 0.8 * $height;
+                $shifted = $word['y1'] < $previous['y1'] - 0.15 * $height || $word['y0'] > $previous['y0'] + 0.15 * $height;
+                if (($gap < 1.2 || ($shifted && $gap < 3.5)) && $smaller
+                    && preg_match('/^(\[?[\p{L}\p{N}]{1,4}\]?)([+\-−=]?)$/u', $part, $script)) {
+                    // Sub- and superscripts follow their base without a space and keep their position as ^{…} or _{…}.
+                    // An operator that the PDF set in the same small word stays on the base line.
+                    if ($word['y1'] < $previous['y1'] - 0.15 * $height && preg_match('/[\p{L}\p{N})]$/u', $text)) {
+                        $text .= '^{' . $script[1] . '}' . $script[2];
+                    } elseif ($word['y0'] > $previous['y0'] + 0.15 * $height && preg_match('/[\p{L}\p{N})]$/u', $text)) {
+                        $text .= '_{' . $script[1] . '}' . $script[2];
+                    } else {
+                        $text .= $part;
+                    }
+                    $previous = $word + ['y0' => $previous['y0'], 'y1' => $previous['y1']];
+                    continue;
+                }
+                if ($gap < 0.3 && abs($word['y0'] - $previous['y0']) < 1.5 && preg_match('/^\p{L}/u', $part)) {
+                    if (preg_match('/[aouAOU]$/u', $text) && preg_match('/^\p{Ll}/u', $part)) {
+                        $text = mb_substr($text, 0, -1)
+                            . strtr(mb_substr($text, -1), ['a' => 'ä', 'o' => 'ö', 'u' => 'ü', 'A' => 'Ä', 'O' => 'Ö', 'U' => 'Ü']);
+                    }
+                    $text .= $part;
+                    $previous = $word;
+                    continue;
+                }
+                $text .= ' ';
+            }
+            $text .= $part;
+            $previous = $word;
+        }
+        return $text;
+    }
+
+    /**
+     * Groups lines in Poppler's reading order into paragraphs.
+     */
+    private static function paragraphs(array $lines, array $vocabulary): array
+    {
+        // A bullet drawn as its own text object belongs to the line beside it.
+        $bullets = [];
+        foreach ($lines as $index => $line) {
+            if (preg_match('/^[•▪◦●■]$/u', self::plainLine($line))) {
+                $bullets[$index] = $line;
+            }
+        }
+        foreach ($bullets as $index => $bullet) {
+            foreach ($lines as $target => $line) {
+                if (!isset($bullets[$target]) && abs($line['y0'] - $bullet['y0']) < 3
+                    && $line['x0'] > $bullet['x1'] && $line['x0'] - $bullet['x1'] < 30) {
+                    $lines[$target]['words'][0]['text'] = '• ' . $lines[$target]['words'][0]['text'];
+                    unset($lines[$index]);
+                    break;
+                }
+            }
+        }
+        // Fragments on the same baseline (task number, justified words) belong to one line.
+        $merged = [];
+        foreach ($lines as $line) {
+            $last = $merged ? $merged[count($merged) - 1] : null;
+            if ($last !== null && abs($line['y0'] - $last['y0']) < 2.5 && abs($line['y1'] - $last['y1']) < 2.5
+                && $line['x0'] >= $last['x1'] - 1 && $line['x0'] - $last['x1'] < 45) {
+                $merged[count($merged) - 1] = self::lineFromWords([...$last['words'], ...$line['words']]);
+                continue;
+            }
+            $merged[] = $line;
+        }
+        $columnRight = static function (array $line) use ($merged): float {
+            $right = $line['x1'];
+            foreach ($merged as $other) {
+                if (abs($other['x0'] - $line['x0']) < 25 && $other['x1'] > $right) {
+                    $right = $other['x1'];
+                }
+            }
+            return $right;
+        };
+        $gaps = [];
+        foreach ($merged as $index => $line) {
+            $next = $merged[$index + 1] ?? null;
+            $size = $line['y1'] - $line['y0'];
+            if ($next !== null && $next['y0'] - $line['y1'] >= -1 && $next['y0'] - $line['y1'] < 3 * $size
+                && $next['x0'] < $line['x1'] && $next['x1'] > $line['x0']) {
+                $gaps[] = [round($next['y0'] - $line['y1'], 1), 1];
+            }
+        }
+        // Line spacing differs between pages, so a paragraph gap is measured against the usual gap.
+        $usualGap = $gaps ? self::weightedMedian($gaps) : 3.0;
+        $paragraphs = [];
+        $current = null;
+        foreach (self::splitTables(self::gridTables($merged, $vocabulary), $vocabulary) as $line) {
+            if (isset($line['rows'])) {
+                if ($current !== null) {
+                    $paragraphs[] = $current;
+                    $current = null;
+                }
+                $paragraphs[] = $line;
+                continue;
+            }
+            $text = trim(self::lineText($line['words']));
+            if ($text === '' || (mb_strlen($text) < 3 && preg_match('/^[\p{P}\h]+$/u', $text) && !preg_match('/^[_…]+$/u', $text))) {
+                continue;
+            }
+            $size = $line['y1'] - $line['y0'];
+            $marker = preg_match(self::LIST_MARKER, $text) === 1;
+            $start = $current === null;
+            if (!$start) {
+                $previous = $current['last'];
+                $prevSize = $previous['y1'] - $previous['y0'];
+                $gap = $line['y0'] - $previous['y1'];
+                $hanging = $current['marker'] && abs($line['x0'] - $current['textX']) < 4;
+                $right = $columnRight($previous);
+                $shortEnd = preg_match('/[.!?:…"“”»]$/u', $current['lastText'])
+                    && $right - $previous['x1'] > max(18, 0.15 * ($right - $current['x0']));
+                // Compare with the spacing already used in this paragraph; double-spaced cloze texts stay together.
+                $allowedGap = ($current['gap'] ?? $usualGap) + 0.6 * max($size, $prevSize);
+                if (!isset($current['gap']) && !preg_match('/[.!?:…]$/u', $current['lastText'])) {
+                    $allowedGap = max($allowedGap, 1.6 * max($size, $prevSize));
+                }
+                // A source reference stays together even if its lines end with a full stop.
+                $citation = preg_match('/^(?:Aus|Quelle|Quellen|Nach|Source|Sources)\h*:/u', $current['text']) === 1;
+                $start = $marker || !empty($line['runningTitle']) || !empty($previous['runningTitle'])
+                    || abs($size - $prevSize) > 0.1 * max($size, $prevSize)
+                    || $gap > $allowedGap
+                    || $line['y0'] < $previous['y0'] - 2
+                    || $line['x0'] > $previous['x1'] || $line['x1'] < $previous['x0']
+                    || (abs($line['x0'] - $current['x0']) > 12 && !$hanging)
+                    || ($shortEnd && !$hanging && !$citation);
+            }
+            if ($start) {
+                if ($current !== null) {
+                    $paragraphs[] = $current;
+                }
+                $current = [
+                    'text' => $text, 'size' => $size, 'lines' => 1, 'x0' => $line['x0'], 'x1' => $line['x1'],
+                    'y0' => $line['y0'], 'y1' => $line['y1'], 'last' => $line, 'lastText' => $text, 'marker' => $marker,
+                    'textX' => $marker && count($line['words']) > 1 ? $line['words'][1]['x0'] : $line['x0'],
+                    'runningTitle' => !empty($line['runningTitle']),
+                ];
+                continue;
+            }
+            $current['text'] = $shortEnd
+                ? $current['text'] . "\n" . $text
+                : self::joinLines($current['text'], $text, $vocabulary);
+            $current['gap'] ??= max(0.0, $line['y0'] - $current['last']['y1']);
+            $current['lines']++;
+            $current['x0'] = min($current['x0'], $line['x0']);
+            $current['x1'] = max($current['x1'], $line['x1']);
+            $current['y1'] = max($current['y1'], $line['y1']);
+            $current['last'] = $line;
+            $current['lastText'] = $text;
+        }
+        if ($current !== null) {
+            $paragraphs[] = $current;
+        }
+        return $paragraphs;
+    }
+
+    /**
+     * Finds tables by position, whatever order Poppler reports their cells in: a row of two or more short,
+     * clearly separated segments sets the columns, and the rows below it that fit these columns belong to the table.
+     * Right-aligned numbers and empty cells are fine; a line that runs across columns or starts left of the table ends it.
+     */
+    private static function gridTables(array $lines, array $vocabulary): array
+    {
+        $plain = [];
+        foreach ($lines as $index => $line) {
+            $plain[$index] = trim(self::lineText($line['words']));
+        }
+        $center = static fn(array $line): float => ($line['y0'] + $line['y1']) / 2;
+        $order = array_keys($lines);
+        usort($order, static fn(int $a, int $b): int => $center($lines[$a]) <=> $center($lines[$b]) ?: $lines[$a]['x0'] <=> $lines[$b]['x0']);
+        $bands = [];
+        foreach ($order as $index) {
+            $line = $lines[$index];
+            $last = $bands ? count($bands) - 1 : null;
+            if ($last !== null && abs($center($line) - $bands[$last]['center']) < 0.45 * min($line['y1'] - $line['y0'], $bands[$last]['height'])) {
+                $bands[$last]['members'][] = $index;
+                $bands[$last]['y1'] = max($bands[$last]['y1'], $line['y1']);
+                continue;
+            }
+            $bands[] = ['center' => $center($line), 'height' => $line['y1'] - $line['y0'], 'members' => [$index],
+                'y0' => $line['y0'], 'y1' => $line['y1']];
+        }
+        foreach ($bands as &$band) {
+            usort($band['members'], static fn(int $a, int $b): int => $lines[$a]['x0'] <=> $lines[$b]['x0']);
+        }
+        unset($band);
+        $tables = [];
+        $used = [];
+        for ($b = 0; $b < count($bands); $b++) {
+            $header = $bands[$b]['members'];
+            if (count($header) < 2 || count($header) > 8 || array_intersect($header, array_keys($used))) {
+                continue;
+            }
+            $separated = true;
+            for ($k = 1; $k < count($header); $k++) {
+                if ($lines[$header[$k]]['x0'] - $lines[$header[$k - 1]]['x1'] < 20) {
+                    $separated = false;
+                }
+            }
+            if (!$separated || max(array_map(static fn(int $i): int => mb_strlen($plain[$i]), $header)) > 30) {
+                continue;
+            }
+            $centers = array_map(static fn(int $i): float => ($lines[$i]['x0'] + $lines[$i]['x1']) / 2, $header);
+            $bounds = [];
+            for ($k = 1; $k < count($centers); $k++) {
+                $bounds[] = ($centers[$k - 1] + $centers[$k]) / 2;
+            }
+            $left = min(array_map(static fn(int $i): float => $lines[$i]['x0'], $header));
+            $columnOf = static function (array $line) use ($bounds): ?int {
+                $column = 0;
+                foreach ($bounds as $k => $bound) {
+                    if ($line['x0'] < $bound - 4 && $line['x1'] > $bound + 4) {
+                        return null;
+                    }
+                    if (($line['x0'] + $line['x1']) / 2 > $bound) {
+                        $column = $k + 1;
+                    }
+                }
+                return $column;
+            };
+            $rows = [array_fill(0, count($header), '')];
+            foreach ($header as $k => $index) {
+                $rows[0][$k] = $plain[$index];
+            }
+            $members = $header;
+            $bottom = $bands[$b]['y1'];
+            $height = $bands[$b]['height'];
+            $gaps = [];
+            $next = $b + 1;
+            for (; $next < count($bands); $next++) {
+                $band = $bands[$next];
+                $gap = $band['y0'] - $bottom;
+                // A clearly larger distance than between the rows so far ends the table, e.g. before a heading.
+                $usual = $gaps ? self::weightedMedian(array_map(static fn(float $value): array => [$value, 1], $gaps)) : null;
+                if ($gap > 2.2 * $height || ($usual !== null && count($gaps) >= 2 && $gap > max(2 * $usual, $usual + 0.6 * $height))) {
+                    break;
+                }
+                $row = array_fill(0, count($header), '');
+                foreach ($band['members'] as $index) {
+                    $column = $columnOf($lines[$index]);
+                    if ($column === null || $lines[$index]['x0'] < $left - 15 || isset($used[$index])) {
+                        break 2;
+                    }
+                    $row[$column] = trim($row[$column] . ' ' . $plain[$index]);
+                }
+                // Lines of a multi-line cell overlap the row beside them, or continue it with an empty first cell.
+                $last = count($rows) - 1;
+                if ($last > 0 && ($gap < -1 || ($row[0] === '' && $gap < 0.4 * $height))) {
+                    foreach ($row as $k => $text) {
+                        if ($text !== '') {
+                            $rows[$last][$k] = $rows[$last][$k] === '' ? $text : self::joinLines($rows[$last][$k], $text, $vocabulary);
+                        }
+                    }
+                } else {
+                    $rows[] = $row;
+                    $gaps[] = max(0.0, $gap);
+                }
+                $members = [...$members, ...$band['members']];
+                $bottom = max($bottom, $band['y1']);
+            }
+            $cells = array_filter(array_merge(...$rows), 'strlen');
+            if (count($rows) < 2 || !$cells || array_sum(array_map('mb_strlen', $cells)) / count($cells) > 30) {
+                continue;
+            }
+            foreach ($members as $index) {
+                $used[$index] = true;
+            }
+            $tables[min($members)] = [
+                'rows' => $rows,
+                'x0' => min(array_map(static fn(int $i): float => $lines[$i]['x0'], $members)),
+                'x1' => max(array_map(static fn(int $i): float => $lines[$i]['x1'], $members)),
+                'y0' => min(array_map(static fn(int $i): float => $lines[$i]['y0'], $members)),
+                'y1' => max(array_map(static fn(int $i): float => $lines[$i]['y1'], $members)),
+            ];
+            $b = $next - 1;
+        }
+        if (!$tables) {
+            return $lines;
+        }
+        $result = [];
+        foreach ($lines as $index => $line) {
+            if (isset($tables[$index])) {
+                $result[] = $tables[$index];
+            }
+            if (!isset($used[$index])) {
+                $result[] = $line;
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Finds tables whose cells Poppler reports side by side: consecutive lines that start in two or more
+     * fixed columns and overlap vertically. Text columns of an article are reported one after another and stay text.
+     */
+    private static function splitTables(array $lines, array $vocabulary): array
+    {
+        $result = [];
+        $count = count($lines);
+        $overlap = static fn(array $a, array $b): bool => min($a['y1'], $b['y1']) - max($a['y0'], $b['y0']) > -4;
+        for ($i = 0; $i < $count; $i++) {
+            $first = $lines[$i];
+            $second = $lines[$i + 1] ?? null;
+            if (isset($first['rows']) || $second === null || isset($second['rows'])
+                || $second['x0'] < $first['x1'] + 40 || !$overlap($first, $second)) {
+                $result[] = $first;
+                continue;
+            }
+            $columns = [$first['x0'], $second['x0']];
+            $members = [$first, $second];
+            $j = $i + 2;
+            for (; $j < $count; $j++) {
+                $line = $lines[$j];
+                if (isset($line['rows'])) {
+                    break;
+                }
+                $column = null;
+                foreach ($columns as $index => $start) {
+                    if (abs($line['x0'] - $start) <= 3) {
+                        $column = $index;
+                    }
+                }
+                if ($column === null && $line['x0'] > end($columns) + 40
+                    && array_filter($members, static fn(array $member): bool => $overlap($member, $line))) {
+                    $columns[] = $line['x0'];
+                    $column = count($columns) - 1;
+                }
+                $nextStart = $columns[$column + 1] ?? INF;
+                $lastBottom = max(array_column($members, 'y1'));
+                if ($column === null || $line['x1'] > $nextStart - 4 || $line['y0'] > $lastBottom + 3 * ($line['y1'] - $line['y0'])
+                    || $line['y0'] < min(array_column($members, 'y0')) - 4) {
+                    break;
+                }
+                $members[] = $line;
+            }
+            // Rows are anchored on the first column; other cells join the nearest anchor.
+            $anchors = array_values(array_filter($members, static fn(array $line): bool => abs($line['x0'] - $columns[0]) <= 3));
+            $rows = [];
+            foreach ($anchors as $anchor) {
+                $rows[] = ['center' => ($anchor['y0'] + $anchor['y1']) / 2, 'cells' => array_fill(0, count($columns), '')];
+            }
+            foreach ($members as $line) {
+                $column = 0;
+                foreach ($columns as $index => $start) {
+                    if (abs($line['x0'] - $start) <= 3) {
+                        $column = $index;
+                    }
+                }
+                $center = ($line['y0'] + $line['y1']) / 2;
+                $nearest = 0;
+                foreach ($rows as $index => $row) {
+                    if (abs($row['center'] - $center) < abs($rows[$nearest]['center'] - $center)) {
+                        $nearest = $index;
+                    }
+                }
+                $cell = &$rows[$nearest]['cells'][$column];
+                $text = trim(self::lineText($line['words']));
+                $cell = $cell === '' ? $text : self::joinLines($cell, $text, $vocabulary);
+                unset($cell);
+            }
+            $filled = array_filter($rows, static fn(array $row): bool => count(array_filter($row['cells'], 'strlen')) >= 2);
+            if (count($filled) < 2 || count($columns) > 12) {
+                $result[] = $first;
+                continue;
+            }
+            $result[] = [
+                'rows' => array_column($rows, 'cells'), 'x0' => min(array_column($members, 'x0')),
+                'x1' => max(array_column($members, 'x1')), 'y0' => min(array_column($members, 'y0')),
+                'y1' => max(array_column($members, 'y1')),
+            ];
+            $i = $j - 1;
+        }
+        return $result;
+    }
+
+    private static function joinLines(string $before, string $after, array $vocabulary): string
+    {
+        // A URL wrapped after a path separator continues without a space.
+        if (preg_match('~(?:https?://|www\.)\S*[/._-]$~u', $before) && preg_match('~^[\w.\~%-]+(?:/|\.\w|\h|$)~u', $after)) {
+            return $before . $after;
+        }
+        if (preg_match('/(\p{L}+)-$/u', $before, $left) && preg_match('/^(\p{Ll}[\p{L}-]*)/u', $after, $right)) {
+            $stem = rtrim($right[1], '-');
+            // Keep a hyphen that the document also uses elsewhere, as in "E-Mail-gestützte".
+            foreach ([$stem, preg_replace('/(?:e|en|er|es|em|n|s)$/u', '', $stem)] as $candidate) {
+                foreach (array_keys($vocabulary) as $word) {
+                    if (str_starts_with((string) $word, mb_strtolower($left[1] . '-' . $candidate)) && mb_strlen($candidate) >= 4) {
+                        return $before . $after;
+                    }
+                }
+            }
+            if (preg_match('/^(?:und|oder|bis|sowie|noch|als|wie|bzw|and|or|to)\b/u', $after)) {
+                return $before . ' ' . $after;
+            }
+            return mb_substr($before, 0, -1) . $after;
+        }
+        return $before . ' ' . $after;
+    }
+
+    private static function recognizeRegion(string $path, int $page, array $box, string $directory, float $bodySize): ?string
+    {
+        $best = null;
+        // Without padding a surrounding frame is cut off; with padding glyphs at the edge stay complete.
+        foreach ([0.0, 1.5] as $padding) {
+            $result = self::recognizeCrop($path, $page, $box, $directory, $bodySize, $padding);
+            if ($result !== null && ($best === null || $result[1] > $best[1])) {
+                $best = $result;
+            }
+            if ($best !== null && $best[1] >= 85) {
+                break;
+            }
+        }
+        return $best !== null && $best[1] >= 70 ? $best[0] : null;
+    }
+
+    private static function recognizeCrop(string $path, int $page, array $box, string $directory, float $bodySize, float $padding): ?array
+    {
+        $scale = 300 / 72;
+        $image = $directory . '/region';
+        try {
+            self::runTool(['pdftoppm', '-r', '300', '-f', (string) $page, '-l', (string) $page,
+                '-x', (string) (int) floor(max(0, $box['x0'] - $padding) * $scale),
+                '-y', (string) (int) floor(max(0, $box['y0'] - $padding) * $scale),
+                '-W', (string) (int) ceil(($box['x1'] - $box['x0'] + 2 * $padding) * $scale),
+                '-H', (string) (int) ceil(($box['y1'] - $box['y0'] + 2 * $padding) * $scale),
+                '-gray', '-png', '-singlefile', $path, $image], $directory . '/region.log', 5);
+            $multiline = $box['y1'] - $box['y0'] > 2.4 * $bodySize;
+            self::runTool(['tesseract', $image . '.png', 'stdout', '-l', 'deu+eng', '--psm', $multiline ? '6' : '7', 'tsv'],
+                $directory . '/region.tsv', 5);
+        } catch (RuntimeException) {
+            return null;
+        } finally {
+            if (is_file($image . '.png')) {
+                unlink($image . '.png');
+            }
+        }
+        $words = [];
+        $confidence = [];
+        $lineKey = null;
+        foreach (file($directory . '/region.tsv', FILE_IGNORE_NEW_LINES) ?: [] as $row) {
+            $columns = explode("\t", $row);
+            if (count($columns) < 12 || $columns[0] !== '5' || trim($columns[11]) === '') {
+                continue;
+            }
+            $key = $columns[2] . '.' . $columns[3] . '.' . $columns[4];
+            if ($lineKey !== null && $key !== $lineKey) {
+                $words[] = "\n";
+            }
+            $lineKey = $key;
+            $words[] = trim($columns[11]);
+            $confidence[] = (float) $columns[10];
+        }
+        $text = trim(preg_replace(['/ ?\n ?/u', '/\h+/u'], ["\n", ' '], implode(' ', $words)) ?? '');
+        // A frame around a single word is often read as a leading I or a vertical bar.
+        $text = trim(preg_replace('/^[|I](?=\p{Lu}\p{Ll})|^\||\|$/u', '', $text) ?? $text);
+        $text = str_replace('—', '–', $text);
+        if (!$confidence || preg_match_all('/\p{L}/u', $text) < 2 || mb_strlen($text) > 300) {
+            return null;
+        }
+        return [$text, array_sum($confidence) / count($confidence)];
+    }
+
+    /**
+     * Places images, text in images and rotated labels after the paragraph above them.
+     */
+    private static function placeElements(array $paragraphs, array $elements, float $bodySize): array
+    {
+        $texts = array_values(array_filter($elements, static fn(array $element): bool => $element['kind'] !== 'image'));
+        usort($texts, static fn(array $a, array $b): int => [$a['y0'], $a['x0']] <=> [$b['y0'], $b['x0']]);
+        $clusters = [];
+        foreach ($texts as $element) {
+            $target = null;
+            foreach ($clusters as $index => $cluster) {
+                foreach ($cluster as $member) {
+                    if ($element['y0'] <= $member['y1'] + 3 && $element['y1'] >= $member['y0'] - 3) {
+                        $target = $index;
+                        break 2;
+                    }
+                }
+            }
+            if ($target === null) {
+                $clusters[] = [$element];
+            } else {
+                $clusters[$target][] = $element;
+            }
+        }
+        $groups = [];
+        foreach ($clusters as $cluster) {
+            $labels = array_values(array_filter($cluster, static fn(array $element): bool => $element['kind'] === 'label'));
+            $entries = array_values(array_filter($cluster, static fn(array $element): bool => $element['kind'] === 'text'));
+            usort($entries, static function (array $a, array $b): int {
+                return abs($a['y0'] - $b['y0']) < 0.5 * min($a['y1'] - $a['y0'], $b['y1'] - $b['y0'])
+                    ? $a['x0'] <=> $b['x0'] : $a['y0'] <=> $b['y0'];
+            });
+            $text = implode(' · ', array_column($entries, 'text'));
+            if ($labels) {
+                $text = implode(' ', array_column($labels, 'text')) . ($text !== '' ? ': ' . $text : '');
+            }
+            $single = count($entries) === 1 && !$labels;
+            $groups[] = [
+                'kind' => 'text', 'text' => $text, 'imageHeading' => $single && !str_contains($text, "\n"),
+                'x0' => min(array_column($cluster, 'x0')), 'x1' => max(array_column($cluster, 'x1')),
+                'y0' => min(array_column($cluster, 'y0')), 'y1' => max(array_column($cluster, 'y1')),
+            ];
+        }
+        foreach ($elements as $element) {
+            if ($element['kind'] === 'image') {
+                $groups[] = $element;
+            }
+        }
+        usort($groups, static fn(array $a, array $b): int => abs($a['y0'] - $b['y0']) < 0.3 * min($a['y1'] - $a['y0'], $b['y1'] - $b['y0'])
+            ? $a['x0'] <=> $b['x0'] : $a['y0'] <=> $b['y0']);
+        $after = [];
+        foreach ($groups as $group) {
+            $position = -1;
+            $fallback = -1;
+            foreach ($paragraphs as $index => $paragraph) {
+                if ($paragraph['y1'] <= $group['y0'] + 2) {
+                    $fallback = $index;
+                    if ($paragraph['x0'] < $group['x1'] && $paragraph['x1'] > $group['x0']) {
+                        $position = $index;
+                    }
+                }
+            }
+            $after[$position >= 0 ? $position : $fallback][] = $group;
+        }
+        $items = $after[-1] ?? [];
+        foreach ($paragraphs as $index => $paragraph) {
+            $items[] = ['kind' => 'paragraph'] + $paragraph;
+            array_push($items, ...($after[$index] ?? []));
+        }
+        return $items;
+    }
+
+    private static function finishBlocks(array $items, float $bodySize): array
+    {
+        $blocks = [];
+        $firstHeading = true;
+        foreach ($items as $item) {
+            if ($item['kind'] === 'block') {
+                $blocks[] = $item['block'];
+                $firstHeading = false;
+                continue;
+            }
+            if ($item['kind'] === 'image') {
+                $blocks[] = self::imageBlock($item['mediaId']);
+                continue;
+            }
+            if (isset($item['rows'])) {
+                $blocks[] = [
+                    'text' => implode("\n", array_map(static fn(array $row): string => implode(' | ', $row), $item['rows'])),
+                    'heading' => 0, 'callout' => '', 'imageIds' => [], 'rows' => $item['rows'], 'headerRows' => 0,
+                ];
+                $firstHeading = false;
+                continue;
+            }
+            $text = $item['text'];
+            $heading = 0;
+            $shortTitle = mb_strlen($text) <= 120 && !str_contains($text, "\n")
+                && !preg_match('/[.,;:!?…]$/u', $text) && !preg_match(self::LIST_MARKER, $text)
+                && !preg_match('/_{3,}/u', $text) && preg_match('/^(?:\p{Lu}|\d)/u', $text);
+            if ($shortTitle && $item['kind'] === 'paragraph' && $item['runningTitle']) {
+                $heading = $firstHeading ? 1 : 2;
+            } elseif ($shortTitle && $item['kind'] === 'text' && $item['imageHeading']) {
+                $heading = $firstHeading ? 1 : 2;
+            } elseif ($shortTitle && $item['kind'] === 'paragraph' && $item['lines'] <= 2 && $item['size'] >= 1.18 * $bodySize) {
+                $heading = $item['size'] >= 1.4 * $bodySize ? ($firstHeading ? 1 : 2) : 3;
+            }
+            $previous = $blocks ? $blocks[count($blocks) - 1] : null;
+            if ($heading === 0 && $item['kind'] === 'paragraph' && preg_match(self::CAPTION, $text)
+                && ($item['size'] < 0.97 * $bodySize || preg_match('/^(?:Abb|Fig|Tab)/u', $text))
+                && $previous !== null && $previous['imageIds'] && $previous['text'] === '') {
+                // A caption printed below its figure is placed directly before it, keeping figure and task adjacent.
+                array_splice($blocks, count($blocks) - 1, 0, [['text' => $text, 'heading' => 0, 'callout' => '', 'imageIds' => []]]);
+                $firstHeading = false;
+                continue;
+            }
+            $firstHeading = false;
+            $block = ['text' => $text, 'heading' => $heading, 'callout' => '', 'imageIds' => []];
+            array_push($blocks, ...($heading ? [$block] : self::readingBlocks($block)));
+        }
+        return $blocks;
+    }
+
+    public static function joinWrappedLines(string $text): string
+    {
+        return preg_replace(
+            '/(?<=[\p{L}\p{N},“”»«]|\d:)\h*\R\h*(?!\h|(?:\d+[.)]|[a-z][.)]|[•–-]|von)\h)(?=[\p{L}\p{N}„«])/u',
+            ' ',
+            $text
+        ) ?? $text;
+    }
+
+    private static function joinFragmentedClozeText(string $text): string
+    {
+        // A blank followed by a run of isolated words and a second blank is one cloze sentence.
+        return preg_replace_callback(
+            '/(_{3,})((?:\h*\R(?:\h*\R)*\h*\p{L}+[\h]*){4,})(\h*\R(?:\h*\R)*\h*(?:\p{L}+\h*)?_{3,})/u',
+            static fn(array $match): string => preg_replace('/\s+/u', ' ', $match[0]) ?? $match[0],
+            $text
+        ) ?? $text;
+    }
+
+    public static function readingBlocks(array $block): array
+    {
+        if ($block['heading'] || isset($block['rows']) || $block['callout'] !== '' || $block['imageIds']) {
+            return [$block];
+        }
+        $paragraphs = preg_split('/\R\h*\R/u', $block['text'], -1, PREG_SPLIT_NO_EMPTY);
+        $result = [];
+        foreach ($paragraphs as $paragraph) {
+            $sentences = preg_split('/(?<=[.!?])(?<!\bbzw\.)(?<!\bca\.)(?<!\bvgl\.)(?<!\bAbb\.)(?<!\bNr\.)(?<!\bz\.B\.)(?<!\bd\.h\.)(?<!\busw\.)(?<!\bspez\.)(?<!\bS\.)(?<!\bu\.a\.)\s+(?=[„“"\p{Lu}])/u', trim($paragraph), -1, PREG_SPLIT_NO_EMPTY);
+            $chunk = '';
+            foreach ($sentences as $sentence) {
+                if ($chunk !== '' && mb_strlen($chunk . ' ' . $sentence) > 650) {
+                    $result[] = array_replace($block, ['text' => $chunk]);
+                    $chunk = '';
+                }
+                $chunk .= ($chunk === '' ? '' : ' ') . $sentence;
+            }
+            if ($chunk !== '') {
+                $result[] = array_replace($block, ['text' => $chunk]);
+            }
+        }
+        return $result ?: [$block];
+    }
+
+    public static function readImages(string $path): array
+    {
+        return self::readImageList($path)['media'];
+    }
+
+    /**
+     * Extracts the raster images. entries lists every image in content order per page so that it can be
+     * matched with the positions from pdftohtml. Thin images that may show set text are OCR candidates.
+     */
+    private static function readImageList(string $path): array
+    {
+        $directory = sys_get_temp_dir() . '/ilias-pdf-' . bin2hex(random_bytes(12));
+        if (!mkdir($directory, 0700)) {
+            throw new RuntimeException('Could not create PDF image directory');
+        }
+        try {
+            $listing = $directory . '/images.txt';
+            self::runTool(['pdfimages', '-list', $path], $listing, 15);
+            $pixels = 0;
+            $count = 0;
+            $images = [];
+            $masks = [];
+            foreach (file($listing, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
+                if (!preg_match('/^\s*(\d+)\s+(\d+)\s+(\S+)\s+(\d+)\s+(\d+)\s/', $line, $size)) {
+                    continue;
+                }
+                if ($size[3] === 'image') {
+                    $images[(int) $size[2]] = (int) $size[1];
+                } elseif ($size[3] === 'smask') {
+                    $masks[(int) $size[2] - 1] = (int) $size[2];
+                }
+                $pixels += (int) $size[4] * (int) $size[5];
+                if (++$count > 100 || $pixels > 50000000) {
+                    throw new RuntimeException('PDF image limit exceeded');
+                }
+            }
+            if ($count === 0) {
+                return ['media' => [], 'entries' => []];
+            }
+            $prefix = $directory . '/image';
+            self::runTool(['pdfimages', '-png', $path, $prefix], $directory . '/output.txt', 15);
+            $media = [];
+            $entries = [];
+            $bytes = 0;
+            $candidates = [];
+            $hashPages = [];
+            $extracted = [];
+            foreach (glob($prefix . '-*.png') ?: [] as $file) {
+                if (preg_match('/-(\d+)\.png$/', $file, $number)) {
+                    $extracted[(int) $number[1]] = $file;
+                }
+            }
+            ksort($images);
+            foreach ($images as $number => $page) {
+                $file = $extracted[$number] ?? null;
+                $size = $file === null ? false : @getimagesize($file);
+                if (!$size) {
+                    $candidates[] = [$page, null, 0, 0, null, false];
+                    continue;
+                }
+                $bytes += filesize($file);
+                if ($bytes > 12 * 1024 * 1024) {
+                    throw new RuntimeException('PDF media limit exceeded');
+                }
+                [$width, $height] = $size;
+                $masked = isset($masks[$number]);
+                $data = $masked
+                    ? self::maskedImage($file, $extracted[$masks[$number]] ?? null)
+                    : file_get_contents($file);
+                if ($data === false) {
+                    throw new RuntimeException('PDF image could not be read');
+                }
+                // Hash the extracted source pixels: Imagick output carries creation timestamps.
+                $hash = $data === null ? null : hash('sha256', file_get_contents($file)
+                    . ($masked ? (string) @file_get_contents($extracted[$masks[$number]] ?? '') : ''));
+                if ($hash !== null) {
+                    $hashPages[$hash][$page] = true;
+                }
+                $candidates[] = [$page, $hash, $width, $height, $data, $masked];
+            }
+            foreach ($candidates as [$page, $hash, $width, $height, $data, $masked]) {
+                $entry = ['page' => $page, 'mediaId' => null, 'textCandidate' => false];
+                $repeated = $hash !== null && count($hashPages[$hash]) > 1;
+                $blank = $data !== null && strlen($data) < 2000 && $width * $height > 20000;
+                // An image repeated on several pages is page decoration (a header banner, a logo strip) unless it is small
+                // and square enough to be a symbol: wide repeated images are left out whatever their size.
+                if ($data === null || ($repeated && ($width * $height < 50000 || $blank || $width >= $height * 2.5))) {
+                    $entries[] = $entry;
+                    continue;
+                }
+                // Tiny pictures (arrows, bullets, icons) are decoration, not content.
+                if ($width < 48 && $height < 48) {
+                    $entries[] = $entry;
+                    continue;
+                }
+                $thin = ($height < 100 && $width > $height * 4) || ($masked && $height < 35 && $width > $height * 3);
+                // Word boxes, labels and headings are often embedded as small pictures of text.
+                $entry['textCandidate'] = $thin || ($height < 120 && $width >= $height * 1.8);
+                if (!$thin) {
+                    $displayWidth = min(720, max(160, $width));
+                    $id = 'pdf-image-' . (count($media) + 1);
+                    $media[$id] = [
+                        'mime' => 'image/png', 'width' => $width, 'height' => $height,
+                        'data' => base64_encode($data), 'alt' => '', 'align' => 'Left', 'sourcePage' => $page,
+                        'displayWidth' => $displayWidth, 'displayHeight' => max(1, (int) round($height * $displayWidth / $width)),
+                        'hash' => $hash,
+                    ];
+                    $entry['mediaId'] = $id;
+                }
+                $entries[] = $entry;
+            }
+            return ['media' => $media, 'entries' => $entries];
+        } finally {
+            self::removeDirectory($directory);
+        }
+    }
+
+    private static function maskedImage(string $file, ?string $maskFile): ?string
+    {
+        if ($maskFile === null || !class_exists(Imagick::class)) {
+            throw new RuntimeException('PDF transparency mask cannot be read');
+        }
+        $mask = new Imagick($maskFile);
+        try {
+            if ($mask->getImageChannelRange(Imagick::CHANNEL_RED)['maxima'] === 0.0) {
+                return null;
+            }
+            $image = new Imagick($file);
+            try {
+                $mask->setImageAlphaChannel(Imagick::ALPHACHANNEL_OFF);
+                if ($mask->getImageWidth() !== $image->getImageWidth() || $mask->getImageHeight() !== $image->getImageHeight()) {
+                    $mask->resizeImage($image->getImageWidth(), $image->getImageHeight(), Imagick::FILTER_TRIANGLE, 1);
+                }
+                $image->compositeImage($mask, Imagick::COMPOSITE_COPYOPACITY, 0, 0);
+                $image->setImageFormat('png');
+                return $image->getImageBlob();
+            } finally {
+                $image->clear();
+            }
+        } finally {
+            $mask->clear();
+        }
+    }
+
+    private static function removeDirectory(string $directory): void
+    {
+        foreach (glob($directory . '/*') ?: [] as $file) {
+            is_dir($file) ? self::removeDirectory($file) : unlink($file);
+        }
+        if (is_dir($directory)) {
+            rmdir($directory);
+        }
+    }
+
+    private static function runTool(array $command, string $output, int $seconds): void
+    {
+        $process = proc_open(['timeout', '-k', '2s', $seconds . 's', ...$command], [
+            0 => ['pipe', 'r'], 1 => ['file', $output, 'w'], 2 => ['file', $output . '.err', 'w'],
+        ], $pipes);
+        if (!is_resource($process)) {
+            throw new RuntimeException('Could not run PDF tool');
+        }
+        fclose($pipes[0]);
+        if (proc_close($process) !== 0) {
+            throw new RuntimeException('PDF tool failed');
+        }
+    }
+}

@@ -1,0 +1,1812 @@
+(() => {
+    "use strict";
+
+    const config = JSON.parse(document.body.dataset.config || "{}");
+    const t = (key, ...values) => {
+        let text = config.labels?.[key] ?? key;
+        for (const value of values) text = text.replace(/%[sd]/u, () => String(value));
+        return text;
+    };
+
+    const $ = selector => document.querySelector(selector);
+    const actions = $(".lpa-actions");
+    const log = $(".lpa-log");
+    const composer = $(".lpa-composer");
+    const input = $("#lpa-input");
+    const sendButton = composer.querySelector("button");
+    const stage = $(".lpa-stage");
+    const badge = $(".lpa-badge");
+    const status = $(".lpa-status");
+
+    document.title = t("tool_name") + " · " + config.pageTitle;
+    $(".lpa-name").textContent = t("tool_name");
+    $(".lpa-context").textContent = config.moduleTitle + " › " + config.pageTitle;
+    $("#lpa-chat-title").textContent = t("tool_name");
+    $("#lpa-preview-title").textContent = t("ws_preview_title");
+    $('label[for="lpa-input"]').textContent = t("ws_placeholder");
+    input.placeholder = t("ws_placeholder");
+    sendButton.textContent = t("ws_send");
+    const editorLink = $(".lpa-editor");
+    editorLink.href = config.editUrl;
+    editorLink.textContent = t("ws_back");
+
+    /* The places in the learning module where the teacher continues by hand. */
+    const moduleMenu = document.createElement("details");
+    moduleMenu.className = "lpa-menu";
+    const moduleSummary = document.createElement("summary");
+    moduleSummary.className = "btn btn-default";
+    moduleSummary.textContent = t("ws_menu_module");
+    const moduleList = document.createElement("div");
+    moduleList.className = "lpa-menu-list";
+    for (const [key, label] of [["presentation", "ws_menu_presentation"], ["pages", "ws_menu_pages"], ["chapters", "ws_menu_chapters"]]) {
+        if (!config.links?.[key]) continue;
+        const link = document.createElement("a");
+        link.href = config.links[key];
+        link.textContent = t(label);
+        moduleList.append(link);
+    }
+    moduleMenu.append(moduleSummary, moduleList);
+    editorLink.before(moduleMenu);
+    document.addEventListener("click", event => {
+        if (!moduleMenu.contains(event.target)) moduleMenu.open = false;
+    });
+
+    const chatKey = "lpa.chat." + config.pageId;
+    const levelKey = "lpa.level." + config.pageId;
+    let busy = false;
+
+    /* ---------- chat ---------- */
+
+    function message(role, text, buttons = []) {
+        const item = document.createElement("div");
+        item.className = "lpa-message lpa-message-" + role;
+        const body = document.createElement("p");
+        body.textContent = text;
+        item.append(body);
+        if (buttons.length) {
+            const row = document.createElement("div");
+            row.className = "lpa-message-buttons";
+            for (const [label, handler, primary] of buttons) {
+                const button = document.createElement("button");
+                button.type = "button";
+                button.className = "btn btn-sm " + (primary ? "btn-primary" : "btn-default");
+                button.textContent = label;
+                button.addEventListener("click", () => {
+                    if (busy) return;
+                    row.remove();
+                    handler();
+                });
+                row.append(button);
+            }
+            item.append(row);
+        }
+        log.append(item);
+        for (const indicator of activeIndicators) log.append(indicator);
+        log.scrollTop = log.scrollHeight;
+        if (!buttons.length) remember(role, text);
+        return item;
+    }
+
+    function remember(role, text) {
+        try {
+            const history = JSON.parse(sessionStorage.getItem(chatKey) || "[]");
+            history.push({ role, text });
+            sessionStorage.setItem(chatKey, JSON.stringify(history.slice(-40)));
+        } catch {
+            // The conversation simply starts fresh if tab storage is unavailable.
+        }
+    }
+
+    function restoreHistory() {
+        try {
+            for (const { role, text } of JSON.parse(sessionStorage.getItem(chatKey) || "[]")) {
+                const item = document.createElement("div");
+                item.className = "lpa-message lpa-message-" + role;
+                const body = document.createElement("p");
+                body.textContent = text;
+                item.append(body);
+                log.append(item);
+            }
+        } catch {
+            sessionStorage.removeItem(chatKey);
+        }
+        log.scrollTop = log.scrollHeight;
+    }
+
+    /* A running step: a spinner and the time so far show that the assistant is still working; it stays at the bottom. */
+    const activeIndicators = new Set();
+
+    function working(text) {
+        const item = document.createElement("div");
+        item.className = "lpa-message lpa-message-assistant lpa-working";
+        const label = document.createElement("span");
+        label.className = "lpa-working-label";
+        label.textContent = text;
+        const time = document.createElement("span");
+        time.className = "lpa-working-time";
+        item.append(label, time);
+        const started = Date.now();
+        const timer = setInterval(() => {
+            const seconds = Math.floor((Date.now() - started) / 1000);
+            time.textContent = " · " + Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+        }, 1000);
+        const remove = item.remove.bind(item);
+        item.remove = () => {
+            clearInterval(timer);
+            activeIndicators.delete(item);
+            remove();
+        };
+        activeIndicators.add(item);
+        log.append(item);
+        log.scrollTop = log.scrollHeight;
+        return item;
+    }
+
+    function setBusy(value) {
+        busy = value;
+        sendButton.disabled = value;
+        for (const button of actions.querySelectorAll("button")) button.disabled = value;
+        document.body.classList.toggle("lpa-busy", value);
+    }
+
+    async function request(payload) {
+        const multipart = payload instanceof FormData;
+        const response = await fetch(config.endpoint, {
+            method: "POST",
+            credentials: "same-origin",
+            headers: {
+                ...(!multipart && { "Content-Type": "application/json" }),
+                "X-Schulassistenz-CSRF": config.csrf
+            },
+            body: multipart ? payload : JSON.stringify({ ...payload, contextRef: config.refId })
+        });
+        const result = await response.json().catch(() => null);
+        if (!response.ok || result === null) {
+            // The technical reason helps to find the cause; without JSON the server stopped (often a time limit).
+            const reason = result?.debug ? " (" + result.debug + ")" : (result === null ? " (HTTP " + response.status + ")" : "");
+            throw new Error((result?.error || t("assistant_unavailable")) + reason);
+        }
+        return result;
+    }
+
+    async function run(label, task) {
+        if (busy) return;
+        setBusy(true);
+        const indicator = working(label);
+        try {
+            await task();
+        } catch (error) {
+            message("assistant", error.message);
+        } finally {
+            indicator.remove();
+            setBusy(false);
+        }
+    }
+
+    function setStatus(text, kind) {
+        status.textContent = "";
+        badge.textContent = text;
+        badge.dataset.kind = kind || "";
+    }
+
+    /* ---------- preview ---------- */
+
+    function frameDocument(bodyHtml) {
+        const links = (config.styles || []).map(href => `<link rel="stylesheet" href="${escapeHtml(href)}">`).join("");
+        return `<!doctype html><html><head><meta charset="utf-8"><base href="${escapeHtml(location.href)}">${links}`
+            + `<style>body{margin:0;background:#fff;overflow-x:hidden}table,figure,.ilc_media_cont_MediaContainer{max-width:100%}main{box-sizing:border-box;max-width:60rem;margin:0 auto;padding:1.5rem 2rem 3rem}`
+            + `img{max-width:100%;height:auto}details{margin:.5rem 0;border:1px solid #d6dde5;border-radius:4px}`
+            + `summary{cursor:pointer;padding:.5rem .75rem;font-weight:600}details>div{padding:0 .75rem .75rem}`
+            + `.lpa-changed{background:#fff1a8;box-shadow:0 0 0 .2rem #fff1a8;border-radius:2px}</style>`
+            + `</head><body><main>${bodyHtml}</main></body></html>`;
+    }
+
+    function showFrame(bodyHtml) {
+        const frame = document.createElement("iframe");
+        frame.className = "lpa-frame";
+        frame.title = t("ws_preview_title");
+        frame.setAttribute("sandbox", "allow-same-origin");
+        frame.srcdoc = frameDocument(bodyHtml);
+        const previous = stage.querySelector(".lpa-frame");
+        const scroll = previous?.contentWindow?.scrollY ?? 0;
+        frame.addEventListener("load", () => frame.contentWindow?.scrollTo(0, scroll), { once: true });
+        stage.replaceChildren(frame);
+    }
+
+    /* Texts of the saved page with their block, to highlight what a draft changes. */
+    let savedTexts = null;
+
+    function previewTexts(preview) {
+        const selector = "p, h1, h2, h3, h4, h5, h6, td, th, li, summary, figcaption";
+        const items = [...preview.querySelectorAll(selector)].filter(element => !element.querySelector(selector));
+        return items.map(element => {
+            const block = element.closest("[class*='ilc_section_']")?.className.match(/ilc_section_\w+/)?.[0] ?? "";
+            return { element, key: block + "|" + element.textContent.replace(/\s+/gu, "") };
+        }).filter(item => item.key.split("|")[1] !== "");
+    }
+
+    function renderedPage(html, draft = false) {
+        const preview = new DOMParser().parseFromString(html, "text/html");
+        for (const toggler of preview.querySelectorAll(".il_VAccordionToggleDef, .il_HAccordionToggleDef")) {
+            const content = toggler.nextElementSibling;
+            if (!content) continue;
+            const details = preview.createElement("details");
+            const summary = preview.createElement("summary");
+            summary.textContent = toggler.textContent.trim();
+            details.open = !content.classList.contains("ilAccHideContent");
+            content.classList.remove("ilAccHideContent");
+            toggler.replaceWith(details);
+            details.append(summary, content);
+        }
+        for (const element of preview.querySelectorAll("script, form, input, button")) element.remove();
+        renderPowers(preview);
+        for (const link of preview.querySelectorAll("a[href]")) link.removeAttribute("href");
+        if (!draft) {
+            savedTexts = new Set(previewTexts(preview).map(item => item.key));
+        } else if (savedTexts) {
+            // New, reworded or restyled content is highlighted; a closed accordion shows it on its title.
+            for (const item of previewTexts(preview)) {
+                if (!savedTexts.has(item.key)) item.element.classList.add("lpa-changed");
+            }
+            for (const details of preview.querySelectorAll("details")) {
+                if (details.querySelector(".lpa-changed")) details.querySelector("summary")?.classList.add("lpa-changed");
+            }
+        }
+        return preview.body.innerHTML;
+    }
+
+    /** MathJax cannot run in the sandboxed preview, so simple powers in TeX are shown as MathML. */
+    /** Shows formulas in the preview, which has no MathJax: powers and indices as MathML, the rest as text. */
+    function renderPowers(preview) {
+        const ns = "http://www.w3.org/1998/Math/MathML";
+        const walker = preview.createTreeWalker(preview.body, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        const pattern = /\[tex\]\s*([\s\S]*?)\s*\[\/tex\]|\\\(\s*([\s\S]*?)\s*\\\)|\\\[\s*([\s\S]*?)\s*\\\]/gu;
+        const symbols = { "\\leq": "≤", "\\geq": "≥", "\\cdot": "·", "\\times": "×", "\\pm": "±", "\\le": "≤", "\\ge": "≥", "\\neq": "≠", "\\approx": "≈", "\\,": " " };
+        const formula = source => {
+            let text = source;
+            for (const [command, symbol] of Object.entries(symbols)) text = text.split(command).join(symbol);
+            const math = preview.createElementNS(ns, "math");
+            const row = math.appendChild(preview.createElementNS(ns, "mrow"));
+            const script = /([\p{L}\p{N}.\])]+)([\^_])\{([^{}]*)\}|([\p{L}\p{N}.\])]+)([\^_])([\p{L}\p{N}])/gu;
+            let end = 0;
+            for (const match of text.matchAll(script)) {
+                if (match.index > end) row.appendChild(preview.createElementNS(ns, "mtext")).textContent = text.slice(end, match.index);
+                const node = row.appendChild(preview.createElementNS(ns, (match[2] ?? match[5]) === "^" ? "msup" : "msub"));
+                node.appendChild(preview.createElementNS(ns, "mn")).textContent = match[1] ?? match[4];
+                node.appendChild(preview.createElementNS(ns, "mn")).textContent = match[3] ?? match[6];
+                end = match.index + match[0].length;
+            }
+            if (end < text.length) row.appendChild(preview.createElementNS(ns, "mtext")).textContent = text.slice(end);
+            return math;
+        };
+        for (const node of nodes) {
+            pattern.lastIndex = 0;
+            if (!pattern.test(node.data)) continue;
+            pattern.lastIndex = 0;
+            const fragment = preview.createDocumentFragment();
+            let end = 0;
+            for (const match of node.data.matchAll(pattern)) {
+                fragment.append(node.data.slice(end, match.index));
+                fragment.append(formula(match[1] ?? match[2] ?? match[3]));
+                end = match.index + match[0].length;
+            }
+            fragment.append(node.data.slice(end));
+            node.replaceWith(fragment);
+        }
+    }
+
+    function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/gu, character => ({
+            "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+        })[character]);
+    }
+
+    /** Renders an import draft with the ILIAS content classes, before it exists as a page. */
+    function draftHtml(page, media) {
+        const lines = text => escapeHtml(text).replace(/\n/gu, "<br>");
+        let html = '<div class="ilc_page_Page">';
+        for (const block of page.blocks) {
+            for (const id of block.imageIds ?? []) {
+                const image = media?.[id];
+                if (image) html += `<div class="ilc_media_cont_MediaContainer"><img alt="" src="data:${escapeHtml(image.mime)};base64,${image.data}" width="${image.displayWidth}"></div>`;
+            }
+            if (block.rows) {
+                html += '<table class="ilc_table_StandardTable">' + block.rows.map((row, index) =>
+                    "<tr>" + row.map(cell => (index < (block.headerRows ?? 1) ? "<th" : "<td")
+                        + ' class="ilc_table_cell_StandardCell1">' + lines(cell) + (index < (block.headerRows ?? 1) ? "</th>" : "</td>")).join("") + "</tr>"
+                ).join("") + "</table>";
+                continue;
+            }
+            if (!block.text) continue;
+            if (block.heading) {
+                html += `<h${block.heading} class="ilc_heading${block.heading}_Headline${block.heading}">${escapeHtml(block.text)}</h${block.heading}>`;
+                continue;
+            }
+            const paragraph = `<div class="ilc_Paragraph ilc_text_block_Standard">${lines(block.text)}</div>`;
+            html += block.callout ? `<div class="ilc_section_${escapeHtml(block.callout)}">${paragraph}</div>` : paragraph;
+        }
+        return html + "</div>";
+    }
+
+    /* ---------- import into an empty page ---------- */
+
+    const importState = { token: "", draft: null, append: false };
+
+    /* A page with content gets the material after its existing content; "back" returns to the page. */
+    function showDropZone(append = false) {
+        importState.append = append;
+        const zone = document.createElement("div");
+        zone.className = "lpa-drop";
+        zone.innerHTML = `<img src="${escapeHtml(document.querySelector(".lpa-logo").src)}" alt="">
+            <h3></h3><p class="lpa-drop-hint"></p>
+            <label class="lpa-rights"><input type="checkbox"> <span></span></label>
+            <label class="btn btn-primary lpa-choose"><span></span><input type="file" accept=".pdf,.docx" hidden></label>`;
+        zone.querySelector("h3").textContent = t("ws_drop_title");
+        zone.querySelector(".lpa-drop-hint").textContent = t("ws_drop_hint");
+        zone.querySelector(".lpa-rights span").textContent = t("ws_rights");
+        zone.querySelector(".lpa-choose span").textContent = t("ws_choose_file");
+        const rights = zone.querySelector(".lpa-rights input");
+        const choose = zone.querySelector(".lpa-choose");
+        const fileInput = zone.querySelector('input[type="file"]');
+        const refresh = () => choose.classList.toggle("disabled", !rights.checked);
+        rights.addEventListener("change", refresh);
+        refresh();
+        choose.addEventListener("click", event => {
+            if (!rights.checked) {
+                event.preventDefault();
+                rights.focus();
+            }
+        });
+        fileInput.addEventListener("change", () => {
+            const file = fileInput.files[0];
+            fileInput.value = "";
+            if (file) importFile(file, rights.checked);
+        });
+        for (const type of ["dragenter", "dragover"]) {
+            zone.addEventListener(type, event => {
+                event.preventDefault();
+                zone.classList.add("lpa-drop-active");
+            });
+        }
+        zone.addEventListener("dragleave", () => zone.classList.remove("lpa-drop-active"));
+        zone.addEventListener("drop", event => {
+            event.preventDefault();
+            zone.classList.remove("lpa-drop-active");
+            const file = event.dataTransfer?.files?.[0];
+            if (!file) return;
+            if (!rights.checked) {
+                rights.focus();
+                zone.classList.add("lpa-drop-rights");
+                return;
+            }
+            importFile(file, true);
+        });
+        if (append) {
+            zone.querySelector("h3").textContent = t("ws_append_title");
+            zone.querySelector(".lpa-drop-hint").textContent = t("ws_append_hint");
+            zone.append(button(t("ws_append_cancel"), "btn-link", () => {
+                importState.append = false;
+                showPageActions();
+                refreshPreview();
+            }));
+            actions.replaceChildren();
+        }
+        stage.replaceChildren(zone);
+        setStatus(t(append ? "ws_append_title" : "ws_preview_empty"), "empty");
+    }
+
+    function importFile(file, rightsConfirmed) {
+        if (!/\.(pdf|docx)$/iu.test(file.name)) return;
+        message("user", file.name);
+        run(t("ws_import_reading"), async () => {
+            const payload = new FormData();
+            payload.append("target", String(config.refId));
+            payload.append("anchorId", String(config.pageId));
+            payload.append("document", file);
+            payload.append("rights_confirmed", rightsConfirmed ? "1" : "0");
+            const result = await request(payload);
+            importState.token = result.token;
+            importState.draft = result.preview;
+            showFrame(draftHtml(result.preview.single[0], result.preview.media));
+            setStatus(t("ws_status_draft"), "draft");
+        }).then(() => {
+            if (!importState.token) return;
+            // The AI cleanup always follows the import automatically; the chat says which prompt is at work.
+            message("assistant", t("ws_import_prompt_info"));
+            run(t("ws_import_cleaning"), async () => {
+                let suggestions = [];
+                let openPoints = [];
+                let restored = [];
+                try {
+                    const result = await request({ action: "rebuild_word", token: importState.token, layout: "single",
+                        callouts: {}, edits: {}, hints: {}, faithful: true });
+                    importState.draft = result.preview;
+                    suggestions = result.suggestions ?? [];
+                    openPoints = result.openPoints ?? [];
+                    restored = result.restored ?? [];
+                    showFrame(draftHtml(result.preview.single[0], result.preview.media));
+                } catch (error) {
+                    message("assistant", t("ws_import_cleanup_failed") + "\n" + error.message);
+                }
+                const text = [t("ws_import_ready")];
+                if (restored.length) text.push("", t("ws_import_restored"), ...restored.map(item => "• " + item));
+                if (openPoints.length) text.push("", t("ws_import_open_points"), ...openPoints.map(item => "• " + item));
+                if (suggestions.length) text.push("", t("ws_import_ideas"), ...suggestions.map(item => "• " + item));
+                message("assistant", text.join("\n"));
+                showImportActions();
+            });
+        });
+    }
+
+    function showImportActions() {
+        actions.replaceChildren();
+        const save = button(t("ws_import_save"), "btn-primary", () => run(t("ws_working"), async () => {
+            const saved = await request({ action: "import_into_page", token: importState.token, pageId: config.pageId,
+                append: importState.append, editorId: config.editorId });
+            importState.token = "";
+            message("assistant", (importState.append ? t("ws_append_saved") : t("ws_import_saved")) + visibleNote(saved.visible));
+            if (importState.append) {
+                importState.append = false;
+                historyCount = saved.history ?? historyCount;
+                showPageActions();
+                updateHistoryButtons();
+                await loadPage();
+                await refreshPreview();
+                offerChain();
+            } else {
+                // After the reload the page is saved; then the chain of base prompts is offered once.
+                try {
+                    sessionStorage.setItem(offerKey, "1");
+                } catch {
+                    // Without tab storage the offer is simply left out.
+                }
+                location.reload();
+            }
+        }));
+        const discard = button(t("ws_import_discard"), "btn-link", () => {
+            importState.token = "";
+            importState.draft = null;
+            actions.replaceChildren();
+            message("assistant", t("ws_discarded"));
+            if (importState.append) {
+                importState.append = false;
+                showPageActions();
+                refreshPreview();
+            } else {
+                showDropZone();
+            }
+        });
+        actions.append(save, discard);
+    }
+
+    function button(label, kind, handler) {
+        const element = document.createElement("button");
+        element.type = "button";
+        element.className = "btn " + kind;
+        element.textContent = label;
+        element.addEventListener("click", () => {
+            if (!busy) handler();
+        });
+        return element;
+    }
+
+    /* ---------- revising an existing page ---------- */
+
+    const page = { version: "", blocks: [], edits: {}, headings: {}, inserts: [], mediaMoves: {}, splits: {}, tidy: false,
+        solutionGroups: [], solutionAccordion: false, semanticAccordion: false };
+    let pendingLevel = null;
+    /* The current whole-page draft of an optimization, kept on the server. */
+    let draftToken = null;
+    const saveButton = button(t("ws_save"), "btn-primary", saveDraft);
+    const discardButton = button(t("ws_discard"), "btn-link", discardDraft);
+    /* Saves of this workspace that can be taken back until it is closed. */
+    let historyCount = 0;
+    const undoLastButton = button(t("ws_history_last"), "btn-default", () => undo("last"));
+    const undoAllButton = button(t("ws_history_all"), "btn-link", () => undo("all"));
+    /* Chosen check documents for the own and the colleague view; empty means the prompt only. */
+    const documentChoice = { own: "", colleague: "", learner: "", interactive: "" };
+    const documentSelects = {};
+
+    function changeCount() {
+        return Object.keys(page.edits).length + Object.keys(page.headings).length
+            + page.inserts.length + Object.keys(page.mediaMoves).length + Object.keys(page.splits).length + (page.tidy ? 1 : 0) + (page.solutionAccordion ? 1 : 0)
+            + (draftToken ? 1 : 0);
+    }
+
+    function draftPayload() {
+        return {
+            target: config.refId, pageId: config.pageId, version: page.version, edits: page.edits,
+            headings: page.headings, inserts: page.inserts, mediaMoves: page.mediaMoves, splits: page.splits, tidy: page.tidy,
+            solutionAccordion: page.solutionAccordion, semanticAccordion: page.semanticAccordion,
+            nativeSuperscripts: false, closeAccordions: false
+        };
+    }
+
+    async function loadPage() {
+        const result = await request({ action: "open_saved_page", target: config.refId, pageId: config.pageId });
+        page.version = result.version;
+        page.blocks = result.draft.blocks;
+        page.solutionGroups = result.solutionGroups ?? [];
+        page.solutionAccordion = false;
+        page.semanticAccordion = false;
+        page.edits = {};
+        page.headings = {};
+        page.inserts = [];
+        page.mediaMoves = {};
+        page.splits = {};
+        page.tidy = false;
+        draftToken = null;
+    }
+
+    async function refreshPreview() {
+        stage.classList.add("lpa-loading");
+        try {
+            let result;
+            try {
+                result = await request({ action: "preview_saved_page", ...draftPayload() });
+            } catch (error) {
+                if (!page.solutionAccordion) throw error;
+                // Answers that the draft removed or rewrote cannot be folded; the rest of the draft stays.
+                page.solutionAccordion = page.semanticAccordion = false;
+                result = await request({ action: "preview_saved_page", ...draftPayload() });
+            }
+            const dropped = result.dropped ?? {};
+            let removed = 0;
+            for (const id of dropped.edits ?? []) { delete page.edits[id]; removed++; }
+            for (const id of dropped.headings ?? []) { delete page.headings[id]; removed++; }
+            for (const id of dropped.splits ?? []) { delete page.splits[id]; removed++; }
+            if (dropped.inserts > 0 && Array.isArray(result.inserts)) {
+                removed += dropped.inserts;
+                page.inserts = result.inserts;
+            }
+            if (dropped.accordion) { page.solutionAccordion = page.semanticAccordion = false; removed++; }
+            if (removed > 0) message("assistant", t("ws_dropped", removed));
+            showFrame(renderedPage(result.html, changeCount() > 0));
+        } finally {
+            stage.classList.remove("lpa-loading");
+            const pending = changeCount();
+            setStatus(pending ? t("ws_status_draft") : t("ws_status_saved"), pending ? "draft" : "saved");
+        }
+        const count = changeCount();
+        setStatus(count ? t("ws_status_draft") : t("ws_status_saved"), count ? "draft" : "saved");
+        saveButton.hidden = discardButton.hidden = count === 0;
+    }
+
+    function showPageActions() {
+        actions.replaceChildren();
+        const group = document.createElement("div");
+        group.className = "lpa-perspectives";
+        const title = document.createElement("span");
+        title.className = "lpa-actions-title";
+        title.textContent = t("ws_optimize_title");
+        group.append(title);
+        for (const perspective of ["own", "colleague", "learner", "interactive"]) {
+            const cell = document.createElement("div");
+            cell.className = "lpa-perspective-cell";
+            cell.append(button(t("ws_perspective_" + perspective), "btn-default lpa-perspective",
+                () => perspective === "interactive" ? chooseBlock() : optimize(perspective)));
+            {
+                const select = document.createElement("select");
+                select.className = "form-control input-sm lpa-document-select";
+                select.setAttribute("aria-label", t("ws_document_choice"));
+                select.addEventListener("change", () => {
+                    if (select.value.startsWith("action:")) {
+                        const mode = select.value.slice(7);
+                        select.value = documentChoice[perspective] ?? "";
+                        if (busy) return;
+                        message("user", t(mode === "off" ? "ws_solutions_hide" : "ws_solutions_show"));
+                        toggleSolutions(mode);
+                        return;
+                    }
+                    documentChoice[perspective] = select.value;
+                });
+                documentSelects[perspective] = select;
+                cell.append(select);
+            }
+            group.append(cell);
+        }
+        fillDocumentSelects();
+        group.append(levelInfo);
+        updateLevelInfo();
+        const draft = document.createElement("div");
+        draft.className = "lpa-draft-actions";
+        draft.append(saveButton, discardButton, undoLastButton, undoAllButton);
+        // Appending material is only offered while no draft is open, in a row of its own.
+        const append = button(t("ws_append_button"), "btn-link lpa-append", () => showDropZone(true));
+        const syncAppend = () => { append.hidden = !saveButton.hidden; };
+        new MutationObserver(syncAppend).observe(saveButton, { attributes: true, attributeFilter: ["hidden"] });
+        syncAppend();
+        actions.append(group, draft, append);
+        saveButton.hidden = discardButton.hidden = changeCount() === 0;
+        updateHistoryButtons();
+    }
+
+    /* The confirmed target level of this page; "change" lets the next optimization ask again. */
+    const levelInfo = document.createElement("div");
+    levelInfo.className = "lpa-level-info";
+
+    function updateLevelInfo() {
+        const level = storedLevel();
+        levelInfo.replaceChildren();
+        levelInfo.hidden = !level;
+        if (!level) return;
+        const text = document.createElement("span");
+        text.textContent = t("ws_level_current", level) + " · ";
+        levelInfo.append(text, button(t("ws_level_change"), "btn-link btn-sm", () => {
+            try {
+                sessionStorage.removeItem(levelKey);
+            } catch {
+                // Nothing stored.
+            }
+            updateLevelInfo();
+            message("assistant", t("ws_level_reset"));
+        }));
+    }
+
+    function fillDocumentSelects() {
+        for (const [perspective, select] of Object.entries(documentSelects)) {
+            const documents = config.documents?.[perspective] ?? [];
+            // The names match the prompt boxes: the prompt of the button alone, or together with a standard.
+            // Grouped instead of a prefix before every name: the prompts of the school and the teacher's own prompts.
+            const groups = [["school", "ws_document_group_school"], ["own", "ws_document_group_own"]].map(([scope, key]) => {
+                const items = documents.filter(item => (item.scope === "own" ? "own" : "school") === scope);
+                if (!items.length) return null;
+                const group = document.createElement("optgroup");
+                group.label = t(key);
+                group.append(...items.map(item => new Option(item.title, item.scope + ":" + item.id)));
+                return group;
+            }).filter(Boolean);
+            // The first entry says whose base prompt applies: the school's or the teacher's own version.
+            const base = (config.personalBase ?? []).includes(perspective) ? "ws_document_base_own" : "ws_document_base_school";
+            // Under "make interactive" the solutions can also be shown or hidden directly (no AI, see toggleSolutions).
+            if (perspective === "interactive") {
+                const actions = document.createElement("optgroup");
+                actions.label = t("ws_solutions_group");
+                actions.append(new Option(t("ws_solutions_hide"), "action:off"), new Option(t("ws_solutions_show"), "action:on"));
+                groups.push(actions);
+            }
+            select.replaceChildren(new Option(t(base), ""), ...groups);
+            if (!documents.some(item => item.scope + ":" + item.id === documentChoice[perspective])) documentChoice[perspective] = "";
+            select.value = documentChoice[perspective];
+        }
+    }
+
+    function updateHistoryButtons() {
+        undoLastButton.hidden = historyCount === 0;
+        undoAllButton.hidden = historyCount < 2;
+    }
+
+    function undo(mode) {
+        if (changeCount() > 0 && !window.confirm(t("ws_history_confirm"))) return;
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "history_undo", mode, editorId: config.editorId, target: config.refId, pageId: config.pageId });
+            historyCount = result.history ?? 0;
+            await loadPage();
+            await refreshPreview();
+            updateHistoryButtons();
+            message("assistant", t(mode === "all" ? "ws_history_all_done" : "ws_history_last_done"));
+        });
+    }
+
+    function storedLevel() {
+        try {
+            return sessionStorage.getItem(levelKey) || "";
+        } catch {
+            return "";
+        }
+    }
+
+    /* "Make interactive" offers the building blocks; each has its own base prompt and named prompts. */
+    const BLOCKS = ["block_selftest", "block_quiz", "block_tasks", "block_imagemap", "block_hints", "block_challenge", "block_flashcards", "block_glossary", "block_starter"];
+
+    function chooseBlock() {
+        if (busy) return;
+        message("user", t("ws_perspective_interactive"));
+        message("assistant", t("ws_block_question"), [
+            ...BLOCKS.map(block => [t("ws_" + block), () => block === "block_imagemap" ? chooseImage() : chooseBlockPrompt(block), false]),
+            [t("ws_block_all"), () => optimize("interactive", documentChoice.interactive ?? "", true), false],
+            [t("ws_remove_interactive"), () => chooseRemoval(), false],
+            [t("ws_solutions_hide"), () => toggleSolutions("off"), false],
+            [t("ws_solutions_show"), () => toggleSolutions("on"), false]
+        ]);
+    }
+
+    function chooseBlockPrompt(block) {
+        const named = config.documents?.[block] ?? [];
+        if (!named.length) {
+            optimize(block, "");
+            return;
+        }
+        message("assistant", t("ws_block_prompt_question", t("ws_" + block)), [
+            [t("ws_block_base_prompt"), () => optimize(block, ""), true],
+            ...named.map(item => [item.title, () => optimize(block, item.scope + ":" + item.id), false])
+        ]);
+    }
+
+    function optimize(perspective, documentId = documentChoice[perspective] ?? "", quiet = false) {
+        const revision = t("ws_perspective_" + perspective + "_request");
+        // The chat keeps the page's story, so it names the prompt that was used, not only the button.
+        const name = quiet && perspective === "interactive" ? t("ws_block_all") : t("ws_perspective_" + perspective);
+        message("user", name + " – " + promptLabel(perspective, documentId));
+        const level = storedLevel();
+        if (level) {
+            improve("", perspective, level, documentId);
+            return;
+        }
+        run(t("ws_level_working"), async () => {
+            const result = await requestRevision({ revision, perspective, assessLevel: true });
+            pendingLevel = { level: result.level, revision, perspective, document: documentId };
+            message("assistant", t("saved_page_level_proposal", result.level) + "\n" + result.reason);
+            // "Yes" follows the analysis; every other level of the administration can be chosen directly.
+            const others = (result.levels ?? []).filter(level => level !== result.level);
+            message("assistant", t("ws_level_question"), [
+                [t("ws_level_yes_named", result.level), () => confirmLevel(result.level), true],
+                ...others.map(level => [level, () => confirmLevel(level), false])
+            ]);
+        });
+    }
+
+    function promptLabel(perspective, documentId) {
+        const item = documentId ? (config.documents?.[perspective] ?? []).find(entry => entry.scope + ":" + entry.id === documentId) : null;
+        if (item) return t(item.scope === "own" ? "ws_document_own" : "ws_document_school", item.title);
+        return t((config.personalBase ?? []).includes(perspective) ? "ws_document_base_own" : "ws_document_base_school");
+    }
+
+    /* The perspectives that "all one after another" runs, each with the prompt chosen below its button. */
+    const CHAIN = ["own", "colleague", "learner"];
+    const offerKey = "lpa.offerChain." + config.pageId;
+
+    function offerChain() {
+        message("assistant", t("ws_chain_offer"), [
+            [t("ws_chain_yes"), () => optimizeAll(), true],
+            [t("ws_chain_no"), () => {}, false]
+        ]);
+    }
+
+    function optimizeAll(announce = true) {
+        if (busy) return;
+        if (announce) message("user", t("ws_chain_yes"));
+        const level = storedLevel();
+        if (level) {
+            improveChain(level);
+            return;
+        }
+        run(t("ws_level_working"), async () => {
+            const revision = t("ws_perspective_" + CHAIN[0] + "_request");
+            const result = await requestRevision({ revision, perspective: CHAIN[0], assessLevel: true });
+            pendingLevel = { level: result.level, chain: true };
+            message("assistant", t("saved_page_level_proposal", result.level) + "\n" + result.reason);
+            const others = (result.levels ?? []).filter(level => level !== result.level);
+            message("assistant", t("ws_level_question"), [
+                [t("ws_level_yes_named", result.level), () => confirmLevel(result.level), true],
+                ...others.map(level => [level, () => confirmLevel(level), false])
+            ]);
+        });
+    }
+
+    function improveChain(level) {
+        run(t("ws_working"), async () => {
+            // All base perspectives in one pass; the plugin itself repairs what the AI loses or changes.
+            message("assistant", [t("ws_chain_one_pass"), ...CHAIN.map(perspective =>
+                "• " + t("ws_perspective_" + perspective) + " – " + promptLabel(perspective, documentChoice[perspective] ?? ""))].join("\n"));
+            const result = await request({
+                action: "optimize_page", target: config.refId, pageId: config.pageId, version: page.version,
+                token: draftToken || undefined, targetLevel: level, quick: true,
+                chain: CHAIN.map(perspective => {
+                    const documentId = documentChoice[perspective] ?? "";
+                    return {
+                        perspective,
+                        document: documentId ? Number(documentId.split(":")[1]) : undefined,
+                        documentScope: documentId ? documentId.split(":")[0] : undefined
+                    };
+                })
+            });
+            showDraft(result, false);
+            if (!result.changed) return;
+            if (draftLosses.length) await autoRestore();
+            // One logic check; what it finds is corrected once, without a second check.
+            let indicator = working(t("ws_logic_working"));
+            let problems;
+            try {
+                problems = await logicProblems();
+            } finally {
+                indicator.remove();
+            }
+            if (problems?.length) {
+                const lines = logicLines(problems);
+                message("assistant", [t("ws_logic_auto"), ...lines].join("\n"));
+                const corrected = await request({
+                    action: "optimize_page", target: config.refId, pageId: config.pageId, version: page.version,
+                    token: draftToken, targetLevel: level, quick: true,
+                    request: (t("ws_logic_request") + "\n" + lines.join("\n")).slice(0, 1900)
+                });
+                showDraft(corrected, false);
+                if (corrected.changed && draftLosses.length) await autoRestore();
+            } else if (problems) {
+                message("assistant", t("ws_logic_ok"));
+            }
+            message("assistant", t("ws_chain_done"));
+            if (draftLosses.length) warnLosses();
+        });
+    }
+
+    async function autoRestore() {
+        const lost = draftLosses;
+        const restored = await request({ action: "restore_losses", target: config.refId, pageId: config.pageId, version: page.version, token: draftToken });
+        if (!restored.changed) return;
+        draftToken = restored.token;
+        draftLosses = restored.losses ?? [];
+        showFrame(renderedPage(restored.html, true));
+        message("assistant", [t("ws_losses_auto"), ...lost.map(line => "• " + line)].join("\n"));
+    }
+
+    function confirmLevel(level) {
+        const pending = pendingLevel;
+        pendingLevel = null;
+        if (!pending) return;
+        if (pending.chain) {
+            try {
+                sessionStorage.setItem(levelKey, level);
+            } catch {
+                // The level is asked again next time.
+            }
+            message("user", level);
+            updateLevelInfo();
+            improveChain(level);
+            return;
+        }
+        try {
+            sessionStorage.setItem(levelKey, level);
+        } catch {
+            // The level is asked again next time.
+        }
+        message("user", level);
+        updateLevelInfo();
+        improve("", pending.perspective, level, pending.document);
+    }
+
+    /** The AI rebuilds the whole page; the plugin checks it and lists what really changes. */
+    function improveRequest(requestText, perspective, level, documentId = "") {
+        return request({
+            action: "optimize_page", target: config.refId, pageId: config.pageId, version: page.version,
+            token: draftToken || undefined, request: requestText, perspective: perspective || undefined,
+            targetLevel: level || storedLevel() || undefined,
+            document: documentId ? Number(documentId.split(":")[1]) : undefined,
+            documentScope: documentId ? documentId.split(":")[0] : undefined
+        });
+    }
+
+    function improve(requestText, perspective, level, documentId = "") {
+        run(t("ws_working"), async () => {
+            const result = await improveRequest(requestText, perspective, level, documentId);
+            showDraft(result);
+            // The logic check follows new questions (building blocks) only, and never a correction it asked for itself.
+            if (result.changed && isBlock(perspective) && !requestText) {
+                const indicator = working(t("ws_logic_working"));
+                try {
+                    await checkLogic(perspective);
+                } finally {
+                    indicator.remove();
+                }
+            }
+        });
+    }
+
+    /* A second reading by the AI, only for logical errors; correcting is the teacher's choice. */
+    /* After a building block only its additions are checked; the rest of the page did not change. */
+    const isBlock = perspective => typeof perspective === "string" && (perspective.startsWith("block_") || perspective === "interactive");
+
+    async function logicProblems(perspective = "") {
+        try {
+            const result = await request({ action: "logic_check", target: config.refId, pageId: config.pageId, version: page.version,
+                token: draftToken, focus: isBlock(perspective) ? "additions" : undefined });
+            return result.failed ? null : (result.problems ?? []);
+        } catch {
+            return null;
+        }
+    }
+
+    const logicLines = problems => problems.map(problem => "• " + problem.text + (problem.fix ? " → " + problem.fix : ""));
+
+    async function checkLogic(perspective = "") {
+        const problems = await logicProblems(perspective);
+        if (problems === null) return;
+        if (!problems.length) {
+            message("assistant", t("ws_logic_ok"));
+            return;
+        }
+        const lines = logicLines(problems);
+        const item = message("assistant", [t("ws_logic_title"), ...lines].join("\n"), [
+            [t("ws_logic_fix"), () => improve((t("ws_logic_request") + "\n" + lines.join("\n")).slice(0, 1900),
+                isBlock(perspective) ? perspective : "", storedLevel()), true],
+            [t("ws_logic_ignore"), () => {}, false]
+        ]);
+        item.classList.add("lpa-message-logic");
+    }
+
+    function toggleSolutions(mode) {
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "solutions_toggle", mode, target: config.refId, pageId: config.pageId,
+                version: page.version, token: draftToken || undefined });
+            if (result.note) {
+                message("assistant", result.note);
+                return;
+            }
+            showDraft(result);
+        });
+    }
+
+    /* What the current draft loses compared with the saved page; saving asks first while this is not empty. */
+    let draftLosses = [];
+
+    function warnLosses() {
+        const item = message("assistant", [t("ws_losses_title"), ...draftLosses.map(line => "• " + line)].join("\n"), [
+            [t("ws_losses_restore"), () => restoreLosses(), true],
+            [t("ws_losses_force"), () => saveDraft(true), false]
+        ]);
+        item.classList.add("lpa-message-warning");
+    }
+
+    function restoreLosses() {
+        run(t("ws_working"), async () => {
+            showDraft(await request({ action: "restore_losses", target: config.refId, pageId: config.pageId, version: page.version, token: draftToken }));
+        });
+    }
+
+    /* warn: whether missing content is reported now; a chain reports it once at its end. */
+    function showDraft(result, warn = true) {
+        draftLosses = result.changed ? (result.losses ?? []) : draftLosses;
+        if (result.changed) {
+            draftToken = result.token;
+            showFrame(renderedPage(result.html, true));
+            setStatus(t("ws_status_draft"), "draft");
+            saveButton.hidden = discardButton.hidden = false;
+            message("assistant", [t("ws_proposal_ready", result.summary.length), "", ...result.summary.map(line => "• " + line)].join("\n"));
+            if (result.openPoints?.length) {
+                message("assistant", [t("ws_opt_notes"), ...result.openPoints.map(point => "• " + point)].join("\n"));
+            }
+        } else {
+            message("assistant", result.proposed ? t("ws_no_changes") : t("ws_nothing_proposed"));
+        }
+        if (result.ideas) message("assistant", t("ws_import_ideas") + "\n" + result.ideas);
+        if (warn && result.changed && draftLosses.length) warnLosses();
+    }
+
+    /* Image questions: the AI looks at one image and suggests areas; the teacher moves and resizes them before inserting. */
+    function chooseImage() {
+        if (draftToken) {
+            message("assistant", t("ws_remove_draft_open"));
+            return;
+        }
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "imagemap_images", target: config.refId, pageId: config.pageId, version: page.version });
+            if (!result.images?.length) {
+                message("assistant", t("ws_imagemap_none"));
+                return;
+            }
+            message("assistant", t("ws_imagemap_choose"), result.images.map((image, index) =>
+                [image.label, () => suggestImageQuestion(image), index === 0]));
+        });
+    }
+
+    function suggestImageQuestion(image) {
+        message("user", image.label);
+        run(t("ws_imagemap_looking"), async () => {
+            const suggestion = await request({ action: "imagemap_suggest", target: config.refId, pageId: config.pageId,
+                version: page.version, mob: image.mob, targetLevel: storedLevel() || undefined });
+            openImagemapEditor(image, suggestion);
+            message("assistant", t("ws_imagemap_edit_hint"));
+        });
+    }
+
+    function openImagemapEditor(image, suggestion) {
+        const node = (tag, className = "", text = "") => {
+            const element = document.createElement(tag);
+            if (className) element.className = className;
+            if (text) element.textContent = text;
+            return element;
+        };
+        const areas = (suggestion.areas ?? []).map(area => ({ ...area }));
+        const wrap = node("div", "lpa-imap");
+        const board = node("div", "lpa-imap-board");
+        const picture = node("img");
+        picture.src = suggestion.src;
+        picture.alt = image.label;
+        picture.draggable = false;
+        board.append(picture);
+        const list = node("div", "lpa-imap-list");
+        const field = (labelKey, value, multiline = false) => {
+            const label = node("label", "lpa-imap-field", t(labelKey));
+            const input = node(multiline ? "textarea" : "input", "form-control");
+            input.value = value ?? "";
+            if (multiline) input.rows = 4;
+            label.append(input);
+            return [label, input];
+        };
+        const [questionLabel, questionInput] = field("ws_imagemap_question", suggestion.question, true);
+        const multipleLabel = node("label", "lpa-imap-check");
+        const multipleBox = node("input");
+        multipleBox.type = "checkbox";
+        multipleBox.checked = !!suggestion.multiple;
+        multipleLabel.append(multipleBox, " " + t("ws_imagemap_multiple"));
+        const [rightLabel, rightInput] = field("ws_imagemap_right", suggestion.right, true);
+        const [wrongLabel, wrongInput] = field("ws_imagemap_wrong", suggestion.wrong, true);
+
+        // Dragging moves an area; the handle in the lower right corner resizes it. All values are percent of the image.
+        const drag = (area, mode) => event => {
+            event.preventDefault();
+            event.stopPropagation();
+            const rect = board.getBoundingClientRect();
+            const start = { x: event.clientX, y: event.clientY, area: { ...area } };
+            const move = moveEvent => {
+                const dx = (moveEvent.clientX - start.x) / rect.width * 100;
+                const dy = (moveEvent.clientY - start.y) / rect.height * 100;
+                if (mode === "move") {
+                    area.x = Math.min(100 - area.width, Math.max(0, start.area.x + dx));
+                    area.y = Math.min(100 - area.height, Math.max(0, start.area.y + dy));
+                } else {
+                    area.width = Math.min(100 - area.x, Math.max(1, start.area.width + dx));
+                    area.height = Math.min(100 - area.y, Math.max(1, start.area.height + dy));
+                }
+                drawBoxes();
+            };
+            const stop = () => {
+                window.removeEventListener("pointermove", move);
+                window.removeEventListener("pointerup", stop);
+            };
+            window.addEventListener("pointermove", move);
+            window.addEventListener("pointerup", stop);
+        };
+        function drawBoxes() {
+            board.querySelectorAll(".lpa-imap-box").forEach(box => box.remove());
+            areas.forEach((area, index) => {
+                const box = node("div", "lpa-imap-box" + (area.correct ? " lpa-imap-correct" : ""), String(index + 1));
+                Object.assign(box.style, { left: area.x + "%", top: area.y + "%", width: area.width + "%", height: area.height + "%" });
+                box.title = area.label;
+                box.addEventListener("pointerdown", drag(area, "move"));
+                const handle = node("span", "lpa-imap-handle");
+                handle.addEventListener("pointerdown", drag(area, "resize"));
+                box.append(handle);
+                board.append(box);
+            });
+        }
+        function drawList() {
+            list.replaceChildren(node("strong", "", t("ws_imagemap_areas")));
+            areas.forEach((area, index) => {
+                const row = node("div", "lpa-imap-row");
+                const label = node("input", "form-control");
+                label.value = area.label;
+                label.addEventListener("input", () => { area.label = label.value; });
+                const correct = node("label", "lpa-imap-check");
+                const box = node("input");
+                box.type = "checkbox";
+                box.checked = area.correct;
+                box.addEventListener("change", () => { area.correct = box.checked; drawBoxes(); });
+                correct.append(box, " " + t("ws_imagemap_correct"));
+                row.append(node("span", "lpa-imap-number", String(index + 1)), label, correct,
+                    button(t("ws_imagemap_remove"), "btn-link btn-sm", () => { areas.splice(index, 1); drawAll(); }));
+                list.append(row);
+            });
+            list.append(button(t("ws_imagemap_add"), "btn-default btn-sm", () => {
+                areas.push({ label: t("ws_imagemap_new_area"), x: 40, y: 40, width: 20, height: 20, correct: false });
+                drawAll();
+            }));
+        }
+        function drawAll() {
+            drawBoxes();
+            drawList();
+        }
+        const insert = button(t("ws_imagemap_insert"), "btn-primary", () => {
+            run(t("ws_working"), async () => {
+                showDraft(await request({ action: "imagemap_insert", target: config.refId, pageId: config.pageId, version: page.version,
+                    mob: image.mob, question: questionInput.value, multiple: multipleBox.checked, right: rightInput.value,
+                    wrong: wrongInput.value, areas: areas.map(area => ({ ...area, correct: !!area.correct })) }));
+            });
+        });
+        const cancel = button(t("ws_imagemap_cancel"), "btn-link", () => {
+            message("assistant", t("ws_discarded"));
+            refreshPreview();
+        });
+        wrap.append(node("p", "lpa-imap-hint", t("ws_imagemap_editor_hint")), board, questionLabel, multipleLabel, list,
+            rightLabel, wrongLabel, node("div", "lpa-imap-actions"));
+        wrap.lastChild.append(insert, cancel);
+        stage.replaceChildren(wrap);
+        setStatus(t("ws_imagemap_status"), "draft");
+        drawAll();
+    }
+
+    /* Removing interactive parts needs no AI: the page lists them, the teacher ticks, the draft shows the result. */
+    function chooseRemoval() {
+        if (draftToken) {
+            message("assistant", t("ws_remove_draft_open"));
+            return;
+        }
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "interactive_list", target: config.refId, pageId: config.pageId, version: page.version });
+            if (!result.groups?.length) {
+                message("assistant", t("ws_remove_none"));
+                return;
+            }
+            const item = message("assistant", t("ws_remove_question"), [[t("ws_remove_confirm"), () => {
+                const groups = [...item.querySelectorAll("input:checked")].map(input => input.value);
+                list.remove();
+                if (!groups.length) {
+                    message("assistant", t("ws_remove_nothing_chosen"));
+                    return;
+                }
+                run(t("ws_working"), async () => {
+                    showDraft(await request({ action: "interactive_remove", target: config.refId, pageId: config.pageId,
+                        version: page.version, groups }));
+                });
+            }, true]]);
+            const list = document.createElement("div");
+            list.className = "lpa-remove-list";
+            for (const group of result.groups) {
+                const label = document.createElement("label");
+                const box = document.createElement("input");
+                box.type = "checkbox";
+                box.value = group.id;
+                box.checked = group.preselect;
+                label.append(box, " " + group.label);
+                list.append(label);
+            }
+            item.insertBefore(list, item.querySelector(".lpa-message-buttons"));
+        });
+    }
+
+    function requestRevision(extra) {
+        return request({ action: "revise_saved_page", ...draftPayload(), ...extra });
+    }
+
+    function revise(revision, perspective, level) {
+        run(t("ws_working"), async () => {
+            const result = await requestRevision({ revision, perspective: perspective || undefined, targetLevel: level || storedLevel() || undefined });
+            if (result.rejectedEdits) console.warn("Lernseiten-Assistent: verworfene Änderungen", result.rejectedEdits);
+            if (result.rejectedInserts) console.warn("Lernseiten-Assistent: verworfene Ergänzungen", result.rejectedInserts);
+            const before = changeCount();
+            const summary = describeChanges(result);
+            Object.assign(page.edits, result.edits ?? {});
+            Object.assign(page.headings, result.headings ?? {});
+            Object.assign(page.mediaMoves, result.mediaMoves ?? {});
+            for (const id of Object.keys(result.edits ?? {})) {
+                // A split was made for the earlier wording; a new text for the paragraph replaces it.
+                if (!(id in (result.splits ?? {}))) delete page.splits[id];
+            }
+            for (const id of Object.keys(result.splits ?? {})) {
+                // The split sets the block styles of the paragraph itself.
+                delete page.headings[id];
+            }
+            Object.assign(page.splits, result.splits ?? {});
+            if (result.tidy > 0 && !page.tidy) {
+                page.tidy = true;
+                summary.push("• " + t("ws_change_tidy"));
+            }
+            page.inserts.push(...(result.inserts ?? []));
+            if (perspective === "own" && !page.solutionAccordion) await foldSolutions(summary);
+            const added = changeCount() - before;
+            // For a perspective, the chat lists only what was really applied; the AI text is offered as ideas.
+            if (!perspective && result.reply) message("assistant", result.reply);
+            if (result.learned) message("assistant", t("prefs_learned", result.learned));
+            if (added > 0) {
+                await refreshPreview();
+                message("assistant", [t("ws_proposal_ready", changeCount()), "", ...summary].join("\n"));
+                if (result.openPoints?.length) {
+                    message("assistant", [t("ws_import_open_points"), ...result.openPoints.map(point => "• " + point)].join("\n"));
+                }
+            } else if (perspective) {
+                message("assistant", result.proposed > 0 ? t("ws_nothing_applied") : t("ws_nothing_proposed"));
+            } else if (!result.reply) {
+                message("assistant", t("ws_no_changes"));
+            }
+            if (perspective && result.reply) message("assistant", t("ws_import_ideas") + "\n" + result.reply);
+        });
+    }
+
+    /** Existing solutions go into accordions that start closed: labelled ones directly, others found by the AI. */
+    async function foldSolutions(summary) {
+        let groups = page.solutionGroups;
+        let semantic = false;
+        if (!groups.length) {
+            try {
+                groups = (await request({ action: "identify_page_answers", target: config.refId, pageId: config.pageId,
+                    version: page.version })).solutionGroups ?? [];
+                semantic = true;
+            } catch {
+                groups = [];
+            }
+        }
+        if (!groups.length) return;
+        page.solutionAccordion = true;
+        page.semanticAccordion = semantic;
+        summary.push("• " + t("ws_change_solutions", groups.length));
+    }
+
+    /** Short, readable list of what a proposal changes, so that nothing happens unnoticed. */
+    function describeChanges(result) {
+        const short = text => {
+            const value = String(text ?? "").replace(/\s+/gu, " ").trim();
+            return value.length > 70 ? value.slice(0, 70) + "…" : value;
+        };
+        const blockText = id => page.edits[id] ?? page.blocks[Number(String(id).split(":")[1])]?.text ?? "";
+        const lines = [];
+        for (const [id, text] of Object.entries(result.edits ?? {})) {
+            const before = String(blockText(id));
+            let shared = 0;
+            while (shared < before.length && shared < text.length && before[shared] === text[shared]) shared++;
+            const from = Math.max(0, before.lastIndexOf(" ", Math.max(0, shared - 15)) + 1);
+            lines.push(text === "" ? t("ws_change_removed", short(before))
+                : t("ws_change_text", (from ? "…" : "") + short(before.slice(from)), (from ? "…" : "") + short(text.slice(from))));
+        }
+        for (const [id, format] of Object.entries(result.headings ?? {})) {
+            const label = typeof format === "number" ? t("ws_format_heading", format) : t("ws_style_" + format);
+            lines.push(t("ws_change_format", short(blockText(id)), label));
+        }
+        for (const insert of result.inserts ?? []) {
+            lines.push(insert.style === "Accordion"
+                ? t("ws_change_accordion", insert.text || t("ws_style_Accordion"), (insert.items ?? []).length)
+                : t("ws_change_insert", t("ws_style_" + insert.style), short(insert.text)));
+        }
+        for (const [id, parts] of Object.entries(result.splits ?? {})) {
+            lines.push(t("ws_change_split", short(blockText(id)), parts.map(part => t("ws_style_" + part.style)).join(", ")));
+        }
+        if (Object.keys(result.mediaMoves ?? {}).length) lines.push(t("ws_change_images"));
+        return lines.slice(0, 12).map(line => "• " + line);
+    }
+
+    function saveDraft(force = false) {
+        if (draftToken && draftLosses.length && force !== true) {
+            warnLosses();
+            return;
+        }
+        run(t("ws_working"), async () => {
+            const saved = draftToken
+                ? await request({ action: "save_optimized", target: config.refId, pageId: config.pageId, version: page.version,
+                    token: draftToken, editorId: config.editorId })
+                : await request({ action: "save_saved_page", ...draftPayload(), editorId: config.editorId });
+            historyCount = saved.history ?? historyCount;
+            draftLosses = [];
+            updateHistoryButtons();
+            await loadPage();
+            await refreshPreview();
+            message("assistant", t("ws_saved") + visibleNote(saved.visible) + (saved.renamed ? "\n" + t("ws_page_renamed", saved.renamed) : ""));
+        });
+    }
+
+    /* After saving, the plugin puts a page outside the table of contents into a chapter and activates it. */
+    function visibleNote(visible) {
+        if (!visible) return "";
+        const notes = [];
+        if (visible.chapter) notes.push(t("ws_visible_chapter", visible.chapter));
+        if (visible.activated) notes.push(t("ws_visible_activated"));
+        if (visible.failed) notes.push(t("ws_visible_failed"));
+        return notes.length ? "\n" + notes.join(" ") : "";
+    }
+
+    function discardDraft() {
+        run(t("ws_working"), async () => {
+            await loadPage();
+            await refreshPreview();
+            message("assistant", t("ws_discarded"));
+        });
+    }
+
+    /* ---------- personal preferences ---------- */
+
+    const prefsButton = document.createElement("button");
+    prefsButton.type = "button";
+    prefsButton.className = "btn btn-default lpa-prefs-open";
+    prefsButton.textContent = t("prefs_title");
+    moduleMenu.before(prefsButton);
+    /* "My prompts" replaces chat and preview while it is open, so that it has the whole width. */
+    const prefsPanel = document.createElement("section");
+    prefsPanel.className = "lpa-prefs";
+    prefsPanel.hidden = true;
+    $(".lpa-main").append(prefsPanel);
+    const prefsHead = document.createElement("div");
+    prefsHead.className = "lpa-prefs-head";
+    const prefsTitle = document.createElement("h2");
+    prefsTitle.textContent = t("prefs_title");
+    prefsHead.append(prefsTitle, button(t("prefs_close"), "btn-default", () => setPrefsOpen(false)));
+    const prefsGrid = document.createElement("div");
+    prefsGrid.className = "lpa-prefs-grid";
+    const ownColumn = document.createElement("div");
+    ownColumn.className = "lpa-prefs-column";
+    const sideColumn = document.createElement("div");
+    sideColumn.className = "lpa-prefs-column";
+    const schoolBox = document.createElement("div");
+    const learnedBox = document.createElement("details");
+    learnedBox.className = "lpa-card";
+    sideColumn.append(schoolBox, learnedBox);
+    prefsGrid.append(ownColumn, sideColumn);
+    // How the request to the AI is put together, in one sentence each.
+    const prefsIntro = document.createElement("div");
+    prefsIntro.className = "lpa-prefs-intro";
+    for (const key of ["prompts_intro_base", "prompts_intro_choice", "prompts_intro_own"]) {
+        const line = document.createElement("p");
+        line.textContent = t(key);
+        prefsIntro.append(line);
+    }
+    // Two tabs: the prompts and, read-only, the target levels of the administration.
+    const promptsPane = document.createElement("div");
+    promptsPane.append(prefsIntro, prefsGrid);
+    const levelsPane = document.createElement("div");
+    levelsPane.className = "lpa-levels";
+    levelsPane.hidden = true;
+    const prefsTabs = document.createElement("div");
+    prefsTabs.className = "lpa-prefs-tabs";
+    prefsTabs.setAttribute("role", "tablist");
+    const prefsTabButtons = [["prefs_tab_prompts", promptsPane], ["prefs_tab_levels", levelsPane]].map(([key, pane], index) => {
+        const tab = button(t(key), "btn-link", () => {
+            for (const [other, otherPane] of prefsTabButtons) {
+                const active = other === tab;
+                other.setAttribute("aria-selected", String(active));
+                other.classList.toggle("active", active);
+                otherPane.hidden = !active;
+            }
+        });
+        tab.setAttribute("role", "tab");
+        tab.setAttribute("aria-selected", String(index === 0));
+        tab.classList.toggle("active", index === 0);
+        prefsTabs.append(tab);
+        return [tab, pane];
+    });
+    prefsPanel.append(prefsHead, prefsTabs, promptsPane, levelsPane);
+
+    function renderLevels(levels, analysis, copyButton) {
+        const make = (tag, className = "", text = "") => {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text) node.textContent = text;
+            return node;
+        };
+        levelsPane.replaceChildren(make("p", "lpa-prefs-info", t("levels_info")), make("p", "lpa-levels-note", t("levels_admin_only")));
+        // Read only: the analysis prompt and one card per level with its prompt.
+        if (analysis) {
+            const card = make("details", "lpa-card");
+            const head = make("summary");
+            head.append(make("strong", "", t("levels_analysis")));
+            card.append(head, make("pre", "", analysis), copyButton(analysis));
+            levelsPane.append(card);
+        }
+        if (!levels.length) {
+            levelsPane.append(make("p", "lpa-prefs-info", t("levels_empty")));
+            return;
+        }
+        const list = make("div", "lpa-cards");
+        for (const level of levels) {
+            const card = make("details", "lpa-card");
+            const head = make("summary");
+            head.append(make("strong", "", level.name));
+            card.append(head);
+            if (level.description) card.append(make("pre", "", level.description), copyButton(level.description));
+            else card.append(make("p", "lpa-prefs-info", t("levels_no_prompt")));
+            list.append(card);
+        }
+        levelsPane.append(list);
+    }
+
+    /* Quick guide: the same kind of panel as "My prompts", one short step per line. */
+    const guideButton = document.createElement("button");
+    guideButton.type = "button";
+    guideButton.className = "btn btn-default lpa-prefs-open";
+    guideButton.textContent = t("guide_title");
+    prefsButton.before(guideButton);
+    const guidePanel = document.createElement("section");
+    guidePanel.className = "lpa-prefs lpa-guide";
+    guidePanel.hidden = true;
+    $(".lpa-main").append(guidePanel);
+    const guideHead = document.createElement("div");
+    guideHead.className = "lpa-prefs-head";
+    const guideTitle = document.createElement("h2");
+    guideTitle.textContent = t("guide_title");
+    guideHead.append(guideTitle, button(t("prefs_close"), "btn-default", () => setGuideOpen(false)));
+    const guideList = document.createElement("ol");
+    guideList.className = "lpa-guide-steps";
+    for (let step = 1; step <= 9; step++) {
+        const item = document.createElement("li");
+        const title = document.createElement("strong");
+        title.textContent = t("guide_" + step + "_title");
+        const text = document.createElement("p");
+        text.textContent = t("guide_" + step + "_text");
+        item.append(title, text);
+        guideList.append(item);
+    }
+    guidePanel.append(guideHead, guideList);
+    guideButton.addEventListener("click", () => setGuideOpen(guidePanel.hidden));
+
+    /* Feedback and wishes for the plugin; the administration reads them. */
+    const feedbackButton = document.createElement("button");
+    feedbackButton.type = "button";
+    feedbackButton.className = "btn btn-default lpa-prefs-open";
+    feedbackButton.textContent = t("feedback_title");
+    guideButton.before(feedbackButton);
+    const feedbackPanel = document.createElement("section");
+    feedbackPanel.className = "lpa-prefs lpa-feedback";
+    feedbackPanel.hidden = true;
+    $(".lpa-main").append(feedbackPanel);
+    const feedbackHead = document.createElement("div");
+    feedbackHead.className = "lpa-prefs-head";
+    const feedbackTitle = document.createElement("h2");
+    feedbackTitle.textContent = t("feedback_title");
+    feedbackHead.append(feedbackTitle, button(t("prefs_close"), "btn-default", () => setFeedbackOpen(false)));
+    const feedbackInfo = document.createElement("p");
+    feedbackInfo.className = "lpa-prefs-info";
+    feedbackInfo.textContent = t("feedback_info");
+    const feedbackText = document.createElement("textarea");
+    feedbackText.className = "form-control";
+    feedbackText.rows = 8;
+    feedbackText.maxLength = 4000;
+    feedbackText.placeholder = t("feedback_placeholder");
+    const feedbackStatus = document.createElement("p");
+    feedbackStatus.className = "lpa-prefs-info";
+    const feedbackSend = button(t("feedback_send"), "btn-primary", async () => {
+        const text = feedbackText.value.trim();
+        if (!text) return;
+        feedbackSend.disabled = true;
+        try {
+            await request({ action: "feedback_send", text, pageId: config.pageId });
+            feedbackText.value = "";
+            feedbackStatus.textContent = t("feedback_thanks");
+        } catch (error) {
+            feedbackStatus.textContent = error.message;
+        } finally {
+            feedbackSend.disabled = false;
+        }
+    });
+    feedbackPanel.append(feedbackHead, feedbackInfo, feedbackText, feedbackSend, feedbackStatus);
+    feedbackButton.addEventListener("click", () => setFeedbackOpen(feedbackPanel.hidden));
+
+    function setFeedbackOpen(open) {
+        if (open) {
+            setGuideOpen(false);
+            setPrefsOpen(false);
+            feedbackStatus.textContent = "";
+        }
+        feedbackPanel.hidden = !open;
+        document.body.classList.toggle("lpa-prefs-active", open);
+        feedbackButton.setAttribute("aria-pressed", String(open));
+    }
+
+    function setGuideOpen(open) {
+        if (open) {
+            setPrefsOpen(false);
+            if (!feedbackPanel.hidden) setFeedbackOpen(false);
+        }
+        guidePanel.hidden = !open;
+        document.body.classList.toggle("lpa-prefs-active", open);
+        guideButton.setAttribute("aria-pressed", String(open));
+    }
+
+    function setPrefsOpen(open) {
+        if (open && !guidePanel.hidden) setGuideOpen(false);
+        if (open && !feedbackPanel.hidden) setFeedbackOpen(false);
+        prefsPanel.hidden = !open;
+        document.body.classList.toggle("lpa-prefs-active", open);
+        prefsButton.setAttribute("aria-pressed", String(open));
+        if (open) {
+            preferences("prefs_list");
+            documents("docs_list");
+        }
+    }
+
+    function renderPreferences(result) {
+        const items = result.items ?? [];
+        const wasOpen = learnedBox.open;
+        learnedBox.replaceChildren();
+        const summary = document.createElement("summary");
+        summary.textContent = t("prefs_learned_heading") + " (" + items.length + ")";
+        const info = document.createElement("p");
+        info.className = "lpa-prefs-info";
+        info.textContent = t("prefs_info");
+        const list = document.createElement("ul");
+        for (const item of items) {
+            const row = document.createElement("li");
+            const field = document.createElement("textarea");
+            field.rows = 2;
+            field.value = item.text;
+            field.setAttribute("aria-label", t("prefs_learned_heading"));
+            const source = document.createElement("small");
+            source.textContent = t(item.source === "manual" ? "prefs_manual" : "prefs_learned_label");
+            const save = button(t("prefs_save"), "btn-default btn-sm", () => preferences("prefs_update", { id: item.id, text: field.value }));
+            const remove = button(t("prefs_delete"), "btn-link btn-sm", () => preferences("prefs_delete", { id: item.id }));
+            row.append(field, source, save, remove);
+            list.append(row);
+        }
+        if (!items.length) {
+            const empty = document.createElement("li");
+            empty.textContent = t("prefs_empty");
+            list.append(empty);
+        }
+        const add = document.createElement("form");
+        add.className = "lpa-prefs-add";
+        const field = document.createElement("textarea");
+        field.rows = 2;
+        field.placeholder = t("prefs_add_placeholder");
+        field.setAttribute("aria-label", t("prefs_add_placeholder"));
+        const submit = button(t("prefs_add"), "btn-primary btn-sm", () => {
+            if (field.value.trim()) preferences("prefs_add", { text: field.value });
+        });
+        add.append(field, submit);
+        learnedBox.append(summary, info, list, add);
+        learnedBox.open = wasOpen;
+    }
+
+    /* Own check documents: shown in the preferences panel, chosen in the list beside "own view". */
+    const documentsSection = ownColumn;
+    documentsSection.classList.add("lpa-docs");
+    schoolBox.className = "lpa-docs";
+
+    function renderDocuments(result) {
+        const items = result.items ?? [];
+        const school = result.school ?? [];
+        if (result.choices) config.documents = result.choices;
+        if (result.base) config.personalBase = Object.entries(result.base).filter(([, entry]) => entry.own).map(([name]) => name);
+        fillDocumentSelects();
+        documentsSection.replaceChildren();
+        schoolBox.replaceChildren();
+        const make = (tag, className, text) => {
+            const element = document.createElement(tag);
+            if (className) element.className = className;
+            if (text !== undefined) element.textContent = text;
+            return element;
+        };
+        const field = (tag, value, label, rows) => {
+            const element = make(tag, tag === "input" ? "form-control input-sm" : "");
+            element.value = value;
+            if (rows) element.rows = rows;
+            element.setAttribute("aria-label", label);
+            return element;
+        };
+        // Copies a prompt to the clipboard; the label confirms it briefly.
+        const copyButton = text => {
+            const copy = button(t("prompt_copy"), "btn-link btn-sm lpa-copy", async () => {
+                const value = typeof text === "function" ? text() : text;
+                try {
+                    await navigator.clipboard.writeText(value);
+                } catch {
+                    const helper = document.createElement("textarea");
+                    helper.value = value;
+                    helper.setAttribute("readonly", "");
+                    helper.style.position = "fixed";
+                    helper.style.opacity = "0";
+                    document.body.append(helper);
+                    helper.select();
+                    document.execCommand("copy");
+                    helper.remove();
+                }
+                copy.textContent = t("prompt_copied");
+                setTimeout(() => { copy.textContent = t("prompt_copy"); }, 1500);
+            });
+            return copy;
+        };
+        const buttonNames = buttons => t("docs_selectable", buttons.map(name => "„" + t("ws_perspective_" + name) + "“").join(", "));
+        // Checkboxes for the buttons under which an entry can be chosen.
+        const buttonBoxes = chosen => {
+            const box = make("div", "lpa-docs-buttons");
+            box.append(make("small", "", t("docs_buttons")));
+            const inputs = [];
+            for (const name of ["own", "colleague", "learner", "interactive", ...BLOCKS]) {
+                const label = make("label");
+                const input = document.createElement("input");
+                input.type = "checkbox";
+                input.value = name;
+                input.checked = chosen.includes(name);
+                inputs.push(input);
+                label.append(input, " " + t("ws_perspective_" + name));
+                box.append(label);
+            }
+            box.values = () => inputs.filter(input => input.checked).map(input => input.value);
+            return box;
+        };
+
+        // The fixed base prompts of the four buttons, read-only.
+        // Base prompts: a copy of the school's prompt that the teacher can adapt; the colleague view stays fixed.
+        const base = make("div", "lpa-cards");
+        // The design rules of the school apply to every page; they can only be read here.
+        if (result.design) {
+            const card = make("details", "lpa-card");
+            const head = make("summary");
+            head.append(make("strong", "", t("design_title")), make("small", "lpa-card-preview", t("design_fixed")));
+            const body = make("div", "lpa-card-body");
+            body.append(make("p", "lpa-prefs-info", t("design_info")), make("pre", "", result.design), copyButton(result.design));
+            card.append(head, body);
+            base.append(card);
+        }
+        for (const [name, entry] of Object.entries(result.base ?? {})) {
+            const text = entry.own || entry.school;
+            const card = make("details", "lpa-card");
+            const head = make("summary");
+            head.append(make("strong", "", t("ws_document_button", t("ws_perspective_" + name))),
+                make("small", "lpa-card-preview", t(!entry.editable ? "base_fixed" : entry.own ? "base_adapted" : "base_copy")));
+            const body = make("div", "lpa-card-body");
+            if (entry.editable) {
+                const area = field("textarea", text, t("ws_document_button", t("ws_perspective_" + name)), 6);
+                body.append(area, button(t("prefs_save"), "btn-default btn-sm", () => documents("base_prompt_save", { button: name, text: area.value })),
+                    copyButton(() => area.value));
+                if (entry.own) {
+                    body.append(button(t("base_reset"), "btn-link btn-sm", () => documents("base_prompt_save", { button: name, text: "" })));
+                }
+            } else {
+                body.append(make("pre", "", text), copyButton(text));
+            }
+            card.append(head, body);
+            base.append(card);
+        }
+
+        // Named prompts of the school: readable, taken over as own copy with one click.
+        const schoolList = make("div", "lpa-cards");
+        for (const item of school) {
+            const row = make("div", "lpa-card");
+            const details = make("details");
+            const head = make("summary");
+            head.append(make("strong", "", item.title), make("small", "lpa-card-preview", buttonNames(item.buttons)));
+            details.append(head,
+                make("small", "", t("docs_prompt")), make("pre", "", item.prompt));
+            if (item.checklist) details.append(make("small", "", t("docs_checklist")), make("pre", "", item.checklist));
+            details.append(copyButton(item.prompt));
+            row.append(details, button(t("docs_copy"), "btn-default btn-sm", () => documents("docs_copy", { id: item.id })));
+            schoolList.append(row);
+        }
+        if (!school.length) schoolList.append(make("p", "lpa-prefs-info", t("docs_school_empty")));
+
+        // Own named prompts: fully editable.
+        const list = make("div", "lpa-cards");
+        for (const item of items) {
+            const card = make("details", "lpa-card");
+            const head = make("summary");
+            head.append(make("strong", "", item.title), make("small", "lpa-card-preview", buttonNames(item.buttons)));
+            const row = make("div", "lpa-card-body");
+            card.append(head, row);
+            const name = field("input", item.title, t("docs_title"));
+            const boxes = buttonBoxes(item.buttons);
+            const prompt = field("textarea", item.prompt, t("docs_prompt"), 4);
+            row.append(make("small", "", t("docs_title")), name, boxes, make("small", "", t("docs_prompt")), prompt);
+            let checklist = null;
+            if (item.checklist || item.source) {
+                checklist = field("textarea", item.checklist, t("docs_checklist"), 6);
+                row.append(make("small", "", t("docs_checklist") + " · " + (item.origin ? t("docs_copy_of") : t("docs_source") + ": " + item.source)), checklist);
+            } else if (item.origin) {
+                row.append(make("small", "", t("docs_copy_of")));
+            }
+            row.append(button(t("prefs_save"), "btn-default btn-sm", () => documents("docs_update", {
+                id: item.id, title: name.value, prompt: prompt.value, buttons: boxes.values(),
+                checklist: checklist ? checklist.value : ""
+            })));
+            if (item.source) row.append(button(t("docs_rebuild"), "btn-default btn-sm", () => documents("docs_rebuild", { id: item.id })));
+            row.append(copyButton(() => prompt.value));
+            row.append(button(t("docs_delete"), "btn-link btn-sm", () => documents("docs_delete", { id: item.id })));
+            list.append(card);
+        }
+        if (!items.length) list.append(make("p", "lpa-prefs-info", t("docs_own_empty")));
+
+        // A new named prompt, with an optional document for a checklist.
+        const createCard = make("details", "lpa-card lpa-card-new");
+        createCard.append(make("summary", "", "+ " + t("docs_new")));
+        const create = make("div", "lpa-docs-upload lpa-card-body");
+        createCard.append(create);
+        const newName = field("input", "", t("docs_title"));
+        newName.placeholder = t("docs_title");
+        const newBoxes = buttonBoxes(["own"]);
+        const newPrompt = field("textarea", "", t("docs_prompt"), 3);
+        newPrompt.placeholder = t("docs_prompt");
+        const file = document.createElement("input");
+        file.type = "file";
+        file.accept = ".pdf,.docx,.txt,.md";
+        file.setAttribute("aria-label", t("docs_file"));
+        create.append(newName, newBoxes, newPrompt, make("small", "", t("docs_file_info")), file,
+            button(t("docs_upload"), "btn-primary btn-sm", () => {
+                if (file.files?.[0]) {
+                    const payload = new FormData();
+                    payload.append("action", "docs_add");
+                    payload.append("contextRef", String(config.refId));
+                    payload.append("title", newName.value);
+                    payload.append("prompt", newPrompt.value);
+                    payload.append("buttons", newBoxes.values().join(","));
+                    payload.append("document", file.files[0]);
+                    documents(null, payload);
+                } else if (newPrompt.value.trim()) {
+                    documents("docs_create", { title: newName.value, prompt: newPrompt.value, buttons: newBoxes.values() });
+                }
+            }));
+
+        documentsSection.append(make("h3", "", t("docs_base_heading")), make("p", "lpa-prefs-info", t("docs_base_info")), base,
+            make("h3", "", t("docs_own_heading")), make("p", "lpa-prefs-info", t("docs_own_info")), createCard, list);
+        schoolBox.append(make("h3", "", t("docs_school_heading")), make("p", "lpa-prefs-info", t("docs_school_info")), schoolList);
+        renderLevels(result.levels ?? [], result.levelPrompt ?? "", copyButton);
+    }
+
+    async function documents(action, payload = {}) {
+        try {
+            documentsSection.classList.add("lpa-loading");
+            const result = await request(action === null ? payload : { action, ...payload });
+            renderDocuments(result);
+        } catch (error) {
+            message("assistant", error.message);
+        } finally {
+            documentsSection.classList.remove("lpa-loading");
+        }
+    }
+
+    async function preferences(action, extra = {}) {
+        try {
+            const result = await request({ action, ...extra });
+            renderPreferences(result);
+        } catch (error) {
+            message("assistant", error.message);
+        }
+    }
+
+    prefsButton.addEventListener("click", () => setPrefsOpen(prefsPanel.hidden));
+
+    /* ---------- composer ---------- */
+
+    composer.addEventListener("submit", event => {
+        event.preventDefault();
+        const text = input.value.trim();
+        if (!text || busy) return;
+        input.value = "";
+        message("user", text);
+        if (config.empty) {
+            message("assistant", t("ws_welcome_empty"));
+            return;
+        }
+        if (pendingLevel) {
+            const answer = text.replace(/[.!]+$/u, "");
+            const level = /^(?:ja|ja,?\s*passt|passt|ok(?:ay)?|genau|stimmt|yes)$/iu.test(answer) ? pendingLevel.level : text;
+            log.querySelectorAll(".lpa-message-buttons").forEach(row => row.remove());
+            confirmLevel(level);
+            return;
+        }
+        // Showing or hiding all solutions is done by the plugin itself, without AI.
+        if (text.length < 120 && /l(?:ö|oe)sung/iu.test(text)
+            && /(?:de|re)?aktivier|ausblend|einblend|verberg|versteck|anzeig|sichtbar|zeig/iu.test(text)) {
+            const hide = /deaktivier|ausblend|verberg|versteck|unsichtbar|nicht\s+(?:mehr\s+)?(?:anzeig|zeig|sichtbar)/iu.test(text);
+            toggleSolutions(hide ? "off" : "on");
+            return;
+        }
+        // "All base prompts" is started from the chat; there is no button for it on purpose.
+        if (text.length < 120 && /\b(?:alle|sämtliche)\b.{0,30}\b(?:grundprompts?|sichten|blickwinkel|nacheinander)\b|\bautomatik(?:modus)?\b/iu.test(text)) {
+            optimizeAll(false);
+            return;
+        }
+        improve(text, null, storedLevel());
+    });
+    input.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+            event.preventDefault();
+            composer.requestSubmit();
+        }
+    });
+
+    window.addEventListener("beforeunload", event => {
+        if (changeCount() > 0 || importState.token) {
+            event.preventDefault();
+            event.returnValue = "";
+        }
+    });
+
+    /* ---------- start ---------- */
+
+    restoreHistory();
+    if (config.empty) {
+        if (!log.children.length) message("assistant", t("ws_welcome_empty") + "\n" + t("ws_ai_notice"));
+        showDropZone();
+    } else {
+        showPageActions();
+        run(t("ws_preview_loading"), async () => {
+            await loadPage();
+            await refreshPreview();
+            if (!log.children.length) message("assistant", t("ws_welcome_page") + "\n" + t("ws_ai_notice"));
+            let offer = false;
+            try {
+                offer = sessionStorage.getItem(offerKey) === "1";
+                sessionStorage.removeItem(offerKey);
+            } catch {
+                // No offer without tab storage.
+            }
+            if (offer) offerChain();
+        });
+    }
+})();

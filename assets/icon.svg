@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Lernseiten-Assistent">
+  <rect x="10" y="6" width="36" height="46" rx="4" fill="#ffffff" stroke="#174c42" stroke-width="3"/>
+  <path d="M17 17h22M17 25h22M17 33h14" stroke="#4c6586" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="44" cy="44" r="14" fill="#174c42"/>
+  <path d="M44 35l2.4 5.6L52 43l-5.6 2.4L44 51l-2.4-5.6L36 43l5.6-2.4z" fill="#ffd54a"/>
+</svg>

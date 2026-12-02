@@ -1,0 +1,647 @@
+rights_confirm#:#Ich bestätige, dass ich die erforderlichen Nutzungsrechte für den Import und die vorgesehene Nutzung des Dokuments in ILIAS habe.
+rights_choose#:#Datei auswählen
+rights_cancel#:#Abbrechen
+rights_required#:#Bestätige vor dem Import, dass du die nötigen Nutzungsrechte für dieses Dokument hast.
+document_ai_notice#:#Wenn du den Entwurf mit KI prüfen oder überarbeiten lässt, können Texte aus dem Dokument an den eingerichteten KI-Dienst übermittelt werden.
+tool_name#:#Lernseiten-Assistent
+ask_assistant#:#Assistenten fragen
+answer_assistant#:#Antwort an den Lernseiten-Assistenten
+assistant_unavailable#:#Der Lernseiten-Assistent ist gerade nicht erreichbar.
+assistant_ai_request_rejected#:#OpenAI hat den KI-Schritt abgelehnt. Für diesen Schritt wurde kein Vorschlag erzeugt. Andere Vorschläge kannst du weiterhin anwenden.
+attach_document#:#Datei importieren
+document_upload_required#:#Wähle eine DOCX- oder PDF-Datei mit höchstens 4 MiB.
+document_processing_failed#:#Das Dokument konnte nicht verarbeitet werden.
+document_preview_expired#:#Die Vorschau ist nicht mehr aktuell. Wähle die Datei erneut.
+pdf_tools_missing#:#Für den PDF-Import fehlen lokale PDF- oder OCR-Werkzeuge.
+pdf_read_failed#:#Die PDF-Datei oder eine ihrer Seiten konnte nicht gelesen werden.
+pdf_too_many_pages#:#Ein PDF darf höchstens 20 Seiten haben.
+pdf_too_much_text#:#Das PDF enthält zu viel Text für eine einzelne ILIAS-Seite.
+pdf_timeout#:#Die PDF-Verarbeitung hat zu lange gedauert. Versuche es mit weniger Seiten.
+pdf_no_text#:#Aus diesem PDF konnte kein lesbarer Text gewonnen werden.
+pdf_ocr_notice#:#Für dieses PDF wurde Texterkennung verwendet. Prüfe den erkannten Text und die Lesereihenfolge.
+pdf_text_notice#:#Der Text wurde aus dem PDF übernommen. Prüfe die Lesereihenfolge.
+saved_page_open#:#Aus Lehrersicht optimieren
+saved_page_edit_required#:#Wechsle zuerst in den Bearbeitungsmodus dieser Seite. Danach kannst du Änderungen im Chat anfordern.
+saved_page_edit_on#:#Bearbeitungsmodus öffnen
+saved_page_edit_switching#:#Ich öffne den Bearbeitungsmodus und setze deinen Auftrag dort fort.
+saved_page_edit_off#:#Bearbeitungsmodus verlassen
+saved_page_edit_pending#:#Speichere die Änderungen oder schließe den Entwurf, bevor du den Bearbeitungsmodus verlässt.
+saved_page_preview#:#Änderungsentwurf
+saved_page_presentation_preview#:#Vorschau für Lernende
+saved_page_preview_popup_blocked#:#Der Browser hat den Vorschau-Tab blockiert. Erlaube Pop-ups für diese ILIAS-Seite und öffne die Vorschau erneut.
+saved_page_preview_loading#:#Die Vorschau für Lernende wird geladen …
+saved_page_presentation_failed#:#ILIAS konnte die Vorschau dieses Entwurfs nicht darstellen.
+saved_page_save#:#Änderungen speichern
+saved_page_cancel#:#Entwurf schließen
+saved_page_prompt#:#Beschreibe hier im Chat, was ich auf dieser Seite ändern soll.
+saved_page_improve_request#:#Optimiere diese Lernseite anhand der hinterlegten Vorgaben. Kürze dichte Absätze und gliedere sie mit Zeilenumbrüchen. Formuliere Arbeitsaufträge direkt. Streiche Wiederholungen und Hinweise für Lehrkräfte aus dem Lerntext. Erhalte fachliche Inhalte, Aufgaben, Lösungen und Quellen. Wenn keine sinnvolle Änderung möglich ist, erkläre kurz den Grund.
+saved_page_optimization_rejected#:#Für diesen Durchlauf gibt es keinen geeigneten Vorschlag. Die Seite bleibt wie bisher.
+saved_page_ready#:#Die Änderung steht rechts im Änderungsentwurf. Mit „Änderungen speichern“ übernimmst du sie in die Lernseite.
+saved_page_working#:#Ich arbeite den Änderungsvorschlag aus …
+saved_page_no_changes#:#Für diesen Auftrag liegt keine anwendbare Änderung vor.
+saved_page_math_ready#:#Die Formelreparatur steht im Änderungsentwurf bereit. Mit „Änderungen speichern“ übernimmt ILIAS sie.
+saved_page_math_remaining#:#Die Nachprüfung hat noch TeX-Reste gefunden. Die markierte Formel braucht eine eigene Korrektur.
+saved_page_no_solutions#:#Ich habe die Seite und das Lernmodul geprüft. Ich konnte keine Antworten eindeutig einem Akkordeon zuordnen. Nenne mir den ersten Satz der Lösung oder die Aufgabennummer.
+saved_page_solutions_elsewhere#:#Auf dieser Seite konnte ich die Lösungen nicht eindeutig zuordnen. Auf diesen Seiten desselben Lernmoduls habe ich passende Lösungsabschnitte gefunden.
+saved_page_solution_caption#:#Lösung
+accordion_confirm#:#Ein ILIAS-Akkordeon ist ein aufklappbares Seitenelement. Soll ich die vorhandenen Antworten darin gruppieren und die Aufgaben sichtbar lassen?
+accordion_help_found#:#Passende Themen in der ILIAS-Hilfe
+accordion_close_offer#:#Soll ich den Startzustand für %d Akkordeons auf dieser Seite auf „Alle geschlossen“ setzen?
+accordion_close_ready#:#Nach dem Speichern bleiben die Akkordeons beim Öffnen der Seite geschlossen. Lernende können sie weiterhin aufklappen.
+accordion_close_no_changes#:#Auf dieser Seite gibt es keine Akkordeons, deren Startzustand noch geändert werden muss.
+editor_help_button#:#Hilfe zum Seiteneditor
+editor_catalog_title#:#Verfügbare Seitenelemente
+editor_native_insert#:#Für „%s“ wählst du die Einfügeposition im ILIAS-Seiteneditor.
+editor_native_open#:#ILIAS-Seiteneditor verwenden
+editor_native_pending#:#Speichere oder schließe zuerst den Änderungsentwurf.
+editor_proposal_cancelled#:#Vorschlag verworfen.
+editor_proposal_unclear#:#Ich habe den offenen Vorschlag noch nicht angewendet. Du kannst ihn unten bestätigen, verwerfen oder einen neuen Auftrag formulieren.
+editor_proposal_changed#:#Der Text im Entwurf wurde inzwischen geändert. Fordere den Vorschlag für den aktuellen Text erneut an.
+editor_changes_proposed#:#Das sind die vorgeschlagenen Änderungen. Sie sind noch nicht angewendet.
+editor_changes_applied#:#Das habe ich zuletzt im Änderungsentwurf geändert. Gespeichert wird erst mit „Änderungen speichern“.
+editor_change_before#:#Bisher
+editor_change_after#:#Vorschlag
+editor_change_delete#:#Diesen Absatz entfernen.
+editor_changes_more#:#Weitere geänderte Stellen im Entwurf nach dem Anwenden: %d.
+editor_request_unresolved#:#Ich konnte noch keinen konkreten Vorschlag erstellen. Welchen Abschnitt oder welches Seitenelement meinst du? Ein Titel oder ein kurzer Textanfang reicht.
+editor_help_hide_target#:#Was möchtest du ausblenden? Geht es um die Lösungen auf dieser Seite oder um ein anderes Seitenelement?
+editor_help_overview#:#Welche Seitenelemente kann ich im ILIAS-Seiteneditor einer Lernmodulseite einfügen und bearbeiten?
+editor_help_refresh#:#ILIAS-Hilfe neu einlesen
+editor_help_refresh_notice#:#Der Assistent durchsucht bei jeder Hilfeanfrage die aktuell aktiven ILIAS-Hilfepakete. Hier kannst du die verfügbare Hilfe erneut prüfen.
+editor_help_refresh_result#:#Aktuelle ILIAS-Hilfe geprüft. Verfügbare Hilfeseiten: %d.
+accordion_import_first#:#Speichere zuerst den Importentwurf. Auf der gespeicherten Lernseite kann ich vorhandene Antworten als echte ILIAS-Akkordeons vorbereiten.
+saved_page_media_unsupported#:#Bilder und ihre Ausrichtung lassen sich im Änderungsentwurf nicht bearbeiten.
+saved_page_saved#:#Die Änderungen wurden auf dieser Seite gespeichert.
+saved_page_ai_notice#:#Wenn du Änderungen im Chat anforderst, werden die bearbeitbaren Seitentexte und dein Auftrag an den eingerichteten KI-Dienst gesendet.
+saved_page_unavailable#:#Diese Lernmodulseite kann hier nicht bearbeitet werden.
+saved_page_no_editable_text#:#Die Seite enthält keine unterstützten Textabsätze oder ist zu lang für den Änderungsentwurf.
+saved_page_changed#:#Die Seite wurde inzwischen geändert. Öffne einen neuen Änderungsentwurf.
+saved_page_invalid_edit#:#Eine Textänderung überschreitet die zulässige Länge oder enthält ungültige Zeichen.
+saved_page_save_failed#:#ILIAS konnte die Änderungen an dieser Seite nicht speichern.
+chat_send#:#Senden
+chat_more#:#Mehr
+chat_api_notice#:#KI-Anfragen werden über den in ILIAS hinterlegten OpenAI-API-Schlüssel gesendet. Je nach Aktion wird auch Seitentext übermittelt.
+chat_post_required#:#Sende die Anfrage über den Lernseiten-Assistenten.
+chat_module_write_required#:#Für dieses Lernmodul fehlt das Bearbeitungsrecht.
+pdf_local_notice#:#ILIAS liest den Text auf dem Server aus. Gescannte Seiten werden dort per OCR erkannt.
+pdf_local_confirm#:#Auf dem ILIAS-Server auslesen
+pdf_local_ai#:#Mit KI aufbereiten
+pdf_local_text_preview#:#ILIAS hat den vorhandenen PDF-Text ausgelesen. Prüfe Lesereihenfolge und Abbildungen.
+pdf_image_text_preview#:#ILIAS hat den PDF-Text ausgelesen und Text in Bildern, etwa Überschriften oder einen Wortspeicher, per OCR erkannt. Prüfe diese Stellen und die Lesereihenfolge.
+pdf_local_ocr_preview#:#ILIAS hat gescannte Seiten per OCR ausgelesen. Prüfe besonders Tabellen, Formeln und die Lesereihenfolge.
+pdf_local_page_limit#:#Der PDF-Import unterstützt bis zu 25 Seiten pro Datei.
+pdf_local_failed#:#ILIAS konnte die PDF nicht vollständig auslesen. Prüfe die Datei oder versuche es mit einem kürzeren Ausschnitt.
+import_save_failed#:#ILIAS konnte die importierte Lernseite nicht speichern. Die Vorschau bleibt geöffnet.
+request_in_progress#:#Der Lernseiten-Assistent arbeitet …
+import_chat_placeholder#:#Frage stellen oder Änderung beschreiben …
+import_chat_ready#:#Du kannst hier weiterchatten. Prüfen und Speichern startest du über die Schaltflächen unten.
+import_chat_apply#:#Vorschlag anwenden
+import_chat_dismiss#:#Vorschlag verwerfen
+import_chat_proposal#:#Ein Änderungsvorschlag ist bereit. Du kannst ihn unten anwenden oder weiterchatten.
+import_audit_rebuilding#:#Ich übertrage das Drucklayout jetzt in eine Lernmodulseite.
+import_audit_rebuilt#:#Die überarbeitete Lernmodulseite erscheint rechts. Ich prüfe jetzt den neuen Entwurf.
+pdf_image_warning#:#Der PDF-Text wurde ausgelesen. Die eingebetteten Bilder konnten auf diesem ILIAS-Server nicht extrahiert werden.
+saved_page_auditing#:#Ich prüfe die Seite aus Lernersicht …
+saved_page_next_finding#:#Nächsten Hinweis anzeigen
+page_guidelines_heading#:#Lernseiten und KI-Vorgaben
+page_guidelines_label#:#Vorgaben für gute Lernseiten
+page_guidelines_description#:#Der Assistent verwendet diese Vorgaben beim Seitenaufbau, beim Überarbeiten und beim Prüfen aus Lernersicht. Ein leeres Feld setzt die Vorgabe auf den Standard zurück.
+saved_page_level_language#:#Deutsch
+saved_page_level_working#:#Ich schätze das Niveau der Lernseite ein …
+saved_page_level_proposal#:#Mein Vorschlag für das Zielniveau ist %s.
+saved_page_level_confirm#:#Ist das dein Zielniveau? Antworte mit „Ja“ oder nenne das passende Niveau, zum Beispiel „Klasse 10, Hauptschulabschluss“.
+saved_page_level_alternative#:#Welches Zielniveau soll ich verwenden?
+saved_page_level_invalid#:#Nenne das gewünschte Zielniveau bitte kurz.
+saved_page_level_cancelled#:#Optimierung abgebrochen.
+saved_page_level_failed#:#Ich konnte das Niveau der Seite gerade nicht einschätzen.
+pdf_cleanup_working#:#Ich bereinige den erkannten PDF-Text und ordne die übernommenen Bilder zu …
+pdf_cleanup_ready#:#Der bereinigte PDF-Entwurf steht rechts und kann übernommen werden.
+pdf_cleanup_failed#:#Die KI hat keine vollständige Aufbereitung geliefert.
+pdf_cleanup_original#:#Die KI-Aufbereitung wurde nicht übernommen. Rechts steht weiterhin der ursprünglich ausgelesene PDF-Entwurf.
+pdf_cleanup_already_started#:#Für diesen PDF-Entwurf wurde die KI-Aufbereitung bereits gestartet.
+pdf_cleanup_scope#:#In diesem Schritt übernimmst du die Inhalte aus dem PDF. „Mit KI aufbereiten“ bereinigt den erkannten Text und ordnet Tabellen und Bilder zu. Die didaktische Überarbeitung folgt später.
+import_step_notice#:#Schritt 1 ist der Dateiimport. ILIAS übernimmt den Text, die Tabellen und die Bilder. In Schritt 2 kannst du die importierte Lernseite didaktisch aufbereiten.
+proposal_review_failed#:#Der Änderungsvorschlag konnte nicht vollständig geprüft werden.
+proposal_review_limit#:#Nach drei Überarbeitungen meldet die Prüfung weiterhin offene Mängel. Es wurde kein Vorschlag zur Übernahme freigegeben.
+proposal_review_teacher#:#Aus Lehrkraftsicht noch offen
+proposal_review_learner#:#Aus Lernendensicht noch offen
+saved_page_media_moved#:#Die neue Bildposition ist im Entwurf vorgemerkt. Unter „Vorschau für Lernende“ kannst du die Reihenfolge prüfen.
+saved_page_inserts_ready#:#Ich habe %d neue Blöcke (Hinweis, Merksatz, Beispiel oder Achtung) im Entwurf ergänzt. Prüfe sie unter „Vorschau für Lernende“.
+saved_page_insert_Information#:#Neuer Hinweis
+saved_page_insert_Mnemonic#:#Neuer Merksatz
+saved_page_insert_Example#:#Neues Beispiel
+saved_page_insert_Attention#:#Neuer Achtung-Block
+steps_label#:#Arbeitsschritte
+step_import#:#Material übernehmen
+step_edit#:#Didaktisch bearbeiten
+step_view#:#So sehen es Lernende
+step_open_page_hint#:#Öffne eine Seite des Lernmoduls, um sie zu bearbeiten.
+page_audit_button#:#Aus Schülersicht prüfen
+step_short_import#:#Datei importieren
+step_short_teacher#:#Lehrersicht
+step_short_learner#:#Schülersicht
+step_short_preview#:#Vorschau
+step_chat_placeholder#:#Frage oder Auftrag an den Assistenten …
+launcher_intro#:#Der Lernseiten-Assistent übernimmt Word- und PDF-Material in eine leere Seite und hilft dir, eine bestehende Seite aus Lehrer-, Kollegen- und Schülersicht zu verbessern.
+launcher_no_page#:#Öffne oder erstelle zuerst eine Seite in diesem Lernmodul.
+launcher_page#:#Seite:
+launcher_open#:#Assistent öffnen
+ai_key_missing#:#Bitte hinterlege zuerst einen API-Schlüssel in der Plugin-Administration.
+ws_back#:#Zurück zum Bearbeitungsmodus
+ws_preview_title#:#So sehen es Lernende
+ws_preview_empty#:#Leere Seite
+ws_preview_loading#:#Ich lade die Seite
+ws_drop_title#:#Datei hierher ziehen
+ws_drop_hint#:#Word (.docx) oder PDF, höchstens 4 MB. Der Assistent liest Text, Tabellen, Bilder und Formeln aus und bereitet sie automatisch für ILIAS auf.
+ws_choose_file#:#Datei auswählen
+ws_rights#:#Ich bestätige, dass ich die nötigen Nutzungsrechte für dieses Material habe.
+ws_import_reading#:#Ich lese die Datei aus
+ws_import_cleaning#:#Ich bereite den Inhalt mit KI auf
+ws_import_ready#:#Rechts siehst du die aufbereitete Seite. Prüfe sie und übernimm sie mit „In diese Seite übernehmen“.
+ws_import_save#:#In diese Seite übernehmen
+ws_import_discard#:#Verwerfen
+ws_import_saved#:#Das Material ist jetzt auf der Seite gespeichert. Jetzt kannst du die Seite didaktisch optimieren.
+ws_import_cleanup_failed#:#Die KI-Aufbereitung ist nicht gelungen. Rechts steht der ausgelesene Inhalt.
+ws_page_not_empty#:#Diese Seite enthält schon Inhalt. Lege für einen Import eine neue, leere Seite an.
+ws_optimize_title#:#Seite optimieren aus …
+ws_perspective_own#:#meiner Sicht
+ws_perspective_colleague#:#Kollegensicht
+ws_perspective_learner#:#Schülersicht
+ws_perspective_own_request#:#Optimiere die Seite didaktisch aus meiner Sicht als verantwortliche Lehrkraft.
+ws_perspective_colleague_request#:#Optimiere die Seite aus der Sicht einer Kollegin oder eines Kollegen, die sie zum ersten Mal sehen.
+ws_perspective_learner_request#:#Optimiere die Seite aus der Sicht der Lernenden.
+ws_level_question#:#Passt das Zielniveau? Wähle eine Stufe oder schreibe eine andere in den Chat.
+ws_level_yes#:#Ja, passt
+ws_level_working#:#Ich schätze das Zielniveau ein
+ws_working#:#Ich arbeite
+ws_proposal_ready#:#Rechts siehst du den Entwurf mit %d Änderungen, Geändertes ist gelb markiert. Speichere ihn, verwirf ihn oder sag mir, was ich noch anpassen soll.
+ws_no_changes#:#Dazu habe ich nichts gefunden, was ich ändern würde.
+ws_nothing_applied#:#Die KI hat Änderungen vorgeschlagen, die nicht zur Seite passten. Die Seite rechts bleibt unverändert. Versuch es bitte noch einmal.
+ws_nothing_proposed#:#Die KI hat diesmal keine Änderung vorgeschlagen. Die Seite rechts bleibt unverändert. Versuch es noch einmal oder schreib konkret in den Chat, was geändert werden soll.
+ws_save#:#Speichern
+ws_discard#:#Entwurf verwerfen
+ws_saved#:#Gespeichert.
+ws_discarded#:#Der Entwurf ist verworfen.
+ws_unsaved#:#Ungespeicherter Entwurf
+ws_send#:#Senden
+ws_placeholder#:#Frage oder Auftrag, z. B. „Kürze den Einstieg“
+ws_welcome_empty#:#Diese Seite ist leer. Zieh rechts eine Word- oder PDF-Datei hinein, dann übernehme und bereite ich sie auf.
+ws_welcome_page#:#Wähle oben eine Sicht, aus der ich die Seite optimieren soll, oder schreib mir direkt, was sich ändern soll. Gespeichert wird erst, wenn du auf „Speichern“ klickst.
+ws_ai_notice#:#Für KI-Schritte wird Seitentext an den in der Administration eingerichteten KI-Dienst gesendet.
+ws_changes_count#:#%d Änderungen
+ws_inserts_count#:#%d neue Blöcke
+ws_open_editor#:#Im Seiteneditor öffnen
+ws_status_draft#:#Entwurf – nicht gespeichert
+ws_status_saved#:#Gespeichert
+config_admin_only#:#Diese Einstellung ist der Systemadministration vorbehalten.
+config_session_invalid#:#Die Formularsitzung ist ungültig. Bitte lade die Seite neu.
+config_connection_heading#:#KI-Verbindung
+config_provider#:#Anbieter
+config_provider_openai#:#OpenAI
+config_provider_compatible#:#Anderer Dienst mit OpenAI-kompatibler Schnittstelle (z. B. EU-gehostet oder schuleigen)
+config_base_url#:#API-Adresse
+config_base_url_info#:#Leer lassen für OpenAI. Für andere Dienste die Basisadresse eintragen, z. B. https://beispiel.de/v1.
+config_model#:#Modell
+config_key#:#API-Schlüssel
+config_key_info#:#Wird verschlüsselt gespeichert. Leer lassen, um den vorhandenen Schlüssel zu behalten.
+config_key_none#:#Es ist noch kein verwendbarer Schlüssel hinterlegt.
+config_key_present#:#Ein Schlüssel ist hinterlegt.
+config_key_invalid#:#Bitte trage einen API-Schlüssel ohne Leerzeichen ein.
+config_key_encryption_missing#:#Die serverseitige Verschlüsselung fehlt (SCHULASSISTENZ_CONFIG_KEY).
+config_url_invalid#:#Bitte trage eine gültige https-Adresse ein.
+config_model_invalid#:#Der Modellname enthält ungültige Zeichen.
+config_connection_saved#:#Die KI-Verbindung wurde gespeichert.
+config_save#:#Speichern
+config_prompts_heading#:#Grundprompts
+config_prompts_info#:#Mit diesen Texten steuerst du, wie der Assistent arbeitet. Ein geleertes Feld stellt die Vorgabe wieder her.
+config_prompt_too_long#:#Bitte verwende höchstens %d Zeichen je Prompt.
+config_prompts_saved#:#Der Prompt wurde gespeichert.
+config_prompt_guidelines#:#Gestaltungsregeln der Schule (zentral)
+config_prompt_guidelines_info#:#Der einzige Ort für das Aussehen der Seiten: wann welche Textblöcke (Aufgabe, Hinweis, Merksatz, Beispiel, Achtung, Zitat, Block für Überleitungen), Überschriften, Akkordeons, Bilder und Formeln verwendet werden. Gilt bei jeder Verbesserung und geht den Gestaltungsangaben in anderen Prompts vor. Lehrkräfte sehen die Regeln unter „Meine Prompts“, können sie aber nicht ändern.
+config_prompt_import#:#Import
+config_prompt_import_info#:#Wie Word- und PDF-Material beim Übernehmen in eine leere Seite aufbereitet wird.
+config_prompt_own#:#Grundprompt: meiner Sicht
+config_prompt_own_info#:#Gilt immer bei der Schaltfläche „meiner Sicht“. Ein dort gewählter Prompt kommt hinzu.
+config_prompt_colleague#:#Grundprompt: Kollegensicht
+config_prompt_colleague_info#:#Gilt immer bei der Schaltfläche „Kollegensicht“. Ein dort gewählter Prompt kommt hinzu.
+config_prompt_learner#:#Grundprompt: Schülersicht
+config_prompt_learner_info#:#Gilt immer bei der Schaltfläche „Schülersicht“, auf dem bestätigten Niveau. Ein dort gewählter Prompt kommt hinzu.
+config_prompt_audit#:#Prüfung der Vorschläge
+config_prompt_audit_info#:#Wie die unabhängige Prüfung jeden Vorschlag vor der Anzeige kontrolliert.
+config_prompt_quality#:#Prüfschärfe
+config_prompt_quality_info#:#Was als Mangel gilt und eine Freigabe verhindert.
+config_prompt_learner_chat#:#KI-Chat für Lernende
+config_prompt_learner_chat_info#:#Verhalten des Chats, wenn Lernende ihn nutzen dürfen.
+config_learners_heading#:#Lernende
+config_learner_chat#:#KI-Chat für Lernende freischalten
+config_learner_chat_info#:#Lernende können dann auf Lernseiten Fragen an die KI stellen. Kläre die Nutzung vorher mit dem Datenschutz deiner Schule.
+config_learners_saved#:#Die Einstellung für Lernende wurde gespeichert.
+ws_import_ideas#:#Woran du danach noch arbeiten könntest:
+ws_import_open_points#:#Bitte prüfe noch:
+ws_change_removed#:#entfernt: „%s“
+ws_change_text#:#„%s“ → „%s“
+ws_change_format#:#„%s“ wird %s
+ws_format_heading#:#Überschrift %s
+ws_change_insert#:#%s: „%s“
+ws_change_images#:#Bilder oder Lösungen werden verschoben
+ws_style_Interaction#:#Aufgabenblock
+ws_style_Information#:#Hinweis
+ws_style_Mnemonic#:#Merksatz
+ws_style_Example#:#Beispiel
+ws_style_Attention#:#Achtung-Block
+ws_style_Citation#:#Zitat
+ws_style_Standard#:#normaler Absatz ohne Block
+ws_change_split#:#„%s“ aufgeteilt in: %s
+ws_change_tidy#:#Absätze mit Bezeichnungen wie „Zeit:“ werden in einzelne Zeilen gegliedert
+ws_dropped#:#%d Änderungen passten nicht mehr zur Seite und wurden aus dem Entwurf genommen.
+ws_perspective_interactive#:#Interaktiv machen
+ws_perspective_interactive_request#:#Mache die Seite interaktiv mit Selbsttest, Glossar und Lernkarten.
+ws_change_solutions#:#%d Lösungen kommen in anfangs geschlossene Akkordeons
+ws_change_accordion#:#%s mit %d aufklappbaren Einträgen
+ws_style_Accordion#:#Akkordeon
+prefs_title#:#Meine Prompts
+prefs_close#:#Zurück zum Arbeitsbereich
+prefs_info#:#Diese Vorlieben hat der Assistent aus deinen Aufträgen gelernt oder du hast sie selbst eingetragen. Er berücksichtigt sie bei jedem Import und jeder Optimierung.
+prefs_save#:#Ändern
+prefs_delete#:#Löschen
+prefs_empty#:#Noch keine Vorlieben gespeichert.
+prefs_add#:#Hinzufügen
+prefs_add_placeholder#:#Neue Vorliebe, z. B. „Lösungen immer in ein Akkordeon“
+prefs_manual#:#selbst eingetragen
+prefs_learned_label#:#gelernt
+prefs_learned#:#Gemerkt für künftige Seiten: „%s“. Unter „Meine Prompts“ kannst du das ändern oder löschen.
+prefs_unavailable#:#Die Vorlieben-Datenbank ist noch nicht eingerichtet. Bitte das Plugin in der Administration aktualisieren.
+prefs_invalid#:#Bitte gib einen Text mit höchstens 300 Zeichen ein.
+learner_chat_title#:#Lernhilfe
+learner_chat_intro#:#Hast du eine Frage zu dieser Seite? Die Lernhilfe erklärt Begriffe und gibt Denkanstöße, aber keine fertigen Lösungen.
+learner_chat_placeholder#:#Deine Frage zu dieser Seite
+learner_chat_no_page#:#Öffne eine Seite des Lernmoduls, um Fragen dazu zu stellen.
+learner_chat_notice#:#Deine Frage und der Seitentext werden an einen KI-Dienst der Schule gesendet. Gib keine persönlichen Daten ein.
+learner_chat_disabled#:#Der KI-Chat für Lernende ist nicht freigeschaltet.
+learner_chat_invalid#:#Bitte stelle eine kurze Frage.
+config_prompt_interactive#:#Grundprompt: Interaktiv machen
+config_prompt_interactive_info#:#Gilt immer bei der Schaltfläche „Interaktiv machen“. Ein dort gewählter Prompt kommt hinzu.
+
+opt_heading#:#Überschrift (Ebene %d): „%s“
+opt_text#:#Neu oder umformuliert (%s): „%s“
+opt_restyle#:#„%s“ wird %s
+opt_solution#:#Lösung als geschlossenes Akkordeon hinter die Aufgabe gelegt: „%s“
+opt_accordion#:#Neues Akkordeon „%s“ mit %d Einträgen
+opt_removed#:#Entfernt: „%s“
+opt_order#:#Reihenfolge von Tabellen, Bildern oder Texten geändert
+opt_restored#:#Auf den Originaltext zurückgesetzt, weil eine Angabe verändert war: „%s“
+opt_readded#:#Wieder eingefügt, weil es im Vorschlag fehlte: %s
+opt_kind_media#:#eine Abbildung
+opt_kind_table#:#eine Tabelle
+opt_kind_accordion#:#ein Akkordeon
+opt_kind_other#:#ein Seitenelement
+ws_opt_notes#:#Vom Plugin korrigiert:
+opt_title#:#Seitentitel: „%s“ → „%s“
+ws_history_last#:#Letzte Änderung zurücknehmen
+ws_history_all#:#Alle Änderungen zurücknehmen
+ws_history_confirm#:#Der noch nicht gespeicherte Entwurf geht dabei verloren. Fortfahren?
+ws_history_last_done#:#Die zuletzt gespeicherte Änderung ist zurückgenommen.
+ws_history_all_done#:#Die Seite steht wieder so da wie beim Öffnen des Lernseiten-Assistenten.
+ws_history_empty#:#In diesem Assistenten gibt es nichts zurückzunehmen. Ältere Stände findest du im Verlauf des ILIAS-Seiteneditors.
+ws_history_changed#:#Die Seite wurde inzwischen außerhalb des Assistenten geändert. Nutze bitte den Verlauf im ILIAS-Seiteneditor.
+ws_document_choice#:#Prompt
+ws_document_prompt#:#ohne Vorgabe
+docs_heading#:#Prompts der Schule
+docs_info#:#Benannte Prompts, die Lehrkräfte unter den angekreuzten Schaltflächen auswählen können. Ein Prompt kann eine Datei haben, etwa die Leitlinie SchuCu-BBS oder eine Operatorenliste; die KI erstellt daraus einmalig einen Prüfkatalog. Lehrkräfte sehen diese Prompts unter „Meine Prompts“ und können sie als eigenen Prompt kopieren und ändern.
+docs_own_heading#:#Eigene Prompts
+docs_own_info#:#Nur für dich sichtbar. Du wählst sie unter den angekreuzten Schaltflächen aus; sie gelten zusätzlich zum Grundprompt der Schaltfläche.
+docs_title#:#Name
+docs_checklist#:#Prüfkatalog
+docs_source#:#Quelle
+docs_file#:#Datei (optional: PDF, Word oder Text, höchstens 8 MB)
+docs_upload#:#Prompt anlegen
+docs_rebuild#:#Prüfkatalog neu erstellen
+docs_delete#:#Löschen
+docs_added#:#Der Prompt ist gespeichert, der Prüfkatalog wurde erstellt.
+docs_saved#:#Gespeichert.
+docs_missing#:#Diesen Prompt gibt es nicht mehr. Lade die Seite bitte neu.
+docs_limit#:#Es sind bereits 30 Prompts gespeichert. Lösche bitte zuerst einen.
+docs_format#:#Bitte lade eine PDF-, Word- (.docx) oder Textdatei hoch.
+docs_no_text#:#Aus dieser Datei ließ sich kein Text lesen. Gescannte PDFs ohne Textebene werden nicht unterstützt.
+docs_upload_failed#:#Die Datei konnte nicht hochgeladen werden (höchstens 8 MB).
+docs_checklist_failed#:#Der Prüfkatalog konnte nicht erstellt werden. Versuch es bitte noch einmal.
+config_tab_connection#:#KI-Verbindung
+config_tab_prompts#:#Grundprompts
+config_tab_documents#:#Prompts der Schule
+config_tab_learners#:#Lernende
+config_tab_help#:#ILIAS-Hilfe
+docs_table_missing#:#Die Tabelle für Prompts fehlt. Bitte aktualisiere das Plugin unter Administration → Plugins.
+docs_prompt#:#Prompt
+docs_prompt_info#:#Was die KI zusätzlich zum Grundprompt der Schaltfläche tun soll. Bei einem Prompt mit Datei: wie der Prüfkatalog auf der Lernseite umgesetzt wird; leer bedeutet, dass Prüfangaben wie Operator oder Anforderungsbereich nicht für Lernende erscheinen.
+docs_school_heading#:#Prompts der Schule
+docs_school_info#:#Nur lesbar. Mit „Als meinen Prompt übernehmen“ legst du eine Kopie an, die du ändern kannst.
+docs_school_empty#:#Die Administration hat noch keine Prompts angelegt.
+docs_copy#:#Als meinen Prompt übernehmen
+docs_copy_of#:#Kopie eines Prompts der Schule
+docs_own_empty#:#Noch keine eigenen Prompts.
+ws_document_prompt_own#:#Grundprompt
+ws_document_prompt_colleague#:#Grundprompt
+ws_document_school#:#Schule: %s
+ws_document_own#:#Mein Prompt: %s
+own_prompt_heading#:#Mein Prompt: meiner Sicht
+own_prompt_school#:#Prompt der Schule: meiner Sicht (aufklappen)
+own_prompt_info#:#Ergänzt den Prompt der Schule für die Schaltfläche „meiner Sicht“. Bleibt das Feld leer, gilt nur der Prompt der Schule.
+own_prompt_placeholder#:#z. B. Ich unterrichte Berufliche Informatik; bitte Aufgaben immer mit Bezug zur Ausbildungspraxis.
+own_prompt_save#:#Mein Prompt speichern
+own_prompt_too_long#:#Bitte verwende höchstens %d Zeichen.
+prefs_learned_heading#:#Gelernte Vorlieben
+docs_buttons#:#Wählbar unter
+docs_base_heading#:#Meine Grundprompts
+docs_new#:#Neuer Prompt
+docs_file_info#:#Optional: Aus einer Datei (PDF, Word oder Text) erstellt die KI einen Prüfkatalog. Ohne Datei genügt der Prompt.
+docs_name_buttons_required#:#Bitte gib einen Namen an und kreuze mindestens eine Schaltfläche an.
+docs_prompt_required#:#Bitte schreibe einen Prompt oder wähle eine Datei.
+docs_no_source#:#Dieser Prompt hat keine Datei, aus der ein Prüfkatalog erstellt werden könnte.
+ws_document_prompt_learner#:#Grundprompt
+ws_document_prompt_interactive#:#Grundprompt
+prompts_intro_base#:#1. Grundprompt: Jede Schaltfläche (meiner Sicht, Kollegensicht, Schülersicht, Interaktiv machen) hat einen Auftrag an die KI, der immer gilt. Du bekommst eine Kopie des Grundprompts der Schule und kannst sie anpassen; die Kollegensicht bleibt für alle gleich.
+prompts_intro_choice#:#2. Prompt: Unter jeder Schaltfläche kannst du zusätzlich einen Prompt auswählen, etwa „BIF 2026“. Er ergänzt den Grundprompt. Steht dort „Grundprompt“, gilt nur dieser.
+prompts_intro_own#:#3. Eigene Prompts legst du links an. Mit den Häkchen bestimmst du, unter welchen Schaltflächen sie zur Auswahl stehen.
+docs_base_info#:#Gelten immer bei der jeweiligen Schaltfläche. Anfangs eine Kopie des Grundprompts der Schule.
+docs_selectable#:#wählbar unter %s
+ws_document_button#:#Schaltfläche „%s“
+base_copy#:#Kopie des Grundprompts der Schule
+base_adapted#:#von dir angepasst
+base_fixed#:#für alle gleich, nicht änderbar
+base_reset#:#Auf den Grundprompt der Schule zurücksetzen
+prompt_copy#:#In die Zwischenablage kopieren
+prompt_copied#:#Kopiert ✓
+config_prompt_level#:#Prompt: Zielniveau-Analyse
+config_prompt_level_info#:#Woran die KI erkennt, für welche Lerngruppe eine Seite gedacht ist.
+config_level_list#:#Niveaustufen
+config_level_list_info#:#Jede Stufe hat einen Namen, der im Chat zum Anklicken erscheint, und einen Prompt: Wer sind die Lernenden, wie soll für sie geschrieben werden, welche Aufgaben und Operatoren passen? Eine Stufe kann auch eine Schulform oder ein Bildungsgang sein. Jeder Kasten wird für sich gespeichert; eine neue Stufe legst du im letzten Kasten an.
+ws_level_yes_named#:#Ja, passt: %s
+ws_level_current#:#Zielniveau: %s
+ws_level_change#:#ändern
+ws_level_reset#:#Bei der nächsten Optimierung schätze ich das Zielniveau neu ein und frage dich.
+prefs_tab_prompts#:#Prompts
+prefs_tab_levels#:#Niveaustufen
+levels_info#:#Vor der ersten Optimierung einer Seite schlägt der Lernseiten-Assistent eine dieser Niveaustufen vor. Im Chat kannst du jede davon anklicken oder eine eigene schreiben. Der Prompt der gewählten Stufe geht bei jeder Optimierung mit an die KI.
+levels_admin_only#:#Diese Prompts kannst du hier nur lesen und kopieren. Ändern lassen sie sich nur in der Administration des Plugins (Registerkarte „Niveaustufen“).
+levels_empty#:#In der Administration sind keine Niveaustufen hinterlegt.
+config_tab_levels#:#Niveaustufen
+config_levels_heading#:#Zielniveau und Niveaustufen
+config_levels_info#:#Vor der ersten Optimierung einer Seite schätzt die KI ein, für welche Lerngruppe sie gedacht ist, und schlägt eine der Niveaustufen vor. Der Prompt der bestätigten Stufe geht bei jeder Optimierung mit an die KI. Lehrkräfte sehen diese Seite unter „Meine Prompts“, können sie dort aber nicht ändern.
+config_level_name#:#Name
+config_level_prompt#:#Prompt der Niveaustufe
+config_level_new#:#Neue Niveaustufe
+config_levels_saved#:#Die Niveaustufen wurden gespeichert.
+config_levels_reset#:#Vorschlag des Plugins wiederherstellen
+config_levels_reset_done#:#Der Vorschlag des Plugins für Analyse-Prompt und Niveaustufen gilt wieder.
+config_level_too_long#:#Ein Name darf höchstens %d Zeichen, ein Prompt höchstens %d Zeichen lang sein.
+config_level_duplicate#:#Die Niveaustufe „%s“ steht doppelt in der Liste.
+config_level_none#:#Es muss mindestens eine Niveaustufe geben.
+config_level_too_many#:#Es sind höchstens %d Niveaustufen möglich.
+levels_analysis#:#Prompt: Zielniveau-Analyse
+levels_no_prompt#:#Für diese Stufe ist kein Prompt hinterlegt.
+config_level_prompt_saved#:#Der Prompt für die Zielniveau-Analyse wurde gespeichert.
+config_level_saved#:#Die Niveaustufe „%s“ wurde gespeichert.
+config_level_deleted#:#Die Niveaustufe „%s“ wurde gelöscht.
+config_level_missing#:#Diese Niveaustufe gibt es nicht mehr. Lade die Seite bitte neu.
+config_level_name_missing#:#Bitte gib der Niveaustufe einen Namen.
+config_level_add#:#Niveaustufe hinzufügen
+config_level_delete#:#Löschen
+config_levels_reset_info#:#Setzt Analyse-Prompt und alle Niveaustufen auf den Vorschlag des Plugins zurück.
+ws_append_button#:#Material anhängen (PDF/Word)
+ws_append_title#:#Material an diese Seite anhängen
+ws_append_hint#:#Das Material wird ausgelesen, aufbereitet und nach dem vorhandenen Inhalt eingefügt. Der bisherige Inhalt bleibt unverändert.
+ws_append_cancel#:#Zurück zur Seite
+ws_append_saved#:#Das Material ist jetzt unten auf der Seite angehängt.
+ws_visible_chapter#:#Die Seite hing in keinem Kapitel; ich habe sie an das Kapitel „%s“ angehängt.
+ws_visible_activated#:#Die Seite war offline und ist jetzt aktiviert.
+ws_visible_failed#:#Die Seite konnte nicht automatisch sichtbar gemacht werden; prüfe Kapitel und Aktivierung bitte im Editor.
+config_prompt_block_selftest#:#Baustein-Prompt: Selbsttest
+config_prompt_block_selftest_info#:#Gilt für den Baustein „Selbsttest (Frage → Antwort)“ unter „Interaktiv machen“: wie viele Fragen, welche Fragetypen, Selbstkontrolle oder Quiz, wie die Antworten aussehen.
+ws_perspective_block_selftest#:#Baustein Selbsttest
+ws_perspective_block_selftest_request#:#Ergänze Selbsttests als Akkordeon: oben die Frage, aufgeklappt die Antwort mit kurzer Begründung.
+ws_document_prompt_block_selftest#:#Baustein-Prompt
+ws_block_question#:#Welchen Baustein möchtest du einbauen?
+ws_block_selftest#:#Selbsttest (Frage → Antwort)
+ws_block_all#:#Alles Passende auf einmal
+ws_block_prompt_question#:#Mit welchem Prompt soll „%s“ erstellt werden?
+ws_block_base_prompt#:#Baustein-Prompt
+config_prompt_block_hints#:#Baustein-Prompt: Gestufte Hilfen
+config_prompt_block_hints_info#:#Gilt für den Baustein „Gestufte Hilfen“: welche Aufgaben Hilfen bekommen, wie viele Stufen, ob die Lösung am Ende steht.
+config_prompt_block_flashcards#:#Baustein-Prompt: Lernkarten
+config_prompt_block_flashcards_info#:#Gilt für den Baustein „Lernkarten“: wie viele Karten, was auf Vorder- und Rückseite steht.
+config_prompt_block_glossary#:#Baustein-Prompt: Glossar
+config_prompt_block_glossary_info#:#Gilt für den Baustein „Glossar“: welche Begriffe aufgenommen und wie sie erklärt werden.
+config_prompt_block_starter#:#Baustein-Prompt: Einstieg
+config_prompt_block_starter_info#:#Gilt für den Baustein „Einstieg“: wie der Einstieg Vorwissen und Neugier weckt.
+ws_perspective_block_hints#:#Baustein Gestufte Hilfen
+ws_perspective_block_hints_request#:#Ergänze gestufte Hilfen zu den Aufgaben, ohne die Lösung zu verraten.
+ws_perspective_block_flashcards#:#Baustein Lernkarten
+ws_perspective_block_flashcards_request#:#Ergänze Lernkarten zum Wiederholen am Ende der Seite.
+ws_perspective_block_glossary#:#Baustein Glossar
+ws_perspective_block_glossary_request#:#Ergänze ein Glossar der Fachbegriffe am Ende der Seite.
+ws_perspective_block_starter#:#Baustein Einstieg
+ws_perspective_block_starter_request#:#Ergänze einen kurzen Einstieg unter der Hauptüberschrift.
+ws_document_prompt_block_hints#:#Baustein-Prompt
+ws_document_prompt_block_flashcards#:#Baustein-Prompt
+ws_document_prompt_block_glossary#:#Baustein-Prompt
+ws_document_prompt_block_starter#:#Baustein-Prompt
+ws_block_hints#:#Gestufte Hilfen (Tipp 1, Tipp 2)
+ws_block_flashcards#:#Lernkarten
+ws_block_glossary#:#Glossar
+ws_block_starter#:#Einstieg
+config_prompt_block_quiz#:#Baustein-Prompt: ILIAS-Selbsttest
+config_prompt_block_quiz_info#:#Gilt für den Baustein „ILIAS-Selbsttest (mit Auswertung)“: echte ILIAS-Fragen (Single und Multiple Choice) mit Rückmeldung, die beim Speichern angelegt werden.
+ws_perspective_block_quiz#:#Baustein ILIAS-Selbsttest
+ws_perspective_block_quiz_request#:#Ergänze Selbsttests als ILIAS-Fragen mit automatischer Rückmeldung.
+ws_document_prompt_block_quiz#:#Baustein-Prompt
+ws_block_quiz#:#ILIAS-Selbsttest (mit Auswertung)
+opt_question#:#Neue ILIAS-Frage „%s“ mit %d Antwortmöglichkeiten (wird beim Speichern angelegt)
+ws_questions_failed#:#Die ILIAS-Fragen konnten nicht angelegt werden; die Seite wurde nicht verändert.
+opt_restyle_group#:#„%s“ und die folgenden Absätze (%d insgesamt) kommen gemeinsam in einen Kasten „%s“
+ws_remove_interactive#:#Interaktive Elemente entfernen
+ws_remove_question#:#Diese interaktiven Elemente stehen auf der Seite. Hake an, was entfernt werden soll. Lösungen sind nicht vorausgewählt.
+ws_remove_confirm#:#Ausgewählte entfernen
+ws_remove_none#:#Auf dieser Seite habe ich keine interaktiven Elemente gefunden.
+ws_remove_nothing_chosen#:#Du hast nichts ausgewählt; die Seite bleibt, wie sie ist.
+ws_remove_draft_open#:#Speichere oder verwirf zuerst den offenen Entwurf; danach kannst du interaktive Elemente entfernen.
+ws_interactive_question#:#ILIAS-Frage „%s“
+ws_interactive_accordion#:#Akkordeon „%s“ (%d Einträge)
+ws_interactive_hints#:#Gestufte Hilfen „%s“ (%d Stufen)
+ws_interactive_solution#:#Lösung im Akkordeon „%s“ (%d Einträge)
+ws_interactive_starter#:#Einstieg „%s“
+ws_interactive_group#:#%s – mit %d Fragen oder Akkordeons
+opt_removed_interactive#:#Entfernt: %s
+opt_question_single#:#Neue ILIAS-Frage (Single Choice) „%s“ – wird beim Speichern angelegt
+opt_question_multiple#:#Neue ILIAS-Frage (Multiple Choice) „%s“ – wird beim Speichern angelegt
+opt_question_cloze#:#Neue ILIAS-Frage (Lückentext) „%s“ – wird beim Speichern angelegt
+opt_question_matching#:#Neue ILIAS-Frage (Zuordnung) „%s“ – wird beim Speichern angelegt
+opt_question_ordering#:#Neue ILIAS-Frage (Anordnung) „%s“ – wird beim Speichern angelegt
+ws_question_preview_single#:#ILIAS-Frage (Single Choice) – in der Lernansicht zum Beantworten:
+ws_question_preview_multiple#:#ILIAS-Frage (Multiple Choice) – in der Lernansicht zum Beantworten:
+ws_question_preview_cloze#:#ILIAS-Frage (Lückentext) – in der Lernansicht zum Beantworten:
+ws_question_preview_matching#:#ILIAS-Frage (Zuordnung) – in der Lernansicht zum Beantworten:
+ws_question_preview_ordering#:#ILIAS-Frage (Anordnung) – in der Lernansicht zum Beantworten:
+ws_question_preview_other#:#ILIAS-Frage – in der Lernansicht zum Beantworten:
+config_prompt_block_tasks#:#Baustein-Prompt: Aufgaben als ILIAS-Fragen
+config_prompt_block_tasks_info#:#Gilt für den Baustein „Aufgaben der Seite als ILIAS-Fragen“: welche Aufgaben der Seite zu Fragen mit Rückmeldung werden.
+ws_perspective_block_tasks#:#Baustein Aufgaben als ILIAS-Fragen
+ws_perspective_block_tasks_request#:#Mache aus Aufgaben der Seite mit eindeutiger Lösung ILIAS-Fragen mit Rückmeldung.
+ws_document_prompt_block_tasks#:#Baustein-Prompt
+ws_block_tasks#:#Aufgaben der Seite als ILIAS-Fragen
+ws_question_draft_single#:#[Vorschau ILIAS-Frage, Single Choice – ✓ markiert die Lösung, Lernende sehen sie nicht]
+ws_question_draft_multiple#:#[Vorschau ILIAS-Frage, Multiple Choice – ✓ markiert die Lösungen, Lernende sehen sie nicht]
+ws_question_draft_cloze#:#[Vorschau ILIAS-Frage, Lückentext – in Klammern die Lösungen; Lernende sehen leere Eingabefelder]
+ws_question_draft_matching#:#[Vorschau ILIAS-Frage, Zuordnung – hier die richtigen Paare; Lernende ordnen selbst zu]
+ws_question_draft_ordering#:#[Vorschau ILIAS-Frage, Anordnung – hier die richtige Reihenfolge; Lernende sehen sie gemischt]
+ws_block_imagemap#:#Bildfrage (Image Map)
+ws_perspective_block_imagemap#:#Baustein Bildfrage
+ws_perspective_block_imagemap_request#:#Erstelle eine Bildfrage zu einem Bild der Seite.
+ws_document_prompt_block_imagemap#:#Baustein-Prompt
+config_prompt_block_imagemap#:#Baustein-Prompt: Bildfrage (Image Map)
+config_prompt_block_imagemap_info#:#Gilt für den Baustein „Bildfrage“: wonach im Bild gefragt wird. Die KI schlägt Frage und Klickbereiche vor; die Lehrkraft korrigiert die Bereiche vor dem Einfügen.
+ws_imagemap_no_image#:#Dieses Bild gibt es auf der Seite nicht mehr oder es lässt sich nicht lesen (nur PNG, JPEG und GIF).
+ws_imagemap_failed#:#Die KI konnte das Bild nicht auswerten.
+ws_imagemap_invalid#:#Die Bildfrage braucht einen Fragetext und mindestens einen richtigen Bereich; ohne „mehrere Antworten“ genau einen.
+ws_imagemap_none#:#Auf dieser Seite gibt es kein Bild, zu dem ich eine Bildfrage erstellen kann.
+ws_imagemap_choose#:#Zu welchem Bild soll die Bildfrage entstehen?
+ws_imagemap_looking#:#Ich sehe mir das Bild an
+ws_imagemap_edit_hint#:#Rechts siehst du meinen Vorschlag. Verschiebe die Bereiche, ziehe sie an der Ecke größer oder kleiner und prüfe, welcher richtig ist. Dann „Als Frage einfügen“.
+ws_imagemap_editor_hint#:#Bereiche verschieben: hineinklicken und ziehen. Größe ändern: am Quadrat unten rechts ziehen. Grün = richtige Antwort.
+ws_imagemap_question#:#Frage
+ws_imagemap_multiple#:#Mehrere Bereiche sind richtig
+ws_imagemap_right#:#Rückmeldung bei richtiger Antwort
+ws_imagemap_wrong#:#Rückmeldung bei falscher Antwort
+ws_imagemap_areas#:#Klickbereiche
+ws_imagemap_correct#:#richtig
+ws_imagemap_remove#:#entfernen
+ws_imagemap_add#:#Bereich hinzufügen
+ws_imagemap_new_area#:#Neuer Bereich
+ws_imagemap_insert#:#Als Frage einfügen
+ws_imagemap_cancel#:#Abbrechen
+ws_imagemap_status#:#Bildfrage bearbeiten
+opt_question_imagemap#:#Neue ILIAS-Frage (Bildfrage) „%s“ – wird beim Speichern angelegt
+ws_question_draft_imagemap#:#[Vorschau ILIAS-Frage, Bildfrage – hier die Bereiche, ✓ markiert die Lösung; Lernende klicken ins Bild darüber]
+ws_question_preview_imagemap#:#ILIAS-Frage (Bildfrage) – in der Lernansicht zum Beantworten:
+config_effort#:#Denktiefe der KI
+config_effort_info#:#Nur für Modelle, die vor der Antwort nachdenken (z. B. gpt-5, o-Modelle). Mehr Denktiefe liefert bei anspruchsvollen Seiten und Bildern oft bessere Ergebnisse, dauert aber länger und kostet mehr. „Automatisch“ wählt pro Aufgabe eine passende Stufe.
+config_effort_auto#:#Automatisch (empfohlen)
+config_effort_low#:#Niedrig – schnell und günstig
+config_effort_medium#:#Mittel
+config_effort_high#:#Hoch – gründlich, langsamer und teurer
+config_frame_media#:#Bilder, Fragen und Überleitungen in Lernmodulen hervorheben
+config_frame_media_info#:#Bilder bekommen einen dezenten Rahmen, ILIAS-Fragen einen eigenen Kasten mit farbigem Rand und Überleitungen (Textblöcke im Stil „Block“) einen sanft grauen, schwebenden Hintergrund ohne Rand. Das ändert nur die Darstellung in allen Lernmodulen, nicht den Inhalt der Seiten; ausgeschaltet sieht alles wieder aus wie vorher.
+ws_document_group_school#:#Prompts der Schule
+ws_document_group_own#:#Eigene Prompts
+ws_document_base_school#:#Grundprompt der Schule
+ws_document_base_own#:#Mein Grundprompt
+ws_style_Block#:#Überleitung
+design_title#:#Gestaltungsregeln der Schule
+design_fixed#:#gilt für alle Seiten · nur in der Administration änderbar
+design_info#:#Diese Regeln legen fest, wie jede Seite aussieht: welcher Kasten wofür steht, Überschriften, Aufzählungen, Bilder, Formeln und Überleitungen. Sie gelten bei jeder Verbesserung, egal welche Schaltfläche und welcher Prompt gewählt ist. Deine Prompts bestimmen nur, was inhaltlich geschieht.
+loss_task#:#Aufgabe %s fehlt im Entwurf
+loss_material#:#Material %s fehlt im Entwurf
+loss_kind#:#Im Entwurf fehlt %s
+loss_sentence#:#Dieser Satz fehlt: „%s“
+loss_more#:#… und %d weitere Sätze
+loss_restored#:#%d fehlende Teile wurden wieder an ihrer Stelle eingefügt.
+opt_kind_question#:#eine ILIAS-Frage
+ws_losses_title#:#Achtung – im Entwurf fehlt Inhalt der gespeicherten Seite:
+ws_losses_restore#:#Fehlendes wiederherstellen
+ws_losses_force#:#Trotzdem speichern
+guide_title#:#Kurzanleitung
+guide_1_title#:#Seite optimieren
+guide_1_text#:#Wähle unter „Seite optimieren aus …“ eine Sicht: meiner Sicht, Kollegensicht, Schülersicht oder „Interaktiv machen“. Im Auswahlfeld darunter legst du fest, welcher Prompt gilt – der Grundprompt oder ein Prompt der Schule bzw. ein eigener.
+guide_2_title#:#Zielniveau bestätigen
+guide_2_text#:#Beim ersten Mal schätzt der Assistent das Niveau der Seite ein. Bestätige es oder wähle eine andere Stufe; sie gilt dann für diese Seite.
+guide_3_title#:#Entwurf prüfen
+guide_3_text#:#Rechts siehst du den Entwurf, Geändertes ist gelb markiert. Im Chat steht, was sich geändert hat. Gespeichert ist noch nichts.
+guide_4_title#:#Nachbessern
+guide_4_text#:#Schreib in den Chat, was anders werden soll, oder wende weitere Sichten auf denselben Entwurf an – so oft du willst, ohne zu speichern.
+guide_5_title#:#Roter Hinweis
+guide_5_text#:#Fehlen im Entwurf Aufgaben, Materialien, Bilder, Fragen oder Sätze der gespeicherten Seite, warnt der Assistent. „Fehlendes wiederherstellen“ setzt sie wieder ein.
+guide_6_title#:#Speichern oder verwerfen
+guide_6_text#:#„Speichern“ übernimmt den Entwurf, die Seite ist sofort für Lernende sichtbar; Fragen werden dabei als echte ILIAS-Fragen angelegt. „Entwurf verwerfen“ lässt die Seite unverändert.
+guide_7_title#:#Zurücknehmen
+guide_7_text#:#„Letzte Änderung zurücknehmen“ stellt den Stand vor dem letzten Speichern wieder her, „Alle Änderungen zurücknehmen“ den Stand vor der ersten Änderung durch den Assistenten.
+guide_8_title#:#Material anhängen
+guide_8_text#:#„Material anhängen (PDF/Word)“ fügt eine Datei als neuen Inhalt unten an die Seite an.
+guide_9_title#:#Meine Prompts
+guide_9_text#:#Hier legst du eigene Prompts an und siehst die Prompts der Schule, die Niveaustufen und die Gestaltungsregeln. Die Gestaltungsregeln der Schule gelten immer.
+ws_menu_module#:#Lernmodul
+ws_menu_presentation#:#Präsentationsansicht dieser Seite
+ws_menu_pages#:#Seiten dieses Kapitels (Seite hinzufügen)
+ws_menu_chapters#:#Kapitelübersicht (Kapitel hinzufügen)
+ws_logic_working#:#Ich prüfe den Entwurf auf logische Fehler
+ws_logic_ok#:#Logikprüfung: keine logischen Fehler gefunden.
+ws_logic_title#:#Logikprüfung – das passt im Entwurf nicht zusammen:
+ws_logic_fix#:#Korrigieren lassen
+ws_logic_ignore#:#So lassen
+ws_logic_request#:#Behebe nur diese logischen Fehler im Entwurf und lass alles andere unverändert:
+ws_chain_button#:#Alle nacheinander
+ws_chain_step#:#Schritt %s von %s: %s
+ws_chain_done#:#Fertig: Alle drei Grundprompts sind angewendet. Der Entwurf ist noch nicht gespeichert.
+ws_chain_offer#:#Soll ich jetzt alle Grundprompts nacheinander anwenden (meiner Sicht, Kollegensicht, Schülersicht)? Du bekommst einen Entwurf, gespeichert wird erst auf deinen Klick.
+ws_chain_yes#:#Ja, alle nacheinander
+ws_chain_no#:#Nein, danke
+ws_losses_auto#:#Im Automatikmodus habe ich Fehlendes selbst wiederhergestellt:
+ws_import_restored#:#Beim Aufbereiten war aus deiner Datei etwas verloren gegangen – ich habe es wieder eingefügt:
+opt_task_duplicate#:#Aufgabe %s stand doppelt auf der Seite – die Wiederholung habe ich entfernt.
+opt_task_number#:#Die Nummer von Aufgabe %s war verändert – sie gilt wieder.
+opt_material_kept#:#Materialtext bleibt wörtlich erhalten: „%s“
+ws_logic_auto#:#Logikprüfung – das korrigiere ich im Automatikmodus gleich selbst:
+import_chapter#:#Neues Kapitel
+ws_chain_one_pass#:#Ich wende alle drei Grundprompts in einem Durchgang an:
+feedback_title#:#Feedback & Wünsche
+feedback_info#:#Was klappt gut, was stört, was soll der Lernseiten-Assistent noch können? Deine Nachricht geht an die Administration.
+feedback_placeholder#:#Zum Beispiel: Die Lernkarten sollten … / Ich wünsche mir einen Baustein für …
+feedback_send#:#Absenden
+feedback_thanks#:#Danke! Deine Nachricht ist bei der Administration angekommen.
+feedback_failed#:#Die Nachricht konnte nicht gespeichert werden. Ist das Plugin in der Administration aktualisiert?
+config_tab_feedback#:#Feedback & Wünsche
+config_feedback_info#:#Nachrichten der Lehrkräfte aus dem Lernseiten-Assistenten, die neueste zuerst. Du kannst den Text markieren und kopieren.
+config_feedback_empty#:#Es sind noch keine Nachrichten eingegangen.
+config_feedback_update#:#Die Tabelle für Nachrichten fehlt noch: Bitte das Plugin unter Administration → Plugins aktualisieren.
+config_feedback_clear#:#Alle Nachrichten löschen
+config_feedback_clear_info#:#Löscht alle Nachrichten endgültig, z. B. nachdem du sie übernommen hast.
+config_feedback_clear_confirm#:#Wirklich alle Nachrichten endgültig löschen?
+config_feedback_cleared#:#Alle Nachrichten wurden gelöscht.
+solutions_hidden#:#%d Lösungen sind für Lernende ausgeblendet (deaktiviert). Mit „Lösungen einblenden“ im Chat kommen sie wieder.
+solutions_shown#:#%d Lösungen sind für Lernende wieder sichtbar (aktiviert).
+solutions_none_off#:#Alle Lösungen sind schon sichtbar – oder die Seite hat keine Lösungs-Akkordeons.
+solutions_none_on#:#Alle Lösungen sind schon ausgeblendet – oder die Seite hat keine Lösungs-Akkordeons.
+ws_solutions_group#:#Lösungen
+ws_solutions_hide#:#Alle Lösungen ausblenden
+ws_solutions_show#:#Alle Lösungen einblenden
+block_only_repeats#:#Die vorgeschlagenen Fragen hätten nur die Aufgaben dieser Seite wiederholt. Nimm stattdessen „Aufgaben der Seite als ILIAS-Fragen“ – dann werden deine Aufgaben selbst zu ILIAS-Fragen.
+ws_page_renamed#:#Die Seite hieß nur wie eine Seitenzahl – sie heißt jetzt „%s“.
+ws_import_prompt_info#:#Jetzt läuft der Import-Prompt: Die Datei wird möglichst originalgetreu übertragen – Wortlaut, Aufgaben und Lösungen bleiben, nur Lesefehler, Umbrüche und Kopfzeilen werden bereinigt; dazu kommen die Import-Vorgaben der Schule. Inhaltlich und optisch optimiert wird erst danach mit den Grundprompts (meine Sicht, Kollegensicht, Schülersicht) und den Bausteinen.
+config_tab_pattern#:#Musterseite
+config_pattern_outline#:#So sieht die KI die Musterseite
+config_pattern_enabled#:#Musterseite bei jeder Optimierung an die KI mitgeben
+config_pattern_view_presentation#:#Präsentationsansicht
+config_pattern_view_ai#:#KI-Ansicht
+config_pattern_info#:#Die Musterseite zeigt an einem neutralen Beispiel, wie eine gut gestaltete Lernseite aussieht. Das Plugin bewahrt sie selbst auf; ihre Gliederung geht bei jeder Optimierung als Vorlage an die KI – übernommen wird die Gestaltung, nie der Inhalt. Sie gilt für alle Lehrkräfte.
+config_pattern_create_info#:#Noch keine Musterseite. Das Plugin legt sie mit seinem Grundmuster an; danach kannst du sie mit dem ILIAS-Editor gestalten.
+config_pattern_create#:#Musterseite anlegen
+config_pattern_created#:#Die Musterseite ist angelegt.
+config_pattern_view_edit#:#Bearbeitungsansicht
+config_pattern_editing#:#Die Musterseite ist zum Bearbeiten geöffnet.
+config_pattern_editing_info#:#Dafür hat das Plugin ein temporäres, offline geschaltetes Lernmodul angelegt. Gestalte die Seite im ILIAS-Editor und übernimm sie dann hier; das temporäre Lernmodul wird dabei gelöscht. „Verwerfen“ löscht es, ohne die Musterseite zu ändern.
+config_pattern_continue#:#Weiter bearbeiten
+config_pattern_commit#:#Änderungen übernehmen
+config_pattern_discard#:#Verwerfen
+config_pattern_committed#:#Die Musterseite ist übernommen; das temporäre Lernmodul ist gelöscht.
+config_pattern_discarded#:#Verworfen – die Musterseite ist unverändert, das temporäre Lernmodul gelöscht.
+config_pattern_reset_info#:#Öffnet die Musterseite mit dem Grundmuster des Plugins im Editor. Erst mit „Änderungen übernehmen“ ersetzt sie die bisherige.
+config_pattern_reset#:#Mit Grundmuster neu beginnen
+config_pattern_reset_confirm#:#Die Musterseite wird mit dem Grundmuster zum Bearbeiten geöffnet. Fortfahren?
+config_pattern_missing#:#Es ist keine Musterseite zum Übernehmen geöffnet.
+config_pattern_failed#:#Die Musterseite konnte nicht bearbeitet werden.
+config_pattern_render_failed#:#Die Präsentationsansicht konnte hier nicht erzeugt werden; die KI-Ansicht zeigt den Inhalt.
+config_pattern_saved#:#Gespeichert.
+config_prompt_block_challenge#:#Baustein-Prompt: Zusatzaufgabe für Schnelle
+config_prompt_block_challenge_info#:#Gilt für den Baustein „Zusatzaufgabe für Schnelle“: wie anspruchsvoll die Aufgabe am Seitenende ist und was der Erwartungshorizont enthält.
+ws_perspective_block_challenge#:#Baustein Zusatzaufgabe für Schnelle
+ws_perspective_block_challenge_request#:#Ergänze am Seitenende eine anspruchsvolle Zusatzaufgabe für Lernende, die schneller fertig sind, mit Erwartungshorizont.
+ws_document_prompt_block_challenge#:#Baustein-Prompt
+ws_block_challenge#:#Zusatzaufgabe für Schnelle

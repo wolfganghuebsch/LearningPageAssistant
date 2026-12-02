@@ -1,0 +1,63 @@
+/*
+ * Lernseiten-Assistent: frames for images and questions in learning modules.
+ * Only the look changes; the content of the pages stays as it is. Switched on and off in the plugin administration.
+ */
+.ilc_page_cont_PageContainer .ilc_media_cont_MediaContainer {
+    border: 1px solid #c9d3de;
+    border-radius: 6px;
+    padding: 0.6rem;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(31, 45, 61, 0.08);
+    box-sizing: border-box;
+    max-width: 100%;
+}
+
+/* ILIAS lays the figure out as a table with the caption outside its box; as a block the caption sits inside the frame. */
+.ilc_page_cont_PageContainer figure.ilc_media_cont_MediaContainer {
+    display: block !important;
+    width: fit-content;
+}
+
+.ilc_page_cont_PageContainer figure.ilc_media_cont_MediaContainer > figcaption {
+    display: block !important;
+    width: auto !important;
+    margin-top: 0.4rem;
+}
+
+.ilc_page_cont_PageContainer .ilc_media_cont_MediaContainer img {
+    border-radius: 3px;
+}
+
+.ilc_page_cont_PageContainer .ilc_question_Standard {
+    border: 1px solid #c9d3de;
+    border-left: 5px solid #4a6785;
+    border-radius: 6px;
+    padding: 0.9rem 1.1rem;
+    margin: 1rem 0;
+    background: #f7f9fb;
+    box-shadow: 0 1px 4px rgba(31, 45, 61, 0.08);
+}
+
+.ilc_page_cont_PageContainer .ilc_question_Standard .ilc_question_Standard {
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: none;
+    box-shadow: none;
+}
+
+/* Transitions between sections: softly highlighted, grey and without a border, as if floating. */
+.ilc_page_cont_PageContainer .ilc_section_Block {
+    border: 0 !important;
+    border-radius: 12px;
+    background: #f2f4f7 !important;
+    box-shadow: 0 6px 18px rgba(31, 45, 61, 0.07);
+    padding: 0.8rem 1.2rem !important;
+    margin: 1.2rem 0 !important;
+    color: #33414f;
+}
+
+.ilc_page_cont_PageContainer .ilc_section_Block::before,
+.ilc_page_cont_PageContainer .ilc_section_Block::after {
+    display: none !important;
+}
