@@ -343,9 +343,11 @@ final class ilLearningPageAssistantPdf
                     $words[] = $word;
                 }
                 if ($words) {
-                    $lines[] = self::lineFromWords($words);
+                    $lines[] = $words;
                 }
             }
+            // Gaps of a gap text that the PDF draws as lines become "______" in the text (see writeInLines).
+            $lines = array_map([self::class, 'lineFromWords'], self::writeInLines($path, $directory, $pageIndex + 1, $lines));
             $pages[$pageIndex + 1] = [
                 'width' => (float) $pageNode->getAttribute('width'),
                 'height' => (float) $pageNode->getAttribute('height'),
@@ -473,6 +475,128 @@ final class ilLearningPageAssistantPdf
         $xml = preg_replace(['/<!DOCTYPE[^>]*>/i', '/\sxmlns="[^"]*"/'], '', $xml) ?? '';
         $document = new DOMDocument();
         return $document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_COMPACT) ? $document : null;
+    }
+
+    /** Shortest drawn line (in points) that counts as a line to write in. */
+    private const WRITE_IN_MIN = 18.0;
+
+    /** Resolution of the page picture in which drawn lines are looked for (2 pixels per point). */
+    private const WRITE_IN_DPI = 144;
+
+    /**
+     * Gaps of a gap text, drawn as lines in the PDF and not written with underscores, carry no text, so the sentence
+     * runs together ("Der (bzw. in der Region …"). Here they are found in a grey picture of the page: a dark
+     * horizontal line on the base line of the text, where no word stands, next to a word of that line. Each such line
+     * becomes a word "______" (longer lines give more underscores), so that the gap stays in the text.
+     * Lines under words (underlining, table borders) touch a word and are left alone, and so are lines without text
+     * beside them (answer lines below a task). Without the picture the words stay as they are.
+     *
+     * @param list<list<array>> $lines the words of each line of the page
+     * @return list<list<array>>
+     */
+    private static function writeInLines(string $path, string $directory, int $page, array $lines): array
+    {
+        if ($lines === []) {
+            return $lines;
+        }
+        $file = $directory . '/writein-' . $page;
+        try {
+            self::runTool(['pdftoppm', '-f', (string) $page, '-l', (string) $page, '-r', (string) self::WRITE_IN_DPI,
+                '-gray', '-singlefile', $path, $file], $directory . '/writein.log', 10);
+        } catch (RuntimeException) {
+            return $lines;
+        }
+        $picture = @file_get_contents($file . '.pgm');
+        @unlink($file . '.pgm');
+        // A binary grey map: "P5", width, height, maximum value, then one byte per pixel.
+        if ($picture === false || !preg_match('/^P5\s+(\d+)\s+(\d+)\s+255\s/', $picture, $header)) {
+            return $lines;
+        }
+        [$width, $height] = [(int) $header[1], (int) $header[2]];
+        $offset = strlen($header[0]);
+        if (strlen($picture) < $offset + $width * $height) {
+            return $lines;
+        }
+        $scale = self::WRITE_IN_DPI / 72;
+        $words = array_merge([], ...$lines);
+        // The dark stretches of one pixel row between two x positions (in points), at least WRITE_IN_MIN long.
+        $runs = static function (int $row) use ($picture, $offset, $width, $scale): array {
+            $found = [];
+            $start = null;
+            $base = $offset + $row * $width;
+            for ($x = 0; $x <= $width; $x++) {
+                $dark = $x < $width && ord($picture[$base + $x]) < 110;
+                if ($dark && $start === null) {
+                    $start = $x;
+                } elseif (!$dark && $start !== null) {
+                    if (($x - $start) / $scale >= self::WRITE_IN_MIN) {
+                        $found[] = [$start / $scale, $x / $scale, $row];
+                    }
+                    $start = null;
+                }
+            }
+            return $found;
+        };
+        // How many pixel rows the dark stretch is thick at a few points along it: a line to write in is thin, a
+        // filled box or a shaded table head is not.
+        $thin = static function (float $x0, float $x1, int $row) use ($picture, $offset, $width, $height, $scale): bool {
+            foreach ([0.25, 0.5, 0.75] as $share) {
+                $x = (int) round(($x0 + ($x1 - $x0) * $share) * $scale);
+                $thickness = 0;
+                for ($y = max(0, $row - 8); $y <= min($height - 1, $row + 8); $y++) {
+                    $thickness += ord($picture[$offset + $y * $width + $x]) < 110 ? 1 : 0;
+                }
+                if ($thickness > 2 * $scale + 1) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        $added = [];
+        foreach ($lines as $index => $line) {
+            $base = max(array_column($line, 'y1'));
+            $top = min(array_column($line, 'y0'));
+            // The words of the whole page on this base line: a gap lies between words that pdftotext may keep in
+            // lines of their own.
+            $row = array_values(array_filter($words, static fn(array $word): bool => abs($word['y1'] - $base) < 2.5));
+            // The drawn line lies about on the base line of the text, which is above the bottom of the word boxes
+            // (they include the descenders).
+            $candidates = [];
+            for ($y = (int) floor(($base - 5) * $scale); $y <= (int) ceil(($base + 4) * $scale) && $y < $height; $y++) {
+                foreach ($runs(max(0, $y)) as $run) {
+                    $candidates[] = $run;
+                }
+            }
+            foreach ($candidates as [$x0, $x1, $pixelRow]) {
+                if (!$thin($x0, $x1, $pixelRow)) {
+                    continue;
+                }
+                $free = true;
+                $beside = false;
+                foreach ($row as $word) {
+                    if ($word['x1'] > $x0 + 1 && $word['x0'] < $x1 - 1) {
+                        $free = false;
+                        break;
+                    }
+                    if (abs($word['x1'] - $x0) < 12 || abs($word['x0'] - $x1) < 12) {
+                        $beside = true;
+                    }
+                }
+                // A word of this line must stand beside it. A drawn line is several pixels thick and can lie beside
+                // the words of two lines of pdftotext on the same base line: it is taken once.
+                $taken = array_filter($added, static fn(array $other): bool
+                    => abs($other[0] - $base) < 2.5 && $other[1] < $x1 - 1 && $other[2] > $x0 + 1);
+                if (!$free || !$beside || $taken) {
+                    continue;
+                }
+                $added[] = [$base, $x0, $x1];
+                $lines[$index][] = ['text' => str_repeat('_', max(6, min(30, (int) round(($x1 - $x0) / 6)))),
+                    'x0' => $x0, 'y0' => $top, 'x1' => $x1, 'y1' => $base];
+            }
+            // The words of a line stay in reading order.
+            usort($lines[$index], static fn(array $a, array $b): int => $a['x0'] <=> $b['x0']);
+        }
+        return $lines;
     }
 
     private static function lineFromWords(array $words): array
