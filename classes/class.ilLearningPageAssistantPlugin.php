@@ -195,7 +195,52 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 
     public static function customPrompt(string $field, ilSetting $settings): string
     {
-        return trim($settings->get($field, ''));
+        return trim(self::storedPrompt($field, $settings));
+    }
+
+    /** Bytes one ILIAS setting holds; a longer prompt is stored in parts (see storePrompt). */
+    private const SETTING_BYTES = 4000;
+
+    /** Most parts of one prompt: enough for PROMPT_LIMIT characters even with many multi-byte characters. */
+    private const PROMPT_PARTS = 8;
+
+    /**
+     * The prompt the administration stored for a field, joined from its parts: the setting "<field>" and, for a long
+     * prompt, "<field>__2", "<field>__3" … An ILIAS setting holds only 4000 bytes and would cut a longer prompt.
+     */
+    public static function storedPrompt(string $field, ?ilSetting $settings = null): string
+    {
+        $settings ??= self::settings();
+        $value = (string) $settings->get($field, '');
+        for ($part = 2; $part <= self::PROMPT_PARTS; $part++) {
+            $more = (string) $settings->get($field . '__' . $part, '');
+            if ($more === '') {
+                break;
+            }
+            $value .= $more;
+        }
+        return $value;
+    }
+
+    /** Stores the prompt of a field in parts of at most 4000 bytes, cut between characters; unused parts are removed. */
+    public static function storePrompt(string $field, string $value, ?ilSetting $settings = null): void
+    {
+        $settings ??= self::settings();
+        $parts = [];
+        for ($offset = 0; $offset < strlen($value); $offset += strlen($parts[count($parts) - 1])) {
+            $parts[] = mb_strcut($value, $offset, self::SETTING_BYTES, 'UTF-8');
+        }
+        if (count($parts) > self::PROMPT_PARTS) {
+            throw new RuntimeException('Prompt too long to store: ' . $field);
+        }
+        $settings->set($field, $parts[0] ?? '');
+        for ($part = 2; $part <= self::PROMPT_PARTS; $part++) {
+            if (isset($parts[$part - 1])) {
+                $settings->set($field . '__' . $part, $parts[$part - 1]);
+            } else {
+                $settings->delete($field . '__' . $part);
+            }
+        }
     }
 
     public static function activePromptField(string $field, ilSetting $settings): string
@@ -297,7 +342,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 
     public static function prompt(string $field): string
     {
-        $value = trim(ilLearningPageAssistantPlugin::settings()->get($field, ''));
+        $value = trim(self::storedPrompt($field));
         $value = $value !== '' ? $value : self::defaultPrompt($field);
         // The run history records which prompts a request used, in the version that applied.
         ilLearningPageAssistantTrace::prompt($field, $value);
@@ -413,7 +458,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 
     public static function learningPageGuidelines(ilSetting $settings): string
     {
-        $guidelines = trim($settings->get('page_guidelines_prompt', ''));
+        $guidelines = trim(self::storedPrompt('page_guidelines_prompt', $settings));
         return $guidelines === '' ? self::defaultPrompt('page_guidelines_prompt') : $guidelines;
     }
 

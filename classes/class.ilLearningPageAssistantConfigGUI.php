@@ -476,7 +476,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         foreach ($prompts as $field => $value) {
             $value = trim($value);
-            $settings->set($field, $value === ilLearningPageAssistantPlugin::defaultPrompt($field) ? '' : $value);
+            ilLearningPageAssistantPlugin::storePrompt($field, $value === ilLearningPageAssistantPlugin::defaultPrompt($field) ? '' : $value, $settings);
         }
         foreach ($school as $key => $document) {
             if (isset($byTitle[$key])) {
@@ -1525,7 +1525,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         foreach ($values as $field => $value) {
             // Storing nothing keeps the default prompt, which can then improve with plugin updates.
-            $settings->set($field, $value === ilLearningPageAssistantPlugin::defaultPrompt($field) ? '' : $value);
+            ilLearningPageAssistantPlugin::storePrompt($field, $value === ilLearningPageAssistantPlugin::defaultPrompt($field) ? '' : $value, $settings);
         }
         if (!$values) {
             return ['failure', $this->txt('config_session_invalid')];
@@ -1614,7 +1614,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             return ['failure', sprintf($this->txt('config_prompt_too_long'), self::PROMPT_LIMIT)];
         }
         $analysis = trim($analysis);
-        $settings->set('level_prompt', $analysis === ilLearningPageAssistantPlugin::defaultPrompt('level_prompt') ? '' : $analysis);
+        ilLearningPageAssistantPlugin::storePrompt('level_prompt', $analysis === ilLearningPageAssistantPlugin::defaultPrompt('level_prompt') ? '' : $analysis, $settings);
         return ['success', $this->txt('config_level_prompt_saved')];
     }
 
@@ -1662,7 +1662,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
 
     private function resetLevels(): array
     {
-        ilLearningPageAssistantPlugin::settings()->set('level_prompt', '');
+        ilLearningPageAssistantPlugin::storePrompt('level_prompt', '');
         ilLearningPageAssistantPlugin::saveLevels(null);
         return ['success', $this->txt('config_levels_reset_done')];
     }
@@ -1695,7 +1695,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             if (!isset($labels[$field])) {
                 continue;
             }
-            $value = trim($settings->get($field, ''));
+            $value = trim(ilLearningPageAssistantPlugin::storedPrompt($field, $settings));
             $value = $e($value !== '' ? $value : ilLearningPageAssistantPlugin::defaultPrompt($field));
             $limit = self::PROMPT_LIMIT;
             $areas = implode(' · ', $promptAreas[$field] ?? []);
