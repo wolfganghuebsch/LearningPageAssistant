@@ -944,3 +944,26 @@ body.lpa-prefs-active .lpa-preview {
     cursor: pointer;
     margin-bottom: .4rem;
 }
+/* What a package does, in small print below its button; a click switches an entry off (struck through) and on. */
+.lpa-package-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .25rem;
+    width: 100%;
+    margin: -.2rem 0 .6rem;
+}
+.lpa-package-item {
+    border: 1px solid #c9d3de;
+    border-radius: 999px;
+    background: #f5f8fb;
+    color: #34495e;
+    font-size: .78em;
+    line-height: 1.3;
+    padding: .1rem .55rem;
+    cursor: pointer;
+}
+.lpa-package-item-off {
+    text-decoration: line-through;
+    opacity: .55;
+    background: transparent;
+}

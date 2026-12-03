@@ -721,6 +721,14 @@
             cell.append(button(t("ws_check_button"), "btn-default lpa-perspective", () => chooseChecks()));
             group.append(cell);
         }
+        // "Didaktische Tools": interactive exercises, removing them and showing or hiding the solutions. Not every page
+        // needs them, so they have a button of their own instead of being part of "Optimieren".
+        {
+            const cell = document.createElement("div");
+            cell.className = "lpa-perspective-cell";
+            cell.append(button(t("ws_tools_button"), "btn-default lpa-perspective", () => chooseBlock()));
+            group.append(cell);
+        }
         fillDocumentSelects();
         group.append(levelInfo);
         updateLevelInfo();
@@ -825,7 +833,7 @@
 
     function chooseBlock() {
         if (busy) return;
-        message("user", t("ws_perspective_interactive"));
+        message("user", t("ws_tools_button"));
         const selected = new Map();
         const item = message("assistant", t("ws_block_multi_question"), [
             [t("ws_block_apply_selected"), () => optimizeSelected([...selected.values()]), true],
@@ -868,7 +876,7 @@
             });
         }
         actions.prepend(choices);
-        log.scrollTop = log.scrollHeight;
+        log.scrollTop += item.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
     }
 
     /*
@@ -876,7 +884,7 @@
      *  - The checks of the administration, grouped by category ("General" first and ticked, because every page needs
      *    them). The AI only proposes small replacements (see ilLearningPageAssistantChatGUI::checkPage()).
      *  - The perspectives "own", "colleague" and "learner", each with its base prompt and the named prompts assigned to it.
-     *  - "Interactive exercises": the building blocks (each with a choice of its prompt) and showing or hiding the solutions.
+     *  - The model solutions (detect, create), always last. Interactive exercises have a button of their own (chooseBlock).
      * The chosen functions run one after another in this order on the same draft, which the teacher then saves.
      */
     function chooseChecks() {
@@ -892,15 +900,44 @@
         const modelSolutions = new Set();
         // One click: a package for the kind of page (tab "Checks" of the administration). The single entries stay
         // reachable under "Einzeln auswählen".
+        // The entries of each package that the teacher switched off for this run (small chips below its button).
+        const switchedOff = Object.fromEntries(PACKAGES.map(name => [name, new Set()]));
         const item = message("assistant", t("ws_package_choose"), [
-            ...PACKAGES.map(name => [t("ws_package_" + name), () => runPackage(name), false]),
+            ...PACKAGES.map(name => [t("ws_package_" + name), () => runPackage(name, switchedOff[name]), false]),
             [t("ws_check_run"), () => runChecks([...chosenChecks], [...chosenSteps.values()], solutions,
                 MODEL_SOLUTION_MODES.filter(mode => modelSolutions.has(mode))), true]
         ]);
         const actions = item.querySelector(".lpa-message-buttons");
         const [apply, ...rest] = [...actions.querySelectorAll("button")].reverse();
         const packageButtons = rest.reverse();
-        for (const button of packageButtons) button.classList.add("lpa-package-button");
+        for (const [index, button] of packageButtons.entries()) {
+            button.classList.add("lpa-package-button");
+            // Below the button in small print: what the package does. A click on an entry switches it off for this
+            // run (struck through) and on again; the button runs the rest.
+            const name = PACKAGES[index];
+            const items = document.createElement("div");
+            items.className = "lpa-package-items";
+            for (const key of config.packages?.[name] ?? []) {
+                const title = key.startsWith("solution_") ? t("ws_model_solution_" + key.slice(9))
+                    : (config.checks ?? []).find(entry => entry.key === key)?.title;
+                if (!title) continue;
+                const chip = document.createElement("button");
+                chip.type = "button";
+                chip.className = "lpa-package-item";
+                chip.textContent = title;
+                chip.title = t("ws_package_item_toggle");
+                chip.setAttribute("aria-pressed", "true");
+                chip.addEventListener("click", () => {
+                    const off = !switchedOff[name].has(key);
+                    if (off) switchedOff[name].add(key);
+                    else switchedOff[name].delete(key);
+                    chip.classList.toggle("lpa-package-item-off", off);
+                    chip.setAttribute("aria-pressed", off ? "false" : "true");
+                });
+                items.append(chip);
+            }
+            button.after(items);
+        }
         suggestPackage(packageButtons);
         const update = () => { apply.disabled = !chosenChecks.size && !chosenSteps.size && !solutions && !modelSolutions.size; };
         const choices = document.createElement("div");
@@ -962,36 +999,7 @@
                     ? chosenSteps.set(id, { block: perspective, document: documentId }) : chosenSteps.delete(id));
             }
         }
-        // 3. Interactive exercises: the building blocks, each with its prompt, and the solutions.
-        heading(t("ws_perspective_interactive"), "interactive");
-        for (const block of BLOCKS) {
-            const step = { block, document: "" };
-            const named = block === "block_imagemap" ? [] : config.documents?.[block] ?? [];
-            const select = document.createElement("select");
-            choice(t("ws_" + block), false, checked => {
-                if (checked) chosenSteps.set(block, step);
-                else chosenSteps.delete(block);
-                select.hidden = !checked;
-            });
-            if (named.length) {
-                select.className = "form-control";
-                select.setAttribute("aria-label", t("ws_block_prompt_question", t("ws_" + block)));
-                select.add(new Option(t("ws_block_base_prompt"), ""));
-                for (const entry of named) select.add(new Option(entry.title, entry.scope + ":" + entry.id));
-                select.hidden = true;
-                select.addEventListener("change", () => { step.document = select.value; });
-                target.append(select);
-            }
-        }
-        // Hiding and showing the solutions exclude each other.
-        const solutionBoxes = {};
-        for (const mode of ["off", "on"]) {
-            solutionBoxes[mode] = choice(t(mode === "off" ? "ws_solutions_hide" : "ws_solutions_show"), false, checked => {
-                solutions = checked ? mode : (solutions === mode ? "" : solutions);
-                if (checked) solutionBoxes[mode === "off" ? "on" : "off"].checked = false;
-            });
-        }
-        // 4. Model solutions, always at the bottom: they collect the solutions at the end of the page under "Lösungen".
+        // 3. Model solutions, always at the bottom: they collect the solutions at the end of the page under "Lösungen".
         heading(t("ws_model_solution_heading"), "solution");
         for (const mode of MODEL_SOLUTION_MODES) {
             choice(t("ws_model_solution_" + mode), false, checked => checked ? modelSolutions.add(mode) : modelSolutions.delete(mode));
@@ -1035,8 +1043,8 @@
     }
 
     /* Runs a package with one click: its checks, the ticked parts of the perspectives and the model solutions. */
-    function runPackage(name) {
-        const keys = config.packages?.[name] ?? [];
+    function runPackage(name, switchedOff = new Set()) {
+        const keys = (config.packages?.[name] ?? []).filter(key => !switchedOff.has(key));
         const entries = (config.checks ?? []).filter(entry => keys.includes(entry.key));
         const steps = CHAIN.map(perspective => ({ block: perspective, document: "",
             aspects: entries.filter(entry => entry.kind === perspective).map(entry => entry.key) }))
