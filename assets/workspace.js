@@ -865,9 +865,12 @@
                     rememberPlan(key);
                 }, false]), [state.plan]);
         }));
-        // The reason of the AI for the page plan appears when hovering over the line, so it takes no room.
-        if (state.planReason) {
-            text.title = t("ws_plan_reason", state.planReason);
+        // Who chose the structure and the reason of the AI appear when hovering over the line, so they take no room.
+        const source = state.planKey ? (["ai", "setting", "teacher"].includes(state.planSource) ? state.planSource : "") : "none";
+        const hint = [source ? t("ws_plan_source_" + source) : "", state.planReason ? t("ws_plan_reason", state.planReason) : ""]
+            .filter(Boolean).join("\n");
+        if (hint) {
+            text.title = hint;
             text.classList.add("lpa-has-tooltip");
         }
     }
@@ -897,6 +900,11 @@
         text.textContent = (state.source === "choice" ? t("ws_pattern_current_choice")
             : state.source === "plan" ? t("ws_pattern_current_plan", state.title, state.plan)
             : t("ws_pattern_current_" + state.source, state.title)) + " · ";
+        // Where the design comes from appears when hovering over the line.
+        if (["page", "plan", "setting", "choice"].includes(state.source)) {
+            text.title = t("ws_pattern_source_" + state.source, state.plan);
+            text.classList.add("lpa-has-tooltip");
+        }
         patternInfo.append(text, button(t("ws_level_change"), "btn-link btn-sm", () => {
             message("assistant", t("ws_pattern_choose", state.title || t("ws_pattern_ai")), [
                 ...(config.patterns ?? []).filter(({ key }) => key !== state.key).map(({ key, title }) => [title, () => {

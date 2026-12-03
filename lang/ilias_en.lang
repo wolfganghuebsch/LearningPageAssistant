@@ -414,12 +414,12 @@ ws_level_change#:#change
 ws_template_apply#:#Apply pattern page
 ws_template_fill#:#Add missing information
 ws_template_finetune#:#Fine-tuning
-ws_template_finetune_intro#:#The pattern page "%s" is applied and the missing information is added. What should I refine? You can also write below what you do not like yet.
+ws_template_finetune_intro#:#The "%s" is applied and the missing information is added. What should I refine? You can also write below what you do not like yet.
 ws_template_fill_again#:#Check and add missing information again
 ws_finetune_individual#:#Choose single entries
-ws_template_apply_confirm#:#I bring the page into the form of the pattern page "%s" (structure, boxes, order). The content stays as it is; nothing is invented. You see the result as a draft before anything is saved.
+ws_template_apply_confirm#:#I bring the page into the "%s" (structure, boxes, order). The content stays as it is; nothing is invented. You see the result as a draft before anything is saved.
 ws_template_apply_run#:#Apply pattern page
-ws_template_fill_confirm#:#I add what the pattern page "%s" asks for and the page still lacks (for example learning goal or social form). You see the result as a draft before anything is saved.
+ws_template_fill_confirm#:#I add what the "%s" asks for and the page still lacks (for example learning goal or social form). You see the result as a draft before anything is saved.
 ws_template_fill_run#:#Add missing information
 ws_auto_run#:#Run
 ws_chat_cancel#:#Cancel
@@ -442,27 +442,27 @@ config_prompt_aspect_emphasis#:#Strengthen a point
 config_prompt_aspect_emphasis_info#:#Added when the teacher strengthens a point under "Optimise individually"; the names of the strengthened points follow it.
 default_optimize_plan_prompt#:#You plan the optimisation of a learning page. You get the page (seite, without its solution part), the target level and a list of entries (eintraege), each with key, bereich, name and auftrag. Choose the entries that bring a noticeable improvement to this page now, and only these; an entry whose aim the page already meets does not belong. Choose checks for small errors only if you see such errors on the page. Choose "solution_detect" if filled-in answers or solutions stand between the tasks; "solution_create" only if the page has tasks without solutions yet (hat_loesungsteil is false or tasks are missing there). Write a reason of one short sentence for every chosen entry that names a concrete place on the page, by its heading or its first words, never by its id such as "p:6".\nAnswer only with JSON: {"chosen":[{"key":"…","reason":"…"}]}. If there is nothing to do, chosen stays empty.
 default_aspect_emphasis_prompt#:#Go about the following points especially thoroughly: check every place of the page for them and make every needed improvement, also smaller ones, instead of only the most obvious. The points:
-ws_pattern_current_page#:#Pattern page: %s (chosen for this page)
-ws_pattern_current_plan#:#Pattern page: %s (from the page plan)
-ws_pattern_current_setting#:#Pattern page: %s (set for all pages)
-ws_pattern_current_choice#:#Pattern page: chosen by the AI (no page plan is known for this page)
-ws_pattern_choose#:#This page is shaped by the pattern page "%s". Only if you want another one, choose it here. The choice applies to this page only. Without a click everything stays as it is.
-ws_pattern_follow_plan#:#Follow the page plan again
-ws_pattern_saved#:#Saved: from now on this page is shaped by the pattern page "%s".
-ws_pattern_applies#:#The page is shaped by the pattern page "%s".
+ws_pattern_current_page#:#%s
+ws_pattern_current_plan#:#%s
+ws_pattern_current_setting#:#%s
+ws_pattern_current_choice#:#Design: chosen by the AI
+ws_pattern_choose#:#This page is shaped with the "%s". Only if you want another design, choose it here. The choice applies to this page only. Without a click everything stays as it is.
+ws_pattern_follow_plan#:#Follow the structure again
+ws_pattern_saved#:#Saved: from now on this page is shaped with the "%s".
+ws_pattern_applies#:#The page is shaped with the "%s".
 ws_pattern_ai#:#the AI's choice
 ws_pattern_invalid#:#This pattern page no longer exists.
-ws_plan_current#:#Page plan: %s
-ws_plan_current_ai#:#Page plan: %s (chosen by the AI)
-ws_plan_current_setting#:#Page plan: %s (set for all imports)
-ws_plan_current_teacher#:#Page plan: %s (chosen by you)
-ws_plan_none#:#Page plan: none (the page was not imported with the plugin)
+ws_plan_current#:#Structure: %s
+ws_plan_current_ai#:#Structure: %s
+ws_plan_current_setting#:#Structure: %s
+ws_plan_current_teacher#:#Structure: %s
+ws_plan_none#:#Structure: none
 ws_plan_reason#:#Reason: %s
-ws_plan_choose#:#This page has the page plan "%s". It sets the structure and decides the pattern page. Only if you want another one, choose it here. The choice applies to this page only. Without a click everything stays as it is.
-ws_plan_choose_none#:#Which page plan fits this page? It sets the structure and decides the pattern page. The choice applies to this page only.
-ws_plan_saved#:#Saved: this page now has the page plan "%s" and is shaped by the pattern page "%s".
+ws_plan_choose#:#This page has the structure "%s". It sets the outline and decides the design. Only if you want another one, choose it here. The choice applies to this page only. Without a click everything stays as it is.
+ws_plan_choose_none#:#Which structure fits this page? It sets the outline and decides the design. The choice applies to this page only.
+ws_plan_saved#:#Saved: this page now has the structure "%s" and is shaped with the "%s".
 ws_plan_invalid#:#This page plan no longer exists.
-config_pattern_two_info#:#There are exactly two pattern pages: "Worksheet" and "Standard" for all other pages. The different kinds of sheets (learning situation, case collection, exercise sheet …) are page plans: they set the structure and each name one of the two pattern pages (tab "Page plans").
+config_pattern_two_info#:#There are exactly two pattern pages (designs): "Worksheet design" and "Info page design" for all other pages. The different kinds of sheets (learning situation, case collection, exercise sheet …) are page plans (structure): they set the outline and each name one of the two designs (tab "Page plans").
 config_pattern_create_missing_info#:#This pattern page is missing. The plugin creates it with its basic pattern; then you can design it with the ILIAS editor.
 ws_level_reset#:#Before the next optimization I will estimate the target level again and ask you.
 ws_level_choose#:#Which target level should apply to this page?
@@ -786,8 +786,8 @@ config_pattern_deleted#:#The pattern page is deleted.
 config_pattern_delete_last#:#The last pattern page cannot be deleted.
 config_pattern_max#:#At most %s pattern pages are possible, because all of them go to the AI with every request.
 config_pattern_title_required#:#Please enter a title.
-config_pattern_kind_worksheet#:#Worksheet
-config_pattern_kind_general#:#Standard
+config_pattern_kind_worksheet#:#Worksheet design
+config_pattern_kind_general#:#Info page design
 config_pattern_none#:#not created yet
 config_prompt_block_challenge#:#Building block prompt: additional task for fast learners
 config_prompt_block_challenge_info#:#Applies to the building block "Additional task for fast learners": how demanding the task at the end of the page is and what the expected answer contains.
@@ -1547,9 +1547,9 @@ config_page_plans_description#:#Use for
 config_page_plans_description_info#:#With "Automatic" the AI picks the page plan by this description. Describe the kind of document it is meant for and how to recognise it.
 config_page_plans_prompt#:#Prompt of the page plan
 config_page_plans_pattern#:#Pattern page
-config_page_plans_pattern_info#:#There are two pattern pages: "Worksheet" and "Standard". This one sets the design of all pages imported with this page plan: on import and on every later optimisation. The page plan itself sets the structure of the kind of sheet. Without a choice of its own "Worksheet" applies. Teachers can change both in the chat for a single page.
+config_page_plans_pattern_info#:#There are two pattern pages (designs): "Worksheet design" and "Info page design". This one sets the design of all pages imported with this page plan: on import and on every later optimisation. The page plan itself sets the structure of the kind of sheet. Without a choice of its own "Worksheet design" applies. Teachers can change both in the chat for a single page.
 config_page_plans_pattern_same#:#Without a choice of its own: %s
-config_page_plans_pattern_none#:#None – the AI picks between worksheet and standard
+config_page_plans_pattern_none#:#None – the AI picks between "Worksheet design" and "Info page design"
 config_page_plans_pattern_head#:#Pattern page: %s
 config_packages_whole_perspective#:#%s (whole perspective)
 config_page_plans_standard_info#:#This is the standard page plan. It applies when no other one is chosen or the automatic choice fails, and cannot be deleted.
@@ -1573,7 +1573,7 @@ default_page_plan_choice_prompt#:#You see the first pages of a document as pictu
 page_plan_solution_heading#:#Solutions
 page_plan_solution_for#:#For: %s
 page_plan_solution_words#:#Solutions|Solution|Model answers|Model answer|Answer key|Answers|Suggested solutions|Expected answers
-page_plan_standard_title#:#Worksheet (standard)
+page_plan_standard_title#:#General task sheet
 page_plan_standard_description#:#Worksheets and task sheets, also with solutions, tables and pictures
 ai_label_page_plan#:#Page plan %s: "%s" – use for: %s
 config_tab_checks#:#Checks
@@ -1771,3 +1771,11 @@ ws_polish_general#:#Polish of the whole page
 ws_polish_tasks#:#Tasks into uniform boxes
 opt_tasks_grouped#:#%d parts of tasks (sub-tasks, material, tips) put into the task box of their task
 opt_boxes_labelled#:#%d paragraphs or boxes with a label (e.g. "Remember:", "Warning:", "Example:", "Extension task") put into the matching standard box
+ws_pattern_source_choice#:#No structure is known for this page; the AI chooses the design.
+ws_pattern_source_page#:#Chosen for this page.
+ws_pattern_source_plan#:#Follows from the structure "%s".
+ws_pattern_source_setting#:#Set in the administration for all pages.
+ws_plan_source_ai#:#Chosen by the AI on import.
+ws_plan_source_none#:#The page was not imported with the plugin.
+ws_plan_source_setting#:#Set in the administration for all imports.
+ws_plan_source_teacher#:#Chosen by you.

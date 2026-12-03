@@ -83,11 +83,16 @@ final class ilLearningPageAssistantPattern
         return null;
     }
 
+    /** Earlier default titles of the two pattern pages that are no longer used (see title()). */
+    private const OLD_DEFAULT_TITLES = ['Arbeitsblatt', 'Standard', 'Allgemein', 'Worksheet', 'General'];
+
     /** The title of a pattern page; without one the plugin names the worksheet and the general pattern itself. */
     private static function title(string $key, string $title): string
     {
         $title = trim($title);
-        if ($title !== '') {
+        // Titles stored with the earlier defaults ("Arbeitsblatt", "Standard" …) take today's names of the language file
+        // ("Design Arbeitsblatt", "Design Infoseite"), so that design and page plan never share a name.
+        if ($title !== '' && !in_array($title, self::OLD_DEFAULT_TITLES, true)) {
             return $title;
         }
         return in_array($key, [self::WORKSHEET, self::GENERAL], true)

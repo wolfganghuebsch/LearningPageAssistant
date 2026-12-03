@@ -414,12 +414,12 @@ ws_level_change#:#ändern
 ws_template_apply#:#Musterseite anwenden
 ws_template_fill#:#Fehlende Infos ergänzen
 ws_template_finetune#:#Feintuning
-ws_template_finetune_intro#:#Die Musterseite „%s“ ist angewendet und die fehlenden Infos sind ergänzt. Was soll ich noch feiner machen? Du kannst mir auch unten schreiben, was dir noch nicht gefällt.
+ws_template_finetune_intro#:#Das „%s“ ist angewendet und die fehlenden Infos sind ergänzt. Was soll ich noch feiner machen? Du kannst mir auch unten schreiben, was dir noch nicht gefällt.
 ws_template_fill_again#:#Fehlende Infos noch einmal prüfen und ergänzen
 ws_finetune_individual#:#Einzelne Punkte auswählen
-ws_template_apply_confirm#:#Ich bringe die Seite in die Form der Musterseite „%s“ (Aufbau, Kästen, Reihenfolge). Der Inhalt bleibt, wie er ist; nichts wird erfunden. Du siehst das Ergebnis als Entwurf, bevor etwas gespeichert wird.
+ws_template_apply_confirm#:#Ich bringe die Seite in das „%s“ (Aufbau, Kästen, Reihenfolge). Der Inhalt bleibt, wie er ist; nichts wird erfunden. Du siehst das Ergebnis als Entwurf, bevor etwas gespeichert wird.
 ws_template_apply_run#:#Musterseite anwenden
-ws_template_fill_confirm#:#Ich ergänze, was die Musterseite „%s“ verlangt und auf der Seite noch fehlt (zum Beispiel Lernziel oder Sozialform). Du siehst das Ergebnis als Entwurf, bevor etwas gespeichert wird.
+ws_template_fill_confirm#:#Ich ergänze, was das „%s“ verlangt und auf der Seite noch fehlt (zum Beispiel Lernziel oder Sozialform). Du siehst das Ergebnis als Entwurf, bevor etwas gespeichert wird.
 ws_template_fill_run#:#Fehlende Infos ergänzen
 ws_auto_run#:#Ausführen
 ws_chat_cancel#:#Abbrechen
@@ -442,27 +442,27 @@ config_prompt_aspect_emphasis#:#Punkt verstärken
 config_prompt_aspect_emphasis_info#:#Wird angehängt, wenn die Lehrkraft unter „Individuell optimieren“ einen Punkt verstärkt; dahinter folgen die Namen der verstärkten Punkte.
 default_optimize_plan_prompt#:#Du planst die Optimierung einer Lernseite. Du bekommst die Seite (seite, ohne Lösungsteil), das Zielniveau und eine Liste von Einträgen (eintraege), jeder mit key, bereich, name und auftrag. Wähle die Einträge, die auf dieser Seite jetzt eine spürbare Verbesserung bringen, und nur diese; ein Eintrag, dessen Ziel die Seite schon erfüllt, gehört nicht dazu. Prüfungen auf kleine Fehler wählst du nur, wenn du solche Fehler auf der Seite siehst. „solution_detect“ wählst du, wenn eingetragene Antworten oder Lösungen zwischen den Aufgaben stehen; „solution_create“ nur, wenn die Seite Aufgaben hat und es zu ihnen noch keine Lösungen gibt (hat_loesungsteil ist false oder Aufgaben fehlen dort). Schreibe zu jedem gewählten Eintrag eine Begründung in einem kurzen Satz, die eine konkrete Stelle der Seite nennt, mit ihrer Überschrift oder ihren ersten Worten, nie mit ihrer Kennung wie „p:6“.\nAntworte nur mit JSON: {"chosen":[{"key":"…","reason":"…"}]}. Ist nichts zu tun, bleibt chosen leer.
 default_aspect_emphasis_prompt#:#Gehe bei den folgenden Punkten besonders gründlich vor: Prüfe jede Stelle der Seite darauf und setze jede nötige Verbesserung um, auch kleinere, statt nur die auffälligsten. Die Punkte:
-ws_pattern_current_page#:#Musterseite: %s (für diese Seite gewählt)
-ws_pattern_current_plan#:#Musterseite: %s (aus dem Seitenplan)
-ws_pattern_current_setting#:#Musterseite: %s (für alle Seiten festgelegt)
-ws_pattern_current_choice#:#Musterseite: wählt die KI (für diese Seite ist kein Seitenplan bekannt)
-ws_pattern_choose#:#Diese Seite wird nach der Musterseite „%s“ gestaltet. Nur wenn du eine andere willst, wähle sie hier. Die Wahl gilt nur für diese Seite. Ohne Klick bleibt alles, wie es ist.
-ws_pattern_follow_plan#:#Wieder dem Seitenplan folgen
-ws_pattern_saved#:#Gespeichert: Diese Seite wird ab jetzt nach der Musterseite „%s“ gestaltet.
-ws_pattern_applies#:#Gestaltet wird nach der Musterseite „%s“.
+ws_pattern_current_page#:#%s
+ws_pattern_current_plan#:#%s
+ws_pattern_current_setting#:#%s
+ws_pattern_current_choice#:#Design: wählt die KI
+ws_pattern_choose#:#Diese Seite wird im „%s“ gestaltet. Nur wenn du ein anderes Design willst, wähle es hier. Die Wahl gilt nur für diese Seite. Ohne Klick bleibt alles, wie es ist.
+ws_pattern_follow_plan#:#Wieder dem Aufbau folgen
+ws_pattern_saved#:#Gespeichert: Diese Seite wird ab jetzt im „%s“ gestaltet.
+ws_pattern_applies#:#Gestaltet wird im „%s“.
 ws_pattern_ai#:#Wahl der KI
 ws_pattern_invalid#:#Diese Musterseite gibt es nicht mehr.
-ws_plan_current#:#Seitenplan: %s
-ws_plan_current_ai#:#Seitenplan: %s (von der KI gewählt)
-ws_plan_current_setting#:#Seitenplan: %s (für alle Importe festgelegt)
-ws_plan_current_teacher#:#Seitenplan: %s (von dir gewählt)
-ws_plan_none#:#Seitenplan: keiner (die Seite wurde nicht mit dem Plugin importiert)
+ws_plan_current#:#Aufbau: %s
+ws_plan_current_ai#:#Aufbau: %s
+ws_plan_current_setting#:#Aufbau: %s
+ws_plan_current_teacher#:#Aufbau: %s
+ws_plan_none#:#Aufbau: keiner
 ws_plan_reason#:#Begründung: %s
-ws_plan_choose#:#Diese Seite hat den Seitenplan „%s“. Er gibt die Gliederung vor und bestimmt die Musterseite. Nur wenn du einen anderen willst, wähle ihn hier. Die Wahl gilt nur für diese Seite. Ohne Klick bleibt alles, wie es ist.
-ws_plan_choose_none#:#Welcher Seitenplan passt zu dieser Seite? Er gibt die Gliederung vor und bestimmt die Musterseite. Die Wahl gilt nur für diese Seite.
-ws_plan_saved#:#Gespeichert: Diese Seite hat jetzt den Seitenplan „%s“ und wird nach der Musterseite „%s“ gestaltet.
+ws_plan_choose#:#Diese Seite hat den Aufbau „%s“. Er gibt die Gliederung vor und bestimmt das Design. Nur wenn du einen anderen willst, wähle ihn hier. Die Wahl gilt nur für diese Seite. Ohne Klick bleibt alles, wie es ist.
+ws_plan_choose_none#:#Welcher Aufbau passt zu dieser Seite? Er gibt die Gliederung vor und bestimmt das Design. Die Wahl gilt nur für diese Seite.
+ws_plan_saved#:#Gespeichert: Diese Seite hat jetzt den Aufbau „%s“ und wird im „%s“ gestaltet.
 ws_plan_invalid#:#Diesen Seitenplan gibt es nicht mehr.
-config_pattern_two_info#:#Es gibt genau zwei Musterseiten: „Arbeitsblatt“ und „Standard“ für alle anderen Seiten. Die verschiedenen Blattarten (Lernsituation, Fallsammlung, Übungsblatt …) sind Seitenpläne: Sie geben die Gliederung vor und nennen je eine der beiden Musterseiten (Reiter „Seitenpläne“).
+config_pattern_two_info#:#Es gibt genau zwei Musterseiten (Designs): „Design Arbeitsblatt“ und „Design Infoseite“ für alle anderen Seiten. Die verschiedenen Blattarten (Lernsituation, Fallsammlung, Übungsblatt …) sind Seitenpläne (Aufbau): Sie geben die Gliederung vor und nennen je eines der beiden Designs (Reiter „Seitenpläne“).
 config_pattern_create_missing_info#:#Diese Musterseite fehlt. Das Plugin legt sie mit seinem Grundmuster an; danach kannst du sie mit dem ILIAS-Editor gestalten.
 ws_level_reset#:#Bei der nächsten Optimierung schätze ich das Zielniveau neu ein und frage dich.
 ws_level_choose#:#Welches Zielniveau soll für diese Seite gelten?
@@ -786,8 +786,8 @@ config_pattern_deleted#:#Die Musterseite ist gelöscht.
 config_pattern_delete_last#:#Die letzte Musterseite kann nicht gelöscht werden.
 config_pattern_max#:#Es sind höchstens %s Musterseiten möglich, weil alle mit jeder Anfrage an die KI gehen.
 config_pattern_title_required#:#Bitte einen Titel angeben.
-config_pattern_kind_worksheet#:#Arbeitsblatt
-config_pattern_kind_general#:#Standard
+config_pattern_kind_worksheet#:#Design Arbeitsblatt
+config_pattern_kind_general#:#Design Infoseite
 config_pattern_none#:#noch nicht angelegt
 config_prompt_block_challenge#:#Baustein-Prompt: Zusatzaufgabe für Schnelle
 config_prompt_block_challenge_info#:#Gilt für den Baustein „Zusatzaufgabe für Schnelle“: wie anspruchsvoll die Aufgabe am Seitenende ist und was der Erwartungshorizont enthält.
@@ -1547,9 +1547,9 @@ config_page_plans_description#:#Verwenden für
 config_page_plans_description_info#:#Nach dieser Beschreibung wählt die KI bei „Automatisch“ den Seitenplan aus. Beschreiben Sie, für welche Art von Dokument er gedacht ist und woran man sie erkennt.
 config_page_plans_prompt#:#Prompt des Seitenplans
 config_page_plans_pattern#:#Musterseite
-config_page_plans_pattern_info#:#Es gibt zwei Musterseiten: „Arbeitsblatt“ und „Standard“. Diese hier gibt die Gestaltung aller Seiten vor, die mit diesem Seitenplan importiert wurden: beim Import und bei jeder späteren Optimierung. Der Seitenplan selbst gibt die Gliederung der Blattart vor. Ohne eigene Wahl gilt „Arbeitsblatt“. Lehrkräfte können beides im Chat für eine einzelne Seite ändern.
+config_page_plans_pattern_info#:#Es gibt zwei Musterseiten (Designs): „Design Arbeitsblatt“ und „Design Infoseite“. Diese hier gibt die Gestaltung aller Seiten vor, die mit diesem Seitenplan importiert wurden: beim Import und bei jeder späteren Optimierung. Der Seitenplan selbst gibt den Aufbau der Blattart vor. Ohne eigene Wahl gilt „Design Arbeitsblatt“. Lehrkräfte können beides im Chat für eine einzelne Seite ändern.
 config_page_plans_pattern_same#:#Ohne eigene Wahl: %s
-config_page_plans_pattern_none#:#Keine – die KI wählt zwischen Arbeitsblatt und Standard
+config_page_plans_pattern_none#:#Keine – die KI wählt zwischen „Design Arbeitsblatt“ und „Design Infoseite“
 config_page_plans_pattern_head#:#Musterseite: %s
 config_packages_whole_perspective#:#%s (ganze Perspektive)
 config_page_plans_standard_info#:#Dies ist der Standard-Seitenplan. Er gilt, wenn kein anderer gewählt ist oder die automatische Wahl scheitert, und kann nicht gelöscht werden.
@@ -1573,7 +1573,7 @@ default_page_plan_choice_prompt#:#Du siehst die ersten Seiten eines Dokuments al
 page_plan_solution_heading#:#Lösungen
 page_plan_solution_for#:#Zu: %s
 page_plan_solution_words#:#Lösungen|Lösung|Musterlösungen|Musterlösung|Lösungsvorschlag|Lösungsvorschläge|Lösungsblatt|Lösungsschlüssel|Lösungshinweise|Erwartungshorizont
-page_plan_standard_title#:#Arbeitsblatt (Standard)
+page_plan_standard_title#:#Aufgabenblatt allgemein
 page_plan_standard_description#:#Arbeitsblätter und Aufgabenblätter, auch mit Lösungen, Tabellen und Bildern
 ai_label_page_plan#:#Seitenplan %s: „%s“ – verwenden für: %s
 config_tab_checks#:#Prüfungen
@@ -1771,3 +1771,11 @@ ws_polish_general#:#Feinschliff der ganzen Seite
 ws_polish_tasks#:#Aufgaben in einheitliche Kästen
 opt_tasks_grouped#:#%d Teile von Aufgaben (Teilaufgaben, Material, Tipps) in den Aufgabenkasten ihrer Aufgabe gesetzt
 opt_boxes_labelled#:#%d Absätze oder Kästen mit Kennwort (z. B. „Merke:“, „Achtung:“, „Beispiel:“, „Zusatzaufgabe“) in den passenden Standardkasten gesetzt
+ws_pattern_source_choice#:#Für diese Seite ist kein Aufbau bekannt; die KI wählt das Design.
+ws_pattern_source_page#:#Für diese Seite gewählt.
+ws_pattern_source_plan#:#Folgt aus dem Aufbau „%s“.
+ws_pattern_source_setting#:#In der Administration für alle Seiten festgelegt.
+ws_plan_source_ai#:#Von der KI beim Import gewählt.
+ws_plan_source_none#:#Die Seite wurde nicht mit dem Plugin importiert.
+ws_plan_source_setting#:#In der Administration für alle Importe festgelegt.
+ws_plan_source_teacher#:#Von dir gewählt.

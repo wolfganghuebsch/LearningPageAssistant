@@ -9,7 +9,8 @@ declare(strict_types=1);
  * in "page_plan_prompt_<key>". Name, purpose and pattern page of every page plan are stored together in "page_plans".
  *
  * Every page plan names the pattern page (ilLearningPageAssistantPattern) that shapes the pages made with it. Without
- * an explicit choice it is the pattern page with the same title; the standard page plan takes "Arbeitsblatt".
+ * an explicit choice it is the worksheet pattern page ("Design Arbeitsblatt"). In the chat a page plan is called
+ * "Aufbau" and a pattern page "Design", so that the two never share a name.
  *
  * The administration chooses one page plan for every import, or lets the AI pick the fitting one by the purposes
  * (AUTO). Every page plan goes into the prompt files (see ilLearningPageAssistantPromptBundle), so that a change can be
@@ -64,6 +65,11 @@ class ilLearningPageAssistantPagePlans
         foreach ([$standard, ...$plans] as $entry) {
             $key = (string) $entry['key'];
             $title = trim((string) ($entry['title'] ?? ''));
+            // The earlier default name of the standard page plan shared the word "Arbeitsblatt" with the design; it
+            // takes today's name of the language file ("Aufgabenblatt allgemein").
+            if ($key === self::STANDARD && in_array($title, ['Arbeitsblatt (Standard)', 'Worksheet (standard)', 'Worksheet (Standard)'], true)) {
+                $title = '';
+            }
             $description = trim((string) ($entry['description'] ?? ''));
             $result[] = [
                 'key' => $key,
