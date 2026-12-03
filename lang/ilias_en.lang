@@ -1121,6 +1121,29 @@ config_trace_answer#:#Answer of the AI
 config_trace_notes#:#Messages
 config_trace_request#:#Request to the plugin
 config_trace_result#:#Result sent to the browser
+config_trace_request_prompts#:#Prompts in this request (text unchanged in the instructions or the input)
+config_trace_request_prompts_none#:#No prompt of the administration appears unchanged in this request.
+config_trace_request_prompt_count#:#prompts
+config_trace_phase_page_plan#:#Page plan
+config_trace_phase_page_rebuild#:#Page build from the import
+config_trace_phase_classification#:#Classification of sections
+config_trace_phase_audit#:#Page audit
+config_trace_phase_revision#:#Revision
+config_trace_phase_draft#:#Draft
+config_trace_phase_explanation#:#Explanation
+config_trace_phase_chat#:#Chat answer
+config_trace_phase_level#:#Level assessment
+config_trace_phase_review#:#Review of the proposal
+config_trace_phase_review_revision#:#Revision after the review
+config_trace_phase_block_split#:#Split into building blocks
+config_trace_phase_block_conversion#:#Conversion into a building block
+config_trace_phase_block_fix#:#Improvement of the building block
+config_trace_phase_logic_review#:#Logic review of the page
+config_trace_phase_image_question#:#Image question
+config_trace_phase_checklist#:#Checklist from a document
+config_trace_phase_learner_chat#:#Learner chat
+config_trace_phase_proposal_interpretation#:#Interpretation of an editor proposal
+config_trace_phase_answer_identification#:#Detection of solutions
 run_feedback_question#:#How good was the result?
 run_feedback_good#:#Good
 run_feedback_bad#:#Not good

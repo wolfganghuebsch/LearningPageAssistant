@@ -567,6 +567,17 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         return isset(self::PROMPTS[$name]) ? $this->txt(self::PROMPTS[$name][0]) : $name;
     }
 
+    /** Steps of a run that the history names (see the "_phase" of the AI requests in ilLearningPageAssistantChatGUI). */
+    private const PHASES = ['page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
+        'level', 'review', 'review_revision', 'block_split', 'block_conversion', 'block_fix', 'logic_review', 'image_question',
+        'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification'];
+
+    /** The readable name of a step of a run; an unknown one keeps its technical name. */
+    private function phaseName(string $phase): string
+    {
+        return in_array($phase, self::PHASES, true) ? $this->txt('config_trace_phase_' . $phase) : $phase;
+    }
+
     /**
      * The tab "History": settings, the list of recent actions with their rating, the use and rating per prompt, and
      * for a chosen action every detail (prompts, AI requests, messages, result, rating).
@@ -723,11 +734,26 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             }
             // AI requests in order.
             foreach (is_array($trace['requests']) ? $trace['requests'] : [] as $index => $request) {
-                $summary = $t('config_trace_ai_request') . ' ' . ($index + 1) . ': ' . $e((string) $request['model']) . ' · '
+                // The phase names the step of the run (page plan, draft, review ...); older entries have none.
+                $phase = (string) ($request['phase'] ?? '');
+                $summary = $t('config_trace_ai_request') . ' ' . ($index + 1)
+                    . ($phase !== '' ? ' <strong>' . $e($this->phaseName($phase)) . '</strong>' : '')
+                    . ': ' . $e((string) $request['model']) . ' · '
                     . $e((string) $request['seconds']) . ' s · ' . (int) $request['tokens_in'] . ' / ' . (int) $request['tokens_out'] . ' Tokens'
                     . ((string) $request['error'] !== '' ? ' · <span style="color:#c62828">' . $e((string) $request['error']) . '</span>' : '');
+                // The prompts this request contains, each with the version that applied.
+                $requestPrompts = '';
+                foreach (is_array($request['prompts'] ?? null) ? $request['prompts'] : [] as $name => $sha) {
+                    $requestPrompts .= '<li>' . $e($this->promptName((string) $name)) . ' <small><code>' . $e((string) $name)
+                        . '</code> · ' . $e(substr((string) $sha, 0, 8)) . '</small></li>';
+                }
+                if (isset($request['prompts'])) {
+                    $summary .= ' · ' . count($request['prompts']) . ' ' . $t('config_trace_request_prompt_count');
+                }
                 $html .= $details($summary,
-                    $details($t('config_trace_instructions'), $pre($e((string) $request['instructions'])))
+                    (isset($request['prompts']) ? '<p><strong>' . $t('config_trace_request_prompts') . '</strong></p>'
+                        . ($requestPrompts !== '' ? '<ul>' . $requestPrompts . '</ul>' : '<p>' . $t('config_trace_request_prompts_none') . '</p>') : '')
+                    . $details($t('config_trace_instructions'), $pre($e((string) $request['instructions'])))
                     . $details($t('config_trace_input'), $pre($e((string) $request['input'])))
                     . $details($t('config_trace_answer'), $pre($e((string) ($request['answer'] ?? ''))), true));
             }

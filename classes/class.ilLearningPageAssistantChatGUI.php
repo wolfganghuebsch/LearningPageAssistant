@@ -135,6 +135,7 @@ class ilLearningPageAssistantChatGUI
                 $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('editor_proposal_unclear')]);
             }
             $text = $this->requestModel([
+                '_phase' => 'proposal_interpretation',
                 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 500,
                 'text' => ['format' => ['type' => 'json_object']],
                 'instructions' => ilLearningPageAssistantPlugin::prompt('editor_proposal_interpretation_prompt'),
@@ -173,6 +174,7 @@ class ilLearningPageAssistantChatGUI
                 'text' => $block['text'], 'canMove' => $block['removable'], 'heading' => $block['heading'],
             ], $snapshot['draft']['blocks']);
             $reply = $this->requestModel([
+                '_phase' => 'answer_identification',
                 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 1800,
                 'text' => ['format' => ['type' => 'json_object']],
                 'instructions' => ilLearningPageAssistantPlugin::prompt('identify_answers_prompt'),
@@ -491,6 +493,17 @@ class ilLearningPageAssistantChatGUI
         $payload = [
             'model' => ilLearningPageAssistantPlugin::aiModel(),
             ...($rebuildMode ? ['_model' => ilLearningPageAssistantPlugin::planModel()] : []),
+            // The phase names the step in the run history (see ilLearningPageAssistantTrace::aiRequest()).
+            '_phase' => match (true) {
+                !empty($assessLevel) => 'level',
+                $rebuildMode => 'page_rebuild',
+                $classifyMode => 'classification',
+                $auditMode => 'audit',
+                $reviseMode => 'revision',
+                $draftMode => 'draft',
+                $explainMode => 'explanation',
+                default => 'chat',
+            },
             'instructions' => $instructions,
             // A draft request is the configured prompt followed by the teacher's request.
             'input' => $draftMode ? ilLearningPageAssistantPlugin::prompt('draft_request_prompt') . "\n" . $question
@@ -832,6 +845,7 @@ class ilLearningPageAssistantChatGUI
         $revisionRequest = $originalRequest;
         $revisionRequest['max_output_tokens'] = max(6000, $originalRequest['max_output_tokens']);
         $revisionRequest['instructions'] .= "\n" . ilLearningPageAssistantPlugin::prompt('revise_after_review_prompt');
+        $revisionRequest['_phase'] = 'review_revision';
         $settings = ilLearningPageAssistantPlugin::settings();
         $workflow = $pdfCleanup ? 'pdf_fidelity_review' : 'teaching_draft_review';
         $legacyField = $pdfCleanup ? 'pdf_fidelity_review_prompt' : 'teaching_review_prompt';
@@ -844,6 +858,7 @@ class ilLearningPageAssistantChatGUI
             $review = [
                 'model' => $originalRequest['model'],
                 ...(isset($originalRequest['_model']) ? ['_model' => $originalRequest['_model']] : []),
+                '_phase' => 'review',
                 'store' => false,
                 'reasoning' => ['effort' => 'low'],
                 'max_output_tokens' => 3200,
@@ -958,6 +973,9 @@ class ilLearningPageAssistantChatGUI
         // A request may name its own model (the AI page plan); otherwise the model of the administration.
         $payload['model'] = $payload['_model'] ?? ilLearningPageAssistantPlugin::aiModel();
         unset($payload['_model']);
+        // The step of the run this request belongs to, for the run history only; it is not sent.
+        $phase = (string) ($payload['_phase'] ?? '');
+        unset($payload['_phase']);
         // The administration can let a capable model think longer; more thinking needs more room and time for the answer.
         // Requests that ask for no effort keep the default of the model.
         $effort = ilLearningPageAssistantConnections::active()['effort'];
@@ -976,7 +994,7 @@ class ilLearningPageAssistantChatGUI
         $raw = $result['raw'];
         if ($raw === null || $status < 200 || $status >= 300) {
             ilLearningPageAssistantTrace::aiRequest($result['payload'], $raw, $status, $result['seconds'], [],
-                'HTTP ' . $status . ', cURL ' . $result['curl_error']);
+                'HTTP ' . $status . ', cURL ' . $result['curl_error'], $phase);
             ilLearningPageAssistantLog::warning('AI request failed: ' . ilLearningPageAssistantConnections::active()['name']
                 . ', HTTP ' . $status . ', cURL ' . $result['curl_error'] . ', API ' . ($result['error_code'] ?: 'unknown')
                 . ($result['parameter'] !== '' ? ', parameter ' . $result['parameter'] : ''));
@@ -997,7 +1015,7 @@ class ilLearningPageAssistantChatGUI
         ilLearningPageAssistantLog::info(sprintf('AI request: model %s, %.1f s, tokens in %d, out %d', (string) $payload['model'],
             $result['seconds'], $result['usage']['input_tokens'], $result['usage']['output_tokens']));
         ilLearningPageAssistantTrace::aiRequest($result['payload'], $result['text'], $status, $result['seconds'], $result['usage'],
-            $result['incomplete']);
+            $result['incomplete'], $phase);
         if (trim($result['text']) === '') {
             $failSoft ? throw new RuntimeException(ilLearningPageAssistantPlugin::text('ai_text_reply_missing')
                     . ($result['incomplete'] !== '' ? ' (' . $result['incomplete'] . ')' : ''))
@@ -1118,6 +1136,7 @@ class ilLearningPageAssistantChatGUI
         @set_time_limit(420);
         try {
             $raw = $this->requestModel([
+                '_phase' => 'page_plan',
                 '_model' => ilLearningPageAssistantPlugin::planModel(),
                 'instructions' => ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan')
                     . self::importDesignPrompt(),
@@ -1353,6 +1372,7 @@ class ilLearningPageAssistantChatGUI
         $styles = [...ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS, 'Standard'];
         try {
             $answer = json_decode($this->requestModel([
+                '_phase' => 'block_split',
                 'model' => ilLearningPageAssistantPlugin::aiModel(),
                 'store' => false,
                 'max_output_tokens' => 1500,
@@ -1564,6 +1584,7 @@ class ilLearningPageAssistantChatGUI
             'instructions' => $instructions,
             'input' => json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ];
+        $payload['_phase'] = 'block_conversion';
         $proposal = json_decode($this->requestModel($payload, 170), true);
         $blocks = ilLearningPageAssistantOptimizer::blocks($proposal, $elements, $perspective === 'block_checklist');
         $issues = ilLearningPageAssistantOptimizer::issues($blocks, $elements);
@@ -1577,6 +1598,7 @@ class ilLearningPageAssistantChatGUI
                 'hinweis' => "\n" . ilLearningPageAssistantPlugin::prompt('fix_page_review_findings_prompt'),
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             try {
+                $payload['_phase'] = 'block_fix';
                 $second = json_decode($this->requestModel($payload, 170, false, true), true);
                 $secondBlocks = ilLearningPageAssistantOptimizer::blocks($second, $elements);
                 $secondIssues = ilLearningPageAssistantOptimizer::issues($secondBlocks, $elements);
@@ -1813,7 +1835,7 @@ class ilLearningPageAssistantChatGUI
         }, ilLearningPageAssistantOptimizer::describe(ilLearningPageAssistantOptimizer::elements($draft)));
         $focus = $additions ? "\n" . ilLearningPageAssistantPlugin::prompt('review_new_questions_prompt') : '';
         $payload = [
-            'store' => false, 'max_output_tokens' => 3000,
+            '_phase' => 'logic_review', 'store' => false, 'max_output_tokens' => 3000,
             'reasoning' => ['effort' => 'low'],
             'text' => ['format' => ['type' => 'json_object']],
             'instructions' => ilLearningPageAssistantPlugin::prompt('page_logic_review_prompt') . "\n" . ilLearningPageAssistantPlugin::prompt('logic_review_truncation_prompt') . $focus,
@@ -1915,7 +1937,7 @@ class ilLearningPageAssistantChatGUI
                 ['type' => 'input_image', 'image_url' => 'data:' . $image['mime'] . ';base64,' . base64_encode($image['modelBytes'])],
             ]]];
             try {
-                $answer = json_decode($this->requestModel(['instructions' => $instructions, 'input' => $input,
+                $answer = json_decode($this->requestModel(['_phase' => 'image_question', 'instructions' => $instructions, 'input' => $input,
                     // Reasoning models spend part of the budget on thinking; with a complex image 2500 tokens were not enough.
                     'text' => ['format' => ['type' => 'json_object']], 'reasoning' => ['effort' => 'low'], 'max_output_tokens' => 10000], 150, false, true), true);
             } catch (Throwable $error) {
@@ -2196,6 +2218,7 @@ class ilLearningPageAssistantChatGUI
         $request = ilLearningPageAssistantDocuments::checklistRequest($title, $text);
         try {
             $raw = (new self())->requestModel([
+                '_phase' => 'checklist',
                 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
                 'reasoning' => ['effort' => 'low'],
                 'text' => ['format' => ['type' => 'json_object']],
@@ -3122,6 +3145,7 @@ class ilLearningPageAssistantChatGUI
             }
         }
         $text = $this->requestModel([
+            '_phase' => 'learner_chat',
             'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 1500,
             'reasoning' => ['effort' => 'low'],
             'text' => ['format' => ['type' => 'json_object']],

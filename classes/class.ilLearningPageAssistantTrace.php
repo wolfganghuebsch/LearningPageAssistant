@@ -149,24 +149,54 @@ final class ilLearningPageAssistantTrace
      *
      * @param array<string, mixed> $payload the request in the format of the Responses API or of chat completions
      */
-    public static function aiRequest(array $payload, ?string $answer, int $status, float $seconds, array $usage, string $error = ''): void
+    public static function aiRequest(array $payload, ?string $answer, int $status, float $seconds, array $usage, string $error = '',
+        string $phase = ''): void
     {
         if (self::$run === null) {
             return;
         }
-        $instructions = $payload['instructions'] ?? ($payload['messages'][0]['content'] ?? '');
-        $input = $payload['input'] ?? ($payload['messages'][1]['content'] ?? '');
+        // The three request formats keep the instructions in different places: "instructions" (Responses API),
+        // "system" (Claude) or the first message with the role "system" (chat completions).
+        $messages = is_array($payload['messages'] ?? null) ? $payload['messages'] : [];
+        $system = array_values(array_filter($messages, static fn(mixed $message): bool => ($message['role'] ?? '') === 'system'));
+        $user = array_values(array_filter($messages, static fn(mixed $message): bool => ($message['role'] ?? '') === 'user'));
+        $instructions = $payload['instructions'] ?? $payload['system'] ?? ($system[0]['content'] ?? '');
+        $input = $payload['input'] ?? ($user[0]['content'] ?? '');
+        $instructions = is_string($instructions) ? $instructions : self::json($instructions);
+        $input = is_string($input) ? $input : self::json($input);
         self::$run['requests'][] = [
+            'phase' => mb_substr(preg_replace('/[^a-z0-9_]/', '', $phase), 0, 40),
+            'prompts' => self::promptsIn($instructions . "\n" . $input),
             'model' => (string) ($payload['model'] ?? ''),
             'status' => $status,
             'seconds' => round($seconds, 1),
             'tokens_in' => (int) ($usage['input_tokens'] ?? $usage['prompt_tokens'] ?? 0),
             'tokens_out' => (int) ($usage['output_tokens'] ?? $usage['completion_tokens'] ?? 0),
             'error' => $error,
-            'instructions' => self::shorten(is_string($instructions) ? $instructions : self::json($instructions)),
-            'input' => self::shorten(is_string($input) ? $input : self::json($input)),
+            'instructions' => self::shorten($instructions),
+            'input' => self::shorten($input),
             'answer' => $answer === null ? null : self::shorten($answer),
         ];
+    }
+
+    /**
+     * The prompts of the run whose text a request contains, by name with the version (hash of the text). A prompt may
+     * stand in the instructions as it is, or inside the JSON of the input with its characters escaped.
+     *
+     * @return array<string, string>
+     */
+    private static function promptsIn(string $request): array
+    {
+        $found = [];
+        foreach (self::$run['texts'] as $sha => [$name, $text]) {
+            $text = trim($text);
+            $escaped = substr((string) json_encode($text, JSON_UNESCAPED_UNICODE), 1, -1);
+            $escapedSlashes = substr((string) json_encode($text, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1);
+            if (str_contains($request, $text) || str_contains($request, $escaped) || str_contains($request, $escapedSlashes)) {
+                $found[$name] = $sha;
+            }
+        }
+        return $found;
     }
 
     /** Records a message of the plugin log that was written during the request. */
@@ -469,6 +499,8 @@ final class ilLearningPageAssistantTrace
     private static function json(mixed $value): string
     {
         $json = (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        // Embedded files are left out: as data URL (OpenAI) or as the base64 "data" of an image source (Claude).
+        $json = (string) preg_replace('~"data":"[A-Za-z0-9+/=\\\\]{200,}"~', '"data":"[embedded file]"', $json);
         return ilLearningPageAssistantPlugin::storable((string) preg_replace('~data:[a-z]+/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]{100,}~i', '[embedded file]', $json));
     }
 

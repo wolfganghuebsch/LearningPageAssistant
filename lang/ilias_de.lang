@@ -1121,6 +1121,29 @@ config_trace_answer#:#Antwort der KI
 config_trace_notes#:#Meldungen
 config_trace_request#:#Anfrage an das Plugin
 config_trace_result#:#Ergebnis an den Browser
+config_trace_request_prompts#:#Prompts in dieser Anfrage (Text steht unverändert in Anweisungen oder Eingabe)
+config_trace_request_prompts_none#:#Kein Prompt der Administration steht unverändert in dieser Anfrage.
+config_trace_request_prompt_count#:#Prompts
+config_trace_phase_page_plan#:#Seitenplan
+config_trace_phase_page_rebuild#:#Seitenaufbau aus dem Import
+config_trace_phase_classification#:#Einordnung der Abschnitte
+config_trace_phase_audit#:#Seitenprüfung
+config_trace_phase_revision#:#Überarbeitung
+config_trace_phase_draft#:#Entwurf
+config_trace_phase_explanation#:#Erklärung
+config_trace_phase_chat#:#Chat-Antwort
+config_trace_phase_level#:#Niveau-Einschätzung
+config_trace_phase_review#:#Prüfung des Vorschlags
+config_trace_phase_review_revision#:#Überarbeitung nach der Prüfung
+config_trace_phase_block_split#:#Aufteilung in Bausteine
+config_trace_phase_block_conversion#:#Umwandlung in Baustein
+config_trace_phase_block_fix#:#Nachbesserung des Bausteins
+config_trace_phase_logic_review#:#Logikprüfung der Seite
+config_trace_phase_image_question#:#Bildfrage
+config_trace_phase_checklist#:#Checkliste aus Dokument
+config_trace_phase_learner_chat#:#Lernenden-Chat
+config_trace_phase_proposal_interpretation#:#Deutung eines Editor-Vorschlags
+config_trace_phase_answer_identification#:#Erkennung von Lösungen
 run_feedback_question#:#Wie gut war das Ergebnis?
 run_feedback_good#:#Gut
 run_feedback_bad#:#Nicht gut
