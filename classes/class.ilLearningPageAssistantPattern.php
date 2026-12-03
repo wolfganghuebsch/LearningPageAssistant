@@ -836,14 +836,22 @@ final class ilLearningPageAssistantPattern
      * picks, every existing one) under its label. With more than one the prompt of the choice follows, which says
      * how to pick the fitting one.
      */
-    public static function promptBlock(): string
+    public static function promptBlock(int $pageId = 0, string $planKey = ''): string
     {
         if (!self::enabled()) {
             return '';
         }
         $outlines = [];
-        // Only the pattern page the administration chose goes along; with AUTO all of them and the AI picks.
+        // Only the pattern page the administration chose goes along; with AUTO the one that matches the page plan the
+        // page was imported with, and only without such a match all of them, so that the AI picks.
         $active = self::active();
+        if ($active === self::AUTO && ($pageId > 0 || $planKey !== '')) {
+            $matching = self::forPagePlan($planKey !== '' ? $planKey : ilLearningPageAssistantPageLevel::pagePlan($pageId));
+            if ($matching !== null) {
+                $active = $matching;
+                ilLearningPageAssistantLog::info('Pattern page from the page plan of the import: ' . (self::get($matching)['title'] ?? $matching));
+            }
+        }
         foreach (self::all() as $pattern) {
             if ($active !== self::AUTO && $pattern['key'] !== $active) {
                 continue;
@@ -863,5 +871,30 @@ final class ilLearningPageAssistantPattern
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('sample_page_choice_prompt');
         }
         return "\n" . $instructions . "\n" . implode("\n\n", $outlines);
+    }
+
+    /**
+     * The pattern page that belongs to a page plan, or null: the pattern page with the same title as the page plan;
+     * the standard page plan ("Arbeitsblatt (Standard)") belongs to the basic worksheet pattern page.
+     */
+    public static function forPagePlan(string $planKey): ?string
+    {
+        if ($planKey === '') {
+            return null;
+        }
+        if ($planKey === ilLearningPageAssistantPagePlans::STANDARD && self::get('worksheet') !== null) {
+            return 'worksheet';
+        }
+        $plan = ilLearningPageAssistantPagePlans::get($planKey);
+        if ($plan === null) {
+            return null;
+        }
+        $title = mb_strtolower(trim((string) $plan['title']));
+        foreach (self::all() as $pattern) {
+            if (mb_strtolower(trim((string) $pattern['title'])) === $title) {
+                return $pattern['key'];
+            }
+        }
+        return null;
     }
 }

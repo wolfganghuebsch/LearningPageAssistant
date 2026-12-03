@@ -1170,11 +1170,11 @@ class ilLearningPageAssistantChatGUI
      * The AI page plan (trial) in place of the text cleanup: the AI sees the pages and orders the numbered text pieces;
      * the page is built from the original pieces (see ilLearningPageAssistantPagePlan).
      */
-    private static function importDesignPrompt(): string
+    private static function importDesignPrompt(string $pagePlan = ''): string
     {
         return "\n" . ilLearningPageAssistantPlugin::text('ai_label_school_design_guidelines') . "\n"
             . ilLearningPageAssistantPlugin::learningPageGuidelines(ilLearningPageAssistantPlugin::settings())
-            . ilLearningPageAssistantPattern::promptBlock()
+            . ilLearningPageAssistantPattern::promptBlock(0, $pagePlan)
             . "\n" . ilLearningPageAssistantPlugin::customPrompt('import_design_prompt', ilLearningPageAssistantPlugin::settings());
     }
 
@@ -1325,7 +1325,7 @@ class ilLearningPageAssistantChatGUI
                 '_phase' => 'page_plan',
                 '_model' => ilLearningPageAssistantPlugin::planModel(),
                 'instructions' => ilLearningPageAssistantPagePlans::instructions($pagePlan)
-                    . self::importDesignPrompt(),
+                    . self::importDesignPrompt($pagePlan),
                 'input' => ilLearningPageAssistantPagePlan::input($plan),
                 'text' => ['format' => ilLearningPageAssistantPagePlan::format()],
                 'reasoning' => ['effort' => 'medium'],
@@ -1358,6 +1358,8 @@ class ilLearningPageAssistantChatGUI
         $current['draft']['single'] = [self::asInOriginal($draft)];
         // The target level of the page is suggested right away; the teacher can change it in the chat.
         $current['draft']['level'] = $this->assessImportLevel($draft);
+        // The page plan is kept with the page, so that its optimisations apply the matching pattern page.
+        $current['draft']['pagePlan'] = $pagePlan;
         $current['draft']['pdfCleanupComplete'] = true;
         $current['draft']['importNotice'] = ilLearningPageAssistantPlugin::text('pdf_plan_used');
         unset($current['draft']['plan']);
@@ -1696,7 +1698,7 @@ class ilLearningPageAssistantChatGUI
         $instructions = ilLearningPageAssistantPlugin::workflowPrompt('page_optimization')
             . "\n"
             . ilLearningPageAssistantPlugin::learningPageGuidelines($settings)
-            . ilLearningPageAssistantPattern::promptBlock()
+            . ilLearningPageAssistantPattern::promptBlock($pageId)
             . ilLearningPageAssistantPreferences::promptBlock($DIC->user()->getId());
         $requireTask = false;
         $fillMissing = false;
@@ -2214,8 +2216,22 @@ class ilLearningPageAssistantChatGUI
             }
         };
         // The name of a task for the heading of its group: its first line, shortened.
+        // A task box often starts with a bare label ("Aufgaben:"), which names no task; then the nearest heading above
+        // the box names it ("Aufgabe 1: …"), so that the solution part reads "Zu: Aufgabe 1: …".
         $taskName = static function (?string $taskId) use ($elements): string {
             $text = $taskId !== null && isset($elements[$taskId]) ? trim((string) strtok($elements[$taskId]['text'], "\n")) : '';
+            if ($text !== '' && ilLearningPageAssistantPagePlan::isTaskLabel($text)) {
+                $above = '';
+                foreach ($elements as $id => $element) {
+                    if ((string) $id === (string) $taskId) {
+                        break;
+                    }
+                    if ($element['kind'] === 'text' && ($element['heading'] ?? 0) > 0) {
+                        $above = trim((string) strtok($element['text'], "\n"));
+                    }
+                }
+                $text = $above !== '' ? $above : $text;
+            }
             return $text === '' ? '' : mb_strimwidth((string) preg_replace('/\s+/u', ' ', $text), 0, 90, '…');
         };
         $groupHeading = static function (string $name) use ($document, $root): void {
@@ -4725,6 +4741,10 @@ class ilLearningPageAssistantChatGUI
             ilLearningPageAssistantLog::error('Learning Page Assistant: filling page failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
+        }
+        // The page plan of the import, for the pattern page of later optimisations (a page that gets material appended keeps its own).
+        if (!$append && is_string($pending['draft']['pagePlan'] ?? null)) {
+            ilLearningPageAssistantPageLevel::setPagePlan($pageId, $pending['draft']['pagePlan']);
         }
         // The target level: the one the teacher chose in the chat, else the suggestion of the AI. Material appended to
         // a page keeps the level the page already has.

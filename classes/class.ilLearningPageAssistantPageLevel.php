@@ -61,6 +61,42 @@ final class ilLearningPageAssistantPageLevel
         }
     }
 
+    /** Adds the column of the page plan the import used; called by the database update of the plugin. */
+    public static function addPlanColumn(ilDBInterface $db): void
+    {
+        if ($db->tableExists(self::TABLE) && !$db->tableColumnExists(self::TABLE, 'page_plan')) {
+            $db->addTableColumn(self::TABLE, 'page_plan', ['type' => 'text', 'length' => 40, 'notnull' => false]);
+        }
+    }
+
+    /**
+     * Records which page plan the import of a page used (key of ilLearningPageAssistantPagePlans), so that later
+     * optimisations apply the matching pattern page (ilLearningPageAssistantPattern::forPagePlan()). Called after
+     * captureImport(), which creates the row.
+     */
+    public static function setPagePlan(int $pageId, string $planKey): void
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || $planKey === '' || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'page_plan')
+            || !self::rowExists($db, $pageId)) {
+            return;
+        }
+        $db->update(self::TABLE, ['page_plan' => ['text', mb_substr($planKey, 0, 40)]], ['page_id' => ['integer', $pageId]]);
+    }
+
+    /** The page plan the import of a page used, or '' for a page made by hand or imported before it was recorded. */
+    public static function pagePlan(int $pageId): string
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'page_plan')) {
+            return '';
+        }
+        $row = $db->fetchAssoc($db->queryF('SELECT page_plan FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]));
+        return is_array($row) ? (string) ($row['page_plan'] ?? '') : '';
+    }
+
     /** Whether the database update with the import columns has run. */
     private static function hasImport(ilDBInterface $db): bool
     {

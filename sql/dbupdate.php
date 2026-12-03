@@ -128,3 +128,8 @@ ilLearningPageAssistantPageLevel::addBaseColumns($ilDB);
 // The version of each page right after its import (found in the ILIAS page history), to go back to it.
 ilLearningPageAssistantPageLevel::addImportColumns($ilDB);
 ?>
+<#13>
+<?php
+// The page plan each page was imported with, so that optimisations apply the matching pattern page.
+ilLearningPageAssistantPageLevel::addPlanColumn($ilDB);
+?>

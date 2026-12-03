@@ -301,6 +301,15 @@ final class ilLearningPageAssistantPagePlan
                 if (isset($kept[$at]['rows'])) {
                     $task = trim((string) preg_replace('/\s+/u', ' ', implode(' ', $kept[$at]['rows'][0] ?? [])));
                 }
+                // A bare label such as "Aufgaben:" names no task: the heading above it does ("Aufgabe 1: …").
+                if (self::isTaskLabel($task)) {
+                    for ($up = $at - 1; $up >= 0; $up--) {
+                        if ((int) ($kept[$up]['heading'] ?? 0) > 0 && empty($kept[$up]['solutionPart'])) {
+                            $task = trim((string) preg_replace(['/\[\/?str\]/', '/\s+/u'], ['', ' '], (string) $kept[$up]['text']));
+                            break;
+                        }
+                    }
+                }
                 $kept[] = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_for', mb_strimwidth($task, 0, 90, '…')),
                     'heading' => 3, 'callout' => '', 'imageIds' => []];
             }
@@ -784,4 +793,15 @@ final class ilLearningPageAssistantPagePlan
         return ['title' => $title, 'text' => implode("\n", array_column($result, 'text')), 'blocks' => $result,
             'restored' => $restored, 'planned' => true, 'spelling' => $corrected];
     }
+
+    /**
+     * Whether a line is only a label that introduces tasks ("Aufgaben:", "Arbeitsauftrag:"), not the name of a task:
+     * short and ending with a colon. The heading of a solution group then takes the task heading above it instead.
+     */
+    public static function isTaskLabel(string $text): bool
+    {
+        $text = trim($text);
+        return $text !== '' && mb_strlen($text) <= 40 && str_ends_with($text, ':');
+    }
+
 }
