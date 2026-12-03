@@ -511,11 +511,15 @@ final class ilLearningPageAssistantOptimizer
                 }
             }
             $order = array_flip(array_keys($elements));
+            // The element goes right after the block that holds the nearest original element before it. A block holds
+            // an element when it keeps it, or when it is a rewritten text or heading of it (see coveredIds()): so a
+            // missing "2." of a task stands after the "1." of the same task, even if the AI rewrote "1." into a box.
             $position = 0;
+            $nearest = -1;
             foreach ($blocks as $index => $block) {
-                foreach ($block['type'] === 'keep' ? [$block['id']] : ($block['type'] === 'solution' ? $block['ids'] : []) as $other) {
-                    if ($order[$other] < $order[$id]) {
-                        $position = $index + 1;
+                foreach (self::coveredIds($block, $elements) as $other) {
+                    if ($order[$other] < $order[$id] && $order[$other] >= $nearest) {
+                        [$position, $nearest] = [$index + 1, $order[$other]];
                     }
                 }
             }
@@ -531,7 +535,7 @@ final class ilLearningPageAssistantOptimizer
                     }
                 }
                 foreach ($blocks as $index => $block) {
-                    $ids = $block['type'] === 'keep' ? [$block['id']] : ($block['type'] === 'solution' ? $block['ids'] : []);
+                    $ids = self::coveredIds($block, $elements);
                     // A question that took over a task stands where the task stood.
                     if ($block['type'] === 'question' && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)
                         && isset($taskIds[$match[1]])) {
@@ -548,6 +552,50 @@ final class ilLearningPageAssistantOptimizer
                 ? mb_strimwidth(self::plain($elements[$id]['text']), 0, 70, '…') : ilLearningPageAssistantPlugin::text('opt_kind_' . $elements[$id]['kind']));
         }
         return [$blocks, $notes];
+    }
+
+    /**
+     * The original elements a proposed block stands for: the kept element, the elements of a solution, and for a
+     * text or heading the original text elements it contains or closely resembles (at least 60 % alike). Used to put
+     * missing elements back in the right place.
+     *
+     * @return list<string>
+     */
+    private static function coveredIds(array $block, array $elements): array
+    {
+        if ($block['type'] === 'keep') {
+            return [$block['id']];
+        }
+        if ($block['type'] === 'solution') {
+            return $block['ids'];
+        }
+        if (!in_array($block['type'], ['text', 'heading'], true) || !is_string($block['text'] ?? null)) {
+            return [];
+        }
+        $text = self::compact($block['text']);
+        if ($text === '') {
+            return [];
+        }
+        $ids = [];
+        foreach ($elements as $id => $element) {
+            if ($element['kind'] !== 'text') {
+                continue;
+            }
+            $original = self::compact($element['text']);
+            if ($original === '') {
+                continue;
+            }
+            // Short originals ("Aufgaben:") must match whole, so that they do not stick to every block.
+            if (mb_strlen($original) >= 12 && str_contains($text, $original)) {
+                $ids[] = $id;
+                continue;
+            }
+            similar_text($text, $original, $percent);
+            if ($percent >= 60.0) {
+                $ids[] = $id;
+            }
+        }
+        return $ids;
     }
 
     /**
