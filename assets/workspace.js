@@ -747,8 +747,9 @@
             group.append(cell);
         }
         fillDocumentSelects();
-        group.append(levelInfo);
+        group.append(levelInfo, patternInfo);
         updateLevelInfo();
+        updatePatternInfo();
         const draft = document.createElement("div");
         draft.className = "lpa-draft-actions";
         draft.append(saveButton, discardButton, undoLastButton, undoAllButton, importResetButton);
@@ -792,6 +793,48 @@
                 }, false]
             ]);
         }));
+    }
+
+    /*
+     * The pattern page that shapes this page, and where that comes from: chosen for this page, the pattern page of the
+     * page plan of the import, the one the administration set for all pages, or (without a page plan) the AI picks.
+     * "change" lets the teacher choose another pattern page for this page only, or follow the page plan again.
+     */
+    const patternInfo = document.createElement("div");
+    patternInfo.className = "lpa-level-info lpa-pattern-info";
+
+    function updatePatternInfo() {
+        const state = config.pagePattern;
+        patternInfo.replaceChildren();
+        patternInfo.hidden = !state || !config.pageId;
+        if (patternInfo.hidden) return;
+        const text = document.createElement("span");
+        text.textContent = (state.source === "choice" ? t("ws_pattern_current_choice")
+            : state.source === "plan" ? t("ws_pattern_current_plan", state.title, state.plan)
+            : t("ws_pattern_current_" + state.source, state.title)) + " · ";
+        patternInfo.append(text, button(t("ws_level_change"), "btn-link btn-sm", () => {
+            message("assistant", t("ws_pattern_choose"), [
+                ...(config.patterns ?? []).filter(({ key }) => key !== state.key).map(({ key, title }) => [title, () => {
+                    message("user", title);
+                    rememberPattern(key);
+                }, false]),
+                ...(state.source === "page" ? [[t("ws_pattern_follow_plan"), () => {
+                    message("user", t("ws_pattern_follow_plan"));
+                    rememberPattern("");
+                }, false]] : [])
+            ]);
+        }));
+    }
+
+    /* Stores the pattern page for this page ('' follows the page plan again); the next optimization uses it. */
+    function rememberPattern(key) {
+        request({ action: "page_pattern_save", target: config.refId, pageId: config.pageId, pattern: key })
+            .then(result => {
+                config.pagePattern = result.pattern ?? null;
+                updatePatternInfo();
+                if (config.pagePattern) message("assistant", t("ws_pattern_saved", config.pagePattern.title || t("ws_pattern_ai")));
+            })
+            .catch(error => message("assistant", error.message));
     }
 
     function fillDocumentSelects() {
@@ -1133,7 +1176,9 @@
             const items = document.createElement("div");
             items.className = "lpa-package-items";
             for (const key of config.packages?.[name] ?? []) {
+                // A whole perspective is named like its button (Anwendersicht, Schulische Vorgaben, Schülersicht).
                 const title = key.startsWith("solution_") ? t("ws_model_solution_" + key.slice(9))
+                    : key.startsWith("perspective_") ? t("ws_perspective_" + key.slice(12))
                     : (config.checks ?? []).find(entry => entry.key === key)?.title;
                 if (!title) continue;
                 const chip = document.createElement("button");
@@ -1257,13 +1302,24 @@
         button.append(hint);
     }
 
-    /* Runs a package with one click: its checks, the ticked parts of the perspectives and the model solutions. */
+    /*
+     * Runs a package with one click: its checks, the base perspectives (Anwendersicht, Schulische Vorgaben,
+     * Schülersicht) one after the other, and the model solutions. A perspective of the package runs whole, with its
+     * full prompt and the named prompt chosen below its button (entry "perspective_<name>"); otherwise only the parts
+     * of it that the package ticks.
+     */
     function runPackage(name, switchedOff = new Set()) {
         const keys = (config.packages?.[name] ?? []).filter(key => !switchedOff.has(key));
         const entries = (config.checks ?? []).filter(entry => keys.includes(entry.key));
-        const steps = CHAIN.map(perspective => ({ block: perspective, document: "",
-            aspects: entries.filter(entry => entry.kind === perspective).map(entry => entry.key) }))
-            .filter(step => step.aspects.length);
+        const steps = CHAIN.map(perspective => keys.includes("perspective_" + perspective)
+            ? { block: perspective, document: documentChoice[perspective] ?? "", aspects: [] }
+            : { block: perspective, document: "", aspects: entries.filter(entry => entry.kind === perspective).map(entry => entry.key) })
+            .filter(step => step.aspects.length || keys.includes("perspective_" + step.block));
+        // Which pattern page shapes the page is said before the steps, so that the result can be read against it.
+        const pattern = config.pagePattern;
+        if (pattern && pattern.key && (steps.length || keys.length)) {
+            message("assistant", t("ws_pattern_applies", pattern.title || t("ws_pattern_ai")));
+        }
         runChecks(entries.filter(entry => entry.kind === "check").map(entry => entry.key), steps, "",
             MODEL_SOLUTION_MODES.filter(mode => keys.includes("solution_" + mode)), t("ws_package_" + name));
     }
@@ -1589,6 +1645,14 @@
 
     /** The AI rebuilds the whole page; the plugin checks it and lists what really changes. */
     function improveRequest(requestText, perspective, level, documentId = "", aspects = undefined, polish = false) {
+        // Every optimization reports the pattern page it applied, so that the line above the chat stays true.
+        const applied = result => {
+            if (result && "pattern" in result) {
+                config.pagePattern = result.pattern;
+                updatePatternInfo();
+            }
+            return result;
+        };
         return request({
             action: "optimize_page", target: config.refId, pageId: config.pageId, version: page.version,
             token: draftToken || undefined, request: requestText, perspective: perspective || undefined,
@@ -1599,7 +1663,7 @@
             aspects: aspects?.length ? aspects : undefined,
             // "Feinschliff": look again for what can still be improved (polish_prompt of the administration).
             polish: polish || undefined
-        });
+        }).then(applied);
     }
 
     function improve(requestText, perspective, level, documentId = "") {

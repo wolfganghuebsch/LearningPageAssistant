@@ -133,3 +133,8 @@ ilLearningPageAssistantPageLevel::addImportColumns($ilDB);
 // The page plan each page was imported with, so that optimisations apply the matching pattern page.
 ilLearningPageAssistantPageLevel::addPlanColumn($ilDB);
 ?>
+<#14>
+<?php
+// The pattern page a teacher chose for a single page in the chat, in place of the one of its page plan.
+ilLearningPageAssistantPageLevel::addPatternColumn($ilDB);
+?>

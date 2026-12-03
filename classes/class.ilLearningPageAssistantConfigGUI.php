@@ -619,6 +619,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $title = is_string($body['page_plan_title'] ?? null) ? trim($body['page_plan_title']) : '';
         $description = is_string($body['page_plan_description'] ?? null) ? trim($body['page_plan_description']) : '';
         $prompt = is_string($body['page_plan_prompt'] ?? null) ? trim($body['page_plan_prompt']) : '';
+        // The pattern page of the page plan: a key of ilLearningPageAssistantPattern, or '' for the one with the same title.
+        $pattern = is_string($body['page_plan_pattern'] ?? null) ? trim($body['page_plan_pattern']) : null;
         try {
             if ($cmd === 'savePagePlanChoice') {
                 $choice = is_string($body['page_plan_active'] ?? null) ? $body['page_plan_active'] : '';
@@ -644,14 +646,14 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 if (count(ilLearningPageAssistantPagePlans::all()) >= ilLearningPageAssistantPagePlans::MAX) {
                     return ['failure', sprintf($this->txt('config_page_plans_max'), ilLearningPageAssistantPagePlans::MAX)];
                 }
-                $key = ilLearningPageAssistantPagePlans::save('', $title, $description, $prompt);
+                $key = ilLearningPageAssistantPagePlans::save('', $title, $description, $prompt, $pattern);
                 $DIC->ctrl()->setParameter($this, 'xlpa_page_plan', $key);
                 return ['success', $this->txt('config_page_plans_created')];
             }
             if ($key === '') {
                 return ['failure', $this->txt('config_page_plans_failed')];
             }
-            ilLearningPageAssistantPagePlans::save($key, $title, $description, $prompt);
+            ilLearningPageAssistantPagePlans::save($key, $title, $description, $prompt, $pattern);
             $DIC->ctrl()->setParameter($this, 'xlpa_page_plan', $key);
             return ['success', $this->txt('config_page_plans_saved')];
         } catch (Throwable $error) {
@@ -1181,6 +1183,18 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $prompt = $e($plan['prompt']);
             $titleLimit = ilLearningPageAssistantPagePlans::TITLE_LIMIT;
             $descriptionLimit = ilLearningPageAssistantPagePlans::DESCRIPTION_LIMIT;
+            // The pattern page of the page plan: chosen here, or by default the one with the same title (which the
+            // first option names, so that it is always visible which pattern page applies).
+            $chosen = (string) ($plan['pattern'] ?? '');
+            $byName = isset($plan['key']) ? ilLearningPageAssistantPattern::forPagePlan((string) $plan['key']) : null;
+            $byNameTitle = $chosen === '' && $byName !== null ? (string) (ilLearningPageAssistantPattern::get($byName)['title'] ?? '') : '';
+            $patternOptions = '<option value=""' . ($chosen === '' ? ' selected' : '') . '>'
+                . $e($byNameTitle !== '' ? sprintf(ilLearningPageAssistantPlugin::text('config_page_plans_pattern_same'), $byNameTitle)
+                    : ilLearningPageAssistantPlugin::text('config_page_plans_pattern_none')) . '</option>';
+            foreach (ilLearningPageAssistantPattern::all() as $pattern) {
+                $patternOptions .= '<option value="' . $e($pattern['key']) . '"' . ($chosen === $pattern['key'] ? ' selected' : '') . '>'
+                    . $e($pattern['title']) . '</option>';
+            }
             return <<<HTML
                 <div class="form-group">
                     <label for="xlpa_page_plan_title_{$id}">{$t('config_page_plans_title')}</label>
@@ -1190,6 +1204,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                     <label for="xlpa_page_plan_description_{$id}">{$t('config_page_plans_description')}</label>
                     <textarea class="form-control" id="xlpa_page_plan_description_{$id}" name="page_plan_description" rows="2" maxlength="{$descriptionLimit}">{$description}</textarea>
                     <p class="help-block">{$t('config_page_plans_description_info')}</p>
+                </div>
+                <div class="form-group">
+                    <label for="xlpa_page_plan_pattern_{$id}">{$t('config_page_plans_pattern')}</label>
+                    <select class="form-control" id="xlpa_page_plan_pattern_{$id}" name="page_plan_pattern">{$patternOptions}</select>
+                    <p class="help-block">{$t('config_page_plans_pattern_info')}</p>
                 </div>
                 <div class="form-group">
                     <label for="xlpa_page_plan_prompt_{$id}">{$t('config_page_plans_prompt')}</label>
@@ -1208,6 +1227,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $number = $index + 1;
             $title = $e($plan['title']);
             $purpose = $e($plan['description']);
+            // The head names the pattern page that shapes the pages of this page plan.
+            $patternKey = ilLearningPageAssistantPattern::forPagePlan($key);
+            $patternTitle = $patternKey !== null ? (string) (ilLearningPageAssistantPattern::get($patternKey)['title'] ?? '') : '';
+            $purpose .= '<br>' . $e(sprintf(ilLearningPageAssistantPlugin::text('config_page_plans_pattern_head'),
+                $patternTitle !== '' ? $patternTitle : ilLearningPageAssistantPlugin::text('config_page_plans_pattern_none')));
             $badge = $active === $key
                 ? ' <span class="label label-success" style="font-size:.6em;vertical-align:middle">' . $t('config_page_plans_active_badge') . '</span>' : '';
             $standardInfo = $key === ilLearningPageAssistantPagePlans::STANDARD
@@ -1410,9 +1434,17 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             HTML;
         // The packages of the button "Optimieren" (one click each): which entries each runs, and the prompt with which
         // the AI tells the kind of page so that the chat can point at the fitting package.
-        $entryNames = array_column($checks, 'title', 'key') + [
+        // A whole base perspective (full prompt) stands first in the group of its parts.
+        $entryNames = [];
+        $entryKinds = [];
+        foreach (ilLearningPageAssistantChecks::PERSPECTIVE_ENTRIES as $entry) {
+            $kind = substr($entry, strlen('perspective_'));
+            $entryNames[$entry] = sprintf($this->txt('config_packages_whole_perspective'), $this->txt('ws_perspective_' . $kind));
+            $entryKinds[$entry] = $kind;
+        }
+        $entryNames += array_column($checks, 'title', 'key') + [
             'solution_detect' => $this->txt('ws_model_solution_detect'), 'solution_create' => $this->txt('ws_model_solution_create')];
-        $entryKinds = array_column($checks, 'kind', 'key') + ['solution_detect' => 'solution', 'solution_create' => 'solution'];
+        $entryKinds += array_column($checks, 'kind', 'key') + ['solution_detect' => 'solution', 'solution_create' => 'solution'];
         $packageForms = '';
         foreach (ilLearningPageAssistantChecks::packages() as $package => $chosen) {
             $groups = '';

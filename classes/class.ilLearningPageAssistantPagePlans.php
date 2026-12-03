@@ -6,7 +6,10 @@ declare(strict_types=1);
  * The page plans of the administration: prompts that tell the AI how to lay out the pages of a PDF as a learning
  * page, each for a kind of document (a worksheet with solutions, an information text, a test …). The first one, the
  * standard page plan, is the prompt "pdf_page_plan_prompt" of the tab Prompts; further page plans keep their prompt
- * in "page_plan_prompt_<key>". Name and purpose of every page plan are stored together in "page_plans".
+ * in "page_plan_prompt_<key>". Name, purpose and pattern page of every page plan are stored together in "page_plans".
+ *
+ * Every page plan names the pattern page (ilLearningPageAssistantPattern) that shapes the pages made with it. Without
+ * an explicit choice it is the pattern page with the same title; the standard page plan takes "Arbeitsblatt".
  *
  * The administration chooses one page plan for every import, or lets the AI pick the fitting one by the purposes
  * (AUTO). Every page plan goes into the prompt files (see ilLearningPageAssistantPromptBundle), so that a change can be
@@ -41,7 +44,7 @@ class ilLearningPageAssistantPagePlans
     /**
      * All page plans, the standard page plan first, each with key, title, description and prompt.
      *
-     * @return list<array{key: string, title: string, description: string, prompt: string}>
+     * @return list<array{key: string, title: string, description: string, prompt: string, pattern: string}>
      */
     public static function all(): array
     {
@@ -71,6 +74,8 @@ class ilLearningPageAssistantPagePlans
                 'prompt' => $key === self::STANDARD
                     ? ilLearningPageAssistantPlugin::prompt('pdf_page_plan_prompt')
                     : trim(ilLearningPageAssistantPlugin::storedPrompt(self::promptField($key))),
+                // The pattern page chosen for this page plan in the administration; '' means the one with the same title.
+                'pattern' => is_string($entry['pattern'] ?? null) ? $entry['pattern'] : '',
             ];
         }
         return array_slice($result, 0, self::MAX);
@@ -92,7 +97,7 @@ class ilLearningPageAssistantPagePlans
      * The prompt of the standard page plan is stored empty while it equals the default, so that it keeps following
      * the prompt files of the plugin.
      */
-    public static function save(string $key, string $title, string $description, string $prompt): string
+    public static function save(string $key, string $title, string $description, string $prompt, ?string $pattern = null): string
     {
         $plans = self::all();
         if ($key === '') {
@@ -100,7 +105,7 @@ class ilLearningPageAssistantPagePlans
                 throw new RuntimeException('Too many page plans');
             }
             $key = 'p' . bin2hex(random_bytes(5));
-            $plans[] = ['key' => $key, 'title' => '', 'description' => '', 'prompt' => ''];
+            $plans[] = ['key' => $key, 'title' => '', 'description' => '', 'prompt' => '', 'pattern' => ''];
         } elseif (self::get($key) === null) {
             throw new RuntimeException('Unknown page plan: ' . $key);
         }
@@ -113,6 +118,10 @@ class ilLearningPageAssistantPagePlans
             if ($plan['key'] === $key) {
                 $plan['title'] = mb_substr(trim($title), 0, self::TITLE_LIMIT);
                 $plan['description'] = mb_substr(trim($description), 0, self::DESCRIPTION_LIMIT);
+                // null keeps the pattern page as it is (a save without the field).
+                if ($pattern !== null) {
+                    $plan['pattern'] = ilLearningPageAssistantPattern::get($pattern) !== null ? $pattern : '';
+                }
             }
         }
         unset($plan);
@@ -135,7 +144,8 @@ class ilLearningPageAssistantPagePlans
     private static function storeMeta(array $plans): void
     {
         ilLearningPageAssistantPlugin::storePrompt('page_plans', (string) json_encode(array_map(
-            static fn(array $plan): array => ['key' => $plan['key'], 'title' => $plan['title'], 'description' => $plan['description']],
+            static fn(array $plan): array => ['key' => $plan['key'], 'title' => $plan['title'], 'description' => $plan['description'],
+                'pattern' => (string) ($plan['pattern'] ?? '')],
             $plans
         ), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     }
@@ -184,6 +194,7 @@ class ilLearningPageAssistantPagePlans
         return array_map(static fn(array $plan): array => [
             'key' => $plan['key'], 'title' => $plan['title'], 'description' => $plan['description'],
             'prompt' => $plan['key'] === self::STANDARD ? '' : $plan['prompt'],
+            'pattern' => $plan['pattern'],
         ], self::all());
     }
 
@@ -198,7 +209,9 @@ class ilLearningPageAssistantPagePlans
                 || !is_string($plan['title'] ?? null) || mb_strlen($plan['title']) > self::TITLE_LIMIT
                 || !is_string($plan['description'] ?? null) || mb_strlen($plan['description']) > self::DESCRIPTION_LIMIT
                 || !is_string($plan['prompt'] ?? null) || mb_strlen($plan['prompt']) > $promptLimit
-                || ($plan['key'] !== self::STANDARD && trim($plan['prompt']) === '')) {
+                || ($plan['key'] !== self::STANDARD && trim($plan['prompt']) === '')
+                // Older prompt files have no pattern page per page plan.
+                || (isset($plan['pattern']) && (!is_string($plan['pattern']) || mb_strlen($plan['pattern']) > 40))) {
                 return false;
             }
         }
@@ -223,7 +236,8 @@ class ilLearningPageAssistantPagePlans
             if ($plan['key'] !== self::STANDARD) {
                 ilLearningPageAssistantPlugin::storePrompt(self::promptField($plan['key']), trim($plan['prompt']));
             }
-            $meta[] = ['key' => $plan['key'], 'title' => trim($plan['title']), 'description' => trim($plan['description'])];
+            $meta[] = ['key' => $plan['key'], 'title' => trim($plan['title']), 'description' => trim($plan['description']),
+                'pattern' => (string) ($plan['pattern'] ?? '')];
         }
         self::storeMeta($meta);
     }

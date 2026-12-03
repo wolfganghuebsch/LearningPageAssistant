@@ -333,10 +333,17 @@ class ilLearningPageAssistantChecks
      * "page_check_packages" holds them, without it the plugin's own selection (PACKAGES) applies.
      */
     public const PACKAGES = [
-        'worksheet' => ['spelling', 'punctuation', 'pairs', 'colleague_tasks', 'colleague_materials', 'learner_next', 'learner_result',
+        'worksheet' => ['spelling', 'punctuation', 'pairs', 'perspective_own', 'perspective_colleague', 'perspective_learner',
             'solution_detect', 'solution_create'],
-        'guide' => ['spelling', 'punctuation', 'pairs', 'own_path', 'learner_next', 'learner_materials', 'learner_layout'],
+        'guide' => ['spelling', 'punctuation', 'pairs', 'perspective_own', 'perspective_colleague', 'perspective_learner'],
     ];
+
+    /**
+     * The entries for a whole base perspective: Anwendersicht (own), Schulische Vorgaben (colleague) and Schülersicht
+     * (learner), each with its full prompt and the named prompt chosen below its button, as "Alle drei Perspektiven"
+     * runs them. A package with such an entry runs the perspective whole; its single parts are then not needed.
+     */
+    public const PERSPECTIVE_ENTRIES = ['perspective_own', 'perspective_colleague', 'perspective_learner'];
 
     /** The entries for model solutions, which always stand last (see ilLearningPageAssistantChatGUI::pageSolutions()). */
     public const SOLUTION_ENTRIES = ['solution_detect', 'solution_create'];
@@ -345,7 +352,7 @@ class ilLearningPageAssistantChecks
     public static function packages(): array
     {
         $stored = json_decode(ilLearningPageAssistantPlugin::storedPrompt('page_check_packages'), true);
-        $known = array_merge(array_column(self::all(), 'key'), self::SOLUTION_ENTRIES);
+        $known = array_merge(self::PERSPECTIVE_ENTRIES, array_column(self::all(), 'key'), self::SOLUTION_ENTRIES);
         $packages = [];
         foreach (self::PACKAGES as $package => $defaults) {
             $keys = is_array($stored) && is_array($stored[$package] ?? null) ? $stored[$package] : $defaults;
@@ -362,7 +369,7 @@ class ilLearningPageAssistantChecks
         }
         $stored = json_decode(ilLearningPageAssistantPlugin::storedPrompt('page_check_packages'), true);
         $packages = is_array($stored) ? array_intersect_key($stored, self::PACKAGES) : [];
-        $known = array_merge(array_column(self::all(), 'key'), self::SOLUTION_ENTRIES);
+        $known = array_merge(self::PERSPECTIVE_ENTRIES, array_column(self::all(), 'key'), self::SOLUTION_ENTRIES);
         $packages[$package] = array_values(array_intersect($known, array_filter($keys, 'is_string')));
         ilLearningPageAssistantPlugin::storePrompt('page_check_packages', (string) json_encode($packages));
         return true;
@@ -380,7 +387,8 @@ class ilLearningPageAssistantChecks
             return false;
         }
         foreach ($packages as $keys) {
-            if (!is_array($keys) || !array_is_list($keys) || count($keys) > self::MAX + 2 || array_filter($keys, static fn(mixed $key): bool => !is_string($key))) {
+            if (!is_array($keys) || !array_is_list($keys) || count($keys) > self::MAX + count(self::SOLUTION_ENTRIES) + count(self::PERSPECTIVE_ENTRIES)
+                || array_filter($keys, static fn(mixed $key): bool => !is_string($key))) {
                 return false;
             }
         }

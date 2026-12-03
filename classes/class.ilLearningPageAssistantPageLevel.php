@@ -69,6 +69,47 @@ final class ilLearningPageAssistantPageLevel
         }
     }
 
+    /** Adds the column of the pattern page the teacher chose for a page; called by the database update of the plugin. */
+    public static function addPatternColumn(ilDBInterface $db): void
+    {
+        if ($db->tableExists(self::TABLE) && !$db->tableColumnExists(self::TABLE, 'page_pattern')) {
+            $db->addTableColumn(self::TABLE, 'page_pattern', ['type' => 'text', 'length' => 40, 'notnull' => false]);
+        }
+    }
+
+    /**
+     * Records the pattern page the teacher chose for a page in the chat (key of ilLearningPageAssistantPattern), or ''
+     * to follow the page plan again. It takes the place of the pattern page of the page plan for this page only.
+     * A page without a row (made by hand, never given a level) gets one.
+     */
+    public static function setPagePattern(int $pageId, string $patternKey): void
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'page_pattern')) {
+            return;
+        }
+        $value = ['page_pattern' => ['text', mb_substr($patternKey, 0, 40)]];
+        if (self::rowExists($db, $pageId)) {
+            $db->update(self::TABLE, $value, ['page_id' => ['integer', $pageId]]);
+            return;
+        }
+        $db->insert(self::TABLE, ['page_id' => ['integer', $pageId], 'level' => ['text', ''], 'source' => ['text', self::SOURCE_TEACHER],
+            'usr_id' => ['integer', $DIC->user()->getId()], 'updated' => ['integer', time()], 'steps' => ['clob', '[]']] + $value);
+    }
+
+    /** The pattern page the teacher chose for a page, or '' (then the page plan decides). */
+    public static function pagePattern(int $pageId): string
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'page_pattern')) {
+            return '';
+        }
+        $row = $db->fetchAssoc($db->queryF('SELECT page_pattern FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]));
+        return is_array($row) ? (string) ($row['page_pattern'] ?? '') : '';
+    }
+
     /**
      * Records which page plan the import of a page used (key of ilLearningPageAssistantPagePlans), so that later
      * optimisations apply the matching pattern page (ilLearningPageAssistantPattern::forPagePlan()). Called after

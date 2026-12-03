@@ -411,6 +411,16 @@ config_level_list_info#:#Each level has a name, which can be clicked in the chat
 ws_level_yes_named#:#Yes, fits: %s
 ws_level_current#:#Target level: %s
 ws_level_change#:#change
+ws_pattern_current_page#:#Pattern page: %s (chosen for this page)
+ws_pattern_current_plan#:#Pattern page: %s (from the page plan "%s")
+ws_pattern_current_setting#:#Pattern page: %s (set for all pages)
+ws_pattern_current_choice#:#Pattern page: chosen by the AI (no page plan is known for this page)
+ws_pattern_choose#:#Which pattern page should shape this page? The choice applies to this page only, from the next optimisation on.
+ws_pattern_follow_plan#:#Follow the page plan again
+ws_pattern_saved#:#Saved: from now on this page is shaped by the pattern page "%s".
+ws_pattern_applies#:#The page is shaped by the pattern page "%s".
+ws_pattern_ai#:#the AI's choice
+ws_pattern_invalid#:#This pattern page no longer exists.
 ws_level_reset#:#Before the next optimization I will estimate the target level again and ask you.
 ws_level_choose#:#Which target level should apply to this page?
 ws_level_reassess#:#Let the AI assess it again
@@ -691,9 +701,9 @@ ws_import_pattern_name#:#“%s”
 config_tab_pattern#:#Pattern pages
 config_pattern_outline#:#How the AI sees the pattern page
 config_pattern_active#:#Pattern page for import and optimisation
-config_pattern_active_info#:#This pattern page goes to the AI as a template with every import and every optimisation. Teachers see its name when importing.
+config_pattern_active_info#:#This pattern page goes to the AI as a template on every import and every optimisation. With "Automatic" the pattern page of the page plan a page was imported with applies (set in the tab "Page plans"); only for pages without a known page plan the AI picks by the descriptions. Teachers see in the chat which pattern page applies and can change it for a page.
 config_pattern_active_none#:#Use no pattern page
-config_pattern_active_auto#:#Automatic: the AI picks the fitting pattern page by the descriptions
+config_pattern_active_auto#:#Automatic: the pattern page of the page plan (without a page plan the AI picks)
 config_pattern_active_badge#:#Active
 config_pattern_view_presentation#:#Presentation view
 config_pattern_view_ai#:#AI view
@@ -1490,6 +1500,12 @@ config_page_plans_title#:#Name
 config_page_plans_description#:#Use for
 config_page_plans_description_info#:#With "Automatic" the AI picks the page plan by this description. Describe the kind of document it is meant for and how to recognise it.
 config_page_plans_prompt#:#Prompt of the page plan
+config_page_plans_pattern#:#Pattern page
+config_page_plans_pattern_info#:#This pattern page sets the design of all pages imported with this page plan: on import and on every later optimisation. It applies when "Automatic" is set in the tab "Pattern pages". Teachers can change it in the chat for a single page.
+config_page_plans_pattern_same#:#Matching pattern page (%s)
+config_page_plans_pattern_none#:#None – the AI picks from all pattern pages
+config_page_plans_pattern_head#:#Pattern page: %s
+config_packages_whole_perspective#:#%s (whole perspective)
 config_page_plans_standard_info#:#This is the standard page plan. It applies when no other one is chosen or the automatic choice fails, and cannot be deleted.
 config_page_plans_delete#:#Delete page plan
 config_page_plans_delete_confirm#:#Really delete this page plan?

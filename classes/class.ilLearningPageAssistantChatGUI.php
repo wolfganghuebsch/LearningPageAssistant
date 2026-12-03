@@ -148,6 +148,21 @@ class ilLearningPageAssistantChatGUI
             ilLearningPageAssistantPageLevel::set($pageId, $level, '', ilLearningPageAssistantPageLevel::SOURCE_TEACHER, $DIC->user()->getId());
             $this->respond(200, ['level' => ilLearningPageAssistantPageLevel::get($pageId)]);
         }
+        if ($action === 'page_pattern_save') {
+            // The teacher chooses the pattern page for this page in the chat; '' follows the page plan again.
+            $target = $body['target'] ?? null;
+            $pageId = $body['pageId'] ?? null;
+            $pattern = is_string($body['pattern'] ?? null) ? trim($body['pattern']) : null;
+            if (!is_int($target) || !is_int($pageId) || !ilLearningPageAssistantLearningModule::canAppendPages($target)
+                || ilLMObject::_lookupContObjID($pageId) !== ilObject::_lookupObjId($target)) {
+                $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('saved_page_unavailable')]);
+            }
+            if ($pattern === null || ($pattern !== '' && ilLearningPageAssistantPattern::get($pattern) === null)) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_pattern_invalid')]);
+            }
+            ilLearningPageAssistantPageLevel::setPagePattern($pageId, $pattern);
+            $this->respond(200, ['pattern' => self::patternState($pageId)]);
+        }
         if ($action === 'level_base') {
             $this->levelBase($body);
         }
@@ -1930,7 +1945,29 @@ class ilLearningPageAssistantChatGUI
         $this->respond(200, [
             'changed' => true, 'token' => $token, 'html' => $html, 'summary' => $summary, 'ideas' => $ideas,
             'openPoints' => array_slice($notes, 0, 6), 'losses' => self::draftLosses($snapshot['document'], $xml)['lines'],
+            'pattern' => self::patternState($pageId),
         ]);
+    }
+
+    /**
+     * The pattern page that applies to a page, for the chat: its key and title, where the choice comes from (see
+     * ilLearningPageAssistantPattern::forPage()) and the page plan of the import. Null when pattern pages are off.
+     *
+     * @return array{key: string, title: string, source: string, plan: string}|null
+     */
+    private static function patternState(int $pageId): ?array
+    {
+        if (!ilLearningPageAssistantPattern::enabled()) {
+            return null;
+        }
+        $choice = ilLearningPageAssistantPattern::forPage($pageId);
+        $plan = $choice['plan'] !== '' ? ilLearningPageAssistantPagePlans::get($choice['plan']) : null;
+        return [
+            'key' => $choice['key'],
+            'title' => $choice['key'] === ilLearningPageAssistantPattern::AUTO ? '' : (string) (ilLearningPageAssistantPattern::get($choice['key'])['title'] ?? ''),
+            'source' => $choice['source'],
+            'plan' => $plan !== null ? $plan['title'] : '',
+        ];
     }
 
     /** What the draft loses compared with the saved page; checked without the AI before the teacher saves. */
@@ -2215,28 +2252,49 @@ class ilLearningPageAssistantChatGUI
                 $root->appendChild($heading);
             }
         };
-        // The name of a task for the heading of its group: its first line, shortened.
-        // A task box often starts with a bare label ("Aufgaben:"), which names no task; then the nearest heading above
-        // the box names it ("Aufgabe 1: …"), so that the solution part reads "Zu: Aufgabe 1: …".
-        $taskName = static function (?string $taskId) use ($elements): string {
-            $text = $taskId !== null && isset($elements[$taskId]) ? trim((string) strtok($elements[$taskId]['text'], "\n")) : '';
-            if ($text !== '' && ilLearningPageAssistantPagePlan::isTaskLabel($text)) {
+        // The name of a task for the heading of its group. A task is named by its heading ("Aufgabe 1: …"): the heading
+        // itself, or the nearest heading (level 2 or 3) above the element the AI named, which is often a sub-task
+        // ("1. Berechnen Sie …") or a bare label ("Aufgaben:"). Only a task without any heading above it is named by its
+        // own first line. Shortened, so that the solution part reads "Zu: Aufgabe 1: …".
+        $taskName = static function (?string $taskId) use ($elements, $inPart): string {
+            if ($taskId === null || !isset($elements[$taskId])) {
+                return '';
+            }
+            $firstLine = static fn(array $element): string => trim((string) strtok((string) ($element['text'] ?? ''), "\n"));
+            $text = $firstLine($elements[$taskId]);
+            if (($elements[$taskId]['heading'] ?? 0) === 0) {
                 $above = '';
                 foreach ($elements as $id => $element) {
                     if ((string) $id === (string) $taskId) {
                         break;
                     }
-                    if ($element['kind'] === 'text' && ($element['heading'] ?? 0) > 0) {
-                        $above = trim((string) strtok($element['text'], "\n"));
+                    if (!isset($inPart[$id]) && $element['kind'] === 'text' && in_array($element['heading'] ?? 0, [2, 3], true)) {
+                        $above = $firstLine($element);
                     }
                 }
                 $text = $above !== '' ? $above : $text;
             }
             return $text === '' ? '' : mb_strimwidth((string) preg_replace('/\s+/u', ' ', $text), 0, 90, '…');
         };
-        $groupHeading = static function (string $name) use ($document, $root): void {
-            if ($name !== '') {
-                $root->appendChild(self::solutionParagraph($document, ilLearningPageAssistantPlugin::text('page_plan_solution_for', $name), 'Headline3'));
+        // Several sub-tasks of one task share one group heading: a heading equal to the one written last is left out,
+        // also when the solution part already ends with it from an earlier run.
+        $lastGroup = '';
+        for ($node = $root->lastChild; $node !== null && $heading !== null && $node !== $heading; $node = $node->previousSibling) {
+            $paragraph = $node instanceof DOMElement ? $node->firstElementChild : null;
+            if ($paragraph instanceof DOMElement && $paragraph->tagName === 'Paragraph' && $paragraph->getAttribute('Characteristic') === 'Headline3') {
+                $lastGroup = trim((string) preg_replace('/\s+/u', ' ', $paragraph->textContent));
+                break;
+            }
+        }
+        $groupHeading = static function (string $name) use ($document, $root, &$lastGroup): void {
+            if ($name === '') {
+                return;
+            }
+            $group = self::solutionParagraph($document, ilLearningPageAssistantPlugin::text('page_plan_solution_for', $name), 'Headline3');
+            $text = trim((string) preg_replace('/\s+/u', ' ', $group->textContent));
+            if ($text !== $lastGroup) {
+                $root->appendChild($group);
+                $lastGroup = $text;
             }
         };
         $summary = [];
@@ -4616,6 +4674,10 @@ class ilLearningPageAssistantChatGUI
             'pageLevel' => $pageId > 0 ? ilLearningPageAssistantPageLevel::get((int) $pageId) : null,
             // Only an imported page can go back to its import version (null for pages made by hand).
             'importOriginal' => $pageId > 0 ? ilLearningPageAssistantPageLevel::importState((int) $pageId) : null,
+            // The pattern page that shapes this page and the pattern pages the teacher can choose instead.
+            'pagePattern' => $pageId > 0 ? self::patternState((int) $pageId) : null,
+            'patterns' => ilLearningPageAssistantPattern::enabled() ? array_map(static fn(array $pattern): array
+                => ['key' => $pattern['key'], 'title' => $pattern['title']], ilLearningPageAssistantPattern::all()) : [],
             // The names of the levels the chat offers for choosing (the descriptions stay on the server).
             'levels' => array_map(static fn(array $level): array => ['name' => $level['name']], ilLearningPageAssistantPlugin::levels()),
             'editorId' => bin2hex(random_bytes(8)),

@@ -842,15 +842,12 @@ final class ilLearningPageAssistantPattern
             return '';
         }
         $outlines = [];
-        // Only the pattern page the administration chose goes along; with AUTO the one that matches the page plan the
-        // page was imported with, and only without such a match all of them, so that the AI picks.
-        $active = self::active();
-        if ($active === self::AUTO && ($pageId > 0 || $planKey !== '')) {
-            $matching = self::forPagePlan($planKey !== '' ? $planKey : ilLearningPageAssistantPageLevel::pagePlan($pageId));
-            if ($matching !== null) {
-                $active = $matching;
-                ilLearningPageAssistantLog::info('Pattern page from the page plan of the import: ' . (self::get($matching)['title'] ?? $matching));
-            }
+        // Only the pattern page that applies to this page goes along (see forPage()); only without one all of them,
+        // so that the AI picks.
+        $choice = self::forPage($pageId, $planKey);
+        $active = $choice['key'];
+        if ($active !== self::AUTO) {
+            ilLearningPageAssistantLog::info('Pattern page (' . $choice['source'] . '): ' . (self::get($active)['title'] ?? $active));
         }
         foreach (self::all() as $pattern) {
             if ($active !== self::AUTO && $pattern['key'] !== $active) {
@@ -874,20 +871,50 @@ final class ilLearningPageAssistantPattern
     }
 
     /**
-     * The pattern page that belongs to a page plan, or null: the pattern page with the same title as the page plan;
-     * the standard page plan ("Arbeitsblatt (Standard)") belongs to the basic worksheet pattern page.
+     * The pattern page that applies to a page, and where that choice comes from, so that the chat can name it:
+     * - "page": the teacher chose a pattern page for this page in the chat (ilLearningPageAssistantPageLevel);
+     * - "setting": the administration set one pattern page for all pages (tab "Musterseiten");
+     * - "plan": with "automatic", the pattern page of the page plan the page was imported with (tab "Seitenpläne");
+     * - "choice": no page plan is known, so all pattern pages go to the AI and it picks one (key AUTO).
+     *
+     * @return array{key: string, source: string, plan: string}
+     */
+    public static function forPage(int $pageId, string $planKey = ''): array
+    {
+        $plan = $planKey !== '' ? $planKey : ($pageId > 0 ? ilLearningPageAssistantPageLevel::pagePlan($pageId) : '');
+        $own = $pageId > 0 ? ilLearningPageAssistantPageLevel::pagePattern($pageId) : '';
+        if ($own !== '' && self::get($own) !== null) {
+            return ['key' => $own, 'source' => 'page', 'plan' => $plan];
+        }
+        $active = self::active();
+        if ($active !== self::AUTO) {
+            return ['key' => $active, 'source' => 'setting', 'plan' => $plan];
+        }
+        $matching = self::forPagePlan($plan);
+        return $matching !== null
+            ? ['key' => $matching, 'source' => 'plan', 'plan' => $plan]
+            : ['key' => self::AUTO, 'source' => 'choice', 'plan' => $plan];
+    }
+
+    /**
+     * The pattern page that belongs to a page plan, or null: the one chosen for the page plan in the tab "Seitenpläne";
+     * without a choice the pattern page with the same title as the page plan, and for the standard page plan
+     * ("Arbeitsblatt (Standard)") the basic worksheet pattern page.
      */
     public static function forPagePlan(string $planKey): ?string
     {
         if ($planKey === '') {
             return null;
         }
-        if ($planKey === ilLearningPageAssistantPagePlans::STANDARD && self::get('worksheet') !== null) {
-            return 'worksheet';
-        }
         $plan = ilLearningPageAssistantPagePlans::get($planKey);
         if ($plan === null) {
             return null;
+        }
+        if ($plan['pattern'] !== '' && self::get($plan['pattern']) !== null) {
+            return $plan['pattern'];
+        }
+        if ($planKey === ilLearningPageAssistantPagePlans::STANDARD && self::get(self::WORKSHEET) !== null) {
+            return self::WORKSHEET;
         }
         $title = mb_strtolower(trim((string) $plan['title']));
         foreach (self::all() as $pattern) {
