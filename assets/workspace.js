@@ -1621,14 +1621,24 @@
             return;
         }
         message("assistant", t("ws_graphic_start"), [[t("ws_graphic_cancel"), endGraphic, false]]);
+        awaitAnswer(true);
     }
 
     function endGraphic() {
         graphicDialog = null;
+        awaitAnswer(false);
         message("assistant", t("ws_graphic_cancelled"));
     }
 
+    /* Makes clear that the chat waits for an answer: the input says so, is marked and gets the focus. */
+    function awaitAnswer(on) {
+        input.placeholder = t(on ? "ws_graphic_answer_placeholder" : "ws_placeholder");
+        input.classList.toggle("lpa-input-awaiting", on);
+        if (on) input.focus();
+    }
+
     function graphicTurn(text) {
+        awaitAnswer(false);
         graphicDialog.turns.push({ role: "teacher", text });
         // Old buttons of the dialog would act on an earlier state.
         log.querySelectorAll(".lpa-graphic .lpa-message-buttons").forEach(row => row.remove());
@@ -1645,12 +1655,19 @@
             }
             graphicDialog.fresh = false;
             graphicDialog.turns.push({ role: "assistant", text: result.reply });
-            const buttons = result.svg
-                ? [[t("ws_graphic_insert"), insertGraphic, true], [t("ws_graphic_cancel"), endGraphic, false]]
-                : [[t("ws_graphic_cancel"), endGraphic, false]];
+            // Answers to click: those the AI offers with its question, or else "Ja" and "Nein" for a question;
+            // a click sends the answer like a typed message. Typing stays possible.
+            let answers = result.options ?? [];
+            if (!answers.length && /\?\s*$/u.test(result.reply)) answers = [t("ws_answer_yes"), t("ws_answer_no")];
+            const buttons = [
+                ...(result.svg ? [[t("ws_graphic_insert"), insertGraphic, true]] : []),
+                ...answers.map((answer, index) => [answer, () => { message("user", answer); graphicTurn(answer); }, !result.svg && index === 0]),
+                [t("ws_graphic_cancel"), endGraphic, false]
+            ];
             const text = result.svg && result.place ? result.reply + "\n" + t("ws_graphic_place", result.place) : result.reply;
             const item = message("assistant", text, buttons);
             item.classList.add("lpa-graphic");
+            awaitAnswer(answers.length > 0);
             remember("assistant", text);
             if (result.svg) {
                 // Shown as an image, so the browser runs nothing from the drawing.
@@ -1670,6 +1687,7 @@
             const result = await request({ action: "graphic_insert", target: config.refId, pageId: config.pageId, version: page.version,
                 token: draftToken || undefined });
             graphicDialog = null;
+            awaitAnswer(false);
             showDraft(result);
         });
     }

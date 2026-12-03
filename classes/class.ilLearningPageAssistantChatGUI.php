@@ -3011,6 +3011,14 @@ class ilLearningPageAssistantChatGUI
         $after = is_string($answer['nach'] ?? null) && isset($elements[$answer['nach']]) ? $answer['nach'] : ($previous['after'] ?? null);
         $svg = is_string($answer['svg'] ?? null) && trim($answer['svg']) !== '' ? $answer['svg'] : null;
         $response = ['reply' => $reply !== '' ? $reply : ilLearningPageAssistantPlugin::text('ws_graphic_no_reply')];
+        // Short answers to click (e.g. "Ja, genau so" / "Nein, an anderer Stelle"), so that the teacher need not type.
+        $options = [];
+        foreach (array_slice(is_array($answer['optionen'] ?? null) ? $answer['optionen'] : [], 0, 4) as $option) {
+            if (is_string($option) && trim($option) !== '') {
+                $options[] = mb_strimwidth(trim($option), 0, 120, '…');
+            }
+        }
+        $response['options'] = $options;
         if ($svg !== null) {
             $clean = ilLearningPageAssistantSvg::sanitize($svg);
             if ($clean === null) {

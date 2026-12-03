@@ -984,3 +984,9 @@ body.lpa-prefs-active .lpa-preview {
     border: 1px solid #d5dde5;
     border-radius: 4px;
 }
+
+/* The chat waits for an answer of the teacher (graphic dialog): the input stands out. */
+.lpa-composer textarea.lpa-input-awaiting {
+    border-color: #2b6cb0;
+    box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.25);
+}
