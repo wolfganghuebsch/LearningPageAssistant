@@ -67,12 +67,29 @@
 
     /* ---------- chat ---------- */
 
-    function message(role, text, buttons = []) {
+    /*
+     * The text of a message; the values in "bold" (a chosen level, page plan or pattern page) are set in bold at their
+     * first place in the text, the rest stays plain text.
+     */
+    function messageBody(text, bold = []) {
+        const body = document.createElement("p");
+        let rest = text;
+        for (const value of bold.filter(value => typeof value === "string" && value !== "")) {
+            const index = rest.indexOf(value);
+            if (index < 0) continue;
+            const strong = document.createElement("strong");
+            strong.textContent = value;
+            body.append(document.createTextNode(rest.slice(0, index)), strong);
+            rest = rest.slice(index + value.length);
+        }
+        body.append(document.createTextNode(rest));
+        return body;
+    }
+
+    function message(role, text, buttons = [], bold = []) {
         const item = document.createElement("div");
         item.className = "lpa-message lpa-message-" + role;
-        const body = document.createElement("p");
-        body.textContent = text;
-        item.append(body);
+        item.append(messageBody(text, bold));
         if (buttons.length) {
             const row = document.createElement("div");
             row.className = "lpa-message-buttons";
@@ -93,14 +110,14 @@
         log.append(item);
         for (const indicator of activeIndicators) log.append(indicator);
         log.scrollTop = log.scrollHeight;
-        if (!buttons.length) remember(role, text);
+        if (!buttons.length) remember(role, text, bold);
         return item;
     }
 
-    function remember(role, text) {
+    function remember(role, text, bold = []) {
         try {
             const history = JSON.parse(sessionStorage.getItem(chatKey) || "[]");
-            history.push({ role, text });
+            history.push({ role, text, bold });
             sessionStorage.setItem(chatKey, JSON.stringify(history.slice(-40)));
         } catch {
             // The conversation simply starts fresh if tab storage is unavailable.
@@ -109,12 +126,10 @@
 
     function restoreHistory() {
         try {
-            for (const { role, text } of JSON.parse(sessionStorage.getItem(chatKey) || "[]")) {
+            for (const { role, text, bold } of JSON.parse(sessionStorage.getItem(chatKey) || "[]")) {
                 const item = document.createElement("div");
                 item.className = "lpa-message lpa-message-" + role;
-                const body = document.createElement("p");
-                body.textContent = text;
-                item.append(body);
+                item.append(messageBody(text, Array.isArray(bold) ? bold : []));
                 log.append(item);
             }
         } catch {
@@ -555,8 +570,8 @@
             (config.levels ?? []).filter(({ name }) => name !== suggestion.level).map(({ name }) => [name, () => {
                 importState.level = name;
                 message("user", name);
-                message("assistant", t("ws_import_level_chosen", name));
-            }, false]));
+                message("assistant", t("ws_import_level_chosen", name), [], [name]);
+            }, false]), [suggestion.level]);
     }
 
     function showImportActions() {
@@ -804,7 +819,7 @@
                     message("assistant", t("ws_level_saved", name), [
                         [t("ws_level_adapt"), () => rebuildForLevel(name, previous), true],
                         [t("ws_level_adapt_current"), () => adaptCurrent(name, previous), false]
-                    ]);
+                    ], [name]);
                 }, false]),
                 [t("ws_level_reassess"), () => {
                     rememberLevel("");
@@ -843,7 +858,7 @@
                 (config.pagePlans ?? []).filter(({ key }) => key !== state.planKey).map(({ key, title }) => [title, () => {
                     message("user", title);
                     rememberPlan(key);
-                }, false]));
+                }, false]), [state.plan]);
         }));
         if (state.planReason) {
             const reason = document.createElement("small");
@@ -860,7 +875,8 @@
                 config.pagePattern = result.pattern ?? null;
                 updatePatternInfo();
                 if (config.pagePattern) {
-                    message("assistant", t("ws_plan_saved", config.pagePattern.plan, config.pagePattern.title || t("ws_pattern_ai")));
+                    message("assistant", t("ws_plan_saved", config.pagePattern.plan, config.pagePattern.title || t("ws_pattern_ai")), [],
+                        [config.pagePattern.plan, config.pagePattern.title]);
                 }
             })
             .catch(error => message("assistant", error.message));
@@ -886,7 +902,7 @@
                     message("user", t("ws_pattern_follow_plan"));
                     rememberPattern("");
                 }, false]] : [])
-            ]);
+            ], [state.title]);
         }));
     }
 
@@ -896,7 +912,8 @@
             .then(result => {
                 config.pagePattern = result.pattern ?? null;
                 updatePatternInfo();
-                if (config.pagePattern) message("assistant", t("ws_pattern_saved", config.pagePattern.title || t("ws_pattern_ai")));
+                if (config.pagePattern) message("assistant", t("ws_pattern_saved", config.pagePattern.title || t("ws_pattern_ai")), [],
+                    [config.pagePattern.title]);
             })
             .catch(error => message("assistant", error.message));
     }
@@ -1646,7 +1663,7 @@
                 return;
             }
             pendingLevel = { ...pending, level: result.level };
-            message("assistant", t("saved_page_level_proposal", result.level) + "\n" + result.reason);
+            message("assistant", t("saved_page_level_proposal", result.level) + "\n" + result.reason, [], [result.level]);
             const others = (result.levels ?? []).filter(level => level !== result.level);
             message("assistant", t("ws_level_question"), [
                 [t("ws_level_yes_named", result.level), () => confirmLevel(result.level), true],
