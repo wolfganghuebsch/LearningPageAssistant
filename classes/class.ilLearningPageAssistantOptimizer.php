@@ -458,9 +458,11 @@ final class ilLearningPageAssistantOptimizer
             if (isset(self::usedIds($blocks)[$id])) {
                 continue;
             }
-            if ($issue['kind'] === 'number') {
+            // A text the AI reworded too far (changed numbers, or wording the check no longer finds) gives way to its
+            // original in the same place: otherwise the original would come back as well and stand twice on the page.
+            if ($issue['kind'] === 'number' || $elements[$id]['kind'] === 'text') {
                 $best = null;
-                $score = 30.0;
+                $score = $issue['kind'] === 'number' ? 30.0 : 60.0;
                 foreach ($blocks as $index => $block) {
                     if ($block['type'] !== 'text') {
                         continue;
@@ -725,8 +727,11 @@ final class ilLearningPageAssistantOptimizer
                     $parent = $openBox;
                 }
                 foreach ($lines($block['text']) as $line) {
-                    // Writing lines of a printed sheet cannot be filled in on screen; they become an ellipsis.
-                    $paragraph($parent, trim(preg_replace('/_{4,}/u', '…', $line) ?? $line), 'Standard');
+                    // A writing line of a printed sheet (a line of nothing but underscores) cannot be filled in on
+                    // screen; it becomes an ellipsis. Gaps inside a sentence ("Der ______ vertritt …") are part of a
+                    // gap text and stay as they are.
+                    $line = trim($line);
+                    $paragraph($parent, preg_match('/\A[\s_]*_{4,}[\s_]*\z/u', $line) ? '…' : $line, 'Standard');
                 }
             } elseif ($block['type'] === 'checklist') {
                 $title = ilLearningPageAssistantPlugin::text('ws_block_checklist');
@@ -1366,10 +1371,12 @@ final class ilLearningPageAssistantOptimizer
                 return false;
             }
             // A short overview block with the learning objective and up to two lines such as "Zeit:" or "Sozialform:"
-            // (vocab_learning_objective_labels, vocab_lesson_meta_labels) may be added.
+            // (vocab_learning_objective_labels, vocab_lesson_meta_labels) may be added, but only with real content:
+            // a line that is just a label and a placeholder ("Lernziel: …") is no content and makes the block invented.
+            $value = '(?!(?:…|\.{3}|_+)\h*(?:\R|\z))\S[^\r\n]*';
             if ($block['style'] === 'Information'
-                && preg_match('/\A\h*' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '\h*:\h*\S[^\r\n]*(?:\R\h*'
-                    . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . '\h*:\h*\S[^\r\n]*){0,2}\z/iu', trim($block['text'])) === 1
+                && preg_match('/\A\h*' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '\h*:\h*' . $value . '(?:\R\h*'
+                    . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . '\h*:\h*' . $value . '){0,2}\z/iu', trim($block['text'])) === 1
                 && preg_match_all('/\S+/u', $block['text']) <= 45) {
                 return false;
             }
@@ -1393,8 +1400,9 @@ final class ilLearningPageAssistantOptimizer
             if ($block['type'] === 'text' && !$isCompletion($block) && self::overviewNotes([$block])) {
                 $block['text'] = self::faithfulRewording($block['text'], $originals);
             }
-            // A new heading followed only by removed additions (up to the next other block) goes with them.
-            if ($block['type'] === 'heading') {
+            // A new heading followed only by removed additions (up to the next other block) goes with them. The title
+            // of the page (level 1) stays: it heads the whole page, not the removed addition below it.
+            if ($block['type'] === 'heading' && (int) ($block['level'] ?? 0) > 1) {
                 $next = $index + 1;
                 $dropped = 0;
                 while (isset($blocks[$next]) && ($invented($blocks[$next]) || $inventedText($blocks[$next]))) {
