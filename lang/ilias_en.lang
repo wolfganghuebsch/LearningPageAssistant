@@ -1239,3 +1239,9 @@ config_import_bundled_info#:#The plugin brings a tested set of prompts, school p
 config_import_bundled_language#:#Language
 config_import_bundled#:#Import bundled prompts
 config_import_bundled_confirm#:#Prompts, levels and assignments are replaced by the bundled state. Continue?
+default_prompt_translation_prompt#:#You translate prompts of an AI assistant for learning pages in ILIAS from the language "{source}" into the language "{target}". The input is a JSON object of ids and texts. Answer with a JSON object with exactly the same ids and the translation as value. Translate faithfully and with subject accuracy, the way an experienced teacher of the target language would phrase the instruction. Keep the structure, paragraphs, lists, placeholders in curly braces, JSON examples with their keys, ILIAS style names (such as Interaction, Mnemonic) and ILIAS terms. Render examples, forms of address and labels such as "task" or "solution" in the usual form of the target language.
+config_prompt_prompt_translation#:#Translation of the bundled prompts
+config_prompt_prompt_translation_info#:#Translates prompts changed on saving for the bundled English prompt file. {source} and {target} are replaced by the language codes. Leave empty to use the default prompt.
+config_prompt_bundle_info#:#When prompts, school prompts, levels and assignments are saved, the plugin writes them as prompt files into the ILIAS data directory and translates changes into English. The git hook of the repository copies both files into the plugin before each push. Here you can also have the files rewritten without a change.
+config_prompt_bundle_write#:#Write prompt files now
+config_prompt_bundle_written#:#The prompt files were written. Translation errors are listed in the ILIAS log.

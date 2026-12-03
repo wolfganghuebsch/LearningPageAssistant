@@ -1239,3 +1239,9 @@ config_import_bundled_info#:#Das Plugin bringt einen erprobten Satz an Prompts, 
 config_import_bundled_language#:#Sprache
 config_import_bundled#:#Mitgelieferte Prompts importieren
 config_import_bundled_confirm#:#Prompts, Niveaustufen und Zuordnungen werden durch den mitgelieferten Stand ersetzt. Fortfahren?
+default_prompt_translation_prompt#:#Du übersetzt Prompts eines KI-Assistenten für Lernseiten in ILIAS aus der Sprache „{source}“ in die Sprache „{target}“. Die Eingabe ist ein JSON-Objekt aus Kennungen und Texten. Antworte mit einem JSON-Objekt mit genau denselben Kennungen und der Übersetzung als Wert. Übersetze sinngemäß und fachlich genau, so wie eine erfahrene Lehrkraft der Zielsprache die Anweisung formulieren würde. Behalte Aufbau, Absätze, Aufzählungen, Platzhalter in geschweiften Klammern, JSON-Beispiele mit ihren Schlüsseln, Stilnamen von ILIAS (etwa Interaction, Mnemonic) und Fachbegriffe von ILIAS bei. Beispiele, Anredeformen und Bezeichnungen wie „Aufgabe“ oder „Lösung“ überträgst du in die übliche Form der Zielsprache.
+config_prompt_prompt_translation#:#Übersetzung der mitgelieferten Prompts
+config_prompt_prompt_translation_info#:#Übersetzt beim Speichern geänderte Prompts für die mitgelieferte englische Prompt-Datei. {source} und {target} werden durch die Sprachkürzel ersetzt. Ein leeres Feld verwendet den Standardprompt.
+config_prompt_bundle_info#:#Beim Speichern von Prompts, Schulprompts, Niveaustufen und Zuordnungen schreibt das Plugin sie als Prompt-Dateien in das Datenverzeichnis von ILIAS und übersetzt Änderungen ins Englische. Der Git-Hook des Repositorys übernimmt beide Dateien vor jedem Push in das Plugin. Hier kannst du die Dateien auch ohne Änderung neu schreiben lassen.
+config_prompt_bundle_write#:#Prompt-Dateien jetzt schreiben
+config_prompt_bundle_written#:#Die Prompt-Dateien wurden geschrieben. Fehler bei der Übersetzung stehen im ILIAS-Log.

@@ -76,6 +76,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'teacher_questions_format_only_prompt',
         'draft_request_prompt',
         'review_findings_language_prompt',
+        'prompt_translation_prompt',
         'editor_help_followup_prompt',
         'draft_text_revision_prompt',
         'saved_page_text_revision_prompt',

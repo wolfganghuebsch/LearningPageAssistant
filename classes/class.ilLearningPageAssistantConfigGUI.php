@@ -44,6 +44,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'teacher_questions_format_only_prompt' => ['config_prompt_teacher_questions_format_only', 3],
         'draft_request_prompt' => ['config_prompt_draft_request', 3],
         'review_findings_language_prompt' => ['config_prompt_review_findings_language', 3],
+        'prompt_translation_prompt' => ['config_prompt_prompt_translation', 4],
         'editor_help_followup_prompt' => ['config_prompt_editor_help_followup', 7],
         'draft_text_revision_prompt' => ['config_prompt_draft_text_revision', 7],
         'saved_page_text_revision_prompt' => ['config_prompt_saved_page_text_revision', 7],
@@ -133,6 +134,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'learner_chat_prompt',
         'draft_request_prompt',
         'review_findings_language_prompt',
+        'prompt_translation_prompt',
         'teacher_questions_format_only_prompt',
     ];
 
@@ -162,6 +164,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'help' => 'config_tab_help',
         'info' => 'config_tab_info',
     ];
+
+    /** Commands that change the prompt set (prompts, school prompts, levels, assignments, general switches). */
+    private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts',
+        'savePromptGroup', 'saveDocumentButtons', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument',
+        'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'importPrompts', 'importBundledPrompts', 'writePromptBundle'];
 
     public function performCommand(string $cmd): void
     {
@@ -202,7 +209,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -214,6 +221,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'exportPrompts' => $this->exportPrompts(),
                 'importPrompts' => $this->importPrompts($settings, $request->getUploadedFiles()['prompt_file'] ?? null),
                 'importBundledPrompts' => $this->importBundledPrompts($settings, $body),
+                'writePromptBundle' => ['success', $this->txt('config_prompt_bundle_written')],
                 'saveConnection' => $this->saveConnection($settings, $body),
                 'savePrompts' => $this->savePrompts($settings, $body),
                 'saveWorkflowPrompts', 'resetWorkflowPrompts' => $this->saveWorkflowPrompts($settings, $body, $cmd === 'resetWorkflowPrompts'),
@@ -228,6 +236,10 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'clearFeedback' => $this->clearFeedback(),
                 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern' => $this->changePattern($cmd, $settings, $body),
             };
+            // A changed prompt set is written as the prompt files that are bundled with the plugin (see PromptBundle).
+            if ($message[0] === 'success' && in_array($cmd, self::PROMPT_SET_COMMANDS, true)) {
+                ilLearningPageAssistantPromptBundle::update();
+            }
             $template->setOnScreenMessage($message[0], $message[1], $message[0] === 'success');
             if ($message[0] === 'success') {
                 $ctrl->redirect($this, 'configure');
@@ -237,7 +249,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $template->setContent($this->render($settings, $ctrl->getFormAction($this), $token, $section));
     }
 
-    private function exportPrompts(): never
+    /**
+     * The prompt set of the administration in the format of the prompt file: prompts, school prompts, levels,
+     * button assignments (school prompts by title) and general switches.
+     */
+    public static function promptData(): array
     {
         $prompts = [];
         foreach (array_keys(self::PROMPTS) as $field) {
@@ -268,15 +284,17 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 }
             }
         }
-        $payload = json_encode(
-            ['version' => 1, 'prompts' => $prompts, 'school_prompts' => $schoolPrompts, 'levels' => ilLearningPageAssistantPlugin::levels(),
-                'level_prompt' => ilLearningPageAssistantPlugin::prompt('level_prompt'), 'assignments' => $assignments,
-                'general' => [
-                    'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
-                    'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
-                ]],
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
-        );
+        return ['version' => 1, 'prompts' => $prompts, 'school_prompts' => $schoolPrompts, 'levels' => ilLearningPageAssistantPlugin::levels(),
+            'level_prompt' => ilLearningPageAssistantPlugin::prompt('level_prompt'), 'assignments' => $assignments,
+            'general' => [
+                'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
+                'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
+            ]];
+    }
+
+    private function exportPrompts(): never
+    {
+        $payload = json_encode(self::promptData(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         header('Content-Type: application/json; charset=utf-8');
         header('Content-Disposition: attachment; filename="learning-page-prompts.json"');
         header('Cache-Control: no-store');
@@ -1347,6 +1365,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-primary" name="cmd[importPrompts]" type="submit">{$t('config_import_prompts')}</button>
             </form>
             {$this->renderBundledImport($e, $t, $box, $action, $token)}
+            <form method="post" action="{$action}" style="{$box}">
+                <input type="hidden" name="csrf" value="{$token}">
+                <p>{$t('config_prompt_bundle_info')}</p>
+                <button class="btn btn-default" name="cmd[writePromptBundle]" type="submit">{$t('config_prompt_bundle_write')}</button>
+            </form>
             HTML;
         return $sections[$section] ?? $sections['general'];
     }
