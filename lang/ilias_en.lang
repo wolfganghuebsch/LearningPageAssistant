@@ -951,7 +951,7 @@ page_content_rejected#:#ILIAS rejected the page content.
 default_import_response_format_prompt#:#Return JSON with title, hinweise and blocks. Use heading (level and text), paragraph (text), callout (style and text), table (rows), or image. Keep headings short and each table row rectangular. Attach each existing image exactly once using imageIds on the associated block. For a standalone image use type image with imageIds. Image bytes are unavailable in this step.
 config_prompt_import_response_format#:#Import response format
 config_prompt_import_response_format_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
-default_optimization_response_format_prompt#:#Return the complete revised learning page as JSON with blocks and ideas. Order blocks for reading. Supported types: heading with level and text; text with style (Interaction, Information, Mnemonic, Example, Attention, Citation, Block or empty) and text, with one paragraph per line; keep with id; solution with caption and ids; accordion with title and items (caption and text). Use Block for transitions and closing remarks when requested. A solution starts collapsed.
+default_optimization_response_format_prompt#:#Return the complete revised learning page as JSON with blocks and ideas. ideas holds only concrete, still open suggestions for the teacher; no praise and no confirmation that something is already good – if nothing is open, ideas stays empty. Order blocks for reading. Supported types: heading with level and text; text with style (Interaction, Information, Mnemonic, Example, Attention, Citation, Block or empty) and text, with one paragraph per line; keep with id; solution with caption and ids; accordion with title and items (caption and text). Use Block for transitions and closing remarks when requested. A solution starts collapsed.
 config_prompt_optimization_response_format#:#Page optimisation response format
 config_prompt_optimization_response_format_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 default_apply_perspective_edits_prompt#:#Apply the improvements from this perspective through edits and inserts. Return no changes only when nothing needs changing. In reply, mention in at most two short sentences any point you could not apply. Do not repeat the list of changes. Propose the draft directly for the teacher to review before saving. Existing solutions are put into accordions by the plugin.
@@ -1642,3 +1642,6 @@ ws_import_reset_no#:#No, keep the page
 ws_import_reset_missing#:#I can no longer find the imported version of this page in the ILIAS history (the history may have been shortened or is switched off for this learning module).
 ws_import_reset_kept#:#Fine, the page stays as it is.
 opt_import_reset#:#Page reset to how it was right after the import. When saved, this version also becomes the starting version for changes of level; the remembered steps are dropped.
+ws_connection_failed#:#The connection to the server broke off (a second attempt failed too). Please try again in a moment.
+ws_batch_unchanged#:#No changes: %s.
+ws_batch_failed#:#Not carried out:

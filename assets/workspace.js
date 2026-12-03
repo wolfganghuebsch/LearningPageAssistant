@@ -159,7 +159,25 @@
         document.body.classList.toggle("lpa-busy", value);
     }
 
-    async function request(payload) {
+    /*
+     * One request to the server. If the connection itself fails (the browser reports "Failed to fetch", for example while
+     * the server restarts or the network drops for a moment), it is tried once more after a short pause.
+     */
+    async function request(payload, retry = true) {
+        try {
+            return await requestOnce(payload);
+        } catch (error) {
+            if (!retry || !(error instanceof TypeError)) throw error;
+            await new Promise(resolve => setTimeout(resolve, 5000));
+            try {
+                return await requestOnce(payload);
+            } catch (second) {
+                throw second instanceof TypeError ? new Error(t("ws_connection_failed")) : second;
+            }
+        }
+    }
+
+    async function requestOnce(payload) {
         const multipart = payload instanceof FormData;
         const response = await fetch(config.endpoint, {
             method: "POST",
@@ -1256,6 +1274,9 @@
                 if (result.changed) showDraft(result, false);
                 else message("assistant", [result.note || t("ws_no_changes"),
                     ...(result.notes?.length ? ["", t("ws_opt_notes"), ...result.notes.map(point => "• " + point)] : [])].join("\n"));
+            } catch (error) {
+                // One failed step does not stop the next.
+                message("assistant", t("ws_block_batch_failed", t("ws_model_solution_" + mode)) + "\n" + error.message);
             } finally {
                 indicator.remove();
             }
@@ -1331,18 +1352,35 @@
         chooseTargetLevel(t("ws_perspective_" + first + "_request"), first, { selection, after });
     }
 
+    /*
+     * Runs several functions one after the other on the draft. A step that changes something shows its draft; steps
+     * without changes, their remarks and failed steps are gathered into one message at the end instead of one each.
+     * A failed step does not stop the others.
+     */
     function improveSelected(selection, level, after = null) {
         run(t("ws_working"), async () => {
+            const unchanged = [];
+            const failed = [];
+            const ideas = [];
             for (const [index, { block, document, aspects }] of selection.entries()) {
                 const indicator = working(t("ws_block_batch_step", index + 1, selection.length, stepName(block)));
                 try {
-                    showDraft(await improveRequest("", block, level, document, aspects), false);
+                    const result = await improveRequest("", block, level, document, aspects);
+                    if (result.changed) showDraft({ ...result, ideas: "" }, false);
+                    else unchanged.push(stepName(block));
+                    if (result.ideas) ideas.push(result.ideas);
                 } catch (error) {
-                    message("assistant", t("ws_block_batch_failed", stepName(block)) + "\n" + error.message);
+                    failed.push(stepName(block) + ": " + error.message);
                 } finally {
                     indicator.remove();
                 }
             }
+            const lines = [
+                ...(unchanged.length ? [t("ws_batch_unchanged", unchanged.join(", "))] : []),
+                ...(failed.length ? ["", t("ws_batch_failed"), ...failed.map(line => "• " + line)] : []),
+                ...(ideas.length ? ["", t("ws_import_ideas"), ...ideas] : [])
+            ];
+            if (lines.length) message("assistant", lines.join("\n").trim());
             if (after) await after();
             if (draftLosses.length) warnLosses();
         });
