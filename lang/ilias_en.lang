@@ -685,10 +685,17 @@ ws_solutions_hide#:#Hide all solutions
 ws_solutions_show#:#Show all solutions
 block_only_repeats#:#The proposed questions would only have repeated the tasks of this page. Use “Tasks of the page as ILIAS questions” instead – then your tasks themselves become ILIAS questions.
 ws_page_renamed#:#The page was only named like a page number – it is now called “%s”.
-ws_import_prompt_info#:#I use the same design guidelines and the enabled sample page for Word and PDF imports.
-config_tab_pattern#:#Pattern page
+ws_import_prompt_info#:#I prepare Word and PDF files for ILIAS with the same design guidelines and the pattern page %s.
+ws_import_prompt_info_auto#:#I prepare Word and PDF files for ILIAS with the same design guidelines and the fitting pattern page, which the AI picks from: %s.
+ws_import_prompt_info_none#:#I prepare Word and PDF files for ILIAS with the same design guidelines.
+ws_import_pattern_name#:#“%s”
+config_tab_pattern#:#Pattern pages
 config_pattern_outline#:#How the AI sees the pattern page
-config_pattern_enabled#:#Give the pattern pages to the AI with every import and optimisation
+config_pattern_active#:#Pattern page for import and optimisation
+config_pattern_active_info#:#This pattern page goes to the AI as a template with every import and every optimisation. Teachers see its name when importing.
+config_pattern_active_none#:#Use no pattern page
+config_pattern_active_auto#:#Automatic: the AI picks the fitting pattern page by the descriptions
+config_pattern_active_badge#:#Active
 config_pattern_view_presentation#:#Presentation view
 config_pattern_view_ai#:#AI view
 config_pattern_info#:#Pattern pages show with a neutral example how a well designed learning page looks. The plugin keeps them itself; their outline goes along with every import and every optimisation as a template for the AI. The design is taken over, never the content. They apply to all teachers.

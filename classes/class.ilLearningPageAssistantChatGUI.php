@@ -3143,6 +3143,14 @@ class ilLearningPageAssistantChatGUI
         foreach (ilLearningPageAssistantPlugin::WORKSPACE_TEXTS as $key) {
             $labels[$key] = ilLearningPageAssistantPlugin::text($key);
         }
+        // The import names the pattern page the administration chose (or those the AI picks from, or none).
+        $patternTitles = array_map(static fn(string $title): string => ilLearningPageAssistantPlugin::text('ws_import_pattern_name', $title),
+            ilLearningPageAssistantPattern::activeTitles());
+        $labels['ws_import_prompt_info'] = match (true) {
+            $patternTitles === [] => ilLearningPageAssistantPlugin::text('ws_import_prompt_info_none'),
+            count($patternTitles) === 1 => ilLearningPageAssistantPlugin::text('ws_import_prompt_info', $patternTitles[0]),
+            default => ilLearningPageAssistantPlugin::text('ws_import_prompt_info_auto', implode(', ', $patternTitles)),
+        };
         $pageTitle = (new ilLMPageObject(new ilObjLearningModule($refId, true), $pageId))->getTitle();
         $editUrl = $root . '/ilias.php?' . http_build_query(['baseClass' => 'ilLMEditorGUI', 'ref_id' => $refId, 'obj_id' => $pageId, 'to_page' => 1]);
         $config = [

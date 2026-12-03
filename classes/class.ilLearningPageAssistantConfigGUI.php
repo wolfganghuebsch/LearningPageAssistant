@@ -557,7 +557,10 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 ilLearningPageAssistantPattern::discardEditing();
                 return ['success', $this->txt('config_pattern_discarded')];
             }
-            $settings->set('pattern_enabled', ($body['pattern_enabled'] ?? '') === '1' ? '1' : '0');
+            // "none" switches the pattern pages off; otherwise the chosen pattern page (or AUTO) goes to the AI.
+            $choice = is_string($body['pattern_active'] ?? null) ? $body['pattern_active'] : 'none';
+            $settings->set('pattern_enabled', $choice === 'none' ? '0' : '1');
+            ilLearningPageAssistantPattern::setActive($choice);
             return ['success', $this->txt('config_pattern_saved')];
         } catch (Throwable $error) {
             ilLearningPageAssistantLog::error('LearningPageAssistant pattern: ' . $error->getMessage());
@@ -1066,6 +1069,12 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         // Every pattern page in its own box, one below the other. A coloured head with number, title and purpose
         // sets the boxes apart; the colours repeat after six pattern pages.
         $colours = ['#2e6da4', '#5b8a3c', '#b35c1e', '#7a4f9a', '#1f8a8a', '#a8323e'];
+        // The current choice; a single pattern page is the chosen one even when the AI would pick.
+        $patternOn = ilLearningPageAssistantPattern::enabled();
+        $activeKey = ilLearningPageAssistantPattern::active();
+        if ($activeKey === ilLearningPageAssistantPattern::AUTO && count($patterns) === 1) {
+            $activeKey = $patterns[0]['key'];
+        }
         $pages = '';
         foreach ($patterns as $index => $pattern) {
             $key = $pattern['key'];
@@ -1075,6 +1084,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $number = $index + 1;
             $colour = $colours[$index % count($colours)];
             $outline = $e(implode("\n", ilLearningPageAssistantPattern::outline($key)));
+            // The pattern page chosen for import and optimisation is marked in its head.
+            $activeBadge = $patternOn && $activeKey === $key
+                ? ' <span class="label label-success" style="font-size:.6em;vertical-align:middle">' . $t('config_pattern_active_badge') . '</span>' : '';
             try {
                 $presentation = ilLearningPageAssistantPattern::render($key);
             } catch (Throwable $error) {
@@ -1096,7 +1108,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                     <div style="background:{$colour};color:#fff;padding:.6rem 1rem;display:flex;gap:.75rem;align-items:baseline">
                         <span style="font-size:1.6rem;font-weight:700;line-height:1">{$number}</span>
                         <div>
-                            <h3 style="margin:0;color:#fff">{$title}</h3>
+                            <h3 style="margin:0;color:#fff">{$title}{$activeBadge}</h3>
                             <div style="font-size:.9em;opacity:.9">{$purpose}</div>
                         </div>
                     </div>
@@ -1146,14 +1158,26 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-primary" name="cmd[createPattern]" type="submit">{$t('config_pattern_create')}</button>
             </form>
             HTML : '<p class="help-block">' . $e(sprintf($this->txt('config_pattern_max'), ilLearningPageAssistantPattern::MAX)) . '</p>';
-        $patternChecked = $settings->get('pattern_enabled', '1') === '1' ? ' checked' : '';
+        // One choice for import and optimisation: a pattern page, the AI picks by the descriptions, or none.
+        $option = static fn(string $value, string $label, bool $selected): string
+            => '<option value="' . $e($value) . '"' . ($selected ? ' selected' : '') . '>' . $e($label) . '</option>';
+        $options = $option('none', $this->txt('config_pattern_active_none'), !$patternOn);
+        foreach ($patterns as $pattern) {
+            $options .= $option($pattern['key'], $pattern['title'], $patternOn && $activeKey === $pattern['key']);
+        }
+        if (count($patterns) > 1) {
+            $options .= $option(ilLearningPageAssistantPattern::AUTO, $this->txt('config_pattern_active_auto'),
+                $patternOn && $activeKey === ilLearningPageAssistantPattern::AUTO);
+        }
         return <<<HTML
             <h2>{$t('config_tab_pattern')}</h2>
             <p class="help-block">{$t('config_pattern_info')}</p>
             <form method="post" action="{$action}" style="{$box}">
                 {$hidden(ilLearningPageAssistantPattern::WORKSHEET)}
-                <div class="checkbox">
-                    <label><input type="checkbox" name="pattern_enabled" value="1"{$patternChecked}> {$t('config_pattern_enabled')}</label>
+                <div class="form-group">
+                    <label for="xlpa_pattern_active">{$t('config_pattern_active')}</label>
+                    <select class="form-control" id="xlpa_pattern_active" name="pattern_active" style="max-width:40rem">{$options}</select>
+                    <p class="help-block">{$t('config_pattern_active_info')}</p>
                 </div>
                 <button class="btn btn-primary" name="cmd[savePattern]" type="submit">{$t('config_save')}</button>
             </form>

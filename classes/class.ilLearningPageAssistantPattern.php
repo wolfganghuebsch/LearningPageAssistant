@@ -434,6 +434,41 @@ final class ilLearningPageAssistantPattern
         return ilLearningPageAssistantPlugin::settings()->get('pattern_enabled', '1') === '1';
     }
 
+    /** The choice of the administration in which the AI picks the fitting pattern page by the descriptions. */
+    public const AUTO = 'auto';
+
+    /**
+     * The pattern page the administration chose for import and optimisation: the key of an existing pattern page,
+     * or AUTO when the AI picks by the descriptions (also when the chosen page no longer exists).
+     */
+    public static function active(): string
+    {
+        $key = (string) ilLearningPageAssistantPlugin::settings()->get('pattern_active', self::AUTO);
+        return $key !== self::AUTO && self::get($key) !== null ? $key : self::AUTO;
+    }
+
+    /** Stores the choice of the administration; anything but an existing pattern page means AUTO. */
+    public static function setActive(string $key): void
+    {
+        ilLearningPageAssistantPlugin::settings()->set('pattern_active', self::get($key) !== null ? $key : self::AUTO);
+    }
+
+    /**
+     * The titles of the pattern pages that go to the AI as chosen now: the chosen one, all of them when the AI
+     * picks, none when the pattern pages are switched off.
+     *
+     * @return list<string>
+     */
+    public static function activeTitles(): array
+    {
+        if (!self::enabled()) {
+            return [];
+        }
+        $active = self::active();
+        return array_values(array_map(static fn(array $pattern): string => $pattern['title'],
+            array_filter(self::all(), static fn(array $pattern): bool => $active === self::AUTO || $pattern['key'] === $active)));
+    }
+
     private const TABLE = 'xlpa_pattern';
 
     /** The plugin's own table for the page XML (a setting is too short for a page); created here if missing. */
@@ -797,8 +832,9 @@ final class ilLearningPageAssistantPattern
     }
 
     /**
-     * The pattern pages for the AI: the prompt on how to use them, then each existing pattern page under its label.
-     * With both kinds present the prompt of the choice follows, which says when each of them applies.
+     * The pattern pages for the AI: the prompt on how to use them, then the chosen pattern page (or, when the AI
+     * picks, every existing one) under its label. With more than one the prompt of the choice follows, which says
+     * how to pick the fitting one.
      */
     public static function promptBlock(): string
     {
@@ -806,7 +842,12 @@ final class ilLearningPageAssistantPattern
             return '';
         }
         $outlines = [];
+        // Only the pattern page the administration chose goes along; with AUTO all of them and the AI picks.
+        $active = self::active();
         foreach (self::all() as $pattern) {
+            if ($active !== self::AUTO && $pattern['key'] !== $active) {
+                continue;
+            }
             $lines = self::outline($pattern['key']);
             if ($lines) {
                 // The label names the pattern page and the pages it is meant for (language variable ai_label_sample_page).

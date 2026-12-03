@@ -685,10 +685,17 @@ ws_solutions_hide#:#Alle Lösungen ausblenden
 ws_solutions_show#:#Alle Lösungen einblenden
 block_only_repeats#:#Die vorgeschlagenen Fragen hätten nur die Aufgaben dieser Seite wiederholt. Nimm stattdessen „Aufgaben der Seite als ILIAS-Fragen“ – dann werden deine Aufgaben selbst zu ILIAS-Fragen.
 ws_page_renamed#:#Die Seite hieß nur wie eine Seitenzahl – sie heißt jetzt „%s“.
-ws_import_prompt_info#:#Ich bereite Word- und PDF-Dateien nach denselben Gestaltungsregeln und der aktivierten Musterseite für ILIAS auf.
-config_tab_pattern#:#Musterseite
+ws_import_prompt_info#:#Ich bereite Word- und PDF-Dateien nach denselben Gestaltungsregeln und der Musterseite %s für ILIAS auf.
+ws_import_prompt_info_auto#:#Ich bereite Word- und PDF-Dateien nach denselben Gestaltungsregeln und der passenden Musterseite für ILIAS auf. Die KI wählt sie aus: %s.
+ws_import_prompt_info_none#:#Ich bereite Word- und PDF-Dateien nach denselben Gestaltungsregeln für ILIAS auf.
+ws_import_pattern_name#:#„%s“
+config_tab_pattern#:#Musterseiten
 config_pattern_outline#:#So sieht die KI die Musterseite
-config_pattern_enabled#:#Musterseiten bei jedem Import und jeder Optimierung an die KI mitgeben
+config_pattern_active#:#Musterseite für Import und Optimierung
+config_pattern_active_info#:#Diese Musterseite geht bei jedem Import und jeder Optimierung als Vorlage an die KI. Die Lehrkräfte sehen ihren Namen beim Import.
+config_pattern_active_none#:#Keine Musterseite verwenden
+config_pattern_active_auto#:#Automatisch: Die KI wählt anhand der Beschreibungen die passende Musterseite
+config_pattern_active_badge#:#Aktiv
 config_pattern_view_presentation#:#Präsentationsansicht
 config_pattern_view_ai#:#KI-Ansicht
 config_pattern_info#:#Musterseiten zeigen an einem neutralen Beispiel, wie eine gut gestaltete Lernseite aussieht. Das Plugin bewahrt sie selbst auf; ihre Gliederung geht bei jedem Import und jeder Optimierung als Vorlage an die KI – übernommen wird die Gestaltung, nie der Inhalt. Sie gelten für alle Lehrkräfte.
