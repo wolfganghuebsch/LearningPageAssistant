@@ -133,7 +133,8 @@ class ilLearningPageAssistantChatGUI
             )]);
         }
         if ($action === 'accordion_help') {
-            $matches = ilLearningPageAssistantHelp::find('Akkordeon Seiteneditor aufklappen', true);
+            // Search words for the ILIAS help page about accordions in the page editor (language variable vocab_help_accordion_terms).
+            $matches = ilLearningPageAssistantHelp::find(implode(' ', ilLearningPageAssistantVocabulary::terms('help_accordion_terms')), true);
             $titles = [];
             foreach ($matches as $match) {
                 if (preg_match('/akkordeon|accordion/iu', $match['title'])) {
@@ -160,7 +161,9 @@ class ilLearningPageAssistantChatGUI
                 'instructions' => ilLearningPageAssistantPlugin::prompt('identify_answers_prompt'),
                 'input' => json_encode([
                     'blocks' => $blocks,
-                    'pageContext' => ilLearningPageAssistantSavedPage::searchContext($snapshot['document'], 'Lösungen Antworten Aufgaben solutions answers exercises'),
+                    // The parts of the page around solutions, answers and tasks (language variable vocab_solution_context_terms).
+                    'pageContext' => ilLearningPageAssistantSavedPage::searchContext($snapshot['document'],
+                        implode(' ', ilLearningPageAssistantVocabulary::terms('solution_context_terms'))),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ], 45);
             $result = json_decode($reply, true);
@@ -263,7 +266,7 @@ class ilLearningPageAssistantChatGUI
                 $sourceText = [];
                 if ($savedRevision) {
                     foreach ($draft['blocks'] as $blockIndex => $block) {
-                        if (!preg_match('/^(?:Aus|Quelle|Quellen|Nach|Source|Sources)\h*:/u', $block['text'])) {
+                        if (!preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('source_labels') . '\h*:/u', $block['text'])) {
                             continue;
                         }
                         for ($previous = $blockIndex - 1; $previous >= 0 && !$draft['blocks'][$previous]['heading']; $previous--) {
@@ -392,7 +395,7 @@ class ilLearningPageAssistantChatGUI
                             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('inline_interactivity_prompt');
                         }
                         if ($perspective !== null) {
-                            $instructions .= "\nRevision perspective (school instructions): "
+                            $instructions .= "\n" . ilLearningPageAssistantPlugin::text('ai_label_revision_perspective') . ' '
                                 . ilLearningPageAssistantPlugin::prompt('perspective_' . $perspective . '_prompt')
                                 . "\n" . ilLearningPageAssistantPlugin::prompt('apply_perspective_edits_prompt');
                         }
@@ -445,9 +448,11 @@ class ilLearningPageAssistantChatGUI
             $input['ansicht'] = is_string($body['view'] ?? null) ? mb_strcut($body['view'], 0, 500) : '';
             $conversation = $body['conversation'] ?? [];
             $input['gespraech'] = [];
+            // Earlier turns of the conversation, identified by language-neutral roles ("user", "assistant") like in the
+            // learner chat. The keys of the model input ("gespraech", "rolle") belong to the configured prompts.
             foreach (is_array($conversation) ? array_slice($conversation, -12) : [] as $turn) {
-                if (is_array($turn) && in_array($turn['label'] ?? '', ['Du', 'Lernseiten-Import', 'Schulassistenz'], true) && is_string($turn['content'] ?? null)) {
-                    $input['gespraech'][] = ['rolle' => $turn['label'], 'text' => mb_strcut($turn['content'], 0, 2500)];
+                if (is_array($turn) && in_array($turn['role'] ?? '', ['user', 'assistant'], true) && is_string($turn['text'] ?? null)) {
+                    $input['gespraech'][] = ['rolle' => $turn['role'], 'text' => mb_strcut($turn['text'], 0, 2500)];
                 }
             }
         }
@@ -470,7 +475,8 @@ class ilLearningPageAssistantChatGUI
             'model' => ilLearningPageAssistantPlugin::aiModel(),
             ...($rebuildMode ? ['_model' => ilLearningPageAssistantPlugin::planModel()] : []),
             'instructions' => $instructions,
-            'input' => $draftMode ? "Erstelle den Entwurf im JSON-Format. Auftrag:\n" . $question
+            // A draft request is the configured prompt followed by the teacher's request.
+            'input' => $draftMode ? ilLearningPageAssistantPlugin::prompt('draft_request_prompt') . "\n" . $question
                 : json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'store' => false,
             'reasoning' => ['effort' => 'low'],
@@ -840,7 +846,9 @@ class ilLearningPageAssistantChatGUI
                 ]],
                 'instructions' => ilLearningPageAssistantPlugin::workflowPrompt($workflow)
                     . "\n" . $customReview
-                    . "\nWrite the findings in " . ilLearningPageAssistantPlugin::text('saved_page_level_language') . '.',
+                    // The configured prompt names the language of the findings; "{language}" is the user interface language.
+                    . "\n" . str_replace('{language}', ilLearningPageAssistantPlugin::text('saved_page_level_language'),
+                        ilLearningPageAssistantPlugin::prompt('review_findings_language_prompt')),
                 'input' => json_encode([
                     'review_scope' => $pdfCleanup ? 'source_fidelity_only' : 'full_draft',
                     'source_and_request' => $originalRequest['input'],
@@ -858,7 +866,7 @@ class ilLearningPageAssistantChatGUI
                 $feedback = null;
             }
             if (!is_array($feedback['teacher'] ?? null) || !is_array($feedback['learner'] ?? null)) {
-                error_log('Learning Page Import: invalid review response in round ' . ($round + 1));
+                error_log('Learning Page Assistant: invalid review response in round ' . ($round + 1));
                 if ($allowUnreviewedDraft && $reviewDocument !== null) {
                     $this->openReviewPoints[] = ilLearningPageAssistantPlugin::text('ws_import_review_unavailable');
                     return json_encode($proposal, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -889,7 +897,7 @@ class ilLearningPageAssistantChatGUI
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             $proposal = json_decode($this->requestModel($revisionRequest, 75, false), true);
             if (!is_array($proposal)) {
-                error_log('Learning Page Import: invalid revision response after review round ' . ($round + 1));
+                error_log('Learning Page Assistant: invalid revision response after review round ' . ($round + 1));
                 $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('proposal_review_failed')]);
             }
         }
@@ -931,7 +939,8 @@ class ilLearningPageAssistantChatGUI
         global $DIC;
 
         if (($payload['text']['format']['type'] ?? null) === 'json_object' && is_string($payload['input'] ?? null)) {
-            $payload['input'] = "Return a JSON object.\n" . $payload['input'];
+            // JSON mode requires the word "JSON" in the input (see JSON_MODE_MARKER).
+            $payload['input'] = ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n" . $payload['input'];
         }
 
         $key = ilLearningPageAssistantCredential::load();
@@ -1018,7 +1027,7 @@ class ilLearningPageAssistantChatGUI
             $errorCode = is_string($errorCode) ? preg_replace('/[^a-z0-9_-]/i', '', substr($errorCode, 0, 80)) : '';
             $parameter = $apiError['param'] ?? '';
             $parameter = is_string($parameter) ? preg_replace('/[^a-z0-9_.\[\]-]/i', '', substr($parameter, 0, 80)) : '';
-            $diagnostic = 'Learning Page Import: OpenAI HTTP ' . $status . ', cURL ' . $curlError
+            $diagnostic = 'Learning Page Assistant: OpenAI HTTP ' . $status . ', cURL ' . $curlError
                 . ', API ' . ($errorCode ?: 'unknown') . ($parameter !== '' ? ', parameter ' . $parameter : '');
             $DIC->logger()->root()->warning($diagnostic);
             error_log($diagnostic);
@@ -1052,7 +1061,8 @@ class ilLearningPageAssistantChatGUI
         }
         if (trim(implode('', $reply)) === '') {
             $status = json_decode($raw, true)['incomplete_details']['reason'] ?? '';
-            $failSoft ? throw new RuntimeException('OpenAI hat keine Textantwort geliefert' . (is_string($status) && $status !== '' ? ' (' . $status . ')' : '') . '.')
+            $failSoft ? throw new RuntimeException(ilLearningPageAssistantPlugin::text('ai_text_reply_missing')
+                    . (is_string($status) && $status !== '' ? ' (' . $status . ')' : ''))
                 : $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('ai_text_reply_missing')]);
         }
         return implode("\n", $reply);
@@ -1073,7 +1083,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $module = ilLearningPageAssistantLearningModule::create($pending['target'], $pending['draft']);
         } catch (Throwable $error) {
-            $DIC->logger()->root()->error('Lernseiten-Import: Lernmodul konnte nicht angelegt werden: '
+            $DIC->logger()->root()->error('Learning Page Assistant: the learning module could not be created: '
                 . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('module_creation_failed')]);
         }
@@ -1145,7 +1155,7 @@ class ilLearningPageAssistantChatGUI
      */
     private static function importDesignPrompt(): string
     {
-        return "\nSchool design guidelines:\n"
+        return "\n" . ilLearningPageAssistantPlugin::text('ai_label_school_design_guidelines') . "\n"
             . ilLearningPageAssistantPlugin::learningPageGuidelines(ilLearningPageAssistantPlugin::settings())
             . ilLearningPageAssistantPattern::promptBlock()
             . "\n" . ilLearningPageAssistantPlugin::customPrompt('import_design_prompt', ilLearningPageAssistantPlugin::settings());
@@ -1367,7 +1377,9 @@ class ilLearningPageAssistantChatGUI
     {
         return is_string($text) && trim($text) !== '' && strlen($text) <= 12000
             && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $text)
-            && (!$heading || (mb_strlen($text) <= 120 && !preg_match('/\R|(?:Hinweis|Tipp|Merksatz)\s*:/iu', $text)));
+            // A heading must not contain a line break or the label of a box such as "Tipp:" (vocab_callout_labels).
+            && (!$heading || (mb_strlen($text) <= 120
+                && !preg_match('/\R|' . ilLearningPageAssistantVocabulary::pattern('callout_labels') . '\s*:/iu', $text)));
     }
 
     /**
@@ -1447,6 +1459,12 @@ class ilLearningPageAssistantChatGUI
     private const OPTIMIZE_DRAFT = 'xlpa_optimize_draft';
     /** Buttons whose base prompt a teacher can adapt as a personal copy; the colleague view is the same for all. */
     private const PERSONAL_BASE_BUTTONS = ['own', 'learner', 'interactive', 'block_selftest', 'block_quiz', 'block_tasks', 'block_imagemap', 'block_hints', 'block_challenge', 'block_flashcards', 'block_glossary', 'block_starter'];
+    /**
+     * Word lists (vocab_<group>) that the workspace uses to recognise chat commands it handles itself, without AI:
+     * confirming a suggested level, showing or hiding all solutions, and running all base prompts.
+     */
+    private const CHAT_VOCABULARY = ['chat_confirm_words', 'chat_solution_words', 'chat_show_words', 'chat_hide_words',
+        'chat_all_words', 'chat_all_targets', 'chat_auto_mode_words'];
 
     /** How each building block is written as page blocks; the building block prompt says what goes in. */
     private const FORMATTED_BLOCKS = ['block_selftest', 'block_quiz', 'block_tasks', 'block_hints', 'block_challenge', 'block_flashcards', 'block_glossary', 'block_starter', 'block_checklist'];
@@ -1520,7 +1538,7 @@ class ilLearningPageAssistantChatGUI
             $personal = in_array($perspective, self::PERSONAL_BASE_BUTTONS, true) ? self::personalBasePrompt($perspective) : '';
             $field = 'perspective_' . $perspective . '_prompt';
             $workflow = 'perspective_' . $perspective;
-            $instructions .= "\n" . (str_starts_with($perspective, 'block_') ? 'Building block prompt' : 'Assigned perspective prompts') . ': '
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::text(str_starts_with($perspective, 'block_') ? 'ai_label_building_block_prompt' : 'ai_label_perspective_prompts') . ' '
                 . (isset(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS[$workflow])
                     ? ilLearningPageAssistantPlugin::workflowPrompt($workflow, $personal !== '' ? [$field => $personal] : [])
                     : ($personal !== '' ? $personal : ilLearningPageAssistantPlugin::prompt($field)));
@@ -1565,7 +1583,7 @@ class ilLearningPageAssistantChatGUI
             // Questions the teacher pastes into the chat become ILIAS questions, in the teacher's words.
             $quiz = ilLearningPageAssistantPlugin::prompt('block_quiz_format_prompt');
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('teacher_supplied_questions_prompt') . "\n"
-                . $quiz . "\nApply the question format only. Follow the placement requested above.";
+                . $quiz . "\n" . ilLearningPageAssistantPlugin::prompt('teacher_questions_format_only_prompt');
         }
         if ($perspective === 'block_tasks') {
             // Here the tasks of the page themselves become questions; everything else stays.
@@ -1777,7 +1795,8 @@ class ilLearningPageAssistantChatGUI
             }
             // An accordion counts as a solution if its sections are solutions, answers or sample answers.
             if (!$captions || array_filter($captions, static fn(string $caption): bool
-                => !preg_match('/^(?:Musterl(?:ö|oe)sung|L(?:ö|oe)sung|L(?:ö|oe)sungen|L(?:ö|oe)sungshinweise?|Antwort|Antworten|Erwartungshorizont)\b/iu', $caption))) {
+                => !preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '|'
+                    . ilLearningPageAssistantVocabulary::pattern('answer_labels') . ')\b/iu', $caption))) {
                 continue;
             }
             $active = $content->getAttribute('Enabled') !== 'False';
@@ -1933,11 +1952,15 @@ class ilLearningPageAssistantChatGUI
                 }
             }
             $instructions = ilLearningPageAssistantPlugin::prompt('image_question_format_prompt')
-                . ($level !== '' ? 'Zielniveau: ' . $level . ' – ' . ilLearningPageAssistantPlugin::levelPrompt($level) . ' ' : '')
-                . 'Building block prompt: "' . str_replace('"', "'", $base) . '" '
+                . ($level !== '' ? ilLearningPageAssistantPlugin::text('ai_label_target_level') . ' ' . $level . ' – '
+                    . ilLearningPageAssistantPlugin::levelPrompt($level) . ' ' : '')
+                . ilLearningPageAssistantPlugin::text('ai_label_building_block_prompt') . ' "' . str_replace('"', "'", $base) . '" '
                 . ilLearningPageAssistantPlugin::prompt('image_question_context_prompt');
+            // The labels of the input are language variables (ai_label_*); the marker is required by JSON mode.
             $input = [['role' => 'user', 'content' => [
-                ['type' => 'input_text', 'text' => "Return a JSON object.\nBildunterschrift: " . $images[$mobId]['label'] . "\nSeitentext:\n" . mb_substr(implode("\n", $context), 0, 6000)],
+                ['type' => 'input_text', 'text' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n"
+                    . ilLearningPageAssistantPlugin::text('ai_label_image_caption') . ' ' . $images[$mobId]['label'] . "\n"
+                    . ilLearningPageAssistantPlugin::text('ai_label_page_text') . "\n" . mb_substr(implode("\n", $context), 0, 6000)],
                 ['type' => 'input_image', 'image_url' => 'data:' . $image['mime'] . ';base64,' . base64_encode($image['modelBytes'])],
             ]]];
             try {
@@ -2118,8 +2141,11 @@ class ilLearningPageAssistantChatGUI
                 foreach ($child->getElementsByTagName('TabCaption') as $caption) {
                     $captions[] = trim($caption->textContent);
                 }
-                $solution = $captions !== [] && count(preg_grep('/^(?:Lösung|Musterlösung|Lösungsvorschlag|Lösungen)\b/iu', $captions)) === count($captions);
-                $hints = $captions !== [] && count(preg_grep('/^Tipp\b/iu', $captions)) === count($captions);
+                // An accordion whose sections are all labelled as solutions (vocab_solution_labels) or as hints (vocab_hint_labels).
+                $solution = $captions !== []
+                    && count(preg_grep('/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu', $captions)) === count($captions);
+                $hints = $captions !== []
+                    && count(preg_grep('/^' . ilLearningPageAssistantVocabulary::pattern('hint_labels') . '\b/iu', $captions)) === count($captions);
                 $key = $solution ? 'ws_interactive_solution' : ($hints ? 'ws_interactive_hints' : 'ws_interactive_accordion');
                 $label = ilLearningPageAssistantPlugin::text($key, $short($captions[0] ?? ''), count($captions));
             } elseif ($child?->tagName === 'Section' && $child->getAttribute('Characteristic') === 'Interaction' && preg_match('/^Einstieg\b/iu', $text)) {
@@ -2224,12 +2250,12 @@ class ilLearningPageAssistantChatGUI
                 'text' => ['format' => ['type' => 'json_object']],
             ] + $request, 170, false, true);
         } catch (Throwable $error) {
-            error_log('Learning Page Import: checklist request failed: ' . $error::class . ' ' . $error->getMessage());
+            error_log('Learning Page Assistant: checklist request failed: ' . $error::class . ' ' . $error->getMessage());
             throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_checklist_failed') . ' ' . $error->getMessage());
         }
         $checklist = ilLearningPageAssistantDocuments::checklistText($raw);
         if ($checklist === '') {
-            error_log('Learning Page Import: checklist answer unusable: ' . mb_substr($raw, 0, 300));
+            error_log('Learning Page Assistant: checklist answer unusable: ' . mb_substr($raw, 0, 300));
             throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_checklist_failed'));
         }
         return $checklist;
@@ -2383,7 +2409,7 @@ class ilLearningPageAssistantChatGUI
         }
     }
 
-    /** A personal prompt of an earlier version becomes the named prompt "Mein Prompt" for "my view". */
+    /** A personal prompt of an earlier version becomes a named prompt (title: language variable own_prompt_default_title) for "my view". */
     private static function migrateOwnPrompt(int $owner): void
     {
         global $DIC;
@@ -2392,7 +2418,7 @@ class ilLearningPageAssistantChatGUI
             return;
         }
         try {
-            ilLearningPageAssistantDocuments::add($owner, 'Mein Prompt', '', '', '', $text, 0, ['own']);
+            ilLearningPageAssistantDocuments::add($owner, ilLearningPageAssistantPlugin::text('own_prompt_default_title'), '', '', '', $text, 0, ['own']);
             $DIC->user()->writePref(self::OWN_PROMPT, '');
         } catch (Throwable) {
             // The prompt stays stored and is moved next time.
@@ -2755,7 +2781,11 @@ class ilLearningPageAssistantChatGUI
         // A numbered run of entries that ask nothing of the learner is a list, not a series of work orders:
         // short entries without a sentence end ("1. Erstes Verfahren, kurz benannt …") or statements that address
         // nobody ("1. The delivery arrived two days late.").
-        $asks = static fn(string $text): bool => preg_match('/\?\s*$|\b(?:Sie|Ihr|Ihre[nmrs]?|du|dein\w*|euch|eure?\w*)\b/u', $text) === 1;
+        // A text asks something if it ends with a question mark or addresses the reader: a word of vocab_address_words
+        // ("Sie", "du") or a word starting with one of vocab_address_word_stems ("dein…", "eur…"). Case-sensitive on purpose.
+        $address = '/\?\s*$|\b(?:' . ilLearningPageAssistantVocabulary::pattern('address_words') . '|'
+            . ilLearningPageAssistantVocabulary::pattern('address_word_stems') . '\w*)\b/u';
+        $asks = static fn(string $text): bool => preg_match($address, $text) === 1;
         $count = count($blocks);
         for ($i = 0; $i < $count; $i++) {
             $run = [];
@@ -2872,7 +2902,7 @@ class ilLearningPageAssistantChatGUI
         // A numbered work order is a task block, whatever the cleanup made of it.
         foreach ($blocks as &$block) {
             if (!isset($block['rows']) && $block['heading'] === 0 && ($block['callout'] ?? '') === '' && empty($block['solution']) && empty($block['listItem'])
-                && preg_match('/^\h*(?:Aufgabe\h*)?\d{1,2}[a-z]?[.)]\h+\S/u', $block['text'])) {
+                && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?\d{1,2}[a-z]?[.)]\h+\S/u', $block['text'])) {
                 $block['callout'] = 'Interaction';
             }
         }
@@ -2990,7 +3020,7 @@ class ilLearningPageAssistantChatGUI
                 $pending['target'], $drafts, $pending['draft']['media'] ?? [], $pending['anchorId'] ?? 0
             );
         } catch (Throwable $error) {
-            $DIC->logger()->root()->error('Learning Page Import: page save failed: ' . $error::class
+            $DIC->logger()->root()->error('Learning Page Assistant: page save failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
         }
@@ -3065,6 +3095,9 @@ class ilLearningPageAssistantChatGUI
             'links' => self::moduleLinks($root, $refId, $pageId),
             'personalBase' => array_values(array_filter(self::PERSONAL_BASE_BUTTONS, static fn(string $button): bool => self::personalBasePrompt($button) !== '')),
             'learnerChat' => ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') === '1',
+            // Word lists for the chat commands that the workspace handles without AI (see CHAT_VOCABULARY).
+            'vocab' => array_combine(self::CHAT_VOCABULARY, array_map(
+                static fn(string $group): array => ilLearningPageAssistantVocabulary::terms($group), self::CHAT_VOCABULARY)),
         ];
         $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
         $styleLinks = implode("\n", array_map(static fn(string $href): string => '<link rel="stylesheet" href="' . $escape($href) . '">', $styles));
@@ -3170,7 +3203,7 @@ class ilLearningPageAssistantChatGUI
         } catch (InvalidArgumentException $error) {
             $this->respond(409, ['error' => $error->getMessage()]);
         } catch (Throwable $error) {
-            $DIC->logger()->root()->error('Learning Page Import: filling page failed: ' . $error::class
+            $DIC->logger()->root()->error('Learning Page Assistant: filling page failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
         }

@@ -244,7 +244,9 @@ class ilLearningPageAssistantLearningModule
             }
             $style = $xpath->evaluate('string(./w:pPr/w:pStyle/@w:val)', $node);
             $outline = $xpath->evaluate('string(./w:pPr/w:outlineLvl/@w:val)', $node);
-            $heading = preg_match('/^(?:heading|berschrift|überschrift)\s*([1-9])$/iu', $style, $level)
+            // Word names its heading styles in the language of the document, e.g. "heading1" or "berschrift1"
+            // (vocab_word_heading_styles; the broken form appears when Word stores "Überschrift" without its first letter).
+            $heading = preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('word_heading_styles') . '\s*([1-9])$/iu', $style, $level)
                 ? min(3, (int) $level[1]) : ($outline !== '' && (int) $outline < 9 ? min(3, (int) $outline + 1) : 0);
             $size = $heading > 0 ? (int) $xpath->evaluate(
                 'string((./w:r[w:t]/w:rPr/w:sz/@w:val | ./w:pPr/w:rPr/w:sz/@w:val)[1])',
@@ -275,13 +277,20 @@ class ilLearningPageAssistantLearningModule
         $topic = '';
         foreach (array_slice($blocks, 0, 6, true) as $index => $block) {
             $headerText = trim(preg_replace('/\s+/u', ' ', $block['text']));
+            // The header of a vocational worksheet names the learning field or situation, the topic, a date and a name
+            // (vocab_unit_labels, vocab_topic_labels, vocab_date_labels, vocab_name_labels). It is left out of the page;
+            // its topic becomes the page title.
+            $topicLabel = ilLearningPageAssistantVocabulary::pattern('topic_labels');
+            $dateLabel = ilLearningPageAssistantVocabulary::pattern('date_labels');
+            $nameLabel = ilLearningPageAssistantVocabulary::pattern('name_labels');
             if (mb_strlen($headerText) <= 350
-                && preg_match('/\bLern(?:feld|situation)\s*\d/iu', $headerText)
-                && preg_match('/Thema\s*:/iu', $headerText)
-                && preg_match('/Datum\s*:/iu', $headerText)
-                && preg_match('/Name\s*:/iu', $headerText)
+                && preg_match('/\b' . ilLearningPageAssistantVocabulary::pattern('unit_labels') . '\s*\d/iu', $headerText)
+                && preg_match('/' . $topicLabel . '\s*:/iu', $headerText)
+                && preg_match('/' . $dateLabel . '\s*:/iu', $headerText)
+                && preg_match('/' . $nameLabel . '\s*:/iu', $headerText)
                 && (!isset($block['rows']) || count($block['rows']) <= 3)) {
-                if ($topic === '' && preg_match('/\bThema\s*:\s*(.+?)(?=\s*(?:\|\s*)?(?:Datum|Name)\s*:|$)/iu', $headerText, $match)) {
+                if ($topic === '' && preg_match('/\b' . $topicLabel . '\s*:\s*(.+?)(?=\s*(?:\|\s*)?(?:' . $dateLabel . '|' . $nameLabel . ')\s*:|$)/iu',
+                    $headerText, $match)) {
                     $topic = trim($match[1], " |");
                 }
                 foreach ($block['imageIds'] as $id) {
@@ -291,7 +300,9 @@ class ilLearningPageAssistantLearningModule
                 $omittedHeaders++;
                 continue;
             }
-            if (!isset($block['rows']) && preg_match('/^(?:(?:Name|Vorname|Klasse|Datum)\s*:\s*[_ .|–-]*)+$/iu', $headerText)) {
+            // A line with empty form fields only, such as "Name: ____ Klasse: ____" (vocab_form_field_labels), is left out.
+            if (!isset($block['rows'])
+                && preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('form_field_labels') . '\s*:\s*[_ .|–-]*)+$/iu', $headerText)) {
                 unset($blocks[$index]);
                 foreach ($block['imageIds'] as $id) {
                     unset($media[$id]);
@@ -330,7 +341,8 @@ class ilLearningPageAssistantLearningModule
             if ($pageTitle !== '') {
                 break;
             }
-            if (!preg_match('/^(?:Infotext|Arbeitsblatt|Aufgaben|Einführung|Übersicht)$/iu', trim($heading['text']))) {
+            // Generic headings such as "Arbeitsblatt" do not name the page (vocab_generic_headings).
+            if (!preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('generic_headings') . '$/iu', trim($heading['text']))) {
                 $pageTitle = trim(preg_replace('/\s+/u', ' ', $heading['text']));
             }
         }
@@ -482,10 +494,12 @@ class ilLearningPageAssistantLearningModule
             return false;
         }
         if ($style === 'Attention') {
-            return preg_match('/^(?:achtung|warnung|vorsicht)\s*[:!]/iu', $text) === 1;
+            // A warning box needs a warning label such as "Achtung:" (vocab_attention_labels).
+            return preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('attention_labels') . '\s*[:!]/iu', $text) === 1;
         }
+        // Other boxes need a label of additional material such as "Exkurs:" (vocab_supplement_labels) or a quotation.
         return !empty($block['callout'])
-            || preg_match('/^(?:(?:zusatz|hintergrund|vertiefung|exkurs|aufgabe|übung|literatur|quelle|zitat)\s*:|[„»“][\s\S]+[“«”]$)/iu', $text) === 1;
+            || preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('supplement_labels') . '\s*:|[„»“][\s\S]+[“«”]$)/iu', $text) === 1;
     }
 
     public static function hasWorksheetLayoutTable(array $draft): bool
@@ -496,8 +510,11 @@ class ilLearningPageAssistantLearningModule
             }
             $form = implode("\n", array_map(static fn(array $row): string => implode("\n", $row), array_slice($block['rows'], 0, 3)));
             $body = implode("\n", array_map(static fn(array $row): string => implode("\n", $row), array_slice($block['rows'], 3)));
-            if (preg_match_all('/^\h*(?:name|klasse|datum|nummer|zusammenarbeit mit)\h*:/imu', $form) >= 2
-                && preg_match_all('/^\h*(?:situation|kannliste|selbsteinschätzung|arbeitsauftrag|aufgabenstellung|lernziele)\b/imu', $body) >= 2) {
+            // A worksheet laid out as a table: form fields in the first rows (vocab_form_field_labels,
+            // vocab_form_field_extra_labels) and worksheet sections below (vocab_worksheet_section_labels).
+            if (preg_match_all('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('form_field_labels') . '|'
+                    . ilLearningPageAssistantVocabulary::pattern('form_field_extra_labels') . ')\h*:/imu', $form) >= 2
+                && preg_match_all('/^\h*' . ilLearningPageAssistantVocabulary::pattern('worksheet_section_labels') . '\b/imu', $body) >= 2) {
                 return true;
             }
         }
@@ -803,7 +820,9 @@ class ilLearningPageAssistantLearningModule
             }
             $number++;
             $caption = trim(preg_replace('/\s+/u', ' ', $object->getElementsByTagName('Caption')->item(0)?->textContent ?? '') ?? '');
-            $images[$id] = ['mob' => $id, 'label' => mb_strimwidth($caption !== '' ? $caption : 'Bild ' . $number, 0, 80, '…'), 'src' => $src];
+            // An image without a caption is named by its position, e.g. "Bild 2" (language variable image_fallback_label).
+            $label = $caption !== '' ? $caption : ilLearningPageAssistantPlugin::text('image_fallback_label', $number);
+            $images[$id] = ['mob' => $id, 'label' => mb_strimwidth($label, 0, 80, '…'), 'src' => $src];
         }
         return $images;
     }
@@ -1137,13 +1156,17 @@ class ilLearningPageAssistantLearningModule
         $text = static fn(array $block): string => trim((string) ($block['text'] ?? ''));
         $plain = static fn(array $block): bool => !isset($block['rows']) && empty($block['imageIds'])
             && (int) ($block['heading'] ?? 0) === 0 && empty($block['solution']) && $text($block) !== '';
-        $label = '/^\h*Aufgabe(?:\h*\d{1,2}[a-z]?)?\h*[.:]?\h*$/u';
-        $labelPrefix = '/^\h*Aufgabe(?:\h*\d{1,2}[a-z]?)?\h*:\h*(?=\S)/u';
-        $number = '/^\h*(?:Aufgabe\h*)?\d{1,2}[a-z]?[.):]\h+(?=\S)/u';
+        // Task labels such as "Aufgabe 2:" come from vocab_task_labels.
+        $taskLabel = ilLearningPageAssistantVocabulary::pattern('task_labels');
+        $label = '/^\h*' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*[.:]?\h*$/u';
+        $labelPrefix = '/^\h*' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*:\h*(?=\S)/u';
+        $number = '/^\h*(?:' . $taskLabel . '\h*)?\d{1,2}[a-z]?[.):]\h+(?=\S)/u';
         $placeholder = '/^\h*(?:(?:\d{1,2}|[a-z])[.)]|[_.…\h]{3,})\h*$/u';
         $subtask = '/^\h*[a-z]\)\h+\S/u';
         $scaffold = '/(?:…|\.{3})\s*$|_{4,}/u';
-        $asks = '/\?\s*$|\b(?:Sie|Ihr|Ihre[nmrs]?|du|dein\w*|euch|eure?\w*)\b/u';
+        // A text asks something if it ends with a question mark or addresses the reader (see ilLearningPageAssistantVocabulary).
+        $asks = '/\?\s*$|\b(?:' . ilLearningPageAssistantVocabulary::pattern('address_words') . '|'
+            . ilLearningPageAssistantVocabulary::pattern('address_word_stems') . '\w*)\b/u';
         $continues = static fn(string $value): bool => preg_match($subtask, $value) === 1 || preg_match($placeholder, $value) === 1
             || preg_match($scaffold, $value) === 1;
         $anchor = static fn(array $block): bool => $plain($block) && empty($block['listItem'])
@@ -1215,7 +1238,7 @@ class ilLearningPageAssistantLearningModule
             $rest = !$starts($index) ? $value
                 : (preg_match($label, $value) ? '' : (preg_replace([$labelPrefix, $number], '', $value, 1) ?? $value));
             foreach (isset($block['rows']) ? array_merge(...$block['rows']) : [$rest] as $part) {
-                if (preg_match('/\b(?:Aufgabe|Aufg\.|Teilaufgabe|task|exercise)\h*\d{1,2}/iu', (string) $part)) {
+                if (preg_match('/\b(?:' . $taskLabel . '|' . ilLearningPageAssistantVocabulary::pattern('task_label_variants') . ')\h*\d{1,2}/iu', (string) $part)) {
                     return $blocks;
                 }
             }
@@ -1249,7 +1272,11 @@ class ilLearningPageAssistantLearningModule
             $section = $next?->firstElementChild;
             if ($section?->tagName === 'Paragraph' && $next->childElementCount === 1
                 && in_array($section->getAttribute('Characteristic'), ['', 'Standard'], true)
-                && preg_match('/^(?:(?:lesen|ermitteln|notieren|vervollständigen|vergleichen|beschreiben|erklären|begründen|ordnen|nennen|berechnen|ergänzen)\h+Sie\b|(?:lies|ermittle|notiere|vervollständige|vergleiche|beschreibe|erkläre|begründe|nenne|berechne|ergänze|read|explain|compare|calculate|describe|complete)\b)/iu', trim($section->textContent))) {
+                // The paragraph is a task if it starts with a work instruction: a formal one such as "Lesen Sie"
+                // (vocab_task_verbs_formal + vocab_formal_address) or an imperative such as "Lies" (vocab_task_verbs_imperative).
+                && preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('task_verbs_formal') . '\h+'
+                    . ilLearningPageAssistantVocabulary::pattern('formal_address') . '\b|'
+                    . ilLearningPageAssistantVocabulary::pattern('task_verbs_imperative') . '\b)/iu', trim($section->textContent))) {
                 $wrapper = $document->createElement('PageContent');
                 $taskSection = $wrapper->appendChild($document->createElement('Section'));
                 $taskSection->setAttribute('Characteristic', 'Interaction');
@@ -1304,7 +1331,9 @@ class ilLearningPageAssistantLearningModule
     {
         $xpath = new DOMXPath($document);
         foreach ($xpath->query('/PageObject/PageContent[count(*)=1]/Paragraph') as $byline) {
-            if (!preg_match('/^(?:von|by)\h+\p{Lu}[\p{L}.-]+\h+\p{Lu}[\p{L}.-]+/u', trim($byline->textContent))) {
+            // A byline names the author, e.g. "von Anna Muster" (vocab_byline_words).
+            if (!preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('byline_words') . '\h+\p{Lu}[\p{L}.-]+\h+\p{Lu}[\p{L}.-]+/u',
+                trim($byline->textContent))) {
                 continue;
             }
             $title = $byline->parentNode->previousElementSibling?->firstElementChild;
@@ -1325,10 +1354,15 @@ class ilLearningPageAssistantLearningModule
         if ($root === null) {
             return;
         }
-        $labelled = '/^(?:Abb(?:ildung)?\.?|Fig(?:ure)?\.?|Bild|Grafik|Karte|Diagramm|Foto)\h*\d+[a-z]?\b/iu';
+        // A caption starts with a figure label such as "Abb. 2" (vocab_figure_labels), a picture label such as "Karte 1"
+        // (vocab_picture_labels) or a chart label such as "Diagramm 3" (vocab_chart_labels).
+        $labelled = '/^(?:' . ilLearningPageAssistantVocabulary::pattern('figure_labels') . '\.?|'
+            . ilLearningPageAssistantVocabulary::pattern('picture_labels') . '|'
+            . ilLearningPageAssistantVocabulary::pattern('chart_labels') . ')\h*\d+[a-z]?\b/iu';
         $numbered = '/^\d+[a-z]?\h*:?\h+\p{L}/u';
-        // A numbered line that asks for something is a task, not a caption.
-        $task = '/^\d+[a-z]?\h*:?\h+(?:Beschreib|Erklär|Erläuter|Nenn|Ergänz|Vervollständig|Begründ|Bestimm|Berechn|Vergleich|Stell|Zeichn|Lies|Les|Notier|Analysier|Beurteil|Bewert|Entwickl|Ordne|Markier|Fass|Formulier|Überleg|Untersuch|Prüf|Gib|Schreib)/iu';
+        // A numbered line that asks for something is a task, not a caption. The words are stems of work instructions,
+        // e.g. "Beschreib" for "Beschreibe" and "Beschreiben" (vocab_task_verb_stems).
+        $task = '/^\d+[a-z]?\h*:?\h+' . ilLearningPageAssistantVocabulary::pattern('task_verb_stems') . '/iu';
         foreach (iterator_to_array($root->childNodes) as $content) {
             if (!$content instanceof DOMElement || $content->tagName !== 'PageContent' || $content->firstElementChild?->tagName !== 'MediaObject') {
                 continue;
@@ -1367,7 +1401,8 @@ class ilLearningPageAssistantLearningModule
                     continue;
                 }
                 if (!preg_match($labelled, $text)) {
-                    $text = 'Abb. ' . $text;
+                    // A caption without a label gets the figure label of the user's language, e.g. "Abb. ".
+                    $text = ilLearningPageAssistantPlugin::text('figure_caption_prefix') . ' ' . $text;
                 }
                 $caption = $document->createElement('Caption');
                 $caption->setAttribute('Align', 'bottom');
@@ -1391,7 +1426,10 @@ class ilLearningPageAssistantLearningModule
         if ($root === null) {
             return;
         }
-        $caption = '/^(?:(?:Abb(?:ildung)?\.?|Fig(?:ure)?\.?)\h*\d+\b|\d+\h*:?\h+[^\d])/iu';
+        // Captions start with a figure label and a number, e.g. "Abb. 2" (vocab_figure_labels), or with a number and text.
+        $figure = ilLearningPageAssistantVocabulary::pattern('figure_labels');
+        $caption = '/^(?:' . $figure . '\.?\h*\d+\b|\d+\h*:?\h+[^\d])/iu';
+        $figureCaption = '/^(?:' . $figure . '\.?\h*\d+\b|\d+\h*:\h+\p{Lu})/u';
         // A caption printed below its figure is moved above it, so that figure and following task stay adjacent.
         foreach (iterator_to_array($root->childNodes) as $candidate) {
             $next = $candidate instanceof DOMElement ? $candidate->nextElementSibling : null;
@@ -1400,7 +1438,7 @@ class ilLearningPageAssistantLearningModule
                 && $paragraph?->tagName === 'Paragraph' && $next->childElementCount === 1
                 && in_array($paragraph->getAttribute('Characteristic'), ['', 'Standard'], true)
                 && mb_strlen(trim($paragraph->textContent)) <= 200
-                && preg_match('/^(?:(?:Abb(?:ildung)?\.?|Fig(?:ure)?\.?)\h*\d+\b|\d+\h*:\h+\p{Lu})/u', trim($paragraph->textContent))) {
+                && preg_match($figureCaption, trim($paragraph->textContent))) {
                 $root->insertBefore($next, $candidate);
             }
         }
@@ -1420,7 +1458,7 @@ class ilLearningPageAssistantLearningModule
             if ($captionParagraph?->tagName !== 'Paragraph' || !preg_match($caption, $captionText)
                 || ($isHeading
                     ? ($headingText === '' || mb_stripos($captionText, $headingText) === false)
-                    : !preg_match('/^(?:(?:Abb(?:ildung)?\.?|Fig(?:ure)?\.?)\h*\d+\b|\d+\h*:\h+\p{Lu})/u', $captionText))) {
+                    : !preg_match($figureCaption, $captionText))) {
                 continue;
             }
             $image = null;
@@ -1476,8 +1514,11 @@ class ilLearningPageAssistantLearningModule
 
     private static function refersToFigure(string $task, string $caption): bool
     {
-        if (preg_match('/^(?:Abb(?:ildung)?\.?\h*)?(\d+[a-z]?)\b/iu', $caption, $number)
-            && preg_match('/\b(?:Abb(?:ildung)?\.?|Fig(?:ure)?\.?|M)\h*' . preg_quote($number[1], '/') . '\b/iu', $task)) {
+        // A task refers to a figure by its number, e.g. "Abb. 2" (vocab_figure_labels) or "M2" (vocab_material_markers).
+        $figure = ilLearningPageAssistantVocabulary::pattern('figure_labels');
+        if (preg_match('/^(?:' . $figure . '\.?\h*)?(\d+[a-z]?)\b/iu', $caption, $number)
+            && preg_match('/\b(?:' . $figure . '\.?|' . ilLearningPageAssistantVocabulary::pattern('material_markers') . ')\h*'
+                . preg_quote($number[1], '/') . '\b/iu', $task)) {
             return true;
         }
         // Shared nouns, e.g. "Messreihe" in the task and "Messreihen" in the caption.

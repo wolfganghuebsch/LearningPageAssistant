@@ -91,7 +91,7 @@ final class ilLearningPageAssistantSavedPage
                 $active = $index;
                 $groups[$active] = [$index];
             } elseif ($active !== null && !$block['heading'] && $previous->nextElementSibling === $node
-                && !preg_match('/^(?:https?:\/\/|Quelle\s*:|Source\s*:|Aufgabe\b|Task\b|\d+[.)]\s)/iu', $block['text'])) {
+                && !preg_match(self::answerEndPattern(), $block['text'])) {
                 $groups[$active][] = $index;
             } else {
                 $active = null;
@@ -104,7 +104,7 @@ final class ilLearningPageAssistantSavedPage
             if (!$group) {
                 return false;
             }
-            if (!preg_match('/\(\s*(?:Akkordeon|Accordion)\s*\)/iu', $heading)) {
+            if (!preg_match('/\(\s*' . ilLearningPageAssistantVocabulary::pattern('accordion_words') . '\s*\)/iu', $heading)) {
                 return true;
             }
             // Only discard an older generated copy if both original answers are still present.
@@ -135,7 +135,7 @@ final class ilLearningPageAssistantSavedPage
                 continue;
             }
             $index = $indexes[$element->getNodePath()] ?? null;
-            if ($index !== null && preg_match('/^(?:Lösungen|Solutions|Answer key)(?:\s*\((?:Akkordeon|Accordion)\))?\s*:?$/iu', $blocks[$index]['text'])) {
+            if ($index !== null && preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '(?:\s*\(' . ilLearningPageAssistantVocabulary::pattern('accordion_words') . '\))?\s*:?$/iu', $blocks[$index]['text'])) {
                 $solutionSection = true;
                 $taskSeen = false;
                 continue;
@@ -146,7 +146,7 @@ final class ilLearningPageAssistantSavedPage
             $content = $element->firstElementChild;
             $style = $content?->tagName === 'Section' ? $content->getAttribute('Characteristic') : '';
             $solutionLabel = $style === 'Information'
-                && preg_match('/^\s*\d+[.)]\s*(?:Lösung(?:en)?|Solutions?)\b/iu', $content->textContent);
+                && preg_match('/^\s*\d+[.)]\s*' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu', $content->textContent);
             if (!$solutionSection || ($style !== 'Interaction' && !$solutionLabel)) {
                 continue;
             }
@@ -160,7 +160,7 @@ final class ilLearningPageAssistantSavedPage
                 $answer = $indexes[$next->getNodePath()] ?? null;
                 if ($answer === null || isset($claimed[$answer]) || $blocks[$answer]['heading']
                     || self::solutionCaption($blocks[$answer]['text']) !== null
-                    || preg_match('/^(?:https?:\/\/|Quelle\s*:|Source\s*:|Aufgabe\b|Task\b|\d+[.)]\s)/iu', $blocks[$answer]['text'])) {
+                    || preg_match(self::answerEndPattern(), $blocks[$answer]['text'])) {
                     break;
                 }
                 $answers[] = $answer;
@@ -172,9 +172,22 @@ final class ilLearningPageAssistantSavedPage
         return $groups;
     }
 
+    /**
+     * A paragraph that ends a group of answers: a link, a source (vocab_source_labels), a new task
+     * (vocab_task_labels) or a numbered item.
+     */
+    private static function answerEndPattern(): string
+    {
+        return '/^(?:https?:\/\/|' . ilLearningPageAssistantVocabulary::pattern('source_labels') . '\s*:|' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\b|\d+[.)]\s)/iu';
+    }
+
+    /**
+     * The label of a solution caption such as "Lösungen:" or "Solution: (Accordion)" (vocab_solution_labels,
+     * vocab_accordion_words), or null if the text is no solution caption.
+     */
     private static function solutionCaption(string $text): ?string
     {
-        return preg_match('/^(Lösung(?:en)?|Musterlösung|Solution(?:s)?|Answer key)(?:\s*:?$|\s*:\s*\(\s*(?:Akkordeon|Accordion)\s*\))/iu', $text, $match)
+        return preg_match('/^(' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . ')(?:\s*:?$|\s*:\s*\(\s*' . ilLearningPageAssistantVocabulary::pattern('accordion_words') . '\s*\))/iu', $text, $match)
             ? $match[1] : null;
     }
 
@@ -198,7 +211,7 @@ final class ilLearningPageAssistantSavedPage
                 $node = $snapshot['paragraphs'][$index]->parentNode;
                 $text = $snapshot['draft']['blocks'][$index]['text'];
                 if (($previous !== null && $previous->nextElementSibling !== $node)
-                    || self::solutionCaption($text) !== null || preg_match('/^(?:https?:\/\/|Quelle\s*:|Source\s*:)/iu', $text)) {
+                    || self::solutionCaption($text) !== null || preg_match('/^(?:https?:\/\/|' . ilLearningPageAssistantVocabulary::pattern('source_labels') . '\s*:)/iu', $text)) {
                     continue 2;
                 }
                 $previous = $node;
@@ -337,7 +350,7 @@ final class ilLearningPageAssistantSavedPage
             $index = is_string($after) && preg_match('/^0:(0|[1-9][0-9]*)$/D', $after) ? (int) substr($after, 2) : -1;
             $text = trim(ilLearningPageAssistantLearningModule::normalizeLineBreaks($pick($insert, ['text', 'content'])));
             // The block style already names the block, so a repeated label at the start is dropped.
-            $text = trim(preg_replace('/^(?:Merksatz|Hinweis|Beispiel|Achtung|Tipp|Key rule|Hint|Example|Warning)\h*:\h*/iu', '', $text) ?? $text);
+            $text = trim(preg_replace('/^' . ilLearningPageAssistantVocabulary::pattern('callout_labels') . '\h*:\h*/iu', '', $text) ?? $text);
             $items = [];
             if ($style === 'Accordion') {
                 // Self-test, glossary or flash cards: native accordion tabs that start closed.
@@ -347,9 +360,9 @@ final class ilLearningPageAssistantSavedPage
                     if (!is_array($item)) {
                         continue;
                     }
-                    $caption = trim(preg_replace('/\s+/u', ' ', $pick($item, ['caption', 'question', 'front', 'term', 'title', 'frage', 'begriff'])) ?? '');
+                    $caption = trim(preg_replace('/\s+/u', ' ', $pick($item, ['caption', 'question', 'front', 'term', 'title', /* legacy German keys of older drafts: */ 'frage', 'begriff'])) ?? '');
                     $content = trim(ilLearningPageAssistantLearningModule::normalizeLineBreaks(
-                        $pick($item, ['text', 'answer', 'back', 'definition', 'explanation', 'antwort', 'erklaerung'])));
+                        $pick($item, ['text', 'answer', 'back', 'definition', 'explanation', /* legacy German keys of older drafts: */ 'antwort', 'erklaerung'])));
                     if ($caption !== '' && $content !== ''
                         && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $caption . $content)) {
                         $items[] = ['caption' => mb_strimwidth($caption, 0, 200, '…'), 'text' => mb_strimwidth($content, 0, 1200, '…')];
@@ -881,7 +894,7 @@ final class ilLearningPageAssistantSavedPage
                 if ($child->tagName === 'img') {
                     $flush();
                     $alt = trim($child->getAttribute('alt'));
-                    $lines[] = '[Abbildung' . ($alt !== '' ? ': ' . mb_substr($alt, 0, 120) : '') . ']';
+                    $lines[] = $alt !== '' ? ilLearningPageAssistantPlugin::text('review_image_alt', mb_substr($alt, 0, 120)) : ilLearningPageAssistantPlugin::text('review_image');
                     continue;
                 }
                 if (preg_match('/^h[1-6]$/', $child->tagName)) {
@@ -907,15 +920,15 @@ final class ilLearningPageAssistantSavedPage
                     $flush();
                 }
                 if ($section !== null) {
-                    $lines[] = '[Block ' . (isset(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section])
-                        ? ilLearningPageAssistantPlugin::text(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section]) : $section) . ']';
+                    $lines[] = ilLearningPageAssistantPlugin::text('review_block_start', isset(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section])
+                        ? ilLearningPageAssistantPlugin::text(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section]) : $section);
                 }
                 $walk($child);
                 if ($block || $section !== null) {
                     $flush();
                 }
                 if ($section !== null) {
-                    $lines[] = '[/Block]';
+                    $lines[] = ilLearningPageAssistantPlugin::text('review_block_end');
                 }
             }
         };

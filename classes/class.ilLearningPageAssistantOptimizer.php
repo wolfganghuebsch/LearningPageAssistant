@@ -150,7 +150,9 @@ final class ilLearningPageAssistantOptimizer
         if ($text === '' || mb_strlen($text) > 200) {
             return false;
         }
-        if (preg_match('/^(?:Seite\h*)?\d{1,3}(?:\h*(?:\/|von)\h*\d{1,3})?$/iu', $text)) {
+        // A bare page number such as "Seite 2 von 3" (vocab_page_labels, vocab_page_of_words).
+        if (preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('page_labels') . '\h*)?\d{1,3}(?:\h*(?:\/|'
+            . ilLearningPageAssistantVocabulary::pattern('page_of_words') . ')\h*\d{1,3})?$/iu', $text)) {
             return true;
         }
         // A worksheet's head line, which a scan repeats on every page: parts set apart by dashes or bars and an empty field at the end ("Fach – Thema – Datum:").
@@ -162,17 +164,21 @@ final class ilLearningPageAssistantOptimizer
         // field at the end ("Fach Thema Unterthema Datum:"), no sentence.
         if (preg_match('/^(.+?)\h+\p{Lu}\p{Ll}{2,10}\h*:\h*_*\h*$/u', $text, $head)) {
             $words = preg_split('/\h+/u', trim($head[1])) ?: [];
+            // Small words that may join names in such a head line (vocab_title_small_words), and joining signs.
+            $joiners = [...ilLearningPageAssistantVocabulary::terms('title_small_words'), '&', '–', '-', '|'];
             $names = array_filter($words, static fn(string $word): bool
-                => preg_match('/^\p{Lu}/u', $word) === 1 || in_array($word, ['und', 'für', 'der', 'die', 'das', 'von', 'im', 'in', '&', '–', '-', '|'], true));
+                => preg_match('/^\p{Lu}/u', $word) === 1 || in_array($word, $joiners, true));
             if (count($words) >= 3 && count($words) <= 10 && count($names) === count($words)) {
                 return true;
             }
         }
 
-        if (!preg_match('~(?:https?://|www\.)\S+|\S+@\S+\.\w+|\b(?:Tel|Fax|Telefon)\b~iu', $text)) {
+        // Contact data: web or e-mail addresses and phone or fax labels (vocab_phone_labels).
+        $phone = str_replace('~', '\~', ilLearningPageAssistantVocabulary::pattern('phone_labels'));
+        if (!preg_match('~(?:https?://|www\.)\S+|\S+@\S+\.\w+|\b' . $phone . '\b~iu', $text)) {
             return false;
         }
-        $rest = preg_replace(['~(?:https?://|www\.)\S+~iu', '~\S+@\S+~u', '~\b(?:Tel|Fax|Telefon)\b\.?:?~iu', '~[\d\s/+().:-]{4,}~u', '~[/|•·]+~u'], ' ', $text) ?? $text;
+        $rest = preg_replace(['~(?:https?://|www\.)\S+~iu', '~\S+@\S+~u', '~\b' . $phone . '\b\.?:?~iu', '~[\d\s/+().:-]{4,}~u', '~[/|•·]+~u'], ' ', $text) ?? $text;
         return preg_match_all('/\p{L}{2,}/u', $rest) <= 4;
     }
 
@@ -184,12 +190,17 @@ final class ilLearningPageAssistantOptimizer
             $row = $db->fetchAssoc($db->queryF('SELECT q.question_text, t.type_tag FROM qpl_questions q '
                 . 'LEFT JOIN qpl_qst_type t ON t.question_type_id = q.question_type_fi WHERE q.question_id = %s', ['integer'], [$id]));
         } catch (Throwable) {
-            return 'ILIAS-Frage';
+            return ilLearningPageAssistantPlugin::text('ai_label_ilias_question');
         }
-        $types = ['assSingleChoice' => 'Single Choice', 'assMultipleChoice' => 'Multiple Choice', 'assClozeTest' => ilLearningPageAssistantPlugin::text('question_type_cloze'),
-            'assMatchingQuestion' => 'Zuordnung', 'assOrderingQuestion' => 'Anordnung', 'assImagemapQuestion' => 'Bildfrage zum Bild davor'];
+        // The kind of question in words, so that the AI can describe the page (language variables question_type_…).
+        $types = [
+            'assSingleChoice' => 'question_type_single_choice', 'assMultipleChoice' => 'question_type_multiple_choice',
+            'assClozeTest' => 'question_type_cloze', 'assMatchingQuestion' => 'question_type_matching',
+            'assOrderingQuestion' => 'question_type_ordering', 'assImagemapQuestion' => 'question_type_imagemap',
+        ];
+        $type = ilLearningPageAssistantPlugin::text($types[$row['type_tag'] ?? ''] ?? 'question_type_other');
         $text = is_array($row) ? trim(html_entity_decode(strip_tags((string) $row['question_text']))) : '';
-        return 'ILIAS-Frage (' . ($types[$row['type_tag'] ?? ''] ?? 'Frage') . '): ' . mb_strimwidth($text, 0, 400, '…');
+        return ilLearningPageAssistantPlugin::text('ai_label_ilias_question_typed', $type, mb_strimwidth($text, 0, 400, '…'));
     }
 
     /** The page as the AI sees it. */
@@ -419,7 +430,7 @@ final class ilLearningPageAssistantOptimizer
                 continue;
             }
             if (!self::covered($element['text'], $newText, $blocks, $elements, $id)) {
-                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => 'Inhalt von ' . $id . ' fehlt: „' . $excerpt . '“.'];
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageAssistantPlugin::text('optimization_content_missing', $id, $excerpt)];
                 continue;
             }
             if (self::label($element)) {
@@ -488,7 +499,7 @@ final class ilLearningPageAssistantOptimizer
                 foreach ($blocks as $index => $block) {
                     $ids = $block['type'] === 'keep' ? [$block['id']] : ($block['type'] === 'solution' ? $block['ids'] : []);
                     // A question that took over a task stands where the task stood.
-                    if ($block['type'] === 'question' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)
+                    if ($block['type'] === 'question' && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)
                         && isset($taskIds[$match[1]])) {
                         $ids = [$taskIds[$match[1]]];
                     }
@@ -694,7 +705,7 @@ final class ilLearningPageAssistantOptimizer
             // A new numbered task opens a box of its own, so that two tasks do not run together.
             // Every task is a box of its own (T4); only sub-tasks, answer lines and writing lines join the task before them.
             if ($block['type'] !== 'text' || $block['style'] === '' || $block['style'] !== $openStyle
-                || preg_match('/^(?:Aufgabe\h*)?\d+[a-z]?[.)]\h/iu', ltrim($block['text']))
+                || preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?\d+[a-z]?[.)]\h/iu', ltrim($block['text']))
                 || ($block['style'] === 'Interaction' && !preg_match('/^\h*[a-z]\)\h|(?:…|\.{3})\s*$|_{4,}/u', $block['text']))) {
                 $openBox = null;
                 $openStyle = '';
@@ -941,7 +952,7 @@ final class ilLearningPageAssistantOptimizer
     public static function guard(array $blocks, array $elements): array
     {
         $notes = [];
-        $taskPattern = '/^(\h*(?:Aufgabe\h*)?)(\d{1,2}[a-z]?)([.)]\h+)(\S.*)$/u';
+        $taskPattern = '/^(\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?)(\d{1,2}[a-z]?)([.)]\h+)(\S.*)$/u';
         $key = static fn(string $rest): string => self::compact(mb_substr(self::plain($rest), 0, 40));
         // Numbers of the saved tasks, found by the beginning of their wording.
         $numbers = [];
@@ -1161,7 +1172,7 @@ final class ilLearningPageAssistantOptimizer
         // Every other block adds questions of its own; a task number in front would make it look like the task itself.
         if ($perspective !== 'block_tasks') {
             foreach ($blocks as &$block) {
-                if ($block['type'] === 'question' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.):]\h+/u', $block['question'], $match)
+                if ($block['type'] === 'question' && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.):]\h+/u', $block['question'], $match)
                     && isset($pageTasks[$match[1]])) {
                     $block['question'] = mb_substr($block['question'], mb_strlen($match[0]));
                 }
@@ -1271,11 +1282,11 @@ final class ilLearningPageAssistantOptimizer
     {
         foreach ($blocks as $block) {
             if (($block['callout'] ?? $block['style'] ?? '') === 'Information'
-                && preg_match('/^\h*Lernziel\h*:\h*\S/imu', $block['text'] ?? '') === 1) {
+                && preg_match('/^\h*' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '\h*:\h*\S/imu', $block['text'] ?? '') === 1) {
                 return [];
             }
         }
-        return ['Im Entwurf fehlt ein Informationsblock mit Lernziel.'];
+        return [ilLearningPageAssistantPlugin::text('optimization_learning_objective_missing')];
     }
 
     public static function deduplicateImportedTasks(array $blocks): array
@@ -1354,8 +1365,11 @@ final class ilLearningPageAssistantOptimizer
             if ($isCompletion($block)) {
                 return false;
             }
+            // A short overview block with the learning objective and up to two lines such as "Zeit:" or "Sozialform:"
+            // (vocab_learning_objective_labels, vocab_lesson_meta_labels) may be added.
             if ($block['style'] === 'Information'
-                && preg_match('/\A\h*Lernziel\h*:\h*\S[^\r\n]*(?:\R\h*(?:Zeit|Sozialform)\h*:\h*\S[^\r\n]*){0,2}\z/iu', trim($block['text'])) === 1
+                && preg_match('/\A\h*' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '\h*:\h*\S[^\r\n]*(?:\R\h*'
+                    . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . '\h*:\h*\S[^\r\n]*){0,2}\z/iu', trim($block['text'])) === 1
                 && preg_match_all('/\S+/u', $block['text']) <= 45) {
                 return false;
             }
@@ -1366,7 +1380,8 @@ final class ilLearningPageAssistantOptimizer
             $words = preg_match_all('/\S+/u', $block['text']);
             $sentences = preg_match_all('/[.!?](?:\s|$)/u', $block['text']);
             return $block['style'] === 'Interaction' || $words > 45 || $sentences > 2
-                || preg_match('/…|\.{3}|_{3,}|^\s*(?:Lernziel|Ziel|Wichtig|Tipp|Hinweis|Formulierungshilfe)\b/u', $block['text']) === 1;
+                // Gaps to fill in, or labels of scaffolds such as "Tipp" (vocab_scaffold_labels), mark invented content.
+                || preg_match('/…|\.{3}|_{3,}|^\s*' . ilLearningPageAssistantVocabulary::pattern('scaffold_labels') . '\b/u', $block['text']) === 1;
         };
         $result = [];
         $removed = 0;
@@ -1509,7 +1524,7 @@ final class ilLearningPageAssistantOptimizer
             if ($block['type'] !== 'question') {
                 continue;
             }
-            if (preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)) {
+            if (preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)) {
                 $numbers[$match[1]] = true;
                 continue;
             }
@@ -1547,8 +1562,8 @@ final class ilLearningPageAssistantOptimizer
         foreach ($elements as $id => $element) {
             $number = self::taskNumber($element);
             $text = trim($element['text']);
-            // A part headed "Solution(s)" repeats the tasks with their answers.
-            if ($element['kind'] === 'text' && preg_match('/^(?:Musterl(?:ö|oe)sung|L(?:ö|oe)sung(?:en|shinweise?)?)\b/iu', $text)
+            // A part headed "Solution(s)" repeats the tasks with their answers (vocab_solution_labels).
+            if ($element['kind'] === 'text' && preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu', $text)
                 && preg_match_all('/\S+/u', $text) <= 4) {
                 $solutions = true;
                 $current = null;
@@ -1577,15 +1592,19 @@ final class ilLearningPageAssistantOptimizer
         return $parts;
     }
 
-    /** Whether an accordion holds solutions: all its sections are called solution, answer or the like. */
+    /**
+     * Whether an accordion holds solutions: all its sections are called solution, answer or the like
+     * (vocab_solution_labels, vocab_answer_labels).
+     */
     public static function solutionAccordion(DOMElement $node): bool
     {
         $captions = [];
         foreach ($node->getElementsByTagName('TabCaption') as $caption) {
             $captions[] = trim($caption->textContent);
         }
-        return $captions && !array_filter($captions, static fn(string $caption): bool
-            => !preg_match('/^(?:Musterl(?:ö|oe)sung|L(?:ö|oe)sung|L(?:ö|oe)sungen|L(?:ö|oe)sungshinweise?|Antwort|Antworten|Erwartungshorizont)\b/iu', $caption));
+        $label = '/^(?:' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '|'
+            . ilLearningPageAssistantVocabulary::pattern('answer_labels') . ')\b/iu';
+        return $captions && !array_filter($captions, static fn(string $caption): bool => !preg_match($label, $caption));
     }
 
     /**
@@ -1612,7 +1631,7 @@ final class ilLearningPageAssistantOptimizer
     /** The task number an element starts with, or null. */
     private static function taskNumber(array $element): ?string
     {
-        if ($element['kind'] === 'text' && preg_match('/^\h*(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+\S/u', $element['text'], $match)) {
+        if ($element['kind'] === 'text' && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.)]\h+\S/u', $element['text'], $match)) {
             return $match[1];
         }
         // A task box without a typed number (rule T5 removes them) is a task of its own.
@@ -1695,12 +1714,12 @@ final class ilLearningPageAssistantOptimizer
             $found = [];
             foreach ($elements as $id => $element) {
                 foreach (preg_split('/\R/u', $element['text']) ?: [] as $line) {
-                    if (preg_match('/^\h*(?:Aufgabe\h*)?(\d+[a-z]?)[.)]\h+\S/u', $line, $match)) {
+                    if (preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d+[a-z]?)[.)]\h+\S/u', $line, $match)) {
                         $found[$match[1]] ??= $id;
                     }
                 }
                 // A task that became an ILIAS question keeps its number in the question text.
-                if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
+                if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
                     $found[$match[1]] ??= $id;
                 }
             }
@@ -1709,7 +1728,7 @@ final class ilLearningPageAssistantOptimizer
         // Tasks that became ILIAS questions take their solutions with them (into the feedback).
         $newQuestions = [];
         foreach ($new as $element) {
-            if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
+            if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
                 $newQuestions[$match[1]] = true;
             }
         }
@@ -1848,7 +1867,7 @@ final class ilLearningPageAssistantOptimizer
                     continue;
                 }
                 // A numbered task keeps its number and the beginning of its wording.
-                if (preg_match('/^(?:Aufgabe\h*)?(\d{1,2}[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
+                if (preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
                     $checked++;
                     $start = self::compact(mb_substr($task[2], 0, 40));
                     if (mb_strlen($start) >= 10 && !str_contains($all, $start)) {
@@ -1984,7 +2003,7 @@ final class ilLearningPageAssistantOptimizer
     private static function lostTask(string $text, string $newText): ?string
     {
         foreach (preg_split('/\R/u', $text) ?: [] as $line) {
-            if (!preg_match('/^\h*(?:Aufgabe\h*)?(\d+[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
+            if (!preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d+[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
                 continue;
             }
             $start = self::compact(mb_substr(self::plain($task[2]), 0, 40));

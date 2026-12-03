@@ -56,7 +56,7 @@ final class ilLearningPageAssistantDocuments
             $db->addIndex(self::TABLE, ['usr_id'], 'i1');
             self::ensureColumns();
         } catch (Throwable $error) {
-            error_log('Learning Page Import: creating ' . self::TABLE . ' failed: ' . $error->getMessage());
+            error_log('Learning Page Assistant: creating ' . self::TABLE . ' failed: ' . $error->getMessage());
         }
         return $db->tableExists(self::TABLE);
     }
@@ -82,7 +82,7 @@ final class ilLearningPageAssistantDocuments
                 ilLearningPageAssistantPlugin::settings()->set('docs_buttons_width', '400');
             }
         } catch (Throwable $error) {
-            error_log('Learning Page Import: adding columns to ' . self::TABLE . ' failed: ' . $error->getMessage());
+            error_log('Learning Page Assistant: adding columns to ' . self::TABLE . ' failed: ' . $error->getMessage());
         }
     }
 

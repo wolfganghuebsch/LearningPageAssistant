@@ -41,6 +41,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'inline_page_optimization_prompt' => ['config_prompt_inline_page_optimization', 7],
         'inline_interactivity_prompt' => ['config_prompt_inline_interactivity', 7],
         'teacher_supplied_questions_prompt' => ['config_prompt_teacher_supplied_questions', 7],
+        'teacher_questions_format_only_prompt' => ['config_prompt_teacher_questions_format_only', 3],
+        'draft_request_prompt' => ['config_prompt_draft_request', 3],
+        'review_findings_language_prompt' => ['config_prompt_review_findings_language', 3],
         'editor_help_followup_prompt' => ['config_prompt_editor_help_followup', 7],
         'draft_text_revision_prompt' => ['config_prompt_draft_text_revision', 7],
         'saved_page_text_revision_prompt' => ['config_prompt_saved_page_text_revision', 7],
@@ -128,6 +131,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'checklist_application_prompt',
         'page_chat_prompt',
         'learner_chat_prompt',
+        'draft_request_prompt',
+        'review_findings_language_prompt',
+        'teacher_questions_format_only_prompt',
     ];
 
     private const OPTIONAL_FEATURE_PROMPTS = [
@@ -606,7 +612,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             'editor_action_selection_prompt', 'page_chat_prompt', 'recognise_preferences_prompt', 'personal_preferences_scope_prompt'];
         $learnerFields = ['perspective_learner_prompt', 'learner_chat_prompt', 'learner_chat_response_prompt'];
         $teacherFields = ['perspective_own_prompt', 'perspective_colleague_prompt', 'apply_perspective_edits_prompt',
-            'combined_perspectives_prompt', 'base_perspective_scope_prompt', 'teacher_supplied_questions_prompt',
+            'combined_perspectives_prompt', 'base_perspective_scope_prompt', 'teacher_supplied_questions_prompt', 'teacher_questions_format_only_prompt',
             'named_school_prompt_scope_prompt', 'school_checklist_prompt', 'checklist_application_prompt', 'school_checklist_scope_prompt',
             'draft_review_prompt', 'source_fidelity_review_prompt', 'teaching_review_prompt', 'page_audit_workflow_prompt', 'visible_page_audit_prompt',
             'source_comparison_audit_prompt', 'audit_prompt', 'quality_prompt'];

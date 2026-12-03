@@ -10,6 +10,14 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     /** Provisional ID of earlier versions. Used until ILIAS has registered and updated the plugin under its new ID. */
     public const LEGACY_ID = 'schab';
 
+    /**
+     * Technical marker for requests in JSON mode, not a content instruction.
+     * The OpenAI API rejects a request with the response format "json_object" unless the word "JSON" appears in its
+     * input. This fixed English sentence satisfies that rule independently of the prompts that the administration
+     * configures, which may be written in any language. What the JSON contains is defined by those prompts.
+     */
+    public const JSON_MODE_MARKER = 'Return a JSON object.';
+
     public static function activeId(): string
     {
         static $id = null;
@@ -65,6 +73,9 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'inline_page_optimization_prompt',
         'inline_interactivity_prompt',
         'teacher_supplied_questions_prompt',
+        'teacher_questions_format_only_prompt',
+        'draft_request_prompt',
+        'review_findings_language_prompt',
         'editor_help_followup_prompt',
         'draft_text_revision_prompt',
         'saved_page_text_revision_prompt',

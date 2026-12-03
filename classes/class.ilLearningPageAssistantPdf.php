@@ -5,7 +5,23 @@ declare(strict_types=1);
 final class ilLearningPageAssistantPdf
 {
     private const LIST_MARKER = '/^(?:\d{1,3}[.)]|[a-zA-Z][.)]|[•▪◦●■–-])(?:\h|$)/u';
-    private const CAPTION = '/^(?:(?:Abb(?:ildung)?|Fig(?:ure)?|Tab(?:elle)?|Grafik|Diagramm)\.?\h*\d+[a-z]?\b|\d+[a-z]?\h*:?\h+\p{Lu})/u';
+
+    /**
+     * Tesseract language packs for the text recognition of scanned pages (German and English).
+     * Further packs can be added with "+", e.g. "deu+eng+fra", if they are installed on the server.
+     */
+    private const OCR_LANGUAGES = 'deu+eng';
+
+    /**
+     * A caption: a figure, table or chart label with a number, e.g. "Abb. 2" or "Tabelle 1"
+     * (vocab_figure_labels, vocab_table_labels, vocab_chart_labels), or a number followed by a capitalised text.
+     */
+    private static function captionPattern(): string
+    {
+        return '/^(?:(?:' . ilLearningPageAssistantVocabulary::pattern('figure_labels') . '|'
+            . ilLearningPageAssistantVocabulary::pattern('table_labels') . '|'
+            . ilLearningPageAssistantVocabulary::pattern('chart_labels') . ')\.?\h*\d+[a-z]?\b|\d+[a-z]?\h*:?\h+\p{Lu})/u';
+    }
 
     public static function readText(string $path, string $title): ?array
     {
@@ -133,7 +149,10 @@ final class ilLearningPageAssistantPdf
 
     private static function cleanPageText(string $text): string
     {
-        $text = preg_replace('/^\h*(?:(?:Name|Vorname|Klasse|Datum)\h*:\h*[_.-]*\h*)+(?:Arbeitsblatt)?\h*$/imu', '', $text) ?? $text;
+        // Lines with empty form fields only, such as "Name: ____ Klasse: ____ Arbeitsblatt", are removed
+        // (vocab_form_field_labels, vocab_worksheet_labels).
+        $text = preg_replace('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('form_field_labels') . '\h*:\h*[_.-]*\h*)+(?:'
+            . ilLearningPageAssistantVocabulary::pattern('worksheet_labels') . ')?\h*$/imu', '', $text) ?? $text;
         $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $text) ?? $text;
         return self::joinFragmentedClozeText($text);
     }
@@ -163,7 +182,7 @@ final class ilLearningPageAssistantPdf
         $small = $directory . '/figure-small';
         self::runTool(['pdftoppm', '-f', (string) $page, '-l', (string) $page, '-scale-to', '1100', '-gray', '-png', '-singlefile', $path, $small],
             $output, max(1, min(8, (int) floor($deadline - microtime(true)))));
-        self::runTool(['tesseract', $small . '.png', 'stdout', '-l', 'deu+eng', 'tsv'], $output, max(1, min(12, (int) floor($deadline - microtime(true)))));
+        self::runTool(['tesseract', $small . '.png', 'stdout', '-l', self::OCR_LANGUAGES, 'tsv'], $output, max(1, min(12, (int) floor($deadline - microtime(true)))));
         $image = @imagecreatefrompng($small . '.png');
         @unlink($small . '.png');
         if ($image === false) {
@@ -280,7 +299,7 @@ final class ilLearningPageAssistantPdf
         if ($remaining < 1) {
             throw new RuntimeException('PDF OCR time limit exceeded');
         }
-        self::runTool(['tesseract', $image . '.png', 'stdout', '-l', 'deu+eng'], $output, min(12, $remaining));
+        self::runTool(['tesseract', $image . '.png', 'stdout', '-l', self::OCR_LANGUAGES], $output, min(12, $remaining));
         unlink($image . '.png');
         return trim(file_get_contents($output));
     }
@@ -650,7 +669,9 @@ final class ilLearningPageAssistantPdf
                 $page['lines'],
                 static function (array $line) use ($number, $page, $seen, $key, $margin, $pages): bool {
                     $text = self::plainLine($line);
-                    if (!empty($line['formLabel']) || preg_match('/^(?:(?:Name|Vorname|Klasse|Datum)\h*:\h*[_.-]*\h*)+$/iu', $text)) {
+                    // Empty form fields (vocab_form_field_labels) are print artefacts.
+                    if (!empty($line['formLabel'])
+                        || preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('form_field_labels') . '\h*:\h*[_.-]*\h*)+$/iu', $text)) {
                         return false;
                     }
                     if (!$margin($line, $page) || count($pages) < 2 || count($seen[$key($text)] ?? []) < 2) {
@@ -660,7 +681,9 @@ final class ilLearningPageAssistantPdf
                     // A line on three or more pages is the running head of a booklet: no copy stays.
                     return count($seen[$key($text)]) < 3 && $number === array_key_first($seen[$key($text)]) && $line['y1'] < $page['height'] * 0.11
                         && !preg_match('/^\p{L}{1,14}\h*:\h*\S{0,14}$|^\S{0,14}\h*:\h*\S{0,14}$|^[\d\h\/.-]+$/u', $text)
-                        && !preg_match('/^(?:Seite|Page)\b|^(?:Arbeitsblatt|Worksheet)$/iu', $text);
+                        // Page numbers and a bare sheet label (vocab_page_labels, vocab_worksheet_labels) are not titles.
+                        && !preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('page_labels') . '\b|^'
+                            . ilLearningPageAssistantVocabulary::pattern('worksheet_labels') . '$/iu', $text);
                 }
             ));
             // A rotated label that comes back on three or more pages is a print mark of the booklet as well.
@@ -867,7 +890,7 @@ final class ilLearningPageAssistantPdf
         self::runTool(['pdftoppm', '-f', (string) $number, '-l', (string) $number, '-scale-to', '2200', '-gray', '-png', '-singlefile',
             $path, $image], $directory . '/plan-ocr.log', max(1, min(10, (int) floor($deadline - microtime(true)))));
         $size = @getimagesize($image . '.png');
-        self::runTool(['tesseract', $image . '.png', $image, '-l', 'deu+eng', 'tsv'], $directory . '/plan-ocr.log',
+        self::runTool(['tesseract', $image . '.png', $image, '-l', self::OCR_LANGUAGES, 'tsv'], $directory . '/plan-ocr.log',
             max(1, min(25, (int) floor($deadline - microtime(true)))));
         @unlink($image . '.png');
         if ($size === false || !is_file($image . '.tsv')) {
@@ -922,7 +945,7 @@ final class ilLearningPageAssistantPdf
                 && (int) ($item['heading'] ?? 0) === 0 && empty($item['solution']) && trim((string) ($item['text'] ?? '')) !== '';
             if ($plain($block) && $plain($next) && ($block['page'] ?? null) === ($next['page'] ?? null)
                 && preg_match('/^\p{Lu}[^:\n]{1,60}:$/u', $label) && preg_match_all('/\S+/u', $label) <= 5
-                && !preg_match('/^Aufgabe\b/u', $label)
+                && !preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\b/u', $label)
                 && preg_match('/^\h*\p{Lu}/u', (string) $next['text']) && preg_match_all('/\S+/u', (string) $next['text']) >= 6 && !preg_match('/^\h*(?:[•\-–]|\d{1,2}[.)]|[a-z]\))\h/u', (string) $next['text'])) {
                 $next['text'] = $label . ' ' . ltrim((string) $next['text']);
                 $blocks[$i + 1] = $next;
@@ -1081,6 +1104,7 @@ final class ilLearningPageAssistantPdf
 
     /**
      * OCR of small text images sometimes drops umlauts. A spelling found in the document's text layer wins.
+     * The character map below only matters for languages with umlauts; for other documents it finds nothing to restore.
      */
     private static function restoreUmlauts(string $text, array $vocabulary): string
     {
@@ -1233,7 +1257,7 @@ final class ilLearningPageAssistantPdf
                     $allowedGap = max($allowedGap, 1.6 * max($size, $prevSize));
                 }
                 // A source reference stays together even if its lines end with a full stop.
-                $citation = preg_match('/^(?:Aus|Quelle|Quellen|Nach|Source|Sources)\h*:/u', $current['text']) === 1;
+                $citation = preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('source_labels') . '\h*:/u', $current['text']) === 1;
                 $start = $marker || !empty($line['runningTitle']) || !empty($previous['runningTitle'])
                     || abs($size - $prevSize) > 0.1 * max($size, $prevSize)
                     || $gap > $allowedGap
@@ -1506,7 +1530,8 @@ final class ilLearningPageAssistantPdf
                     }
                 }
             }
-            if (preg_match('/^(?:und|oder|bis|sowie|noch|als|wie|bzw|and|or|to)\b/u', $after)) {
+            // A line that goes on with a joining word such as "und" (vocab_continuation_words) continues the sentence.
+            if (preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('continuation_words') . '\b/u', $after)) {
                 return $before . ' ' . $after;
             }
             return mb_substr($before, 0, -1) . $after;
@@ -1542,7 +1567,7 @@ final class ilLearningPageAssistantPdf
                 '-H', (string) (int) ceil(($box['y1'] - $box['y0'] + 2 * $padding) * $scale),
                 '-gray', '-png', '-singlefile', $path, $image], $directory . '/region.log', 5);
             $multiline = $box['y1'] - $box['y0'] > 2.4 * $bodySize;
-            self::runTool(['tesseract', $image . '.png', 'stdout', '-l', 'deu+eng', '--psm', $multiline ? '6' : '7', 'tsv'],
+            self::runTool(['tesseract', $image . '.png', 'stdout', '-l', self::OCR_LANGUAGES, '--psm', $multiline ? '6' : '7', 'tsv'],
                 $directory . '/region.tsv', 5);
         } catch (RuntimeException) {
             return null;
@@ -1684,8 +1709,9 @@ final class ilLearningPageAssistantPdf
                 $heading = $item['size'] >= 1.4 * $bodySize ? ($firstHeading ? 1 : 2) : 3;
             }
             $previous = $blocks ? $blocks[count($blocks) - 1] : null;
-            if ($heading === 0 && $item['kind'] === 'paragraph' && preg_match(self::CAPTION, $text)
-                && ($item['size'] < 0.97 * $bodySize || preg_match('/^(?:Abb|Fig|Tab)/u', $text))
+            if ($heading === 0 && $item['kind'] === 'paragraph' && preg_match(self::captionPattern(), $text)
+                && ($item['size'] < 0.97 * $bodySize || preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('figure_labels') . '|'
+                    . ilLearningPageAssistantVocabulary::pattern('table_labels') . ')/u', $text))
                 && $previous !== null && $previous['imageIds'] && $previous['text'] === '') {
                 // A caption printed below its figure is placed directly before it, keeping figure and task adjacent.
                 array_splice($blocks, count($blocks) - 1, 0, [['text' => $text, 'heading' => 0, 'callout' => '', 'imageIds' => []]]);
@@ -1701,8 +1727,11 @@ final class ilLearningPageAssistantPdf
 
     public static function joinWrappedLines(string $text): string
     {
+        // A line break inside a sentence is joined, unless the next line starts a list item or a byline
+        // such as "von Anna Muster" (vocab_byline_words).
         return preg_replace(
-            '/(?<=[\p{L}\p{N},“”»«]|\d:)\h*\R\h*(?!\h|(?:\d+[.)]|[a-z][.)]|[•–-]|von)\h)(?=[\p{L}\p{N}„«])/u',
+            '/(?<=[\p{L}\p{N},“”»«]|\d:)\h*\R\h*(?!\h|(?:\d+[.)]|[a-z][.)]|[•–-]|'
+                . ilLearningPageAssistantVocabulary::pattern('byline_words') . ')\h)(?=[\p{L}\p{N}„«])/u',
             ' ',
             $text
         ) ?? $text;

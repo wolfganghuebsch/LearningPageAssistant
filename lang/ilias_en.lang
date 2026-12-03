@@ -1087,3 +1087,124 @@ worksheet_fill_school_title#:#Fill in missing content
 worksheet_fill_school_prompt#:#Check which worksheet fields are missing or blank. Fill a missing objective with an observable action aligned with the tasks. Suggest a working arrangement when the task supports one. Add a missing scenario based on existing facts in an Information box. Add a missing task in an Interaction box with a clear action, material reference, and expected output. If a box is partially blank, fill only the gap. If evidence is insufficient, leave the field blank and briefly identify the missing information in ideas. When filling an empty task box, replace its placeholder in the output. Do not retain its element ID separately with keep. Put related numbered subtasks in one task box.
 config_prompt_worksheet_fill_scope#:#Scope for filling gaps in worksheets
 default_worksheet_fill_scope_prompt#:#The teacher explicitly selected completion of missing content. This allows targeted suggestions for missing objectives, working arrangements, scenarios, and tasks. Preserve existing content, tasks, numbers, materials, and solutions. Use keep for unchanged elements. Use Information for objectives, working arrangements, and scenarios, and Interaction for tasks. Do not invent facts, figures, sources, or materials. Add no tests, flashcards, self-assessment lists, glossaries, or solutions.
+default_draft_request_prompt#:#Create the draft in JSON format. Request:
+config_prompt_draft_request#:#Introduction of the draft request
+config_prompt_draft_request_info#:#Precedes the teacher's request when a new draft is created. Leave empty to use the default prompt.
+default_review_findings_language_prompt#:#Write the findings in {language}.
+config_prompt_review_findings_language#:#Language of the review findings
+config_prompt_review_findings_language_info#:#Sets the language in which the draft review writes its findings. {language} is replaced by the language of the user interface. Leave empty to use the default prompt.
+default_teacher_questions_format_only_prompt#:#Apply the question format only. Follow the placement requested above.
+config_prompt_teacher_questions_format_only#:#Question format for teacher-supplied questions
+config_prompt_teacher_questions_format_only_info#:#Follows the question format when the teacher pastes their own questions into the chat. Leave empty to use the default prompt.
+ai_label_target_level#:#Target level:
+ai_label_building_block_prompt#:#Building block prompt:
+ai_label_perspective_prompts#:#Assigned perspective prompts:
+ai_label_revision_perspective#:#Revision perspective (school instructions):
+ai_label_school_design_guidelines#:#School design guidelines:
+ai_label_image_caption#:#Image caption:
+ai_label_page_text#:#Page text:
+ai_label_pdf_page#:#=== Page %s ===
+ai_label_qr_link#:#(QR code with link %s)
+ai_label_image#:#(Image)
+ai_label_ilias_question#:#ILIAS question
+ai_label_ilias_question_typed#:#ILIAS question (%s): %s
+question_type_single_choice#:#Single choice
+question_type_multiple_choice#:#Multiple choice
+question_type_matching#:#Matching
+question_type_ordering#:#Ordering
+question_type_imagemap#:#Image question on the image above
+question_type_other#:#Question
+optimization_content_missing#:#Content of %s is missing: “%s”.
+optimization_learning_objective_missing#:#The draft lacks an information block with a learning objective.
+figure_caption_prefix#:#Fig.
+image_fallback_label#:#Image %s
+own_prompt_default_title#:#My prompt
+review_image#:#[Image]
+review_image_alt#:#[Image: %s]
+review_block_start#:#[Block %s]
+review_block_end#:#[/Block]
+outline_list#:#[List]
+outline_box#:#[Box %s]
+outline_table#:#[Table]
+outline_tabs#:#[Accordion %s]
+outline_image#:#[Image]
+outline_question#:#[Question]
+editor_element_par#:#Text blocks, headings, inline formatting, links, anchors and formulas.
+editor_element_media#:#Images, audio and video, including files and media-pool objects.
+editor_element_flst#:#A list of downloadable files.
+editor_element_dtab#:#A structured data table with headings, rows and columns.
+editor_element_pcqst#:#An interactive question or self-assessment.
+editor_element_sec#:#A content block such as information, example, warning or task.
+editor_element_tabs#:#An expandable accordion or carousel containing other page elements.
+editor_element_grid#:#A column layout containing other page elements.
+editor_element_iim#:#An interactive image with selectable areas.
+editor_element_incl#:#Reusable content from a media pool.
+editor_element_src#:#A source-code block.
+editor_element_tab#:#An advanced table for flexible presentation.
+editor_element_list#:#An advanced list containing page elements.
+editor_element_lay#:#A configured page layout template.
+editor_element_templ#:#A content template available to this page.
+editor_element_map#:#A map element.
+editor_element_plach#:#A placeholder for a page element.
+editor_operation_accordion#:#Prepare native accordions for existing answers. Requires user confirmation.
+editor_operation_close_accordions#:#Set the initial state of existing accordions to AllClosed. Does not create accordions.
+editor_operation_math#:#Prepare repair of existing TeX notation and powers.
+editor_operation_text#:#Propose edits to existing editable paragraphs.
+editor_operation_native_insert#:#Offer the native insertion menu for one installed page element. Requires element type and user-selected position.
+editor_operation_native_editor#:#Offer the native editor for editing elements, moving, ordering, copying, cutting, pasting, deleting, formatting and other editor operations.
+editor_operation_answer#:#Answer a question from the page or installed help. No editor action.
+vocab_task_labels#:#Task|Exercise
+vocab_task_label_variants#:#Subtask
+vocab_solution_labels#:#Solution|Solutions|Answer key|Model answer
+vocab_answer_labels#:#Answer|Answers|Expected answer
+vocab_hint_labels#:#Tip|Hint
+vocab_callout_labels#:#Key rule|Hint|Example|Warning|Tip|Note
+vocab_attention_labels#:#Attention|Warning|Caution
+vocab_source_labels#:#Source|Sources|From
+vocab_accordion_words#:#Accordion
+vocab_form_field_labels#:#Name|First name|Class|Date
+vocab_form_field_extra_labels#:#Number|Partner
+vocab_topic_labels#:#Topic
+vocab_date_labels#:#Date
+vocab_name_labels#:#Name
+vocab_unit_labels#:#Learning field|Learning situation
+vocab_worksheet_labels#:#Worksheet
+vocab_page_labels#:#Page
+vocab_page_of_words#:#of
+vocab_figure_labels#:#Figure|Fig
+vocab_table_labels#:#Table|Tab
+vocab_chart_labels#:#Chart|Diagram|Graph
+vocab_picture_labels#:#Picture|Image|Map|Photo
+vocab_material_markers#:#
+vocab_learning_objective_labels#:#Learning objective
+vocab_lesson_meta_labels#:#Time|Grouping
+vocab_scaffold_labels#:#Learning objective|Goal|Important|Tip|Hint|Sentence starters
+vocab_word_heading_styles#:#Heading
+vocab_generic_headings#:#Info text|Worksheet|Tasks|Introduction|Overview
+vocab_supplement_labels#:#Extra|Background|Further reading|Excursus|Task|Exercise|Literature|Source|Quote
+vocab_worksheet_section_labels#:#Situation|Can-do list|Self-assessment|Assignment|Learning objectives
+vocab_task_verbs_formal#:#
+vocab_formal_address#:#
+vocab_task_verbs_imperative#:#read|explain|compare|calculate|describe|complete
+vocab_task_verb_stems#:#Describe|Explain|Complete|Justify|Determine|Calculate|Compare|Draw|Read|Analy|Assess|Evaluate|Write
+vocab_address_words#:#you|your|yours|You|Your
+vocab_address_word_stems#:#
+vocab_byline_words#:#by
+vocab_title_small_words#:#and|for|the|of|in|on
+vocab_phone_labels#:#Phone
+vocab_continuation_words#:#and|or|to
+vocab_help_accordion_terms#:#accordion|page editor|expand
+vocab_solution_context_terms#:#solutions|answers|exercises
+vocab_help_stop_words#:#about|and|are|can|click|for|from|have|how|step|the|this|what|when|where|which|with|you|your|ilias
+vocab_help_create_words#:#create|creating|add|adding|insert
+vocab_help_generic_page_titles#:#General texts
+vocab_help_page_editor_terms#:#page editor
+vocab_help_learning_module_terms#:#learning module
+vocab_help_tab_words#:#tab
+vocab_chat_confirm_words#:#yes|ok|okay|right|correct|fine
+vocab_chat_solution_words#:#solution|answer key
+vocab_chat_show_words#:#show|display|enable|reveal
+vocab_chat_hide_words#:#hide|disable|conceal|don't show|do not show
+vocab_chat_all_words#:#all|every
+vocab_chat_all_targets#:#base prompts|base prompt|perspectives|one after another
+vocab_chat_auto_mode_words#:#auto mode|automatic mode

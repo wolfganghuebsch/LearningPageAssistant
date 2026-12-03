@@ -7,6 +7,15 @@
         for (const value of values) text = text.replace(/%[sd]/u, () => String(value));
         return text;
     };
+    /*
+     * The terms of a word list of the plugin (language variable vocab_<group>) as a regular expression group.
+     * Terms are plain text; a space inside a term matches any whitespace. A list without terms never matches.
+     */
+    const vocab = group => {
+        const terms = (config.vocab?.[group] ?? [])
+            .map(term => term.replace(/[.*+?^${}()|[\]\\\/]/gu, "\\$&").replace(/\s+/gu, "\\s+"));
+        return terms.length ? "(?:" + terms.join("|") + ")" : "(?!)";
+    };
 
     const $ = selector => document.querySelector(selector);
     const actions = $(".lpa-actions");
@@ -1831,7 +1840,8 @@
         }
         if (pendingLevel) {
             const answer = text.replace(/[.!]+$/u, "");
-            const level = /^(?:ja|ja,?\s*passt|passt|ok(?:ay)?|genau|stimmt|yes)$/iu.test(answer) ? pendingLevel.level : text;
+            // A confirmation such as "ja" or "ok" (vocab_chat_confirm_words) accepts the suggested level.
+            const level = new RegExp("^" + vocab("chat_confirm_words") + "$", "iu").test(answer) ? pendingLevel.level : text;
             if (!level) {
                 message("assistant", t("ws_level_manual"));
                 return;
@@ -1841,14 +1851,19 @@
             return;
         }
         // Showing or hiding all solutions is done by the plugin itself, without AI.
-        if (text.length < 120 && /l(?:ö|oe)sung/iu.test(text)
-            && /(?:de|re)?aktivier|ausblend|einblend|verberg|versteck|anzeig|sichtbar|zeig/iu.test(text)) {
-            const hide = /deaktivier|ausblend|verberg|versteck|unsichtbar|nicht\s+(?:mehr\s+)?(?:anzeig|zeig|sichtbar)/iu.test(text);
+        // The words are word lists of the plugin (vocab_chat_solution_words, vocab_chat_show_words, vocab_chat_hide_words);
+        // they are word stems, so "anzeig" also finds "anzeigen".
+        if (text.length < 120 && new RegExp(vocab("chat_solution_words"), "iu").test(text)
+            && new RegExp(vocab("chat_show_words") + "|" + vocab("chat_hide_words"), "iu").test(text)) {
+            const hide = new RegExp(vocab("chat_hide_words"), "iu").test(text);
             toggleSolutions(hide ? "off" : "on");
             return;
         }
         // "All base prompts" is started from the chat; there is no button for it on purpose.
-        if (text.length < 120 && /\b(?:alle|sämtliche)\b.{0,30}\b(?:grundprompts?|sichten|blickwinkel|nacheinander)\b|\bautomatik(?:modus)?\b/iu.test(text)) {
+        // Recognised by "all" plus a target such as "Grundprompts" (vocab_chat_all_words, vocab_chat_all_targets),
+        // or by the name of the automatic mode (vocab_chat_auto_mode_words).
+        if (text.length < 120 && new RegExp("\\b" + vocab("chat_all_words") + "\\b.{0,30}\\b" + vocab("chat_all_targets") + "\\b|\\b"
+            + vocab("chat_auto_mode_words") + "\\b", "iu").test(text)) {
             optimizeAll(false);
             return;
         }

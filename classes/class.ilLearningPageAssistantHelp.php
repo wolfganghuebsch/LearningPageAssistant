@@ -2,8 +2,21 @@
 
 declare(strict_types=1);
 
+/**
+ * Finds pages of the active ILIAS online help that fit a question.
+ *
+ * The ranking compares word stems (the first seven letters of each word) of the question with the titles and texts
+ * of the help pages. All words it relies on, such as stop words or the names of the page editor, are language
+ * variables of the plugin (vocab_help_*), because the help can be installed in any language.
+ */
 class ilLearningPageAssistantHelp
 {
+    /** Internal stem that stands for any word meaning "create" (vocab_help_create_words). Not a word of any language. */
+    private const CREATE_STEM = '#create';
+
+    /** Length of the word stems that are compared. */
+    private const STEM_LENGTH = 7;
+
     public static function countActivePages(): int
     {
         global $DIC;
@@ -73,11 +86,14 @@ class ilLearningPageAssistantHelp
                 $parentId = $parent['parent'];
             }
             $title = implode(' › ', array_unique($path));
-            if ($pageEditor && !preg_match('/seiteneditor|lernmodul|page editor|learning module/iu', $title)) {
+            // In the page editor only help on the page editor or on learning modules fits (vocab_help_page_editor_terms,
+            // vocab_help_learning_module_terms).
+            if ($pageEditor && !preg_match('/' . ilLearningPageAssistantVocabulary::pattern('help_page_editor_terms') . '|' . ilLearningPageAssistantVocabulary::pattern('help_learning_module_terms') . '/iu', $title)) {
                 continue;
             }
-            if ($pageEditor && preg_match('/info[-\s]*(?:reiter|tab)/iu', $title)
-                && !preg_match('/info[-\s]*(?:reiter|tab)/iu', $question)) {
+            // Help on the info tab only fits if the question asks for it (vocab_help_tab_words).
+            $infoTab = '/info[-\s]*' . ilLearningPageAssistantVocabulary::pattern('help_tab_words') . '/iu';
+            if ($pageEditor && preg_match($infoTab, $title) && !preg_match($infoTab, $question)) {
                 continue;
             }
             $paragraphs = [];
@@ -103,20 +119,22 @@ class ilLearningPageAssistantHelp
                 continue;
             }
             $pageMatches = count(array_intersect($terms, self::terms($node['title'])));
-            $subjectTerms = array_diff($terms, ['erstell']);
+            $subjectTerms = array_diff($terms, [self::CREATE_STEM]);
             $subjectMatches = count(array_intersect($subjectTerms, $titleTerms));
             if ($subjectTerms !== [] && $subjectMatches === 0
                 && count(array_intersect($subjectTerms, $bodyTerms)) === 0) {
                 continue;
             }
             $score = 6 * $titleMatches + 2 * $pageMatches + $bodyMatches + 3 * $subjectMatches;
-            if ($pageEditor && preg_match('/seiteneditor|page editor/iu', $title)) {
+            if ($pageEditor && preg_match('/' . ilLearningPageAssistantVocabulary::pattern('help_page_editor_terms') . '/iu', $title)) {
                 $score += 5;
             }
-            if (str_contains($title, 'Übergreifende Texte')) {
+            // Overview pages that only collect general texts rank lower (vocab_help_generic_page_titles).
+            if (preg_match('/' . ilLearningPageAssistantVocabulary::pattern('help_generic_page_titles') . '/iu', $title)) {
                 $score -= 4;
             }
-            if (in_array('lernmod', $terms, true) && str_contains($title, 'SCORM')
+            // A question on learning modules is not about SCORM modules, unless it names SCORM.
+            if (array_intersect(self::stems('help_learning_module_terms'), $terms) && str_contains($title, 'SCORM')
                 && !in_array('scorm', $terms, true)) {
                 $score -= 5;
             }
@@ -133,18 +151,31 @@ class ilLearningPageAssistantHelp
     private static function terms(string $text): array
     {
         preg_match_all('/\p{L}{3,}/u', mb_strtolower($text), $matches);
-        $stop = ['aber', 'auf', 'aus', 'das', 'dem', 'den', 'der', 'die', 'ein', 'eine', 'einen', 'einem', 'einer',
-            'für', 'gibt', 'hier', 'ich', 'ilias', 'kann', 'klicken', 'können', 'mehr', 'mit', 'oder', 'schritt',
-            'sie', 'sich', 'und', 'von', 'was', 'welche', 'wenn', 'werde', 'wie', 'wird', 'zum', 'zur'];
-        $words = array_diff($matches[0], $stop);
+        // Words without meaning for the search (vocab_help_stop_words) are left out.
+        $words = array_diff($matches[0], ilLearningPageAssistantVocabulary::lowerTerms('help_stop_words'));
+        $create = ilLearningPageAssistantVocabulary::lowerTerms('help_create_words');
         return array_values(array_unique(array_map(
-            static function (string $word): string {
-                if (in_array($word, ['lege', 'anlegen', 'anlege', 'erstelle', 'erstellen', 'hinzufügen'], true)) {
-                    return 'erstell';
+            static function (string $word) use ($create): string {
+                // All words for "create" count as the same term.
+                if (in_array($word, $create, true)) {
+                    return self::CREATE_STEM;
                 }
-                return mb_substr($word, 0, 7);
+                return mb_substr($word, 0, self::STEM_LENGTH);
             },
             $words
+        )));
+    }
+
+    /**
+     * The stems of the first word of each term of a group, e.g. "lernmod" for "Lernmodul".
+     *
+     * @return list<string>
+     */
+    private static function stems(string $group): array
+    {
+        return array_values(array_unique(array_map(
+            static fn(string $term): string => mb_substr(explode(' ', $term)[0], 0, self::STEM_LENGTH),
+            ilLearningPageAssistantVocabulary::lowerTerms($group)
         )));
     }
 }

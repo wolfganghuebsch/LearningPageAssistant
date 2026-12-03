@@ -1087,3 +1087,124 @@ worksheet_fill_school_title#:#Fehlende Inhalte ergänzen
 worksheet_fill_school_prompt#:#Prüfe, welche Felder des Arbeitsblatts fehlen oder leer sind. Fülle ein leeres Lernziel mit einer beobachtbaren Handlung, die zu den Aufgaben passt. Trage eine geeignete Sozialform ein, wenn sie fehlt und sich aus der Aufgabe begründen lässt. Ergänze eine fehlende Handlungssituation aus den vorhandenen Fakten in einem Informationsblock. Ergänze einen fehlenden Arbeitsauftrag im Aufgabenblock mit einem klaren Handlungsverb, Materialbezug und erwartetem Ergebnis. Bei einem nur teilweise leeren Block ersetze ausschließlich die Lücke. Wenn die Grundlage fehlt, belasse das Feld leer und benenne in ideas kurz, welche Angabe fehlt. Wenn du einen leeren Aufgabenblock ausfüllst, ersetze den Platzhalter in der Ausgabe. Führe seine Element-ID nicht zusätzlich als keep. Setze zusammengehörige nummerierte Teilaufgaben in einen einzigen Aufgabenblock.
 config_prompt_worksheet_fill_scope#:#Umfang beim Ergänzen fehlender Arbeitsblatt-Inhalte
 default_worksheet_fill_scope_prompt#:#Die Lehrkraft hat fehlende Inhalte ausdrücklich zur Ergänzung ausgewählt. Dieser Auftrag erlaubt gezielte Vorschläge für fehlende Lernziele, Sozialform, Handlungssituationen und Arbeitsaufträge. Erhalte vorhandene Inhalte, Aufgaben, Nummern, Materialien und Lösungen. Behalte unveränderte Elemente mit keep. Verwende Information für Lernziel, Sozialform und Handlungssituation sowie Interaction für Arbeitsaufträge. Erfinde keine Fakten, Zahlen, Quellen oder Materialien. Ergänze keine Tests, Lernkarten, Kann-Listen, Glossare oder Lösungen.
+default_draft_request_prompt#:#Erstelle den Entwurf im JSON-Format. Auftrag:
+config_prompt_draft_request#:#Einleitung des Entwurfsauftrags
+config_prompt_draft_request_info#:#Steht vor dem Auftrag der Lehrkraft, wenn ein neuer Entwurf erstellt wird. Ein leeres Feld verwendet den Standardprompt.
+default_review_findings_language_prompt#:#Schreibe die Befunde auf {language}.
+config_prompt_review_findings_language#:#Sprache der Prüfbefunde
+config_prompt_review_findings_language_info#:#Legt fest, in welcher Sprache die Prüfung des Entwurfs ihre Befunde schreibt. {language} wird durch die Sprache der Oberfläche ersetzt. Ein leeres Feld verwendet den Standardprompt.
+default_teacher_questions_format_only_prompt#:#Übernimm aus dem Frageformat nur die Form. Halte dich bei der Platzierung an die Vorgaben oben.
+config_prompt_teacher_questions_format_only#:#Frageformat bei Fragen der Lehrkraft
+config_prompt_teacher_questions_format_only_info#:#Steht hinter dem Frageformat, wenn die Lehrkraft eigene Fragen in den Chat einfügt. Ein leeres Feld verwendet den Standardprompt.
+ai_label_target_level#:#Zielniveau:
+ai_label_building_block_prompt#:#Prompt des Bausteins:
+ai_label_perspective_prompts#:#Prompts der gewählten Sicht:
+ai_label_revision_perspective#:#Überarbeitungssicht (Vorgaben der Schule):
+ai_label_school_design_guidelines#:#Gestaltungsvorgaben der Schule:
+ai_label_image_caption#:#Bildunterschrift:
+ai_label_page_text#:#Seitentext:
+ai_label_pdf_page#:#=== Seite %s ===
+ai_label_qr_link#:#(QR-Code mit Link %s)
+ai_label_image#:#(Bild)
+ai_label_ilias_question#:#ILIAS-Frage
+ai_label_ilias_question_typed#:#ILIAS-Frage (%s): %s
+question_type_single_choice#:#Single Choice
+question_type_multiple_choice#:#Multiple Choice
+question_type_matching#:#Zuordnung
+question_type_ordering#:#Anordnung
+question_type_imagemap#:#Bildfrage zum Bild davor
+question_type_other#:#Frage
+optimization_content_missing#:#Inhalt von %s fehlt: „%s“.
+optimization_learning_objective_missing#:#Im Entwurf fehlt ein Informationsblock mit Lernziel.
+figure_caption_prefix#:#Abb.
+image_fallback_label#:#Bild %s
+own_prompt_default_title#:#Mein Prompt
+review_image#:#[Abbildung]
+review_image_alt#:#[Abbildung: %s]
+review_block_start#:#[Block %s]
+review_block_end#:#[/Block]
+outline_list#:#[Liste]
+outline_box#:#[Kasten %s]
+outline_table#:#[Tabelle]
+outline_tabs#:#[Klappe %s]
+outline_image#:#[Bild]
+outline_question#:#[Frage]
+editor_element_par#:#Textblöcke, Überschriften, Zeichenformate, Links, Anker und Formeln.
+editor_element_media#:#Bilder, Audio und Video, auch als Datei oder aus dem Medienpool.
+editor_element_flst#:#Eine Liste von Dateien zum Herunterladen.
+editor_element_dtab#:#Eine Datentabelle mit Überschriften, Zeilen und Spalten.
+editor_element_pcqst#:#Eine interaktive Frage oder Selbstkontrolle.
+editor_element_sec#:#Ein Inhaltsblock wie Information, Beispiel, Achtung oder Aufgabe.
+editor_element_tabs#:#Ein Akkordeon oder Karussell, das andere Seitenelemente enthält.
+editor_element_grid#:#Ein Spaltenlayout, das andere Seitenelemente enthält.
+editor_element_iim#:#Ein interaktives Bild mit auswählbaren Bereichen.
+editor_element_incl#:#Wiederverwendbarer Inhalt aus einem Medienpool.
+editor_element_src#:#Ein Block mit Quellcode.
+editor_element_tab#:#Eine erweiterte Tabelle für eine freie Darstellung.
+editor_element_list#:#Eine erweiterte Liste, die Seitenelemente enthält.
+editor_element_lay#:#Eine eingerichtete Seitenvorlage (Layout).
+editor_element_templ#:#Eine Inhaltsvorlage, die für diese Seite verfügbar ist.
+editor_element_map#:#Eine Landkarte.
+editor_element_plach#:#Ein Platzhalter für ein Seitenelement.
+editor_operation_accordion#:#Bereitet native Akkordeons für vorhandene Antworten vor. Erfordert die Bestätigung der Lehrkraft.
+editor_operation_close_accordions#:#Setzt den Anfangszustand vorhandener Akkordeons auf „alle geschlossen“. Legt keine Akkordeons an.
+editor_operation_math#:#Bereitet die Reparatur vorhandener TeX-Schreibweise und Potenzen vor.
+editor_operation_text#:#Schlägt Änderungen an vorhandenen bearbeitbaren Absätzen vor.
+editor_operation_native_insert#:#Bietet das native Einfügemenü für ein installiertes Seitenelement an. Erfordert die Art des Elements und eine von der Lehrkraft gewählte Position.
+editor_operation_native_editor#:#Bietet den nativen Editor an, um Elemente zu bearbeiten, zu verschieben, zu ordnen, zu kopieren, auszuschneiden, einzufügen, zu löschen, zu formatieren und für weitere Editorvorgänge.
+editor_operation_answer#:#Beantwortet eine Frage anhand der Seite oder der installierten Hilfe. Keine Aktion im Editor.
+vocab_task_labels#:#Aufgabe
+vocab_task_label_variants#:#Aufg.|Teilaufgabe
+vocab_solution_labels#:#Lösung|Lösungen|Loesung|Loesungen|Musterlösung|Musterloesung|Lösungshinweis|Lösungshinweise|Loesungshinweis|Loesungshinweise|Lösungsvorschlag|Loesungsvorschlag
+vocab_answer_labels#:#Antwort|Antworten|Erwartungshorizont
+vocab_hint_labels#:#Tipp
+vocab_callout_labels#:#Merksatz|Hinweis|Beispiel|Achtung|Tipp
+vocab_attention_labels#:#Achtung|Warnung|Vorsicht
+vocab_source_labels#:#Aus|Quelle|Quellen|Nach
+vocab_accordion_words#:#Akkordeon
+vocab_form_field_labels#:#Name|Vorname|Klasse|Datum
+vocab_form_field_extra_labels#:#Nummer|Zusammenarbeit mit
+vocab_topic_labels#:#Thema
+vocab_date_labels#:#Datum
+vocab_name_labels#:#Name
+vocab_unit_labels#:#Lernfeld|Lernsituation
+vocab_worksheet_labels#:#Arbeitsblatt
+vocab_page_labels#:#Seite
+vocab_page_of_words#:#von
+vocab_figure_labels#:#Abbildung|Abb
+vocab_table_labels#:#Tabelle|Tab
+vocab_chart_labels#:#Grafik|Diagramm
+vocab_picture_labels#:#Bild|Karte|Foto
+vocab_material_markers#:#M
+vocab_learning_objective_labels#:#Lernziel
+vocab_lesson_meta_labels#:#Zeit|Sozialform
+vocab_scaffold_labels#:#Lernziel|Ziel|Wichtig|Tipp|Hinweis|Formulierungshilfe
+vocab_word_heading_styles#:#Überschrift|berschrift
+vocab_generic_headings#:#Infotext|Arbeitsblatt|Aufgaben|Einführung|Übersicht
+vocab_supplement_labels#:#Zusatz|Hintergrund|Vertiefung|Exkurs|Aufgabe|Übung|Literatur|Quelle|Zitat
+vocab_worksheet_section_labels#:#Situation|Kannliste|Selbsteinschätzung|Arbeitsauftrag|Aufgabenstellung|Lernziele
+vocab_task_verbs_formal#:#lesen|ermitteln|notieren|vervollständigen|vergleichen|beschreiben|erklären|begründen|ordnen|nennen|berechnen|ergänzen
+vocab_formal_address#:#Sie
+vocab_task_verbs_imperative#:#lies|ermittle|notiere|vervollständige|vergleiche|beschreibe|erkläre|begründe|nenne|berechne|ergänze
+vocab_task_verb_stems#:#Beschreib|Erklär|Erläuter|Nenn|Ergänz|Vervollständig|Begründ|Bestimm|Berechn|Vergleich|Stell|Zeichn|Lies|Les|Notier|Analysier|Beurteil|Bewert|Entwickl|Ordne|Markier|Fass|Formulier|Überleg|Untersuch|Prüf|Gib|Schreib
+vocab_address_words#:#Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres|du|euch
+vocab_address_word_stems#:#dein|eur
+vocab_byline_words#:#von
+vocab_title_small_words#:#und|für|der|die|das|von|im|in
+vocab_phone_labels#:#Tel|Telefon|Fax
+vocab_continuation_words#:#und|oder|bis|sowie|noch|als|wie|bzw
+vocab_help_accordion_terms#:#Akkordeon|Seiteneditor|aufklappen
+vocab_solution_context_terms#:#Lösungen|Antworten|Aufgaben
+vocab_help_stop_words#:#aber|auf|aus|das|dem|den|der|die|ein|eine|einen|einem|einer|für|gibt|hier|ich|ilias|kann|klicken|können|mehr|mit|oder|schritt|sie|sich|und|von|was|welche|wenn|werde|wie|wird|zum|zur
+vocab_help_create_words#:#lege|anlegen|anlege|erstelle|erstellen|hinzufügen
+vocab_help_generic_page_titles#:#Übergreifende Texte
+vocab_help_page_editor_terms#:#Seiteneditor
+vocab_help_learning_module_terms#:#Lernmodul
+vocab_help_tab_words#:#Reiter
+vocab_chat_confirm_words#:#ja|ja passt|ja, passt|passt|ok|okay|genau|stimmt
+vocab_chat_solution_words#:#Lösung|Loesung
+vocab_chat_show_words#:#aktivier|einblend|anzeig|sichtbar|zeig
+vocab_chat_hide_words#:#deaktivier|ausblend|verberg|versteck|unsichtbar|nicht anzeig|nicht zeig|nicht sichtbar|nicht mehr anzeig|nicht mehr zeig|nicht mehr sichtbar
+vocab_chat_all_words#:#alle|sämtliche
+vocab_chat_all_targets#:#Grundprompts|Grundprompt|Sichten|Blickwinkel|nacheinander
+vocab_chat_auto_mode_words#:#Automatik|Automatikmodus

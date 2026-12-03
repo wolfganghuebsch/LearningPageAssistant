@@ -125,7 +125,7 @@ final class ilLearningPageAssistantPattern
     {
         global $DIC;
         if (!self::available()) {
-            throw new RuntimeException('Die Tabelle des Plugins fehlt.');
+            throw new RuntimeException('The database table of the plugin is missing: ' . self::TABLE);
         }
         $db = $DIC->database();
         $db->manipulate('DELETE FROM ' . self::TABLE);
@@ -287,6 +287,8 @@ final class ilLearningPageAssistantPattern
             $text = preg_replace("~\\s*(?:\u{241E}\\s*)+~u", ' / ', $text) ?? $text;
             return trim(trim($text), '/ ');
         };
+        // The outline labels such as "[Liste]" are language variables (outline_*).
+        $label = static fn(string $key, string ...$values): string => ilLearningPageAssistantPlugin::text($key, ...$values);
         $lines = [];
         foreach ($document->documentElement->childNodes as $content) {
             $element = $content instanceof DOMElement ? $content->firstElementChild : null;
@@ -296,16 +298,16 @@ final class ilLearningPageAssistantPattern
             $style = $element->getAttribute('Characteristic');
             $line = match ($element->tagName) {
                 'Paragraph' => ($element->getElementsByTagName('SimpleBulletList')->length || $element->getElementsByTagName('SimpleNumberedList')->length
-                    ? '[Liste] ' : (in_array($style, ['', 'Standard'], true) ? '' : '[' . $style . '] ')) . $plain($element),
-                'Section' => '[Kasten ' . ($style ?: 'Block') . '] ' . $plain($element),
-                'List' => '[Liste] ' . $plain($element),
-                'Table' => '[Tabelle] ' . implode(' / ', array_map(
+                    ? $label('outline_list') . ' ' : (in_array($style, ['', 'Standard'], true) ? '' : '[' . $style . '] ')) . $plain($element),
+                'Section' => $label('outline_box', $style ?: 'Block') . ' ' . $plain($element),
+                'List' => $label('outline_list') . ' ' . $plain($element),
+                'Table' => $label('outline_table') . ' ' . implode(' / ', array_map(
                     static fn(DOMElement $row): string => implode(' | ', array_map($plain, iterator_to_array($row->getElementsByTagName('TableData')))),
                     iterator_to_array($element->getElementsByTagName('TableRow')))),
-                'Tabs' => '[Klappe ' . implode(', ', array_map(static fn(DOMElement $caption): string => trim($caption->textContent),
-                    iterator_to_array($element->getElementsByTagName('TabCaption')))) . '] ' . $plain($element),
-                'MediaObject' => '[Bild]',
-                'Question' => '[Frage]',
+                'Tabs' => $label('outline_tabs', implode(', ', array_map(static fn(DOMElement $caption): string => trim($caption->textContent),
+                    iterator_to_array($element->getElementsByTagName('TabCaption'))))) . ' ' . $plain($element),
+                'MediaObject' => $label('outline_image'),
+                'Question' => $label('outline_question'),
                 default => '[' . $element->tagName . '] ' . $plain($element),
             };
             $lines[] = trim($line);

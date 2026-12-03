@@ -21,7 +21,8 @@ final class ilLearningPageAssistantPagePlan
     {
         $lines = [];
         foreach ($plan['pages'] as $number => $page) {
-            $lines[] = '=== Seite ' . $number . ' ===';
+            // The labels of the model input are language variables (ai_label_*).
+            $lines[] = ilLearningPageAssistantPlugin::text('ai_label_pdf_page', (string) $number);
             $percent = static fn(float $value, float $size): int => (int) round(100 * $value / max(1.0, $size));
             foreach ($plan['fragments'] as $id => $fragment) {
                 if ($fragment['page'] === $number) {
@@ -34,11 +35,13 @@ final class ilLearningPageAssistantPagePlan
                 if ($image['page'] === $number) {
                     $lines[] = $id . ' [' . $percent($image['x0'], $page['width']) . ',' . $percent($image['y0'], $page['height']) . ','
                         . $percent($image['x1'] - $image['x0'], $page['width']) . ',' . $percent($image['y1'] - $image['y0'], $page['height'])
-                        . '] ' . (!empty($image['link']) ? '(QR-Code mit Link ' . $image['link'] . ')' : '(Bild)');
+                        . '] ' . (!empty($image['link'])
+                            ? ilLearningPageAssistantPlugin::text('ai_label_qr_link', $image['link'])
+                            : ilLearningPageAssistantPlugin::text('ai_label_image'));
                 }
             }
         }
-        $content = [['type' => 'input_text', 'text' => "Return a JSON object.\n" . implode("\n", $lines)]];
+        $content = [['type' => 'input_text', 'text' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n" . implode("\n", $lines)]];
         foreach ($plan['pages'] as $page) {
             $content[] = ['type' => 'input_image', 'image_url' => 'data:image/jpeg;base64,' . $page['image']];
         }
@@ -360,8 +363,10 @@ final class ilLearningPageAssistantPagePlan
                 }
                 $text = $join($ids) . ($margin ? ' (' . $join($margin) . ')' : '');
                 $ids = array_merge($ids, $margin);
-                // A bare answer placeholder ("1)") and a bare task label ("Aufgabe:") carry nothing: the task box shows it (T5).
-                if (preg_match('/^\h*(?:(?:\d{1,2}|[a-z])[.)]|Aufgabe(?:\h*\d{1,2}[a-z]?)?\h*:?)\h*$/u', $text)) {
+                // A bare answer placeholder ("1)") and a bare task label ("Aufgabe:", vocab_task_labels) carry nothing:
+                // the task box shows it (T5).
+                $taskLabel = ilLearningPageAssistantVocabulary::pattern('task_labels');
+                if (preg_match('/^\h*(?:(?:\d{1,2}|[a-z])[.)]|' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*:?)\h*$/u', $text)) {
                     continue;
                 }
                 if ($text === '') {
@@ -369,7 +374,7 @@ final class ilLearningPageAssistantPagePlan
                 }
                 if ($taskKey !== '' && $type === 'paragraph') {
                     // The label "Aufgabe 2:" goes: the task box shows that it is a task (T5).
-                    $text = (string) preg_replace('/^Aufgabe(?:\h*\d{1,2}[a-z]?)?\h*:\h*(?=\S)/u', '', $text);
+                    $text = (string) preg_replace('/^' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*:\h*(?=\S)/u', '', $text);
                 }
                 if ($type === 'paragraph' && in_array($role, ['instruction', 'subtask'], true)) {
                     $text = self::smoothed($text, (string) ($region['rewrite'] ?? ''));
