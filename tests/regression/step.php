@@ -138,6 +138,9 @@ switch ($step) {
             'documents' => [['document' => 7, 'documentScope' => 'school'], ['document' => 2, 'documentScope' => 'school']]]);
     case 'indiv_own':
         $optimize(['perspective' => 'own', 'aspects' => ['own_goal', 'own_level', 'own_path']]);
+    case 'polish':
+        // "Feinschliff" without a perspective: the general polish pass of the page.
+        $optimize(['polish' => true]);
     case 'save':
         if ($state['token'] === null) {
             echo json_encode(['skipped' => 'no open draft']);

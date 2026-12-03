@@ -447,8 +447,9 @@ final class ilLearningPageAssistantOptimizer
                 && str_starts_with($element['node']->firstChild->data, self::QUESTION_MARK)) {
                 continue;
             }
-            // Running heads, footers and page numbers of the printed sheet may go.
-            if (!empty($element['suspect'])) {
+            // Running heads, footers and page numbers of the printed sheet may go, and so may an empty placeholder
+            // "…" of the pattern page: the AI decides whether to fill it or take it away.
+            if (!empty($element['suspect']) || ($element['kind'] === 'text' && in_array(trim(self::plain($element['text'])), ['…', '...'], true))) {
                 continue;
             }
             if ($element['kind'] !== 'text') {
@@ -1651,33 +1652,14 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
-     * The situation of a worksheet stays as it is on the worksheet: the paragraphs below a heading such as
-     * "Handlungssituation" (vocab_situation_headings) up to the next heading keep their wording and stand as plain
-     * paragraphs, as on the worksheet pattern page. The AI may only lay them out. In detail:
-     * - A paragraph that the AI rewrote (more than a few words changed, see sameWording) gets its original text back,
-     *   so that a perspective or a prompt such as "Überleitungen und persönliche Ansprache" does not reword the
-     *   situation; corrections of single words (spelling) stay.
-     * - No box: a paragraph of the situation never goes into "Hinweis", "Arbeitsauftrag" or the indented box "Block"
-     *   (which is reserved for new transitions). Only a quoted e-mail or letter (see looksLikeMail) stands in the
-     *   box "Zitat", as on the worksheet; it also gets it back where an earlier step took it away.
-     * - A new transition (text that is not on the worksheet) may stay in "Block".
+     * The situation of a worksheet stays a situation: the paragraphs below a heading such as "Handlungssituation"
+     * (vocab_situation_headings) up to the next heading are plain paragraphs, as on the worksheet pattern page; the AI
+     * may reword them, but never put them into a box such as "Hinweis" or "Arbeitsauftrag" (a transition, style Block, may stand there).
      * Returns the blocks and how many paragraphs were set back.
      */
     public static function keepSituation(array $blocks, array $elements): array
     {
         $pattern = '/^\h*' . ilLearningPageAssistantVocabulary::pattern('situation_headings') . '\b/iu';
-        // The paragraphs of the situation on the page as it is now: the original wording.
-        $originals = [];
-        $inSituation = false;
-        foreach ($elements as $id => $element) {
-            if ((int) $element['heading'] > 0) {
-                $inSituation = preg_match($pattern, self::plain($element['text'])) === 1;
-                continue;
-            }
-            if ($inSituation && $element['kind'] === 'text' && trim($element['text']) !== '') {
-                $originals[$id] = $element;
-            }
-        }
         $headingText = static function (array $block) use ($elements): ?string {
             if ($block['type'] === 'heading') {
                 return (string) $block['text'];
@@ -1687,626 +1669,39 @@ final class ilLearningPageAssistantOptimizer
             }
             return null;
         };
-        // The original paragraph a block of the AI stands for: the one with most of its words (at least half).
-        $original = static function (string $text) use ($originals): ?array {
-            $best = null;
-            $bestShare = 0.5;
-            foreach ($originals as $element) {
-                $share = self::wordShare($text, $element['text']);
-                if ($share >= $bestShare) {
-                    $best = $element;
-                    $bestShare = $share;
-                }
-            }
-            return $best;
-        };
         $inSituation = false;
         $reset = 0;
-        foreach ($blocks as $index => $block) {
+        foreach ($blocks as &$block) {
             $heading = $headingText($block);
             if ($heading !== null) {
                 $inSituation = preg_match($pattern, self::plain($heading)) === 1;
                 continue;
             }
-            if (!$inSituation) {
+            if (!$inSituation || $block['type'] !== 'text' || in_array($block['style'] ?? '', ['', 'Block'], true)) {
                 continue;
             }
-            if ($block['type'] === 'keep') {
-                $element = $elements[$block['id']] ?? null;
-                if ($element === null || $element['kind'] !== 'text' || (int) $element['heading'] > 0) {
-                    continue;
-                }
-                $style = self::looksLikeMail($element['text']) ? 'Citation' : '';
-                if ($element['style'] !== $style) {
-                    $blocks[$index] = ['type' => 'text', 'style' => $style, 'text' => $element['text']];
-                    $reset++;
-                }
+            $block['style'] = '';
+            $reset++;
+        }
+        // Paragraphs of the situation that the AI kept unchanged but that sit in a box on the page (an earlier draft
+        // put them there) come out of it as well.
+        foreach ($blocks as $index => $block) {
+            if ($block['type'] !== 'keep') {
                 continue;
             }
-            if ($block['type'] !== 'text') {
-                continue;
+            $heading = null;
+            for ($before = $index; $before >= 0 && $heading === null; $before--) {
+                $heading = $headingText($blocks[$before]);
             }
-            $source = $original($block['text']);
-            if ($source === null) {
-                // New text, such as a transition: never in a box other than the soft "Block".
-                if (!in_array($block['style'] ?? '', ['', 'Block'], true)) {
-                    $blocks[$index]['style'] = '';
-                    $reset++;
-                }
-                continue;
-            }
-            $text = self::sameWording($block['text'], $source['text']) ? $block['text'] : $source['text'];
-            $style = self::looksLikeMail($text) ? 'Citation' : '';
-            if ($text !== $block['text'] || ($block['style'] ?? '') !== $style) {
-                $blocks[$index]['text'] = $text;
-                $blocks[$index]['style'] = $style;
+            $element = $elements[$block['id']] ?? null;
+            if ($heading !== null && preg_match($pattern, self::plain($heading)) === 1 && $element !== null
+                && $element['kind'] === 'text' && (int) $element['heading'] === 0 && !in_array($element['style'], ['', 'Block'], true)) {
+                $blocks[$index] = ['type' => 'text', 'style' => '', 'text' => $element['text']];
                 $reset++;
             }
         }
+        unset($block);
         return [$blocks, $reset];
-    }
-
-    /**
-     * A quoted e-mail or letter that stands as one run of text gets the lines of an e-mail, without any word being
-     * changed: the header lines (vocab_mail_header_labels: Von, Datum, An, Betreff …) each on a line of their own,
-     * the salutation (vocab_mail_salutations) on its own line after an empty one, the closing
-     * (vocab_mail_closings) after an empty line and the name below it. Text that already has lines, or that the AI
-     * laid out with the same words, stays as it is. Applies to every block of the draft, inside and outside the
-     * situation; returns the blocks and how many were laid out.
-     */
-    public static function layOutMails(array $blocks, array $elements): array
-    {
-        $count = 0;
-        foreach ($blocks as $index => $block) {
-            $text = $block['type'] === 'keep' ? (string) ($elements[$block['id']]['text'] ?? '') : (string) ($block['text'] ?? '');
-            if (!in_array($block['type'], ['keep', 'text'], true) || str_contains(trim($text), "\n") || !self::looksLikeMail($text)) {
-                continue;
-            }
-            if ($block['type'] === 'keep') {
-                $element = $elements[$block['id']];
-                if ($element['kind'] !== 'text' || (int) $element['heading'] > 0) {
-                    continue;
-                }
-                $block = ['type' => 'text', 'style' => $element['style'] === '' ? 'Citation' : $element['style'], 'text' => $text];
-            }
-            $block['text'] = self::mailLayout($text);
-            $blocks[$index] = $block;
-            $count++;
-        }
-        return [$blocks, $count];
-    }
-
-    /**
-     * A paragraph of the draft that stands twice (the AI kept it and wrote it once more, or moved a task and kept
-     * the original as well) stands once: the first one stays. Paragraphs that the page itself has twice stay twice.
-     * Short lines (up to 25 characters, such as "Aufgaben:") are not counted. Returns the blocks and how many went.
-     */
-    public static function dropDuplicateParagraphs(array $blocks, array $elements): array
-    {
-        $key = static fn(string $text): string => self::compact(str_replace(['[str]', '[/str]', '**'], '', $text));
-        $onPage = [];
-        foreach ($elements as $element) {
-            if ($element['kind'] === 'text') {
-                $onPage[$key($element['text'])] = ($onPage[$key($element['text'])] ?? 0) + 1;
-            }
-        }
-        $seen = [];
-        $dropped = 0;
-        foreach ($blocks as $index => $block) {
-            $text = $block['type'] === 'keep' ? (($elements[$block['id']]['kind'] ?? '') === 'text' ? $elements[$block['id']]['text'] : '')
-                : ($block['type'] === 'text' ? (string) $block['text'] : '');
-            $compact = $key($text);
-            if (mb_strlen($compact) <= 25 || (int) ($elements[$block['id'] ?? '']['heading'] ?? 0) > 0) {
-                continue;
-            }
-            $seen[$compact] = ($seen[$compact] ?? 0) + 1;
-            if ($seen[$compact] > max(1, $onPage[$compact] ?? 0)) {
-                unset($blocks[$index]);
-                $dropped++;
-            }
-        }
-        return [array_values($blocks), $dropped];
-    }
-
-    /**
-     * The numbered tasks of one list stand alike: when some of "1. … 2. … 3. …" are in the task box (Interaction)
-     * and the others are plain paragraphs, the plain ones go into the task box as well (as on the worksheet pattern
-     * page). A task is a numbered line that asks for something: a verb with the formal or informal address
-     * (vocab_address_words) or a task verb (vocab_task_verb_stems, vocab_task_verbs_imperative). Transitions and
-     * other paragraphs between the tasks do not break the list; a heading does. Returns the blocks and how many
-     * tasks went into the box.
-     */
-    public static function alignTaskBoxes(array $blocks, array $elements): array
-    {
-        $address = ilLearningPageAssistantVocabulary::pattern('address_words');
-        $verbs = ilLearningPageAssistantVocabulary::pattern('task_verb_stems') . '|' . ilLearningPageAssistantVocabulary::pattern('task_verbs_imperative');
-        $task = static function (array $block) use ($elements, $address, $verbs): ?array {
-            if ($block['type'] === 'keep') {
-                $element = $elements[$block['id']] ?? null;
-                if ($element === null || $element['kind'] !== 'text' || (int) $element['heading'] > 0 || str_contains(trim($element['text']), "\n")) {
-                    return null;
-                }
-                [$text, $style] = [$element['text'], $element['style']];
-            } elseif ($block['type'] === 'text') {
-                [$text, $style] = [(string) $block['text'], (string) ($block['style'] ?? '')];
-            } else {
-                return null;
-            }
-            $plain = ltrim(str_replace(['[str]', '[/str]', '**'], '', $text));
-            if (!preg_match('/^(\d{1,2})[.)]\h+(?:\p{Lu}\p{L}+\h+(?:' . $address . ')\b|(?:' . $verbs . '))/iu', $plain, $match)) {
-                return null;
-            }
-            return ['number' => (int) $match[1], 'style' => $style, 'text' => $text];
-        };
-        $runs = [];
-        $run = [];
-        $last = 0;
-        foreach ($blocks as $index => $block) {
-            $isHeading = $block['type'] === 'heading' || ($block['type'] === 'keep' && (int) ($elements[$block['id']]['heading'] ?? 0) > 0);
-            $found = $isHeading ? null : $task($block);
-            if ($isHeading || ($found !== null && $found['number'] !== $last + 1)) {
-                $runs[] = $run;
-                $run = [];
-                $last = 0;
-            }
-            if ($found !== null && $found['number'] === $last + 1) {
-                $run[$index] = $found;
-                $last = $found['number'];
-            }
-        }
-        $runs[] = $run;
-        $boxed = 0;
-        foreach ($runs as $run) {
-            $styles = array_unique(array_column($run, 'style'));
-            if (count($run) < 2 || !in_array('Interaction', $styles, true) || !in_array('', $styles, true)) {
-                continue;
-            }
-            foreach ($run as $index => $found) {
-                if ($found['style'] === '') {
-                    $blocks[$index] = ['type' => 'text', 'style' => 'Interaction', 'text' => $found['text']];
-                    $boxed++;
-                }
-            }
-        }
-        return [$blocks, $boxed];
-    }
-
-    /**
-     * The headings of the page (from $elements) or of a reference page ($reference, such as the page right after its
-     * import) as references for restoreHeadings(): text, level, the id of the element on the page (or null) and the
-     * text of the element after the heading.
-     */
-    public static function headingReferences(array $elements, bool $onPage = true): array
-    {
-        $references = [];
-        $list = array_values($elements);
-        foreach ($list as $index => $element) {
-            if ($element['kind'] !== 'text' || (int) $element['heading'] === 0 || !empty($element['suspect']) || trim($element['text']) === '') {
-                continue;
-            }
-            $references[] = ['text' => self::plain($element['text']), 'level' => (int) $element['heading'],
-                'id' => $onPage ? $element['id'] : null, 'next' => self::plain((string) ($list[$index + 1]['text'] ?? ''))];
-        }
-        return $references;
-    }
-
-    /**
-     * Headings stay headings. When the AI put headings of the page into a text block or box ("1 Before you watch",
-     * "3 After you watch" as lines of one task box), the block is split there: the heading stands as a heading again
-     * and the text before and after it stays in its box, so that every task gets its heading and a box of its own.
-     * A numbered heading of a task that the AI dropped ("2 While you watch") comes back right before the line that
-     * followed it on the page (such as "a) …"), as long as no heading or line with the same number stands for it.
-     * $references comes from headingReferences(); with references of the page after its import (Feinschliff), the
-     * headings of the original come back the same way. Returns the blocks and how many headings came back.
-     */
-    public static function restoreHeadings(array $blocks, array $elements, array $references): array
-    {
-        $key = static fn(string $text): string => self::compact(str_replace(['[str]', '[/str]', '**'], '', $text));
-        // The draft as a run of units: whole blocks, and the single lines of text blocks.
-        // A kept box of the page with several lines counts as a text block in its style; it stays a kept box when
-        // none of its lines changes (see the end).
-        $units = [];
-        $protos = [];
-        $lineCount = [];
-        foreach ($blocks as $group => $block) {
-            $element = $block['type'] === 'keep' ? ($elements[$block['id']] ?? null) : null;
-            if ($element !== null && $element['kind'] === 'text' && (int) $element['heading'] === 0 && str_contains(trim($element['text']), "\n")) {
-                $protos[$group] = ['type' => 'text', 'style' => $element['style'], 'text' => $element['text']];
-            } elseif ($block['type'] === 'text' && is_string($block['text'] ?? null)) {
-                $protos[$group] = $block;
-            }
-            if (isset($protos[$group])) {
-                $lines = explode("\n", $protos[$group]['text']);
-                $lineCount[$group] = count($lines);
-                foreach ($lines as $line) {
-                    $units[] = ['line' => $line, 'group' => $group];
-                }
-            } else {
-                $units[] = ['block' => $block];
-            }
-        }
-        $headingText = static function (array $unit) use ($elements): ?string {
-            $block = $unit['block'] ?? null;
-            if ($block === null) {
-                return null;
-            }
-            if ($block['type'] === 'heading') {
-                return (string) $block['text'];
-            }
-            return $block['type'] === 'keep' && (int) ($elements[$block['id']]['heading'] ?? 0) > 0 ? (string) $elements[$block['id']]['text'] : null;
-        };
-        $number = static fn(string $text): ?string
-            => preg_match('/^\h*(?:\p{L}+\h+)?(\d{1,2})(?:[.):]|\h)/u', self::plain($text), $match) ? $match[1] : null;
-        $restored = 0;
-        $cursor = 0;
-        foreach ($references as $reference) {
-            $wanted = $key($reference['text']);
-            if ($wanted === '') {
-                continue;
-            }
-            $headingUnit = $reference['id'] !== null && !isset($elements[$reference['id']]) ? null
-                : ['block' => $reference['id'] !== null ? ['type' => 'keep', 'id' => $reference['id']]
-                    : ['type' => 'heading', 'level' => max(1, min(3, $reference['level'])), 'text' => $reference['text']]];
-            // Already a heading of the draft: nothing to do, the search for the next one goes on from here.
-            $found = null;
-            foreach ($units as $index => $unit) {
-                if (($text = $headingText($unit)) !== null && $key($text) === $wanted) {
-                    $found = $index;
-                    break;
-                }
-            }
-            if ($found !== null) {
-                $cursor = max($cursor, $found);
-                continue;
-            }
-            // A line of a text block that is the heading: it becomes the heading again.
-            foreach ($units as $index => $unit) {
-                if ($index >= $cursor && isset($unit['line']) && $key($unit['line']) === $wanted && $headingUnit !== null) {
-                    $units[$index] = $headingUnit;
-                    $cursor = $index;
-                    $restored++;
-                    continue 2;
-                }
-            }
-            // A numbered heading that is gone: back before the line that followed it, unless its number stands
-            // elsewhere with most of its words (the AI reworded the heading).
-            $taskNumber = $number($reference['text']);
-            if ($taskNumber === null || $headingUnit === null || trim($reference['next']) === '') {
-                continue;
-            }
-            foreach ($units as $unit) {
-                $text = $headingText($unit) ?? ($unit['line'] ?? '');
-                if ($number($text) === $taskNumber && self::wordShare($reference['text'], $text) >= 0.5) {
-                    continue 2;
-                }
-            }
-            $next = self::plain($reference['next']);
-            $label = preg_match('/^\h*([a-z]\)|\d{1,2}[.)])/u', $next, $match) ? $match[1] : null;
-            foreach ($units as $index => $unit) {
-                if ($index < $cursor || !isset($unit['line']) || trim($unit['line']) === '') {
-                    continue;
-                }
-                $line = self::plain($unit['line']);
-                similar_text($key($line), $key($next), $percent);
-                if (($label !== null && str_starts_with(ltrim($line), $label)) || $percent >= 60) {
-                    array_splice($units, $index, 0, [$headingUnit]);
-                    $cursor = $index;
-                    $restored++;
-                    break;
-                }
-            }
-        }
-        if ($restored === 0) {
-            return [$blocks, 0];
-        }
-        // Back to blocks: the lines of one block that stand together form a text block again, in the style the AI gave.
-        $result = [];
-        $lines = [];
-        $flush = static function () use (&$lines, &$result, $blocks, $protos, $lineCount): void {
-            if ($lines) {
-                $text = trim(implode("\n", $lines['text']), "\n");
-                if (count($lines['text']) === $lineCount[$lines['group']]) {
-                    // The block is whole: it stays as it was (a kept box stays kept).
-                    $result[] = $blocks[$lines['group']];
-                } elseif (trim($text) !== '') {
-                    $result[] = ['text' => $text] + $protos[$lines['group']];
-                }
-            }
-            $lines = [];
-        };
-        foreach ($units as $unit) {
-            if (isset($unit['line'])) {
-                if ($lines && $lines['group'] !== $unit['group']) {
-                    $flush();
-                }
-                $lines['group'] = $unit['group'];
-                $lines['text'][] = $unit['line'];
-            } else {
-                $flush();
-                $result[] = $unit['block'];
-            }
-        }
-        $flush();
-        return [$result, $restored];
-    }
-
-    /**
-     * Things on the page that do not fit together, found by the plugin itself, as notes for the AI (Feinschliff) and
-     * for the teacher: placeholders "…" that are still empty, writing lines of the paper ("____"), task numbers with
-     * a gap ("1", "3" without "2"), task headings of which some are headings and others plain text, and part labels
-     * of the solutions ("c)") that no task of the page has. $solutionPart: the XML of the solution part, if any.
-     * @return list<string>
-     */
-    public static function consistencyFindings(array $elements, array $solutionPart = []): array
-    {
-        $findings = [];
-        $heading = '';
-        $taskNumbers = [];
-        $taskForms = [];
-        $letters = [];
-        foreach ($elements as $element) {
-            if ($element['kind'] !== 'text') {
-                continue;
-            }
-            $text = self::plain($element['text']);
-            if ((int) $element['heading'] > 0) {
-                $heading = $text;
-            }
-            if (in_array(trim($text), ['…', '...'], true)) {
-                $findings[] = ilLearningPageAssistantPlugin::text('consistency_placeholder', $heading);
-            }
-            if (preg_match('/_{6,}/u', $text)) {
-                $findings[] = ilLearningPageAssistantPlugin::text('consistency_writing_lines', mb_strimwidth(trim((string) preg_replace('/_{2,}/u', '', $text)), 0, 60, '…'));
-            }
-            // Line by line (plain() would join the lines of a box into one).
-            foreach (array_map(self::plain(...), explode("\n", $element['text'])) as $line) {
-                // A task heading: a number and words, without the dot of a numbered list ("1 Before you watch", "Aufgabe 2").
-                if (preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h+)?(\d{1,2})(?::|\h)\h*\p{L}/iu', $line, $match)
-                    && mb_strlen(trim($line)) <= 50 && !preg_match('/[.,;]\h*$/u', $line)) {
-                    $taskNumbers[(int) $match[1]] = true;
-                    $taskForms[(int) $element['heading'] > 0 ? 'heading' : 'text'][] = trim($line);
-                }
-                if (preg_match('/^\h*([a-z])\)/u', $line, $match)) {
-                    $letters[$match[1]] = true;
-                }
-            }
-        }
-        if ($taskNumbers) {
-            $missing = array_diff(range(1, max(array_keys($taskNumbers))), array_keys($taskNumbers));
-            if ($missing) {
-                $findings[] = ilLearningPageAssistantPlugin::text('consistency_number_gap', implode(', ', $missing), implode(', ', array_keys($taskNumbers)));
-            }
-        }
-        if (count($taskForms) === 2) {
-            $findings[] = ilLearningPageAssistantPlugin::text('consistency_task_forms', implode(' | ', $taskForms['heading']), implode(' | ', $taskForms['text']));
-        }
-        // Part labels of the solutions that no task has.
-        $solutionLetters = [];
-        foreach ($solutionPart as $xml) {
-            preg_match_all('/(?:^|>|\n)\h*([a-z])\)/u', (string) $xml, $match);
-            foreach ($match[1] as $letter) {
-                $solutionLetters[$letter] = true;
-            }
-        }
-        $unknown = array_keys(array_diff_key($solutionLetters, $letters));
-        if ($unknown) {
-            $findings[] = ilLearningPageAssistantPlugin::text('consistency_solution_labels', implode(', ', array_map(static fn(string $l): string => $l . ')', $unknown)));
-        }
-        return $findings;
-    }
-
-    /**
-     * The outline of a page for the comparison with the original: its headings and the first words of the lines that
-     * begin with a number or a letter, in order ("H2: 2 While you watch", "a) (00:00-03:08) Correct …").
-     * @return list<string>
-     */
-    public static function outline(array $elements): array
-    {
-        $outline = [];
-        foreach ($elements as $element) {
-            if ($element['kind'] !== 'text') {
-                continue;
-            }
-            $text = self::plain($element['text']);
-            if ((int) $element['heading'] > 0) {
-                $outline[] = 'H' . (int) $element['heading'] . ': ' . mb_strimwidth($text, 0, 80, '…');
-                continue;
-            }
-            foreach (array_map(self::plain(...), explode("\n", $element['text'])) as $line) {
-                if (preg_match('/^\h*(?:\d{1,2}[.)]?|[a-z]\))\h/u', $line)) {
-                    $outline[] = mb_strimwidth(trim($line), 0, 60, '…');
-                }
-            }
-        }
-        return array_slice($outline, 0, 80);
-    }
-
-    /**
-     * The learning field and learning situation that the import put into the head box ("Lernfeld 5, Lernsituation
-     * 4a", see import_head_unit, import_head_field, import_head_situation) stay on the page: an optimization that
-     * rewrote the box without this line gets it back at the end of the box, or, if the box went, as a box
-     * "Information" of its own where the box stood. Returns the blocks and how many lines came back.
-     */
-    public static function keepHeadDesignation(array $blocks, array $elements): array
-    {
-        // The written-out designations of the import, in the language of the page, as patterns.
-        $patterns = [];
-        foreach (['import_head_unit', 'import_head_field', 'import_head_situation'] as $key) {
-            $patterns[] = str_replace(preg_quote('%s', '/'), '\S{1,6}', preg_quote(ilLearningPageAssistantPlugin::text($key), '/'));
-        }
-        $designation = '/^\h*(?:' . implode('|', $patterns) . ')\h*$/u';
-        $restored = 0;
-        foreach ($elements as $id => $element) {
-            if ($element['kind'] !== 'text') {
-                continue;
-            }
-            foreach (explode("\n", $element['text']) as $line) {
-                $line = trim(self::plain($line));
-                if ($line === '' || preg_match($designation, $line) !== 1
-                    || str_contains(self::compact(self::pageText($blocks, $elements)), self::compact($line))) {
-                    continue;
-                }
-                // The block that now stands for the element: a rewritten text of it gets the line at its end.
-                $holder = null;
-                foreach ($blocks as $index => $block) {
-                    if (in_array($id, self::coveredIds($block, $elements), true)) {
-                        $holder = $index;
-                        break;
-                    }
-                }
-                if ($holder !== null && $blocks[$holder]['type'] === 'text') {
-                    $blocks[$holder]['text'] = rtrim((string) $blocks[$holder]['text']) . "\n" . $line;
-                } else {
-                    // Otherwise a box of its own, right before the first block after the place the element had.
-                    $order = array_flip(array_keys($elements));
-                    $position = 0;
-                    foreach ($blocks as $index => $block) {
-                        foreach (self::coveredIds($block, $elements) as $other) {
-                            if ($order[$other] < $order[$id]) {
-                                $position = max($position, $index + 1);
-                            }
-                        }
-                    }
-                    $next = $blocks[$holder ?? $position] ?? null;
-                    if ($holder === null && ($next['type'] ?? '') === 'text' && ($next['style'] ?? '') === 'Information') {
-                        // The box "Information" the AI wrote in that place gets the line at its end.
-                        $blocks[$position]['text'] = rtrim((string) $next['text']) . "\n" . $line;
-                    } else {
-                        array_splice($blocks, $holder ?? $position, 0, [['type' => 'text', 'style' => 'Information', 'text' => $line]]);
-                    }
-                }
-                $restored++;
-            }
-        }
-        return [array_values($blocks), $restored];
-    }
-
-    /**
-     * Boxes without content (a box of the pattern page that the AI left empty, such as an empty task box below
-     * "Arbeitsauftrag") are taken off the page: on the page they are only an empty frame. Returns how many went.
-     */
-    public static function dropEmptyBoxes(DOMDocument $document): int
-    {
-        $xpath = new DOMXPath($document);
-        $dropped = 0;
-        foreach (iterator_to_array($xpath->query('//PageContent[Section]')) as $content) {
-            $section = $xpath->query('./Section', $content)->item(0);
-            if (trim($section->textContent) === ''
-                && $xpath->query('.//MediaObject|.//Question|.//Plugged|.//InteractiveImage|.//Map|.//FileList|.//Table', $section)->length === 0) {
-                $content->parentNode->removeChild($content);
-                $dropped++;
-            }
-        }
-        return $dropped;
-    }
-
-    /**
-     * Whether a text is a quoted e-mail or letter: two or more header lines ("Von:", "Betreff:" …), or a salutation
-     * at the start of a line or after the header together with a closing formula.
-     */
-    public static function looksLikeMail(string $text): bool
-    {
-        $plain = str_replace(['[str]', '[/str]', '**'], '', $text);
-        $headers = preg_match_all('/(?:^|\s)' . ilLearningPageAssistantVocabulary::pattern('mail_header_labels') . '\h*:/u', $plain);
-        $salutation = preg_match('/(?:^|[\s:])' . ilLearningPageAssistantVocabulary::pattern('mail_salutations') . '\b[^,\n]{0,60},/u', $plain) === 1;
-        $closing = preg_match('/' . ilLearningPageAssistantVocabulary::pattern('mail_closings') . '/u', $plain) === 1;
-        return $headers >= 2 || ($salutation && $closing);
-    }
-
-    /** The lines of an e-mail or letter (see layOutMails); only line breaks are added, every word stays. */
-    public static function mailLayout(string $text): string
-    {
-        $text = self::plain($text);
-        $headers = ilLearningPageAssistantVocabulary::pattern('mail_header_labels');
-        $salutations = ilLearningPageAssistantVocabulary::pattern('mail_salutations');
-        $closings = ilLearningPageAssistantVocabulary::pattern('mail_closings');
-        // Each header line begins a line ("**Von:**" keeps its bold mark in front of it).
-        $text = (string) preg_replace('/\h+(?=(?:\*\*|\[str\])?' . $headers . '\h*(?:\*\*|\[\/str\])?\h*:)/u', "\n", $text);
-        // The salutation: an empty line before it, its line ends with its comma.
-        $text = (string) preg_replace('/\h+(' . $salutations . '\b[^,\n]{0,60},)\h*/u', "\n\n$1\n", $text, 1);
-        // The closing: an empty line before it, the name on the next line.
-        $text = (string) preg_replace('/\h+(' . $closings . ')([.,!]?)\h+/u', "\n\n$1$2\n", $text, 1);
-        return trim($text);
-    }
-
-    /** Share of the words of $text (three letters or more) that $other has, counted with repetition. */
-    private static function wordShare(string $text, string $other): float
-    {
-        $words = self::wordList($text);
-        if (!$words) {
-            return 0.0;
-        }
-        $available = array_count_values(self::wordList($other));
-        $found = 0;
-        foreach ($words as $word) {
-            if (($available[$word] ?? 0) > 0) {
-                $available[$word]--;
-                $found++;
-            }
-        }
-        return $found / count($words);
-    }
-
-    /** @return list<string> */
-    private static function wordList(string $text): array
-    {
-        preg_match_all('/[\p{L}\p{N}]+/u', mb_strtolower(str_replace(['[str]', '[/str]'], ' ', $text)), $match);
-        return $match[0];
-    }
-
-    /**
-     * Whether a paragraph keeps its wording: at most a few single words changed (spelling, one at a time), nothing
-     * added or taken away beyond that. Line breaks, spaces and bold marks do not count. A changed word only counts
-     * as a correction when it is close to the word it replaces (a few letters apart, such as "Kundin" and "Kundinn");
-     * another word ("erhält" instead of "empfängt") is a rewording.
-     */
-    private static function sameWording(string $text, string $original): bool
-    {
-        $originalWords = self::wordList($original);
-        $textWords = self::wordList($text);
-        $allowed = max(1, (int) floor(count($originalWords) / 15));
-        // The words the AI added and the words it took away, counted with repetition.
-        $added = self::wordsMissingIn($textWords, $originalWords);
-        $removed = self::wordsMissingIn($originalWords, $textWords);
-        if (count($added) > $allowed || count($removed) > $allowed) {
-            return false;
-        }
-        // Every added word must be a spelling variant of one of the removed words.
-        foreach ($added as $word) {
-            $match = null;
-            foreach ($removed as $key => $old) {
-                $limit = max(1, intdiv(max(mb_strlen($word), mb_strlen($old)), 4));
-                if (levenshtein($word, $old) <= $limit) {
-                    $match = $key;
-                    break;
-                }
-            }
-            if ($match === null) {
-                return false;
-            }
-            unset($removed[$match]);
-        }
-        return true;
-    }
-
-    /**
-     * The words of $words that $other does not have, counted with repetition.
-     * @param list<string> $words
-     * @param list<string> $other
-     * @return list<string>
-     */
-    private static function wordsMissingIn(array $words, array $other): array
-    {
-        $available = array_count_values($other);
-        $missing = [];
-        foreach ($words as $word) {
-            if (($available[$word] ?? 0) > 0) {
-                $available[$word]--;
-            } else {
-                $missing[] = $word;
-            }
-        }
-        return $missing;
     }
 
     public static function deduplicateImportedTasks(array $blocks): array
@@ -2756,16 +2151,10 @@ final class ilLearningPageAssistantOptimizer
         return false;
     }
 
-    /**
-     * Short labels that may be left out: a line ending in a colon ("Lösungen:") or a heading with at most one longer
-     * word ("Aufgabe 3", "Teil A"). A heading with words of its own ("Eigenes Verkaufsgespräch gestalten") is content
-     * of the worksheet and stays.
-     */
     private static function label(array $element): bool
     {
-        $longWords = $element['kind'] === 'text' ? preg_match_all('/\p{L}{4,}/u', $element['text']) : 0;
-        return !empty($element['suspect']) || ($element['kind'] === 'text' && $longWords < 4
-            && (($element['heading'] > 0 && $longWords < 2) || preg_match('/:\s*$/u', $element['text']) === 1));
+        return !empty($element['suspect']) || ($element['kind'] === 'text' && preg_match_all('/\p{L}{4,}/u', $element['text']) < 4
+            && ($element['heading'] > 0 || preg_match('/:\s*$/u', $element['text']) === 1));
     }
 
     private static function numbers(string $text): array

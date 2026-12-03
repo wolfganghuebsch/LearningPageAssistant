@@ -122,78 +122,6 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
-     * A subtitle of the head stays, even when the AI put it on skip: the head keeps its title and subtitles, only
-     * organisational details go (see pdf_page_plan_prompt). A skipped line counts as a subtitle when it stands on
-     * the first page right above or below a heading that the AI took from the head (role head), is bold as a whole,
-     * has two words or more and no digit and no colon, and names no learning field or learning situation
-     * (vocab_learning_field_labels, vocab_learning_situation_labels; the plugin writes those itself into the head
-     * box). It becomes a heading of level 2 next to that heading. Every such line is logged.
-     */
-    private static function keepHeadSubtitles(array $regions, array $fragments): array
-    {
-        $labels = '/\b(?:' . ilLearningPageAssistantVocabulary::pattern('learning_field_labels') . '|'
-            . ilLearningPageAssistantVocabulary::pattern('learning_situation_labels') . ')\b/iu';
-        // The lines of the head headings, by region.
-        $headLines = [];
-        foreach ($regions as $index => $region) {
-            if (($region['type'] ?? '') === 'heading' && self::role($region) === 'head') {
-                foreach (array_merge([], ...array_filter(is_array($region['entries'] ?? null) ? $region['entries'] : [], 'is_array')) as $id) {
-                    if (is_string($id) && ($fragments[$id]['page'] ?? 0) === 1) {
-                        $headLines[] = ['region' => $index, 'piece' => $fragments[$id]];
-                    }
-                }
-            }
-        }
-        if (!$headLines) {
-            return $regions;
-        }
-        $inserts = [];
-        foreach ($regions as $index => $region) {
-            if (($region['type'] ?? '') !== 'skip' || !is_array($region['entries'] ?? null)) {
-                continue;
-            }
-            foreach ($region['entries'] as $key => $ids) {
-                if (!is_array($ids) || count($ids) !== 1 || !is_string($ids[0]) || !isset($fragments[$ids[0]])) {
-                    continue;
-                }
-                $piece = $fragments[$ids[0]];
-                $raw = trim((string) $piece['text']);
-                $plain = trim(str_replace(['[str]', '[/str]'], '', $raw));
-                if ($piece['page'] !== 1 || !preg_match('/^\[str\].*\[\/str\]\W*$/us', $raw) || str_contains(substr($raw, 5, -6), '[/str]')
-                    || preg_match_all('/\p{L}{2,}/u', $plain) < 2 || preg_match('/[\d:]/u', $plain) || preg_match($labels, $plain)) {
-                    continue;
-                }
-                // Right above or below a head heading: at most two and a half line heights apart.
-                $height = max(1.0, $piece['y1'] - $piece['y0']);
-                foreach ($headLines as $line) {
-                    $distance = $line['piece']['y0'] - $piece['y0'];
-                    if (abs($distance) <= 2.5 * $height) {
-                        unset($regions[$index]['entries'][$key]);
-                        $inserts[] = ['at' => $line['region'], 'before' => $distance > 0, 'region' => ['type' => 'heading', 'level' => 2,
-                            'task' => '', 'box' => '', 'entries' => [[$ids[0]]], 'rows' => [], 'note_for' => -1, 'role' => 'head', 'uses' => [], 'rewrite' => '']];
-                        ilLearningPageAssistantLog::info('Page plan: head subtitle kept that the AI had skipped: ' . $plain);
-                        break;
-                    }
-                }
-            }
-            $regions[$index]['entries'] = array_values($regions[$index]['entries']);
-        }
-        // The kept subtitles go next to their heading, from the back so that the positions stay right.
-        usort($inserts, static fn(array $a, array $b): int => $b['at'] <=> $a['at']);
-        foreach ($inserts as $insert) {
-            $position = $insert['at'] + ($insert['before'] ? 0 : 1);
-            // A margin note names the index of its region (note_for): it moves along.
-            foreach ($regions as $index => $region) {
-                if (is_int($region['note_for'] ?? null) && $region['note_for'] >= $position) {
-                    $regions[$index]['note_for']++;
-                }
-            }
-            array_splice($regions, $position, 0, [$insert['region']]);
-        }
-        return $regions;
-    }
-
-    /**
      * The order of the learning page is the order of the sheet, as the plan gives it: nothing is moved, so that the
      * page shows material, work orders and solutions where the original has them.
      */
@@ -528,7 +456,7 @@ final class ilLearningPageAssistantPagePlan
         $notes = [];
         $tasks = [];
         $placedImages = [];
-        $regions = self::keepHeadSubtitles(array_values(array_filter($answer['regions'], 'is_array')), $fragments);
+        $regions = array_values(array_filter($answer['regions'], 'is_array'));
         // Text that OCR read inside a picture which the page shows as a picture (the caption or the axis labels
         // of a diagram) is already in the picture; written once more it would stand twice.
         $shownPictures = [];
@@ -643,16 +571,6 @@ final class ilLearningPageAssistantPagePlan
             // original (a) and b), the names of a short enumeration, numbered steps of a solution): they stay lines,
             // one paragraph each, instead of running together.
             $lines = [];
-            $mailText = null;
-            if ($type !== 'list' && $type !== 'heading' && count($entries) === 1) {
-                // A quoted e-mail or letter keeps the lines of the original: header lines, salutation, paragraphs,
-                // closing and name (see mailText).
-                $mailIds = array_values(array_filter($entries[0], static fn(mixed $id): bool
-                    => is_string($id) && isset($fragments[$id]) && !isset($used[$id])));
-                if ($mailIds && ($box === 'Citation' || ilLearningPageAssistantOptimizer::looksLikeMail($join($mailIds)))) {
-                    $mailText = self::mailText($mailIds, $fragments, $join);
-                }
-            }
             if ($type !== 'list' && count($entries) > 1) {
                 foreach ($entries as $entryIds) {
                     $lines[] = array_values(array_filter($entryIds, static fn(mixed $id): bool => is_string($id) && isset($fragments[$id]) && !isset($used[$id])));
@@ -711,10 +629,10 @@ final class ilLearningPageAssistantPagePlan
                     }
                     $ids = array_values($ids);
                 }
-                $text = $mailText !== null && !$margin && !$inside ? $mailText : ((count($lines) > 1
+                $text = (count($lines) > 1
                     ? implode("\n", array_filter(array_map(static fn(array $line): string
                         => $join(array_values(array_diff($line, $margin, $inside))), $lines)))
-                    : $join($ids)) . ($margin ? ' (' . $join($margin) . ')' : ''));
+                    : $join($ids)) . ($margin ? ' (' . $join($margin) . ')' : '');
                 $ids = array_merge($ids, $margin);
                 // A bare answer placeholder ("1)") carries nothing. Task labels, numbers and the wording of work
                 // orders stay as on the sheet: the import rebuilds the original and rewrites nothing.
@@ -872,99 +790,8 @@ final class ilLearningPageAssistantPagePlan
             unset($block['solutionPart']);
             return $block;
         }, $result);
-        // The learning field and the learning situation of the head ("LF 5 / LS 4a") stay on the page, in a box
-        // below the headings of the head, although its other details (learning group, teacher, date) are left out.
-        $designation = self::headDesignation($fragments, $result);
-        if ($designation !== null) {
-            // After the last title (level 1) among the headings at the top, before the first section heading.
-            $at = 0;
-            for ($i = 0; isset($result[$i]) && (int) ($result[$i]['heading'] ?? 0) > 0; $i++) {
-                if ((int) $result[$i]['heading'] === 1) {
-                    $at = $i + 1;
-                }
-            }
-            array_splice($result, $at, 0, [['text' => $designation, 'heading' => 0, 'callout' => 'Information', 'imageIds' => []]]);
-        }
         return ['title' => $title, 'text' => implode("\n", array_column($result, 'text')), 'blocks' => $result,
             'restored' => $restored, 'planned' => true, 'spelling' => $corrected];
-    }
-
-    /**
-     * The lines of a quoted e-mail or letter from its pieces: a new line where the original has one and it begins
-     * a header line (vocab_mail_header_labels), the salutation (vocab_mail_salutations) or the closing
-     * (vocab_mail_closings), follows the salutation, or belongs to the name below the closing; an empty line where
-     * the original leaves a gap (a new paragraph); lines that only wrap the text run on. No word is changed.
-     */
-    private static function mailText(array $ids, array $fragments, callable $join): string
-    {
-        $starts = '/^\h*(?:\[str\])?(?:' . ilLearningPageAssistantVocabulary::pattern('mail_header_labels') . '\h*(?:\[\/str\])?\h*:|'
-            . ilLearningPageAssistantVocabulary::pattern('mail_salutations') . '\b|' . ilLearningPageAssistantVocabulary::pattern('mail_closings') . ')/u';
-        $closing = '/' . ilLearningPageAssistantVocabulary::pattern('mail_closings') . '/u';
-        // A salutation line ("Hallo Frau Krause,"): the text after its comma begins a new line.
-        $salutation = '/^\h*(?:\[str\])?' . ilLearningPageAssistantVocabulary::pattern('mail_salutations') . '\b[^,]{0,60},\h*$/u';
-        // The usual distance of two lines: the median step from one line to the next.
-        $steps = [];
-        $previous = null;
-        foreach ($ids as $id) {
-            if ($previous !== null && $fragments[$id]['page'] === $fragments[$previous]['page'] && $fragments[$id]['y0'] > $fragments[$previous]['y0'] + 1) {
-                $steps[] = $fragments[$id]['y0'] - $fragments[$previous]['y0'];
-            }
-            $previous = $id;
-        }
-        sort($steps);
-        $step = $steps ? $steps[intdiv(count($steps), 2)] : 0.0;
-        $lines = [[]];
-        $breaks = [];
-        $previous = null;
-        $afterClosing = false;
-        foreach ($ids as $id) {
-            $piece = $fragments[$id];
-            if ($previous !== null) {
-                $last = $fragments[$previous];
-                $newLine = $piece['page'] !== $last['page'] || $piece['y0'] >= $last['y1'] - 2;
-                $gap = $piece['page'] === $last['page'] && $step > 0 && $piece['y0'] - $last['y0'] >= 1.8 * $step;
-                $lineText = $join(end($lines));
-                if ($newLine && ($gap || preg_match($starts, $piece['text']) || preg_match($salutation, $lineText)
-                    || $afterClosing)) {
-                    $breaks[] = $gap ? "\n\n" : "\n";
-                    $lines[] = [];
-                }
-            }
-            $lines[count($lines) - 1][] = $id;
-            $afterClosing = $afterClosing || preg_match($closing, str_replace(['[str]', '[/str]'], '', $piece['text'])) === 1;
-            $previous = $id;
-        }
-        $text = '';
-        foreach ($lines as $index => $line) {
-            $text .= ($index > 0 ? $breaks[$index - 1] : '') . $join($line);
-        }
-        return $text;
-    }
-
-    /**
-     * The learning field and the learning situation named in the head of the sheet ("LF 5 / LS 4a",
-     * "Lernfeld 2"), written out (import_head_*), or null if the sheet names none or the page already shows them.
-     */
-    private static function headDesignation(array $fragments, array $blocks): ?string
-    {
-        $head = '';
-        foreach ($fragments as $fragment) {
-            if ($fragment['page'] === array_values($fragments)[0]['page']) {
-                $head .= ' ' . str_replace(['[str]', '[/str]'], '', (string) $fragment['text']);
-            }
-        }
-        $page = implode("\n", array_map(static fn(array $block): string => str_replace(['[str]', '[/str]'], '', (string) ($block['text'] ?? '')), $blocks));
-        $field = '/\b' . ilLearningPageAssistantVocabulary::pattern('learning_field_labels') . '\h*:?\h*(\d{1,2})\b/u';
-        $situation = '/\b' . ilLearningPageAssistantVocabulary::pattern('learning_situation_labels') . '\h*[:.]?\h*(\d{1,2}(?:\.\d{1,2})?[a-z]?)\b/u';
-        $fieldNumber = preg_match($field, $head, $match) && !preg_match($field, $page) ? $match[1] : null;
-        $situationNumber = preg_match($situation, $head, $match) && !preg_match($situation, $page) ? $match[1] : null;
-        if ($fieldNumber !== null && $situationNumber !== null) {
-            return ilLearningPageAssistantPlugin::text('import_head_unit', $fieldNumber, $situationNumber);
-        }
-        if ($fieldNumber !== null) {
-            return ilLearningPageAssistantPlugin::text('import_head_field', $fieldNumber);
-        }
-        return $situationNumber !== null ? ilLearningPageAssistantPlugin::text('import_head_situation', $situationNumber) : null;
     }
 
     /**
