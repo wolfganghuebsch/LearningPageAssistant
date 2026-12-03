@@ -131,6 +131,44 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
+     * Teachers often put the solutions on the next page: the same sheet once more, its tasks now with the answers.
+     * On a learning page the two copies would run into each other, so the second one gets a heading of level 1 of its
+     * own (language variable page_plan_solution_heading).
+     *
+     * The second copy starts at the first block that repeats an earlier text (the head of the sheet or a task) when
+     * no solution stands before it and solutions follow it. A repeat counts only with some words in it, so that a
+     * short label such as "a)" never starts a copy.
+     */
+    private static function markSolutionPart(array $blocks): array
+    {
+        $normal = static fn(string $text): string => mb_strtolower((string) preg_replace('/\s+/u', ' ', trim($text)));
+        $seen = [];
+        foreach ($blocks as $index => $block) {
+            if (!empty($block['solution'])) {
+                // A solution before any repeat: the sheet has its solutions in place, there is no second copy.
+                return $blocks;
+            }
+            $text = $normal((string) ($block['text'] ?? ''));
+            if (preg_match_all('/\p{L}/u', $text) < 12) {
+                continue;
+            }
+            if (!isset($seen[$text])) {
+                $seen[$text] = true;
+                continue;
+            }
+            // The first repeat: it starts the second copy if solutions follow.
+            $rest = array_slice($blocks, $index);
+            if (!array_filter($rest, static fn(array $later): bool => !empty($later['solution']))) {
+                return $blocks;
+            }
+            $heading = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_heading'), 'heading' => 1,
+                'callout' => '', 'imageIds' => []];
+            return [...array_slice($blocks, 0, $index), $heading, ...$rest];
+        }
+        return $blocks;
+    }
+
+    /**
      * The head of the sheet (role "head": title, subtitle, often a table of three cells across the top) opens the
      * learning page with its headings, sorted by level. Anything else in the head (details such as class or learning
      * field) belongs to the paper sheet and never goes onto the learning page, not even as a box. The head of the
@@ -541,6 +579,7 @@ final class ilLearningPageAssistantPagePlan
             return null;
         }
         $result = self::pictureRows($result, $plan['images']);
+        $result = self::markSolutionPart($result);
         $result = self::arrangeHead($result);
         $sheetTitle = is_string($answer['title'] ?? null) && preg_match_all('/\p{L}/u', $answer['title']) >= 3
             ? mb_substr(trim($answer['title']), 0, 120) : '';
