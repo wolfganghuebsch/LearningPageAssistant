@@ -1928,10 +1928,29 @@ class ilLearningPageAssistantChatGUI
         }
         // What may never change is enforced before missing parts are put back.
         [$blocks, $guardNotes] = ilLearningPageAssistantOptimizer::guard($blocks, $elements);
-        // The situation of a worksheet ("Handlungssituation") never goes into a box such as "Hinweis".
+        // The situation of a worksheet ("Handlungssituation") keeps its wording and never goes into a box such as
+        // "Hinweis"; a quoted e-mail or letter in it stays in the box "Zitat".
         [$blocks, $situationReset] = ilLearningPageAssistantOptimizer::keepSituation($blocks, $elements);
-        if ($situationReset > 0) {
-            ilLearningPageAssistantLog::info('Situation kept as it was: ' . $situationReset . ' paragraph(s) set back to their style');
+        // A quoted e-mail or letter that runs as one block gets its lines (Von, Datum, An, Betreff, salutation,
+        // closing), word for word; a paragraph standing twice stands once; the learning field and learning situation
+        // of the head box stay.
+        [$blocks, $mailsLaidOut] = ilLearningPageAssistantOptimizer::layOutMails($blocks, $elements);
+        [$blocks, $duplicatesDropped] = ilLearningPageAssistantOptimizer::dropDuplicateParagraphs($blocks, $elements);
+        [$blocks, $headKept] = ilLearningPageAssistantOptimizer::keepHeadDesignation($blocks, $elements);
+        // The numbered tasks of a list stand alike in the task box. This changes the layout, so only where the layout
+        // is the point: "Musterseite anwenden" and "Feinschliff", not after every optimization.
+        $tasksBoxed = 0;
+        if ($requireTask || $polish) {
+            [$blocks, $tasksBoxed] = ilLearningPageAssistantOptimizer::alignTaskBoxes($blocks, $elements);
+        }
+        // Each correction is named in the log of the administration and in the summary of the draft.
+        $corrections = [];
+        foreach (['opt_situation_kept' => $situationReset, 'opt_mails_laid_out' => $mailsLaidOut,
+            'opt_duplicates_dropped' => $duplicatesDropped, 'opt_head_kept' => $headKept, 'opt_tasks_boxed' => $tasksBoxed] as $key => $count) {
+            if ($count > 0) {
+                $corrections[] = ilLearningPageAssistantPlugin::text($key, $count);
+                ilLearningPageAssistantLog::info('Optimization corrected: ' . $key . ' ' . $count);
+            }
         }
         // A building block keeps every original element it did not replace; otherwise the usual check of what is covered.
         $issues = in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)
@@ -1963,7 +1982,7 @@ class ilLearningPageAssistantChatGUI
                 ilLearningPageAssistantPlugin::text('worksheet_materials_heading')
             );
         }
-        $summary = ilLearningPageAssistantOptimizer::summary($blocks, $elements);
+        $summary = array_merge(ilLearningPageAssistantOptimizer::summary($blocks, $elements), $corrections);
         $groupQuotations = $requireTask || $perspective === 'learner';
         if (!$summary && !$groupQuotations) {
             $this->respond(200, ['changed' => false, 'proposed' => true, 'ideas' => $ideas]);
@@ -1989,6 +2008,13 @@ class ilLearningPageAssistantChatGUI
                         $summary[] = ilLearningPageAssistantPlugin::text('opt_boxes_labelled', $labelled);
                     }
                 }
+            }
+            // A box of the pattern page that stayed empty is only an empty frame on the page: it goes.
+            $emptied = new DOMDocument();
+            if ($emptied->loadXML($xml, LIBXML_NONET) && ($empty = ilLearningPageAssistantOptimizer::dropEmptyBoxes($emptied)) > 0) {
+                $xml = (string) $emptied->saveXML($emptied->documentElement);
+                $summary[] = ilLearningPageAssistantPlugin::text('opt_empty_boxes_dropped', $empty);
+                ilLearningPageAssistantLog::info('Optimization corrected: opt_empty_boxes_dropped ' . $empty);
             }
             // The solution part at the bottom of the page was not shown to the AI: it comes back unchanged.
             $xml = self::restoreSolutionPart($xml, $solutionPart);
