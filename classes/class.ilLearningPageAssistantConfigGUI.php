@@ -39,6 +39,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'level_adapt_prompt' => ['config_prompt_level_adapt', 7],
         'graphic_dialog_prompt' => ['config_prompt_graphic_dialog', 7],
         'graphic_style_prompt' => ['config_prompt_graphic_style', 7],
+        'graphic_check_prompt' => ['config_prompt_graphic_check', 7],
         'draft_question_edits_prompt' => ['config_prompt_draft_question_edits', 7],
         'visible_page_audit_prompt' => ['config_prompt_visible_page_audit', 7],
         'source_comparison_audit_prompt' => ['config_prompt_source_comparison_audit', 7],
@@ -757,7 +758,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const PHASES = ['page_plan_choice', 'page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
         'level', 'review', 'review_revision', 'block_split', 'block_conversion', 'block_fix', 'logic_review', 'image_question',
         'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification', 'page_check',
-        'page_solution_detect', 'page_solution_create', 'page_kind', 'level_adapt', 'graphic'];
+        'page_solution_detect', 'page_solution_create', 'page_kind', 'level_adapt', 'graphic', 'graphic_check'];
 
     /** The readable name of a step of a run; an unknown one keeps its technical name. */
     private function phaseName(string $phase): string

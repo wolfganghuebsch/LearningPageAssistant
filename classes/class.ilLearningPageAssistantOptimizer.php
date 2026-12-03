@@ -203,6 +203,32 @@ final class ilLearningPageAssistantOptimizer
         return ilLearningPageAssistantPlugin::text('ai_label_ilias_question_typed', $type, mb_strimwidth($text, 0, 400, '…'));
     }
 
+    /**
+     * What an image of the page shows, in words: its caption and the alternative text of the media object. With this the
+     * AI can judge whether images and graphics fit the text and the tasks, although it does not see them.
+     */
+    public static function mediaDescription(DOMElement $node): string
+    {
+        $parts = [];
+        $caption = trim(preg_replace('/\s+/u', ' ', $node->getElementsByTagName('Caption')->item(0)?->textContent ?? '') ?? '');
+        if ($caption !== '') {
+            $parts[] = $caption;
+        }
+        $origin = $node->getElementsByTagName('MediaAlias')->item(0)?->getAttribute('OriginId') ?? '';
+        $mobId = (int) preg_replace('/^il__mob_/', '', $origin);
+        if ($mobId > 0) {
+            try {
+                $alt = trim((string) (new ilObjMediaObject($mobId))->getMediaItem('Standard')?->getTextRepresentation());
+                if ($alt !== '' && $alt !== $caption) {
+                    $parts[] = $alt;
+                }
+            } catch (Throwable) {
+                // A media object that cannot be read is described by its caption alone.
+            }
+        }
+        return implode(' – ', $parts);
+    }
+
     /** The page as the AI sees it. */
     public static function describe(array $elements): array
     {
@@ -223,6 +249,12 @@ final class ilLearningPageAssistantOptimizer
             if ($element['kind'] === 'question' && $element['node']->firstChild instanceof DOMComment
                 && str_starts_with($element['node']->firstChild->data, self::QUESTION_MARK)) {
                 $entry['entwurf'] = true;
+            }
+            if ($element['kind'] === 'media' && $element['text'] === '') {
+                $description = self::mediaDescription($element['node']);
+                if ($description !== '') {
+                    $entry['inhalt'] = mb_strimwidth($description, 0, 600, '…');
+                }
             }
             if ($element['text'] !== '') {
                 $entry[$element['kind'] === 'text' ? 'text' : 'inhalt'] = mb_strimwidth($element['text'], 0, $element['kind'] === 'text' ? 4000 : 1500, '…');

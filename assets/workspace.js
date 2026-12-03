@@ -1655,6 +1655,7 @@
             }
             graphicDialog.fresh = false;
             graphicDialog.turns.push({ role: "assistant", text: result.reply });
+            if (result.svg) result = await checkGraphic(result);
             // Answers to click: those the AI offers with its question, or else "Ja" and "Nein" for a question;
             // a click sends the answer like a typed message. Typing stays possible.
             let answers = result.options ?? [];
@@ -1681,6 +1682,62 @@
         });
     }
 
+    /* The drawing as a PNG picture (white background), so that the AI can look at it in the self-check. */
+    function svgPicture(svg) {
+        return new Promise(resolve => {
+            const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+            const image = new Image();
+            image.onload = () => {
+                const scale = Math.min(1, 1000 / (image.naturalWidth || 1000));
+                const canvas = document.createElement("canvas");
+                canvas.width = Math.round((image.naturalWidth || 1000) * scale);
+                canvas.height = Math.round((image.naturalHeight || 600) * scale);
+                const context = canvas.getContext("2d");
+                context.fillStyle = "#ffffff";
+                context.fillRect(0, 0, canvas.width, canvas.height);
+                context.drawImage(image, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+                try {
+                    resolve(canvas.toDataURL("image/png"));
+                } catch {
+                    resolve("");
+                }
+            };
+            image.onerror = () => {
+                URL.revokeObjectURL(url);
+                resolve("");
+            };
+            image.src = url;
+        });
+    }
+
+    /*
+     * Self-check before the preview: the AI looks at the drawing as a picture and corrects errors (wrong number of
+     * coloured parts, lines into nothing, overlapping text, a solution given away). Up to two rounds; a failed check
+     * leaves the drawing as it is. Returns the drawing to show.
+     */
+    async function checkGraphic(result) {
+        const indicator = working(t("ws_graphic_checking"));
+        const found = [];
+        try {
+            for (let round = 0; round < 2; round++) {
+                const image = await svgPicture(result.svg);
+                if (!image) break;
+                const check = await request({ action: "graphic_check", target: config.refId, pageId: config.pageId,
+                    version: page.version, token: draftToken || undefined, image });
+                if (check.ok || !check.svg) break;
+                found.push(...(check.problems ?? []));
+                result = { ...result, svg: check.svg, alt: check.alt || result.alt };
+            }
+        } catch (error) {
+            console.warn("Learning Page Assistant: graphic_check", error);
+        } finally {
+            indicator.remove();
+        }
+        if (found.length) message("assistant", [t("ws_graphic_fixed"), ...found.map(line => "• " + line)].join("\n"));
+        return result;
+    }
+
     function insertGraphic() {
         message("user", t("ws_graphic_insert"));
         run(t("ws_working"), async () => {
@@ -1689,6 +1746,15 @@
             graphicDialog = null;
             awaitAnswer(false);
             showDraft(result);
+            // Whether the page still reads well with the graphic is the teacher's choice (perspective "learner").
+            if (result.changed) {
+                message("assistant", t("ws_graphic_check_offer"), [[t("ws_graphic_check_yes"), () => {
+                    // The perspective "learner" with a request that points it to the place of the new graphic.
+                    message("user", t("ws_graphic_check_yes"));
+                    improve(t("ws_graphic_check_request", result.graphic || "–"), "learner", storedLevel());
+                }, true],
+                    [t("ws_graphic_check_no"), () => {}, false]]);
+            }
         });
     }
 

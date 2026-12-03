@@ -74,10 +74,15 @@ class ilLearningPageAssistantChatGUI
             }
             $this->previewDocument($request);
         }
-        $body = json_decode($request->getBody()->read(49153), true);
+        // Requests are small; only the check of a graphic carries an image (drawn by the browser) and may be larger.
+        $raw = substr((string) $request->getBody()->getContents(), 0, 1500001);
+        $body = json_decode($raw, true);
+        if (strlen($raw) > 49152 && ((is_array($body) ? $body['action'] ?? null : null) !== 'graphic_check' || strlen($raw) > 1500000)) {
+            $this->respond(413, ['error' => ilLearningPageAssistantPlugin::text('chat_request_too_large')]);
+        }
         if (is_array($body)) {
             ilLearningPageAssistantTrace::start((string) ($body['action'] ?? 'help'), (int) ($body['contextRef'] ?? $body['refId'] ?? 0),
-                (int) ($body['pageId'] ?? 0), $interaction, $body);
+                (int) ($body['pageId'] ?? 0), $interaction, array_diff_key($body, ['image' => true]));
         }
         if (($body['action'] ?? null) === 'learner_chat') {
             $this->learnerChat(is_array($body) ? $body : []);
@@ -107,7 +112,7 @@ class ilLearningPageAssistantChatGUI
         if (in_array($action, ['imagemap_images', 'imagemap_suggest', 'imagemap_insert'], true)) {
             $this->imagemapCommand($action, $body);
         }
-        if (in_array($action, ['graphic_chat', 'graphic_insert', 'graphic_place'], true)) {
+        if (in_array($action, ['graphic_chat', 'graphic_check', 'graphic_insert', 'graphic_place'], true)) {
             $this->graphicCommand($action, $body);
         }
         if ($action === 'interactive_list' || $action === 'interactive_remove') {
@@ -2893,6 +2898,9 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'graphic_chat') {
             $this->graphicTurn($body, $snapshot, $elements, $pageId);
         }
+        if ($action === 'graphic_check') {
+            $this->graphicCheck($body, $elements, $pageId);
+        }
 
         if ($action === 'graphic_insert') {
             $graphic = ilSession::get(self::GRAPHIC_DRAFT);
@@ -2914,6 +2922,7 @@ class ilLearningPageAssistantChatGUI
             $placed = self::placeGraphic($document, $mobId, $width, $height, $anchor);
             ilSession::clear(self::GRAPHIC_DRAFT);
             $step = ['kind' => 'graphic', 'mob' => $mobId, 'anchor' => $anchor, 'width' => $width, 'height' => $height];
+            $graphicName = self::graphicTitle($clean['svg'], (string) $graphic['alt']);
             $summary = ilLearningPageAssistantPlugin::text($placed ? 'opt_graphic_inserted' : 'opt_graphic_inserted_end',
                 self::graphicTitle($clean['svg'], (string) $graphic['alt']));
         } else {
@@ -2946,6 +2955,7 @@ class ilLearningPageAssistantChatGUI
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $pageId,
             'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, $step)]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'summary' => [$summary],
+            'graphic' => $graphicName ?? '',
             'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
     }
 
@@ -2966,18 +2976,7 @@ class ilLearningPageAssistantChatGUI
         if (!$dialog) {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
         }
-        // The page as a numbered list of its parts, so that the AI can name the place ("nach": id).
-        $parts = [];
-        foreach ($elements as $id => $element) {
-            $text = $element['text'];
-            if ($text === '' && $element['node'] instanceof DOMElement
-                && $element['node']->getElementsByTagName('MediaObject')->length > 0) {
-                $text = ilLearningPageAssistantPlugin::text('ai_label_graphic_image');
-            }
-            if ($text !== '') {
-                $parts[] = ['id' => $id, 'ueberschrift' => $element['heading'] > 0, 'text' => mb_strimwidth($text, 0, 300, '…')];
-            }
-        }
+        $parts = self::graphicParts($elements);
         $previous = ilSession::get(self::GRAPHIC_DRAFT);
         $previous = is_array($previous) && ($previous['pageId'] ?? 0) === $pageId ? $previous : null;
         if (($body['fresh'] ?? false) === true) {
@@ -3033,6 +3032,77 @@ class ilLearningPageAssistantChatGUI
                 'place' => $after !== null ? mb_strimwidth($elements[$after]['text'], 0, 80, '…') : ''];
         }
         $this->respond(200, $response);
+    }
+
+    /** The page as a numbered list of its parts, so that the AI can name a place ("nach": id); images by their description. */
+    private static function graphicParts(array $elements): array
+    {
+        $parts = [];
+        foreach ($elements as $id => $element) {
+            $text = $element['text'];
+            if ($text === '' && $element['kind'] === 'media') {
+                $text = ilLearningPageAssistantPlugin::text('ai_label_graphic_image') . ' '
+                    . ilLearningPageAssistantOptimizer::mediaDescription($element['node']);
+            }
+            if (trim($text) !== '') {
+                $parts[] = ['id' => $id, 'ueberschrift' => $element['heading'] > 0, 'text' => mb_strimwidth(trim($text), 0, 300, '…')];
+            }
+        }
+        return $parts;
+    }
+
+    /**
+     * Checks the drawing of the graphic dialog before the teacher sees it: the AI gets the drawing as an image (drawn
+     * by the browser, which can render SVG) and as SVG text, together with its purpose and the page, and looks for
+     * mistakes such as a wrong number of coloured parts, labels that contradict the figure, lines that lead nowhere,
+     * overlapping or cut-off text, or a graphic that gives away the solution of a task (prompt graphic_check_prompt).
+     * If it finds any, it returns a corrected drawing, which replaces the old one in the session.
+     * A failed check is no reason to stop: the preview then shows the drawing as it is.
+     */
+    private function graphicCheck(array $body, array $elements, int $pageId): never
+    {
+        $graphic = ilSession::get(self::GRAPHIC_DRAFT);
+        if (!is_array($graphic) || ($graphic['pageId'] ?? 0) !== $pageId || !is_string($graphic['svg'] ?? null)) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_graphic_missing')]);
+        }
+        $image = is_string($body['image'] ?? null) ? $body['image'] : '';
+        if (!preg_match('~^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$~', $image)) {
+            $this->respond(200, ['ok' => true, 'skipped' => true]);
+        }
+        $input = ['zweck' => $graphic['purpose'], 'alt' => $graphic['alt'],
+            'stelle' => isset($elements[$graphic['after'] ?? '']) ? mb_strimwidth($elements[$graphic['after']]['text'], 0, 300, '…') : '',
+            'seitenteile' => self::graphicParts($elements), 'svg' => $graphic['svg']];
+        try {
+            $answer = json_decode($this->requestModel([
+                '_phase' => 'graphic_check', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 20000,
+                'reasoning' => ['effort' => 'medium'],
+                'text' => ['format' => ['type' => 'json_object']],
+                'instructions' => ilLearningPageAssistantPlugin::prompt('graphic_check_prompt') . "\n"
+                    . ilLearningPageAssistantPlugin::prompt('graphic_style_prompt'),
+                'input' => [['role' => 'user', 'content' => [
+                    ['type' => 'input_text', 'text' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n"
+                        . json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)],
+                    ['type' => 'input_image', 'image_url' => $image],
+                ]]],
+            ], 170, false, true), true);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant graphic_check: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(200, ['ok' => true, 'skipped' => true]);
+        }
+        $problems = [];
+        foreach (array_slice(is_array($answer['probleme'] ?? null) ? $answer['probleme'] : [], 0, 6) as $problem) {
+            if (is_string($problem) && trim($problem) !== '') {
+                $problems[] = mb_substr(trim($problem), 0, 300);
+            }
+        }
+        $clean = is_string($answer['svg'] ?? null) && trim($answer['svg']) !== '' ? ilLearningPageAssistantSvg::sanitize($answer['svg']) : null;
+        if (($answer['in_ordnung'] ?? false) === true || !$problems || $clean === null) {
+            // Nothing found, or no usable correction: the drawing stays as it is.
+            $this->respond(200, ['ok' => true, 'problems' => $clean === null ? $problems : []]);
+        }
+        $alt = is_string($answer['alt'] ?? null) && trim($answer['alt']) !== '' ? mb_substr(trim($answer['alt']), 0, 500) : $graphic['alt'];
+        ilSession::set(self::GRAPHIC_DRAFT, ['svg' => $clean['svg'], 'alt' => $alt] + $graphic);
+        $this->respond(200, ['ok' => false, 'problems' => $problems, 'svg' => $clean['svg'], 'alt' => $alt]);
     }
 
     /** A short name of a graphic: the title element of the drawing, or else the start of its alternative text. */
