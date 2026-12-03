@@ -669,11 +669,8 @@
         page.tidy = false;
         draftToken = null;
         // The template button follows the saved page: after discarding a draft of "Musterseite anwenden" it offers to
-        // apply the template again; after saving it, to complete it.
-        if (typeof result.templateApplied === "boolean") {
-            templateApplied = result.templateApplied;
-            updateTemplateButton();
-        }
+        // apply the template again; after saving it, to complete it; after saving the completion, "Feintuning".
+        setTemplateState(result.templateState);
     }
 
     async function refreshPreview() {
@@ -874,6 +871,7 @@
             .then(result => {
                 config.pagePattern = result.pattern ?? null;
                 updatePatternInfo();
+                setTemplateState(result.templateState);
                 if (config.pagePattern) {
                     message("assistant", t("ws_plan_saved", config.pagePattern.plan, config.pagePattern.title || t("ws_pattern_ai")), [],
                         [config.pagePattern.plan, config.pagePattern.title]);
@@ -912,6 +910,7 @@
             .then(result => {
                 config.pagePattern = result.pattern ?? null;
                 updatePatternInfo();
+                setTemplateState(result.templateState);
                 if (config.pagePattern) message("assistant", t("ws_pattern_saved", config.pagePattern.title || t("ws_pattern_ai")), [],
                     [config.pagePattern.title]);
             })
@@ -975,8 +974,7 @@
             }
             showDraft(result, false);
             // The draft is the import version: the template is not applied to it.
-            templateApplied = false;
-            updateTemplateButton();
+            setTemplateState(TEMPLATE_NONE);
         });
     }
 
@@ -1264,12 +1262,50 @@
                 message("assistant", t("ws_plan_nothing"));
                 return;
             }
-            message("assistant", [t("ws_auto_plan"), ...chosen.map(item => "• " + entryTitle(item.key)
-                + (item.reason ? " – " + item.reason : ""))].join("\n"));
-            const plan = planRun(chosen.map(item => item.key));
-            // After this run, so that "run" is free again for the steps.
-            setTimeout(() => runChecks(plan.checks, plan.steps, "", plan.model, t("ws_auto_button")), 0);
+            // After this run, so that the buttons of the proposal are not blocked by it.
+            setTimeout(() => proposeAuto(chosen), 0);
         });
+    }
+
+    /*
+     * The proposal of "Automatisch optimieren" in the chat: what the AI would do, as small entries below the text (the
+     * reason of the AI as tooltip). A click on an entry switches it off for this run (struck through) and on again.
+     * Nothing runs before the teacher presses "Ausführen".
+     */
+    function proposeAuto(chosen) {
+        const active = new Set(chosen.map(item => item.key));
+        const item = message("assistant", t("ws_auto_plan"), [
+            [t("ws_auto_run"), () => {
+                const keys = chosen.map(entry => entry.key).filter(key => active.has(key));
+                const plan = planRun(keys);
+                runChecks(plan.checks, plan.steps, "", plan.model, t("ws_auto_button"));
+            }, true],
+            [t("ws_chat_cancel"), () => message("assistant", t("ws_chat_cancelled")), false]
+        ]);
+        const row = item.querySelector(".lpa-message-buttons");
+        const runButton = row.querySelector("button");
+        const items = document.createElement("div");
+        items.className = "lpa-package-items lpa-auto-items";
+        for (const { key, reason } of chosen) {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = "lpa-package-item";
+            chip.textContent = entryTitle(key);
+            chip.title = (reason ? reason + "\n" : "") + t("ws_package_item_toggle");
+            chip.setAttribute("aria-pressed", "true");
+            chip.addEventListener("click", () => {
+                // Once the proposal is run or cancelled (its buttons are gone), its entries stay as they were.
+                if (busy || !row.isConnected) return;
+                active.has(key) ? active.delete(key) : active.add(key);
+                chip.classList.toggle("lpa-package-item-off", !active.has(key));
+                chip.setAttribute("aria-pressed", String(active.has(key)));
+                // Without any entry there is nothing to run.
+                runButton.disabled = !active.size;
+            });
+            items.append(chip);
+        }
+        row.before(items);
+        log.scrollTop = log.scrollHeight;
     }
 
     /*
@@ -1424,27 +1460,65 @@
      * template is applied to the page, the button becomes "Fehlende Infos ergänzen": the named school prompt "Fehlende
      * Inhalte ergänzen" on the button "Anwendersicht" fills what the template asks for and the original lacks.
      */
-    let templateApplied = !!config.templateApplied;
+    /*
+     * The states of the template button, as the server reads them from the saved steps (templateState in the PHP chat):
+     * not applied ("Musterseite anwenden"), applied ("Fehlende Infos ergänzen"), completed ("Feintuning"). Choosing
+     * another pattern page starts again with "Musterseite anwenden".
+     */
+    const TEMPLATE_NONE = "none";
+    const TEMPLATE_APPLIED = "applied";
+    const TEMPLATE_FILLED = "filled";
+    let templateState = config.templateState || TEMPLATE_NONE;
 
-    function templateStep() {
-        return templateApplied && config.templateEntries?.fill
-            ? { block: "own", document: "school:" + config.templateEntries.fill, label: t("ws_template_fill") }
-            : { block: "colleague", document: "school:" + config.templateEntries?.apply, label: t("ws_template_apply") };
+    function setTemplateState(state) {
+        if (![TEMPLATE_NONE, TEMPLATE_APPLIED, TEMPLATE_FILLED].includes(state)) return;
+        templateState = state;
+        updateTemplateButton();
     }
 
+    /* The next step of the template button; without the named prompt "Fehlende Inhalte ergänzen" it stays "anwenden". */
+    function templateStep() {
+        const fill = { block: "own", document: "school:" + config.templateEntries?.fill, label: t("ws_template_fill") };
+        if (templateState === TEMPLATE_FILLED && config.templateEntries?.fill) return { ...fill, label: t("ws_template_finetune"), finetune: true };
+        if (templateState === TEMPLATE_APPLIED && config.templateEntries?.fill) return fill;
+        return { block: "colleague", document: "school:" + config.templateEntries?.apply, label: t("ws_template_apply") };
+    }
+
+    /*
+     * The template button never runs by itself: the chat first says what will happen and the teacher confirms it there
+     * (or, for "Feintuning", chooses what to fine-tune).
+     */
     function applyTemplate() {
         if (busy) return;
-        const step = templateStep();
         if (!config.templateEntries?.apply) {
             message("assistant", t("ws_template_missing"));
             return;
         }
-        const applying = step.block === "colleague";
-        optimize(step.block, step.document, true);
-        if (applying) {
-            templateApplied = true;
-            updateTemplateButton();
+        const step = templateStep();
+        const pattern = config.pagePattern?.title || t("ws_pattern_ai");
+        message("user", step.label);
+        const cancel = [t("ws_chat_cancel"), () => message("assistant", t("ws_chat_cancelled")), false];
+        if (step.finetune) {
+            message("assistant", t("ws_template_finetune_intro", pattern), [
+                [t("ws_template_fill_again"), () => runTemplateStep(step, TEMPLATE_FILLED), false],
+                [t("ws_polish_button"), () => polishPage(), false],
+                [t("ws_finetune_individual"), () => chooseIndividual(), false],
+                cancel
+            ], [pattern]);
+            return;
         }
+        const applying = step.block === "colleague";
+        message("assistant", t(applying ? "ws_template_apply_confirm" : "ws_template_fill_confirm", pattern), [
+            [t(applying ? "ws_template_apply_run" : "ws_template_fill_run"), () =>
+                runTemplateStep(step, applying ? TEMPLATE_APPLIED : TEMPLATE_FILLED), true],
+            cancel
+        ], [pattern]);
+    }
+
+    /* Runs a confirmed step of the template button; the button shows the next step at once (a discarded draft resets it). */
+    function runTemplateStep(step, next) {
+        optimize(step.block, step.document, true);
+        setTemplateState(next);
     }
 
     const templateButton = button(t("ws_template_apply"), "btn-default lpa-perspective", () => applyTemplate());

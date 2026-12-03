@@ -413,12 +413,23 @@ ws_level_current#:#Target level: %s
 ws_level_change#:#change
 ws_template_apply#:#Apply pattern page
 ws_template_fill#:#Add missing information
+ws_template_finetune#:#Fine-tuning
+ws_template_finetune_intro#:#The pattern page "%s" is applied and the missing information is added. What should I refine? You can also write below what you do not like yet.
+ws_template_fill_again#:#Check and add missing information again
+ws_finetune_individual#:#Choose single entries
+ws_template_apply_confirm#:#I bring the page into the form of the pattern page "%s" (structure, boxes, order). The content stays as it is; nothing is invented. You see the result as a draft before anything is saved.
+ws_template_apply_run#:#Apply pattern page
+ws_template_fill_confirm#:#I add what the pattern page "%s" asks for and the page still lacks (for example learning goal or social form). You see the result as a draft before anything is saved.
+ws_template_fill_run#:#Add missing information
+ws_auto_run#:#Run
+ws_chat_cancel#:#Cancel
+ws_chat_cancelled#:#All right, I do nothing. The page stays as it is.
 ws_template_missing#:#"Apply pattern page" needs the school prompt "Structure worksheet by pattern page". It can be created again in the administration under "Prompts".
 ws_auto_button#:#Optimise automatically
 ws_individual_button#:#Optimise individually
 ws_plan_working#:#Checking what can be improved on the page now …
 ws_plan_nothing#:#I found nothing on the page right now that is worth optimising.
-ws_auto_plan#:#This is what I do now, in one go:
+ws_auto_plan#:#This is what I would do now, in one go. A click on an entry switches it off (or on again); hovering over an entry shows why I suggest it. Nothing runs until you press "Run".
 ws_individual_intro#:#My suggestions for this page are ticked, each with its reason. Below them are all single points. "strengthen" means: the AI goes about this point more thoroughly.
 ws_individual_intro_none#:#I found no suggestions right now. Choose from the single points. "strengthen" means: the AI goes about this point more thoroughly.
 ws_individual_suggested#:#Suggestions for this page

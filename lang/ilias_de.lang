@@ -413,12 +413,23 @@ ws_level_current#:#Zielniveau: %s
 ws_level_change#:#ändern
 ws_template_apply#:#Musterseite anwenden
 ws_template_fill#:#Fehlende Infos ergänzen
+ws_template_finetune#:#Feintuning
+ws_template_finetune_intro#:#Die Musterseite „%s“ ist angewendet und die fehlenden Infos sind ergänzt. Was soll ich noch feiner machen? Du kannst mir auch unten schreiben, was dir noch nicht gefällt.
+ws_template_fill_again#:#Fehlende Infos noch einmal prüfen und ergänzen
+ws_finetune_individual#:#Einzelne Punkte auswählen
+ws_template_apply_confirm#:#Ich bringe die Seite in die Form der Musterseite „%s“ (Aufbau, Kästen, Reihenfolge). Der Inhalt bleibt, wie er ist; nichts wird erfunden. Du siehst das Ergebnis als Entwurf, bevor etwas gespeichert wird.
+ws_template_apply_run#:#Musterseite anwenden
+ws_template_fill_confirm#:#Ich ergänze, was die Musterseite „%s“ verlangt und auf der Seite noch fehlt (zum Beispiel Lernziel oder Sozialform). Du siehst das Ergebnis als Entwurf, bevor etwas gespeichert wird.
+ws_template_fill_run#:#Fehlende Infos ergänzen
+ws_auto_run#:#Ausführen
+ws_chat_cancel#:#Abbrechen
+ws_chat_cancelled#:#Gut, ich mache nichts. Die Seite bleibt, wie sie ist.
 ws_template_missing#:#Für „Musterseite anwenden“ fehlt der Schul-Prompt „Arbeitsblatt nach Musterseite gliedern“. Er lässt sich in der Administration unter „Prompts“ wieder anlegen.
 ws_auto_button#:#Automatisch optimieren
 ws_individual_button#:#Individuell optimieren
 ws_plan_working#:#Ich prüfe, was sich auf der Seite jetzt verbessern lässt …
 ws_plan_nothing#:#Ich habe auf der Seite gerade nichts gefunden, das sich sinnvoll optimieren lässt.
-ws_auto_plan#:#Das mache ich jetzt in einem Durchgang:
+ws_auto_plan#:#Das würde ich jetzt in einem Durchgang machen. Ein Klick auf einen Punkt wählt ihn ab (oder wieder an); über einem Punkt steht, warum ich ihn vorschlage. Es läuft erst, wenn du „Ausführen“ drückst.
 ws_individual_intro#:#Meine Vorschläge für diese Seite sind angehakt, jeweils mit Begründung. Darunter stehen alle einzelnen Punkte. „verstärken“ heißt: Die KI geht bei diesem Punkt gründlicher vor.
 ws_individual_intro_none#:#Ich habe gerade keine Vorschläge gefunden. Wähle aus den einzelnen Punkten. „verstärken“ heißt: Die KI geht bei diesem Punkt gründlicher vor.
 ws_individual_suggested#:#Vorschläge für diese Seite

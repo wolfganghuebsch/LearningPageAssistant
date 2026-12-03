@@ -160,8 +160,10 @@ class ilLearningPageAssistantChatGUI
             if ($pattern === null || ($pattern !== '' && ilLearningPageAssistantPattern::get($pattern) === null)) {
                 $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_pattern_invalid')]);
             }
+            $before = ilLearningPageAssistantPattern::forPage($pageId)['key'];
             ilLearningPageAssistantPageLevel::setPagePattern($pageId, $pattern);
-            $this->respond(200, ['pattern' => self::patternState($pageId)]);
+            self::forgetTemplateIfPatternChanged($pageId, $before);
+            $this->respond(200, ['pattern' => self::patternState($pageId), 'templateState' => self::templateState($pageId)]);
         }
         if ($action === 'page_plan_save') {
             // The teacher chooses another page plan (kind of sheet) for this page in the chat; its pattern page follows,
@@ -176,8 +178,10 @@ class ilLearningPageAssistantChatGUI
             if (ilLearningPageAssistantPagePlans::get($plan) === null) {
                 $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_plan_invalid')]);
             }
+            $before = ilLearningPageAssistantPattern::forPage($pageId)['key'];
             ilLearningPageAssistantPageLevel::setPagePlan($pageId, $plan, '', ilLearningPageAssistantPageLevel::PLAN_TEACHER);
-            $this->respond(200, ['pattern' => self::patternState($pageId)]);
+            self::forgetTemplateIfPatternChanged($pageId, $before);
+            $this->respond(200, ['pattern' => self::patternState($pageId), 'templateState' => self::templateState($pageId)]);
         }
         if ($action === 'level_base') {
             $this->levelBase($body);
@@ -1449,8 +1453,9 @@ class ilLearningPageAssistantChatGUI
                 'solutionGroups' => ilLearningPageAssistantSavedPage::solutionGroups($snapshot),
                 'accordionsToClose' => ilLearningPageAssistantSavedPage::accordionsToClose($snapshot['document'])->length,
                 'layoutRepairsAvailable' => $before !== $layout->saveXML(),
-                // Whether the saved page has the template applied: the chat names its button "Fehlende Infos ergänzen" then.
-                'templateApplied' => self::templateApplied((int) ($body['pageId'] ?? 0))]);
+                // How far the pattern page is on the saved page: the chat names its button after the next step
+                // ("Musterseite anwenden", "Fehlende Infos ergänzen" or "Feintuning", see templateState()).
+                'templateState' => self::templateState((int) ($body['pageId'] ?? 0))]);
         }
 
         // Parts of a draft that no longer fit the page are left out and reported, so that the rest can still be shown.
@@ -1995,20 +2000,52 @@ class ilLearningPageAssistantChatGUI
     }
 
 
-    /** Whether "Musterseite anwenden" was saved on a page: a remembered step with the named prompt of the template. */
-    private static function templateApplied(int $pageId): bool
+
+    /** The states of the template button: not applied, applied (next "Fehlende Infos ergänzen"), filled (next "Feintuning"). */
+    private const TEMPLATE_NONE = 'none';
+    private const TEMPLATE_APPLIED = 'applied';
+    private const TEMPLATE_FILLED = 'filled';
+
+    /**
+     * How far the pattern page is on a saved page, read from the remembered steps (oldest first): a step with the named
+     * prompt "Musterseite anwenden" makes it "applied", a later step with "Fehlende Infos ergänzen" makes it "filled".
+     * Choosing another pattern page forgets both steps (ilLearningPageAssistantPageLevel::forgetTemplateSteps()), so the
+     * button starts again with "Musterseite anwenden".
+     */
+    private static function templateState(int $pageId): string
     {
         // A page that is its import version again (reset, or the changes undone) has no template applied, whatever
         // steps are still recorded.
-        if ((ilLearningPageAssistantPageLevel::importState($pageId)['changed'] ?? true) === false) {
-            return false;
+        if ($pageId <= 0 || (ilLearningPageAssistantPageLevel::importState($pageId)['changed'] ?? true) === false) {
+            return self::TEMPLATE_NONE;
         }
+        $state = self::TEMPLATE_NONE;
         foreach (ilLearningPageAssistantPageLevel::steps($pageId) as $step) {
-            if (is_int($step['document'] ?? null) && ilLearningPageAssistantDocuments::isWorksheetPatternEntry($step['document'])) {
-                return true;
+            $document = $step['document'] ?? null;
+            if (!is_int($document)) {
+                continue;
+            }
+            if (ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document)) {
+                $state = self::TEMPLATE_APPLIED;
+            } elseif ($state !== self::TEMPLATE_NONE && ilLearningPageAssistantDocuments::isWorksheetFillEntry($document)) {
+                $state = self::TEMPLATE_FILLED;
             }
         }
-        return false;
+        return $state;
+    }
+
+    /**
+     * After the teacher chose another pattern page (directly or through another page plan): if the pattern page that
+     * applies to the page changed, the steps of the old one are forgotten, so the template button offers
+     * "Musterseite anwenden" for the new one again.
+     */
+    private static function forgetTemplateIfPatternChanged(int $pageId, string $before): void
+    {
+        if (ilLearningPageAssistantPattern::forPage($pageId)['key'] !== $before) {
+            ilLearningPageAssistantPageLevel::forgetTemplateSteps($pageId, static fn(int $document): bool
+                => ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document)
+                || ilLearningPageAssistantDocuments::isWorksheetFillEntry($document));
+        }
     }
 
     /**
@@ -4775,7 +4812,7 @@ class ilLearningPageAssistantChatGUI
             // the template was already applied to this page (a saved step with the first of them).
             'templateEntries' => ['apply' => ilLearningPageAssistantDocuments::worksheetPatternEntry(),
                 'fill' => ilLearningPageAssistantDocuments::worksheetFillEntry()],
-            'templateApplied' => $pageId > 0 && self::templateApplied((int) $pageId),
+            'templateState' => $pageId > 0 ? self::templateState((int) $pageId) : self::TEMPLATE_NONE,
             // The names of the levels the chat offers for choosing (the descriptions stay on the server).
             'levels' => array_map(static fn(array $level): array => ['name' => $level['name']], ilLearningPageAssistantPlugin::levels()),
             'editorId' => bin2hex(random_bytes(8)),

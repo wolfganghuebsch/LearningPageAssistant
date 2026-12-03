@@ -467,6 +467,25 @@ final class ilLearningPageAssistantPageLevel
         $db->update(self::TABLE, ['steps' => ['clob', json_encode($steps, JSON_UNESCAPED_UNICODE)]], ['page_id' => ['integer', $pageId]]);
     }
 
+    /**
+     * Takes the optimisation steps with the given named prompts out of the remembered steps of a page, e.g. those of
+     * "Musterseite anwenden" after another pattern page was chosen. $matches gets the id of a step's named prompt.
+     */
+    public static function forgetTemplateSteps(int $pageId, callable $matches): void
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !self::hasBase($db)) {
+            return;
+        }
+        $steps = self::steps($pageId);
+        $kept = array_values(array_filter($steps, static fn(array $step): bool
+            => !(is_int($step['document'] ?? null) && $matches($step['document']))));
+        if (count($kept) !== count($steps)) {
+            $db->update(self::TABLE, ['steps' => ['clob', json_encode($kept, JSON_UNESCAPED_UNICODE)]], ['page_id' => ['integer', $pageId]]);
+        }
+    }
+
     /** Whether a name is one of the levels of the administration. */
     public static function known(string $level): bool
     {
