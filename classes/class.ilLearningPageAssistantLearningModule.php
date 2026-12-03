@@ -1025,15 +1025,18 @@ class ilLearningPageAssistantLearningModule
                 $taskKey = null;
             }
             // Pictures side by side on the original stand in columns of a grid, one column each; on small screens
-            // they go below one another.
+            // more than three of them go below one another.
             $imageCell = null;
             $known = array_values(array_filter($block['imageIds'] ?? [], static fn($id): bool => isset($media[$id])));
             if (!empty($block['imageRow']) && count($known) > 1) {
                 $grid = $target->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Grid'));
                 $width = (string) max(2, intdiv(12, min(6, count($known))));
-                $imageCell = static function () use ($document, $grid, $width): DOMElement {
+                // Up to three pictures stay side by side on small screens and in print as well: they keep their size
+                // on the sheet, so they fit.
+                $narrow = count($known) <= 3 ? $width : '12';
+                $imageCell = static function () use ($document, $grid, $width, $narrow): DOMElement {
                     $cell = $grid->appendChild($document->createElement('GridCell'));
-                    foreach (['WIDTH_XS' => '12', 'WIDTH_S' => $width, 'WIDTH_M' => $width, 'WIDTH_L' => $width, 'WIDTH_XL' => $width] as $name => $value) {
+                    foreach (['WIDTH_XS' => $narrow, 'WIDTH_S' => $width, 'WIDTH_M' => $width, 'WIDTH_L' => $width, 'WIDTH_XL' => $width] as $name => $value) {
                         $cell->setAttribute($name, $value);
                     }
                     return $cell;

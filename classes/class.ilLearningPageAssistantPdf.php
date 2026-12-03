@@ -1069,6 +1069,12 @@ final class ilLearningPageAssistantPdf
                 if ($entry['mediaId'] !== null && isset($images['media'][$entry['mediaId']])) {
                     $result['images'][$entry['mediaId']] = ['page' => $number, 'link' => $images['media'][$entry['mediaId']]['link'] ?? null]
                         + ($boxes[$ordinal] ?? ['x0' => 0.0, 'y0' => 0.0, 'x1' => 0.0, 'y1' => 0.0]);
+                    // The picture keeps the size it has on the sheet (points to screen pixels, 96/72), not the size of
+                    // its pixels, which is often twice as large or more.
+                    if ($box !== null && $box['x1'] - $box['x0'] >= 20 && $box['y1'] - $box['y0'] >= 20) {
+                        $images['media'][$entry['mediaId']]['width'] = (int) round(($box['x1'] - $box['x0']) * 4 / 3);
+                        $images['media'][$entry['mediaId']]['height'] = (int) round(($box['y1'] - $box['y0']) * 4 / 3);
+                    }
                 }
             }
             if ($scan && microtime(true) < $deadline - 10) {
