@@ -1161,6 +1161,23 @@ class ilLearningPageAssistantChatGUI
             // The writer leaves numbers and labels of tasks as they are (no T5 in the import).
             $draft['blocks'][$index]['asOriginal'] = true;
         }
+        // The head of a paper sheet comes again on every page (class, learning field, title). A learning page is one
+        // page: the head stands once at the top. Only headings and boxes outside tasks that repeat word for word are
+        // left out; tasks and solutions stay, also where a copy of the sheet repeats them.
+        $seen = [];
+        $draft['blocks'] = array_values(array_filter($draft['blocks'] ?? [], static function (array $block) use (&$seen): bool {
+            $head = !isset($block['task']) && empty($block['solutionText']) && empty($block['imageIds']) && !isset($block['rows'])
+                && ((int) ($block['heading'] ?? 0) > 0 || ($block['callout'] ?? '') !== '');
+            if (!$head) {
+                return true;
+            }
+            $key = mb_strtolower(preg_replace('/\s+/u', ' ', trim((string) ($block['text'] ?? ''))));
+            if ($key === '' || isset($seen[$key])) {
+                return $key === '';
+            }
+            $seen[$key] = true;
+            return true;
+        }));
         return $draft;
     }
 
