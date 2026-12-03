@@ -198,11 +198,40 @@ ws_status_saved#:#Saved
 config_admin_only#:#This setting is reserved for system administrators.
 config_session_invalid#:#The form session is invalid. Please reload the page.
 config_connection_heading#:#AI connection
+config_provider_anthropic#:#Claude (Anthropic)
+config_connections_info#:#You can create several AI connections, for example OpenAI and Claude. The learning page assistant always uses the active connection. Click a name to edit it.
+config_connection_name#:#Name
+config_connection_new#:#New connection
+config_connection_active#:#active
+config_connection_activate#:#Activate
+config_connection_activated#:#The connection "%s" is now active.
+config_connection_delete#:#Delete
+config_connection_delete_confirm#:#Really delete this connection with its API key?
+config_connection_deleted#:#The connection has been deleted.
+config_connection_delete_denied#:#The active connection cannot be deleted.
+config_connection_unknown#:#This connection no longer exists.
+config_connection_limit#:#At most %s connections can be created.
+config_key_present_short#:#stored
+config_key_none_short#:#missing
+config_base_url_required#:#An OpenAI-compatible service needs the API address.
+config_provider_changed#:#After saving, the plugin asks the new provider for its models; then you can choose the model.
+config_models_checked#:#%s models detected on %s.
+config_models_unknown#:#The models are detected as soon as an API key is saved.
+config_models_refresh#:#Detect models again
+config_models_found#:#%s models were detected.
+config_models_failed#:#The models could not be detected; check the address and the key. The model can still be entered by hand.
+config_models_no_key#:#A valid API key is needed to detect the models.
+config_model_not_listed#:#not reported by the service
+config_plan_model_same#:#Same as the general model
+config_capability_vision#:#images
+config_capability_json#:#JSON schema
+config_capability_effort#:#effort
+config_page_plan_saved#:#The AI page plan setting has been saved.
 config_provider#:#Provider
 config_provider_openai#:#OpenAI
-config_provider_compatible#:#Other service with an OpenAI-compatible interface (e.g. EU-hosted or school-operated)
+config_provider_compatible#:#OpenAI-compatible service (e.g. EU-hosted or school-operated)
 config_base_url#:#API address
-config_base_url_info#:#Leave empty for OpenAI. For other services, enter the base address, e.g. https://example.org/v1.
+config_base_url_info#:#Leave empty for OpenAI and Claude. For other services, enter the base address, e.g. https://example.org/v1.
 config_model#:#Model
 config_key#:#API key
 config_key_info#:#Stored encrypted. Leave empty to keep the current key.
@@ -546,11 +575,11 @@ opt_question_imagemap#:#New ILIAS question (image question) "%s" – created on 
 ws_question_draft_imagemap#:#[Preview of ILIAS question, image question – the areas, ✓ marks the solution; learners click into the image above]
 ws_question_preview_imagemap#:#ILIAS question (image question) – answerable in the learner view:
 config_effort#:#AI reasoning effort
-config_effort_info#:#Only for models that think before answering (e.g. gpt-5, o models). More effort often gives better results for demanding pages and images, but takes longer and costs more. "Automatic" chooses a suitable level per task.
+config_effort_info#:#Only for models that think before answering (e.g. Claude, gpt-5, o models); levels the chosen model does not know are greyed out. More effort often gives better results for demanding pages and images, but takes longer and costs more. "Automatic" chooses a suitable level per task.
 config_page_plan#:#PDF import with AI page plan (trial)
 config_page_plan_info#:#The AI sees each page as an image and decides what belongs together and in which order it is read (headings, tasks, boxes, lists, tables, margin notes). The wording comes unchanged from the PDF. Costs one additional AI call with images per import. Scanned pages still use the previous import.
 config_plan_model#:#Model for the AI page plan
-config_plan_model_info#:#The page plan has to understand whole pages as images; a larger model (e.g. gpt-5) is usually much more accurate than a small one, but costs more. Leave empty to use the general model. The suggestions come from the configured AI service; any other model name can be entered.
+config_plan_model_info#:#The page plan has to understand whole pages as images; a larger model (e.g. gpt-5) is usually much more accurate than a small one, but costs more. Leave empty to use the general model. The list comes from the AI service of this connection.
 config_last_plan#:#View the last page plan (JSON, for diagnosis)
 pdf_plan_failed#:#The AI page plan could not be made. Try again or switch the page plan off in the administration.
 pdf_plan_restored#:#Text that the page plan had not placed was added where it belongs.

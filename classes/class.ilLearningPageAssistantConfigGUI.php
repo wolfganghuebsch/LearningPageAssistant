@@ -211,7 +211,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -224,7 +224,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'importPrompts' => $this->importPrompts($settings, $request->getUploadedFiles()['prompt_file'] ?? null),
                 'importBundledPrompts' => $this->importBundledPrompts($settings, $body),
                 'writePromptBundle' => ['success', ''],
-                'saveConnection' => $this->saveConnection($settings, $body),
+                'saveConnection' => $this->saveConnection($body),
+                'refreshModels' => $this->refreshModels((string) ($body['connection_id'] ?? '')),
+                'activateConnection' => $this->activateConnection($body),
+                'deleteConnection' => $this->deleteConnection($body),
+                'savePagePlan' => $this->savePagePlan($settings, $body),
                 'savePrompts' => $this->savePrompts($settings, $body),
                 'saveWorkflowPrompts', 'resetWorkflowPrompts' => $this->saveWorkflowPrompts($settings, $body, $cmd === 'resetWorkflowPrompts'),
                 'savePromptGroup' => $this->savePromptGroup($settings, $body),
@@ -815,80 +819,322 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         return ['success', $this->txt('config_feedback_cleared')];
     }
 
-    /**
-     * Models to choose from: the list of the AI service (asked at most once a day with the stored key), else a short
-     * list of common models. Any other model name can still be typed in.
-     */
-    private function availableModels(ilSetting $settings): array
-    {
-        $cached = json_decode($settings->get('ai_models_cache', ''), true);
-        if (is_array($cached) && ($cached['time'] ?? 0) > time() - 86400 && is_array($cached['models'] ?? null) && $cached['models']) {
-            return $cached['models'];
-        }
-        $models = [];
-        $key = ilLearningPageAssistantCredential::load();
-        if ($key !== null) {
-            $curl = curl_init(rtrim($settings->get('ai_base_url', '') ?: 'https://api.openai.com/v1', '/') . '/models');
-            curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 6,
-                CURLOPT_HTTPHEADER => ['Authorization: Bearer ' . $key]]);
-            $raw = curl_exec($curl);
-            $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-            curl_close($curl);
-            foreach ($status === 200 && is_string($raw) ? (json_decode($raw, true)['data'] ?? []) : [] as $entry) {
-                $id = is_array($entry) && is_string($entry['id'] ?? null) ? $entry['id'] : '';
-                // Text models only: no audio, image, speech, embedding or moderation models.
-                if (preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $id)
-                    && !preg_match('/audio|realtime|tts|transcribe|whisper|dall-e|image|embedding|moderation|search|davinci|babbage|codex/i', $id)) {
-                    $models[] = $id;
-                }
-            }
-        }
-        if (!$models) {
-            return ['gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4o', 'o3', 'o4-mini'];
-        }
-        rsort($models);
-        $models = array_slice(array_values(array_unique($models)), 0, 80);
-        $settings->set('ai_models_cache', json_encode(['time' => time(), 'models' => $models]));
-        return $models;
-    }
-
     private function txt(string $key): string
     {
         return $this->getPluginObject()->txt($key);
     }
 
-    private function saveConnection(ilSetting $settings, array $body): array
+    /** The connection chosen on the connection tab (query parameter xlpa_connection): an id, "new" or the active one. */
+    private function chosenConnection(): string
     {
-        $provider = ($body['ai_provider'] ?? '') === 'compatible' ? 'compatible' : 'openai';
+        global $DIC;
+        $query = $DIC->http()->wrapper()->query();
+        $id = $query->has('xlpa_connection') ? $query->retrieve('xlpa_connection', $DIC->refinery()->kindlyTo()->string()) : '';
+        return $id === 'new' || ilLearningPageAssistantConnections::get($id) !== null ? $id : ilLearningPageAssistantConnections::active()['id'];
+    }
+
+    /** Keeps the chosen connection on the page that follows a command. */
+    private function keepConnection(string $id): void
+    {
+        global $DIC;
+        $DIC->ctrl()->setParameter($this, 'xlpa_connection', $id);
+    }
+
+    /**
+     * Stores a new or changed connection. If its provider, address or key changed, or no models are known yet, the
+     * service is asked for its models right away, so that the model list shows what it offers.
+     */
+    private function saveConnection(array $body): array
+    {
+        $id = (string) ($body['connection_id'] ?? '');
+        $existing = ilLearningPageAssistantConnections::get($id);
+        if ($existing === null && count(ilLearningPageAssistantConnections::all()) >= ilLearningPageAssistantConnections::MAX) {
+            return ['failure', sprintf($this->txt('config_connection_limit'), ilLearningPageAssistantConnections::MAX)];
+        }
+        $provider = in_array($body['ai_provider'] ?? '', ilLearningPageAssistantAi::PROVIDERS, true) ? $body['ai_provider'] : 'openai';
         $baseUrl = trim((string) ($body['ai_base_url'] ?? ''));
-        $model = trim((string) ($body['ai_model'] ?? ''));
         if ($baseUrl !== '' && (!filter_var($baseUrl, FILTER_VALIDATE_URL) || !preg_match('~^https://~i', $baseUrl))) {
             return ['failure', $this->txt('config_url_invalid')];
         }
-        if ($model !== '' && !preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model)) {
-            return ['failure', $this->txt('config_model_invalid')];
+        if ($provider === 'compatible' && $baseUrl === '') {
+            return ['failure', $this->txt('config_base_url_required')];
+        }
+        $model = trim((string) ($body['ai_model'] ?? ''));
+        $planModel = trim((string) ($body['plan_model'] ?? ''));
+        foreach ([$model, $planModel] as $name) {
+            if ($name !== '' && !ilLearningPageAssistantConnections::validModel($name)) {
+                return ['failure', $this->txt('config_model_invalid')];
+            }
         }
         $apiKey = trim((string) ($body['ai_key'] ?? ''));
-        if ($apiKey !== '') {
-            if (strlen($apiKey) > 1024 || preg_match('/\s/', $apiKey)) {
-                return ['failure', $this->txt('config_key_invalid')];
-            }
-            if (!ilLearningPageAssistantCredential::save($apiKey)) {
-                return ['failure', $this->txt('config_key_encryption_missing')];
+        if ($apiKey !== '' && (strlen($apiKey) > 1024 || preg_match('/\s/', $apiKey))) {
+            return ['failure', $this->txt('config_key_invalid')];
+        }
+        // A model of another provider does not fit any more.
+        $providerChanged = $existing !== null && $existing['provider'] !== $provider;
+        $connection = ilLearningPageAssistantConnections::put([
+            'id' => $existing['id'] ?? ilLearningPageAssistantConnections::newId(),
+            'name' => (string) ($body['connection_name'] ?? ''),
+            'provider' => $provider,
+            'base_url' => $baseUrl,
+            'model' => $providerChanged ? '' : $model,
+            'plan_model' => $providerChanged ? '' : $planModel,
+            'effort' => (string) ($body['ai_effort'] ?? ''),
+        ]);
+        $this->keepConnection($connection['id']);
+        if ($apiKey !== '' && !ilLearningPageAssistantCredential::save($apiKey, ilLearningPageAssistantConnections::keyField($connection['id']))) {
+            return ['failure', $this->txt('config_key_encryption_missing')];
+        }
+        $message = $this->txt('config_connection_saved');
+        if ($existing === null || $providerChanged || $apiKey !== '' || $existing['base_url'] !== $baseUrl
+            || ilLearningPageAssistantConnections::models($connection['id'])['models'] === []) {
+            $message .= ' ' . $this->refreshModels($connection['id'])[1];
+        }
+        return ['success', $message];
+    }
+
+    /** Asks the service of a connection for its models and their capabilities and stores them. */
+    private function refreshModels(string $id): array
+    {
+        $connection = ilLearningPageAssistantConnections::get($id);
+        $key = $connection === null ? null : ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($id));
+        if ($connection === null || $key === null) {
+            return ['failure', $this->txt('config_models_no_key')];
+        }
+        $this->keepConnection($id);
+        $models = ilLearningPageAssistantAi::models($connection, $key);
+        if ($models === null || $models === []) {
+            return ['failure', $this->txt('config_models_failed')];
+        }
+        ilLearningPageAssistantConnections::setModels($id, $models);
+        // Without a chosen model the connection takes the recommended one, if the service offers it.
+        $ids = array_column($models, 'id');
+        if ($connection['model'] === '' || !in_array($connection['model'], $ids, true)) {
+            $preferred = $connection['provider'] === 'anthropic' ? 'claude-opus-5-5' : 'gpt-5-mini';
+            if ($connection['model'] === '' || $connection['provider'] === 'anthropic') {
+                $connection['model'] = in_array($preferred, $ids, true) ? $preferred : $ids[0];
+                ilLearningPageAssistantConnections::put($connection);
             }
         }
-        $settings->set('ai_provider', $provider);
-        $settings->set('ai_base_url', $baseUrl);
-        $settings->set('ai_model', $model);
-        $effort = in_array($body['ai_effort'] ?? '', ['low', 'medium', 'high'], true) ? $body['ai_effort'] : '';
-        $settings->set('ai_effort', $effort);
+        ilLearningPageAssistantLog::info('Models of connection "' . $connection['name'] . '" detected: ' . count($models));
+        return ['success', sprintf($this->txt('config_models_found'), count($models))];
+    }
+
+    private function activateConnection(array $body): array
+    {
+        $id = (string) ($body['connection_id'] ?? '');
+        if (!ilLearningPageAssistantConnections::activate($id)) {
+            return ['failure', $this->txt('config_connection_unknown')];
+        }
+        $this->keepConnection($id);
+        return ['success', sprintf($this->txt('config_connection_activated'), ilLearningPageAssistantConnections::get($id)['name'])];
+    }
+
+    private function deleteConnection(array $body): array
+    {
+        return ilLearningPageAssistantConnections::delete((string) ($body['connection_id'] ?? ''))
+            ? ['success', $this->txt('config_connection_deleted')]
+            : ['failure', $this->txt('config_connection_delete_denied')];
+    }
+
+    private function savePagePlan(ilSetting $settings, array $body): array
+    {
         $settings->set('page_plan', ($body['page_plan'] ?? '') === '1' ? '1' : '0');
-        $planModel = trim((string) ($body['plan_model'] ?? ''));
-        if ($planModel !== '' && !preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $planModel)) {
-            return ['failure', $this->txt('config_model_invalid')];
+        return ['success', $this->txt('config_page_plan_saved')];
+    }
+
+    /**
+     * The connection tab: the list of connections with the active one marked, the form of the chosen connection with
+     * the models its service offers (with their capabilities) and the AI page plan of the PDF import.
+     */
+    private function renderConnections(Closure $e, Closure $t, string $box, string $action, string $token, ilSetting $settings): string
+    {
+        global $DIC;
+        $ctrl = $DIC->ctrl();
+        $link = function (string $id) use ($ctrl, $e): string {
+            $ctrl->setParameter($this, 'xlpa_connection', $id);
+            $url = $ctrl->getLinkTarget($this, 'configure');
+            $ctrl->setParameter($this, 'xlpa_connection', null);
+            return $e($url);
+        };
+        $active = ilLearningPageAssistantConnections::active();
+        $chosen = $this->chosenConnection();
+        $all = ilLearningPageAssistantConnections::all();
+
+        // The list of connections.
+        $rows = '';
+        foreach ($all as $connection) {
+            $isActive = $connection['id'] === $active['id'];
+            $hasKey = ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($connection['id'])) !== null;
+            $id = $e($connection['id']);
+            $buttons = $isActive ? '<span class="label label-success">' . $t('config_connection_active') . '</span>'
+                : '<button class="btn btn-default btn-sm" name="cmd[activateConnection]" type="submit" value="1"'
+                    . ' formaction="' . $action . '" onclick="this.form.connection_id.value=\'' . $id . '\'">' . $t('config_connection_activate') . '</button> '
+                    . '<button class="btn btn-default btn-sm" name="cmd[deleteConnection]" type="submit" value="1"'
+                    . ' onclick="this.form.connection_id.value=\'' . $id . '\';return confirm(\'' . $t('config_connection_delete_confirm') . '\');">'
+                    . $t('config_connection_delete') . '</button>';
+            $rows .= '<tr' . ($connection['id'] === $chosen ? ' class="info"' : '') . '>'
+                . '<td><a href="' . $link($connection['id']) . '">' . $e($connection['name']) . '</a></td>'
+                . '<td>' . $e(ilLearningPageAssistantAi::providerName($connection['provider'])) . '</td>'
+                . '<td><code>' . $e(ilLearningPageAssistantConnections::get($connection['id'])['model'] ?: '–') . '</code></td>'
+                . '<td>' . ($hasKey ? $t('config_key_present_short') : '<span style="color:#c62828">' . $t('config_key_none_short') . '</span>') . '</td>'
+                . '<td style="white-space:nowrap">' . $buttons . '</td></tr>';
         }
-        $settings->set('plan_model', $planModel);
-        return ['success', $this->txt('config_connection_saved')];
+        $newLink = count($all) < ilLearningPageAssistantConnections::MAX
+            ? '<a class="btn btn-default" href="' . $link('new') . '">' . $t('config_connection_new') . '</a>' : '';
+        $html = <<<HTML
+            <h2>{$t('config_connection_heading')}</h2>
+            <p class="help-block">{$t('config_connections_info')}</p>
+            <form method="post" action="{$action}" style="{$box}">
+                <input type="hidden" name="csrf" value="{$token}">
+                <input type="hidden" name="connection_id" value="">
+                <table class="table table-condensed" style="margin-bottom:.5rem">
+                    <thead><tr><th>{$t('config_connection_name')}</th><th>{$t('config_provider')}</th><th>{$t('config_model')}</th><th>{$t('config_key')}</th><th></th></tr></thead>
+                    <tbody>{$rows}</tbody>
+                </table>
+                {$newLink}
+            </form>
+            HTML;
+
+        // The form of the chosen connection.
+        $connection = $chosen === 'new'
+            ? ['id' => 'new', 'name' => '', 'provider' => 'anthropic', 'base_url' => '', 'model' => '', 'plan_model' => '', 'effort' => '']
+            : ilLearningPageAssistantConnections::get($chosen);
+        $known = $chosen === 'new' ? ['checked' => 0, 'models' => []] : ilLearningPageAssistantConnections::models($chosen);
+        $hasKey = $chosen !== 'new' && ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($chosen)) !== null;
+        $providers = '';
+        foreach (ilLearningPageAssistantAi::PROVIDERS as $provider) {
+            $providers .= '<option value="' . $provider . '"' . ($connection['provider'] === $provider ? ' selected' : '') . '>'
+                . $e(ilLearningPageAssistantAi::providerName($provider)) . '</option>';
+        }
+        // Models as a list with their capabilities; each option names the effort levels it takes for the effort list.
+        $modelField = function (string $name, string $id, string $value, bool $optional) use ($known, $e, $t): string {
+            if ($known['models'] === []) {
+                return '<input class="form-control" id="' . $id . '" name="' . $name . '" maxlength="100" value="' . $e($value) . '">';
+            }
+            $options = $optional ? '<option value="">' . $t('config_plan_model_same') . '</option>' : '';
+            $listed = false;
+            foreach ($known['models'] as $model) {
+                $tags = [];
+                foreach (['vision' => 'config_capability_vision', 'json' => 'config_capability_json'] as $key => $label) {
+                    if (!empty($model[$key])) {
+                        $tags[] = $this->txt($label);
+                    }
+                }
+                if (!empty($model['effort'])) {
+                    $tags[] = $this->txt('config_capability_effort');
+                }
+                $selected = $model['id'] === $value;
+                $listed = $listed || $selected;
+                $options .= '<option value="' . $e($model['id']) . '" data-effort="' . $e(implode(' ', $model['effort'] ?? [])) . '"'
+                    . ($selected ? ' selected' : '') . '>' . $e(($model['label'] ?? $model['id']) !== $model['id'] ? $model['label'] . ' (' . $model['id'] . ')' : $model['id'])
+                    . ($tags ? ' – ' . $e(implode(', ', $tags)) : '') . '</option>';
+            }
+            if ($value !== '' && !$listed) {
+                // A model the service did not list stays selectable, so that saving keeps it.
+                $options .= '<option value="' . $e($value) . '" selected>' . $e($value) . ' – ' . $t('config_model_not_listed') . '</option>';
+            }
+            return '<select class="form-control" id="' . $id . '" name="' . $name . '">' . $options . '</select>';
+        };
+        $model = $modelField('ai_model', 'xlpa-ai-model', $connection['model'], false);
+        $planModel = $modelField('plan_model', 'xlpa-plan-model', $connection['plan_model'], true);
+        $efforts = '';
+        foreach (['' => 'config_effort_auto', 'low' => 'config_effort_low', 'medium' => 'config_effort_medium', 'high' => 'config_effort_high'] as $value => $label) {
+            $efforts .= '<option value="' . $value . '"' . ($connection['effort'] === $value ? ' selected' : '') . '>' . $t($label) . '</option>';
+        }
+        $heading = $chosen === 'new' ? $t('config_connection_new') : $e($connection['name']);
+        $keyStatus = $chosen === 'new' ? '' : '<p>' . ($hasKey ? $t('config_key_present') : $t('config_key_none')) . '</p>';
+        $modelsStatus = $known['checked'] > 0
+            ? sprintf($this->txt('config_models_checked'), count($known['models']), date('d.m.Y H:i', $known['checked']))
+            : $this->txt('config_models_unknown');
+        $refresh = $chosen !== 'new' && $hasKey
+            ? '<button class="btn btn-default btn-sm" name="cmd[refreshModels]" type="submit">' . $t('config_models_refresh') . '</button>' : '';
+        $activate = $chosen !== 'new' && $connection['id'] !== $active['id']
+            ? '<button class="btn btn-default" name="cmd[activateConnection]" type="submit">' . $t('config_connection_activate') . '</button>' : '';
+        $html .= <<<HTML
+            <form method="post" action="{$action}" style="{$box}">
+                <h3 style="margin-top:0">{$heading}</h3>
+                {$keyStatus}
+                <input type="hidden" name="csrf" value="{$token}">
+                <input type="hidden" name="connection_id" value="{$e($connection['id'])}">
+                <div class="form-group">
+                    <label for="xlpa-connection-name">{$t('config_connection_name')}</label>
+                    <input class="form-control" id="xlpa-connection-name" name="connection_name" maxlength="80" value="{$e($connection['name'])}">
+                </div>
+                <div class="form-group">
+                    <label for="xlpa-ai-provider">{$t('config_provider')}</label>
+                    <select class="form-control" id="xlpa-ai-provider" name="ai_provider">{$providers}</select>
+                    <p class="help-block" id="xlpa-provider-changed" hidden>{$t('config_provider_changed')}</p>
+                </div>
+                <div class="form-group">
+                    <label for="xlpa-ai-base-url">{$t('config_base_url')}</label>
+                    <p class="help-block">{$t('config_base_url_info')}</p>
+                    <input class="form-control" id="xlpa-ai-base-url" name="ai_base_url" type="url" maxlength="300" value="{$e($connection['base_url'])}">
+                </div>
+                <div class="form-group">
+                    <label for="xlpa-ai-key">{$t('config_key')}</label>
+                    <p class="help-block">{$t('config_key_info')}</p>
+                    <input class="form-control" id="xlpa-ai-key" name="ai_key" type="password" maxlength="1024" autocomplete="new-password">
+                </div>
+                <div class="form-group">
+                    <label for="xlpa-ai-model">{$t('config_model')}</label>
+                    <p class="help-block">{$e($modelsStatus)} {$refresh}</p>
+                    {$model}
+                </div>
+                <div class="form-group">
+                    <label for="xlpa-ai-effort">{$t('config_effort')}</label>
+                    <p class="help-block">{$t('config_effort_info')}</p>
+                    <select class="form-control" id="xlpa-ai-effort" name="ai_effort">{$efforts}</select>
+                </div>
+                <div class="form-group">
+                    <label for="xlpa-plan-model">{$t('config_plan_model')}</label>
+                    <p class="help-block">{$t('config_plan_model_info')}</p>
+                    {$planModel}
+                </div>
+                <button class="btn btn-primary" name="cmd[saveConnection]" type="submit">{$t('config_save')}</button>
+                {$activate}
+            </form>
+            <script>
+            (() => {
+                // Effort levels the chosen model does not take are disabled; a changed provider needs a save first.
+                const model = document.getElementById("xlpa-ai-model");
+                const effort = document.getElementById("xlpa-ai-effort");
+                const provider = document.getElementById("xlpa-ai-provider");
+                const initial = provider.value;
+                const update = () => {
+                    const option = model.tagName === "SELECT" ? model.selectedOptions[0] : null;
+                    const levels = option ? (option.dataset.effort || "").split(" ").filter(Boolean) : null;
+                    for (const level of effort.options) {
+                        level.disabled = level.value !== "" && levels !== null && !levels.includes(level.value);
+                    }
+                    if (effort.selectedOptions[0]?.disabled) effort.value = "";
+                };
+                model.addEventListener("change", update);
+                provider.addEventListener("change", () => {
+                    document.getElementById("xlpa-provider-changed").hidden = provider.value === initial;
+                });
+                update();
+            })();
+            </script>
+            HTML;
+
+        // The AI page plan of the PDF import applies to every connection.
+        $pagePlanChecked = $settings->get('page_plan', '0') === '1' ? ' checked' : '';
+        $lastPlan = is_file(ilLearningPageAssistantPlugin::lastPlanFile())
+            ? '<p><a href="' . $action . (str_contains($action, '?') ? '&amp;' : '?') . 'xlpa_last_plan=1" target="_blank" rel="noopener">'
+                . $t('config_last_plan') . '</a> (' . $e(date('d.m.Y H:i', (int) filemtime(ilLearningPageAssistantPlugin::lastPlanFile()))) . ')</p>'
+            : '';
+        return $html . <<<HTML
+            <form method="post" action="{$action}" style="{$box}">
+                <input type="hidden" name="csrf" value="{$token}">
+                <div class="checkbox">
+                    <label><input type="checkbox" name="page_plan" value="1"{$pagePlanChecked}> {$t('config_page_plan')}</label>
+                    <p class="help-block">{$t('config_page_plan_info')}</p>
+                </div>
+                {$lastPlan}
+                <button class="btn btn-primary" name="cmd[savePagePlan]" type="submit">{$t('config_save')}</button>
+            </form>
+            HTML;
     }
 
     private function saveWorkflowPrompts(ilSetting $settings, array $body, bool $reset): array
@@ -1159,27 +1405,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $t = fn(string $key): string => $e($this->txt($key));
         $action = $e($formAction);
-        $keyStatus = ilLearningPageAssistantCredential::load() === null ? $t('config_key_none') : $t('config_key_present');
-        $provider = $settings->get('ai_provider', 'openai');
-        $openaiSelected = $provider === 'openai' ? ' selected' : '';
-        $compatibleSelected = $provider === 'compatible' ? ' selected' : '';
-        $baseUrl = $e($settings->get('ai_base_url', ''));
-        $model = $e($settings->get('ai_model', ''));
-        $pagePlanChecked = $settings->get('page_plan', '0') === '1' ? ' checked' : '';
-        $planModel = $e($settings->get('plan_model', ''));
-        $modelOptions = '';
-        foreach ($this->availableModels($settings) as $name) {
-            $modelOptions .= '<option value="' . $e($name) . '"></option>';
-        }
-        $lastPlan = is_file(ilLearningPageAssistantPlugin::lastPlanFile())
-            ? '<p><a href="' . $action . (str_contains($formAction, '?') ? '&amp;' : '?') . 'xlpa_last_plan=1" target="_blank" rel="noopener">'
-                . $t('config_last_plan') . '</a> (' . $e(date('d.m.Y H:i', (int) filemtime(ilLearningPageAssistantPlugin::lastPlanFile()))) . ')</p>'
-            : '';
-        $effortOptions = '';
-        foreach (['' => 'config_effort_auto', 'low' => 'config_effort_low', 'medium' => 'config_effort_medium', 'high' => 'config_effort_high'] as $value => $key) {
-            $selected = $settings->get('ai_effort', '') === $value ? ' selected' : '';
-            $effortOptions .= '<option value="' . $value . '"' . $selected . '>' . $t($key) . '</option>';
-        }
         // One look for every tab: each unit is a framed box with its own save button.
         $box = 'border:1px solid #d5dde6;border-radius:4px;padding:.75rem 1rem;margin-bottom:1rem;background:#fafbfc';
         $boxHeading = 'margin:0 0 .5rem;font-weight:600';
@@ -1312,51 +1537,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $analysisPrompt = $e(ilLearningPageAssistantPlugin::prompt('level_prompt'));
         $promptLimit = self::PROMPT_LIMIT;
         $sections = [];
-        $sections['connection'] = <<<HTML
-            <h2>{$t('config_connection_heading')}</h2>
-            <form method="post" action="{$action}" style="{$box}">
-                <p>{$keyStatus}</p>
-                <input type="hidden" name="csrf" value="{$token}">
-                <div class="form-group">
-                    <label for="xlpa-ai-provider">{$t('config_provider')}</label>
-                    <select class="form-control" id="xlpa-ai-provider" name="ai_provider">
-                        <option value="openai"{$openaiSelected}>{$t('config_provider_openai')}</option>
-                        <option value="compatible"{$compatibleSelected}>{$t('config_provider_compatible')}</option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="xlpa-ai-base-url">{$t('config_base_url')}</label>
-                    <p class="help-block">{$t('config_base_url_info')}</p>
-                    <input class="form-control" id="xlpa-ai-base-url" name="ai_base_url" type="url" maxlength="300" value="{$baseUrl}" placeholder="https://api.openai.com/v1">
-                </div>
-                <div class="form-group">
-                    <label for="xlpa-ai-model">{$t('config_model')}</label>
-                    <input class="form-control" id="xlpa-ai-model" name="ai_model" maxlength="100" value="{$model}" placeholder="gpt-5-mini" list="xlpa-models">
-                    <datalist id="xlpa-models">{$modelOptions}</datalist>
-                </div>
-                <div class="form-group">
-                    <label for="xlpa-ai-effort">{$t('config_effort')}</label>
-                    <p class="help-block">{$t('config_effort_info')}</p>
-                    <select class="form-control" id="xlpa-ai-effort" name="ai_effort">{$effortOptions}</select>
-                </div>
-                <div class="form-group">
-                    <label for="xlpa-ai-key">{$t('config_key')}</label>
-                    <p class="help-block">{$t('config_key_info')}</p>
-                    <input class="form-control" id="xlpa-ai-key" name="ai_key" type="password" maxlength="1024" autocomplete="new-password">
-                </div>
-                <div class="checkbox">
-                    <label><input type="checkbox" name="page_plan" value="1"{$pagePlanChecked}> {$t('config_page_plan')}</label>
-                    <p class="help-block">{$t('config_page_plan_info')}</p>
-                </div>
-                <div class="form-group">
-                    <label for="xlpa-plan-model">{$t('config_plan_model')}</label>
-                    <p class="help-block">{$t('config_plan_model_info')}</p>
-                    <input class="form-control" id="xlpa-plan-model" name="plan_model" maxlength="100" value="{$planModel}" placeholder="{$model}" list="xlpa-models">
-                    {$lastPlan}
-                </div>
-                <button class="btn btn-primary" name="cmd[saveConnection]" type="submit">{$t('config_save')}</button>
-            </form>
-            HTML;
+        $sections['connection'] = $section === 'connection' ? $this->renderConnections($e, $t, $box, $action, $token, $settings) : '';
         $workflowForms = '';
         $optimizationForms = '';
         $groupForms = '';

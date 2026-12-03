@@ -162,54 +162,27 @@ final class ilLearningPageAssistantPromptBundle
         if ($key === null) {
             throw new ilLearningPageAssistantPromptBundleException(ilLearningPageAssistantPlugin::text('ai_key_missing'));
         }
-        $settings = ilLearningPageAssistantPlugin::settings();
         $instructions = str_replace(['{source}', '{target}'], [$source, self::TARGET_LANGUAGE],
             ilLearningPageAssistantPlugin::prompt('prompt_translation_prompt'));
         $input = ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n" . json_encode($texts, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
-        $compatible = $settings->get('ai_provider', 'openai') === 'compatible';
-        $baseUrl = rtrim($settings->get('ai_base_url', '') ?: 'https://api.openai.com/v1', '/');
-        // The two interfaces the plugin supports: the OpenAI Responses API and chat completions of compatible services.
-        $payload = $compatible
-            ? ['model' => ilLearningPageAssistantPlugin::aiModel(), 'response_format' => ['type' => 'json_object'],
-                'messages' => [['role' => 'system', 'content' => $instructions], ['role' => 'user', 'content' => $input]]]
-            : ['model' => ilLearningPageAssistantPlugin::aiModel(), 'instructions' => $instructions, 'input' => $input,
-                'store' => false, 'text' => ['format' => ['type' => 'json_object']]];
-        $curl = curl_init($baseUrl . ($compatible ? '/chat/completions' : '/responses'));
-        curl_setopt_array($curl, [
-            CURLOPT_POST => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_TIMEOUT => 180,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $key],
-            CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR),
-        ]);
         @set_time_limit(240);
-        $raw = curl_exec($curl);
-        $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-        $timedOut = curl_errno($curl) === CURLE_OPERATION_TIMEDOUT;
-        curl_close($curl);
-        if (!is_string($raw) || $status < 200 || $status >= 300) {
+        // ilLearningPageAssistantAi translates the request for the provider of the active connection.
+        $result = ilLearningPageAssistantAi::send(['model' => ilLearningPageAssistantPlugin::aiModel(), 'instructions' => $instructions,
+            'input' => $input, 'store' => false, 'max_output_tokens' => 32000, 'text' => ['format' => ['type' => 'json_object']]], 180, null, $key);
+        $status = $result['status'];
+        if ($result['raw'] === null || $status < 200 || $status >= 300) {
             // The same messages as in the chat, so that the administrator knows what to do.
-            throw new ilLearningPageAssistantPromptBundleException(ilLearningPageAssistantPlugin::text($timedOut ? 'ai_request_timeout'
+            throw new ilLearningPageAssistantPromptBundleException(ilLearningPageAssistantPlugin::text($result['curl_error'] === CURLE_OPERATION_TIMEDOUT
+                ? 'ai_request_timeout'
                 : match ($status) {
                     0 => 'ai_service_unreachable',
                     401, 403 => 'ai_credentials_rejected',
-                    429 => 'ai_quota_reached',
+                    429, 529 => 'ai_quota_reached',
                     500, 502, 503, 504 => 'ai_service_temporarily_unavailable',
                     default => 'ai_request_failed',
-                }) . ' (HTTP ' . $status . ')');
+                }) . ' (HTTP ' . $status . ($result['error_code'] !== '' ? ', ' . $result['error_code'] : '') . ')');
         }
-        $response = json_decode($raw, true);
-        $text = '';
-        if ($compatible) {
-            $text = (string) ($response['choices'][0]['message']['content'] ?? '');
-        }
-        foreach ($compatible ? [] : ($response['output'] ?? []) as $item) {
-            foreach (($item['type'] ?? '') === 'message' ? ($item['content'] ?? []) : [] as $part) {
-                $text .= ($part['type'] ?? '') === 'output_text' ? (string) ($part['text'] ?? '') : '';
-            }
-        }
-        $answer = json_decode($text, true);
+        $answer = json_decode($result['text'], true);
         if (!is_array($answer)) {
             throw new ilLearningPageAssistantPromptBundleException(ilLearningPageAssistantPlugin::text('ai_text_reply_missing'));
         }

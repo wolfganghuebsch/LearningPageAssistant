@@ -198,11 +198,40 @@ ws_status_saved#:#Gespeichert
 config_admin_only#:#Diese Einstellung ist der Systemadministration vorbehalten.
 config_session_invalid#:#Die Formularsitzung ist ungültig. Bitte lade die Seite neu.
 config_connection_heading#:#KI-Verbindung
+config_provider_anthropic#:#Claude (Anthropic)
+config_connections_info#:#Du kannst mehrere KI-Verbindungen anlegen, zum Beispiel OpenAI und Claude. Der Lernseiten-Assistent nutzt immer die aktive Verbindung. Zum Bearbeiten klickst du auf den Namen.
+config_connection_name#:#Name
+config_connection_new#:#Neue Verbindung
+config_connection_active#:#aktiv
+config_connection_activate#:#Aktivieren
+config_connection_activated#:#Die Verbindung „%s“ ist jetzt aktiv.
+config_connection_delete#:#Löschen
+config_connection_delete_confirm#:#Diese Verbindung mit ihrem API-Schlüssel wirklich löschen?
+config_connection_deleted#:#Die Verbindung wurde gelöscht.
+config_connection_delete_denied#:#Die aktive Verbindung kann nicht gelöscht werden.
+config_connection_unknown#:#Diese Verbindung gibt es nicht mehr.
+config_connection_limit#:#Es können höchstens %s Verbindungen angelegt werden.
+config_key_present_short#:#hinterlegt
+config_key_none_short#:#fehlt
+config_base_url_required#:#Für einen OpenAI-kompatiblen Dienst wird die API-Adresse gebraucht.
+config_provider_changed#:#Nach dem Speichern fragt das Plugin die Modelle des neuen Anbieters ab; dann kannst du das Modell wählen.
+config_models_checked#:#%s Modelle erkannt am %s.
+config_models_unknown#:#Die Modelle werden abgefragt, sobald ein API-Schlüssel gespeichert ist.
+config_models_refresh#:#Modelle neu abfragen
+config_models_found#:#%s Modelle wurden erkannt.
+config_models_failed#:#Die Modelle konnten nicht abgefragt werden; prüfe Adresse und Schlüssel. Das Modell kann trotzdem von Hand eingetragen werden.
+config_models_no_key#:#Für die Abfrage der Modelle fehlt ein gültiger API-Schlüssel.
+config_model_not_listed#:#vom Dienst nicht gemeldet
+config_plan_model_same#:#Wie das allgemeine Modell
+config_capability_vision#:#Bilder
+config_capability_json#:#JSON-Schema
+config_capability_effort#:#Denktiefe
+config_page_plan_saved#:#Die Einstellung zum KI-Seitenplan wurde gespeichert.
 config_provider#:#Anbieter
 config_provider_openai#:#OpenAI
-config_provider_compatible#:#Anderer Dienst mit OpenAI-kompatibler Schnittstelle (z. B. EU-gehostet oder schuleigen)
+config_provider_compatible#:#OpenAI-kompatibler Dienst (z. B. EU-gehostet oder schuleigen)
 config_base_url#:#API-Adresse
-config_base_url_info#:#Leer lassen für OpenAI. Für andere Dienste die Basisadresse eintragen, z. B. https://beispiel.de/v1.
+config_base_url_info#:#Leer lassen für OpenAI und Claude. Für andere Dienste die Basisadresse eintragen, z. B. https://beispiel.de/v1.
 config_model#:#Modell
 config_key#:#API-Schlüssel
 config_key_info#:#Wird verschlüsselt gespeichert. Leer lassen, um den vorhandenen Schlüssel zu behalten.
@@ -546,11 +575,11 @@ opt_question_imagemap#:#Neue ILIAS-Frage (Bildfrage) „%s“ – wird beim Spei
 ws_question_draft_imagemap#:#[Vorschau ILIAS-Frage, Bildfrage – hier die Bereiche, ✓ markiert die Lösung; Lernende klicken ins Bild darüber]
 ws_question_preview_imagemap#:#ILIAS-Frage (Bildfrage) – in der Lernansicht zum Beantworten:
 config_effort#:#Denktiefe der KI
-config_effort_info#:#Nur für Modelle, die vor der Antwort nachdenken (z. B. gpt-5, o-Modelle). Mehr Denktiefe liefert bei anspruchsvollen Seiten und Bildern oft bessere Ergebnisse, dauert aber länger und kostet mehr. „Automatisch“ wählt pro Aufgabe eine passende Stufe.
+config_effort_info#:#Nur für Modelle, die vor der Antwort nachdenken (z. B. Claude, gpt-5, o-Modelle); Stufen, die das gewählte Modell nicht kennt, sind ausgegraut. Mehr Denktiefe liefert bei anspruchsvollen Seiten und Bildern oft bessere Ergebnisse, dauert aber länger und kostet mehr. „Automatisch“ wählt pro Aufgabe eine passende Stufe.
 config_page_plan#:#PDF-Import mit KI-Seitenplan (Versuch)
 config_page_plan_info#:#Die KI sieht jede Seite als Bild und legt fest, was zusammengehört und in welcher Reihenfolge es gelesen wird (Überschriften, Aufgaben, Kästen, Listen, Tabellen, Randnotizen). Der Wortlaut kommt unverändert aus dem PDF. Kostet pro Import einen zusätzlichen KI-Aufruf mit Bildern. Gescannte Seiten nutzen weiter den bisherigen Import.
 config_plan_model#:#Modell für den KI-Seitenplan
-config_plan_model_info#:#Der Seitenplan muss ganze Seiten als Bilder verstehen; ein größeres Modell (z. B. gpt-5) arbeitet dabei meist deutlich genauer als ein kleines, kostet aber mehr. Leer lassen, um das allgemeine Modell zu verwenden. Die Vorschläge kommen vom eingestellten KI-Dienst; jeder andere Modellname kann eingetragen werden.
+config_plan_model_info#:#Der Seitenplan muss ganze Seiten als Bilder verstehen; ein größeres Modell (z. B. gpt-5) arbeitet dabei meist deutlich genauer als ein kleines, kostet aber mehr. Leer lassen, um das allgemeine Modell zu verwenden. Die Liste kommt vom KI-Dienst dieser Verbindung.
 config_last_plan#:#Letzten Seitenplan ansehen (JSON, zur Fehlersuche)
 pdf_plan_failed#:#Der KI-Seitenplan konnte nicht erstellt werden. Versuche es erneut oder schalte den Seitenplan in der Administration aus.
 pdf_plan_restored#:#Text, den der Seitenplan nicht zugeordnet hatte, wurde an passender Stelle ergänzt.

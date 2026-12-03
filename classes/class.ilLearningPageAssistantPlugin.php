@@ -378,17 +378,19 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         return '';
     }
 
+    /** The model of the active AI connection; without a choice a default of its provider. */
     public static function aiModel(): string
     {
-        $model = trim(ilLearningPageAssistantPlugin::settings()->get('ai_model', ''));
-        return preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model) ? $model : 'gpt-5-mini';
+        $connection = ilLearningPageAssistantConnections::active();
+        return $connection['model'] !== '' ? $connection['model']
+            : ($connection['provider'] === 'anthropic' ? 'claude-opus-5-5' : 'gpt-5-mini');
     }
 
     /** The model for the AI page plan; without an own choice the general model. */
     public static function planModel(): string
     {
-        $model = trim(ilLearningPageAssistantPlugin::settings()->get('plan_model', ''));
-        return preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model) ? $model : self::aiModel();
+        $model = ilLearningPageAssistantConnections::active()['plan_model'];
+        return $model !== '' ? $model : self::aiModel();
     }
 
     /**

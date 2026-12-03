@@ -935,22 +935,6 @@ class ilLearningPageAssistantChatGUI
     }
 
 
-    /** Text and images of a Responses API input in the form of the chat completions interface. */
-    private static function chatContent(mixed $input): string|array
-    {
-        $parts = [];
-        foreach (is_array($input) ? $input : [] as $message) {
-            foreach (is_array($message['content'] ?? null) ? $message['content'] : [] as $part) {
-                if (($part['type'] ?? '') === 'input_text') {
-                    $parts[] = ['type' => 'text', 'text' => (string) $part['text']];
-                } elseif (($part['type'] ?? '') === 'input_image') {
-                    $parts[] = ['type' => 'image_url', 'image_url' => ['url' => (string) $part['image_url']]];
-                }
-            }
-        }
-        return $parts ?: json_encode($input);
-    }
-
     private function requestModel(array $payload, int $timeout, bool $enforceChatCooldown = true, bool $failSoft = false): string
     {
         global $DIC;
@@ -974,11 +958,9 @@ class ilLearningPageAssistantChatGUI
         // A request may name its own model (the AI page plan); otherwise the model of the administration.
         $payload['model'] = $payload['_model'] ?? ilLearningPageAssistantPlugin::aiModel();
         unset($payload['_model']);
-        if (!preg_match('/^(?:gpt-5|o\d)/i', $payload['model'])) {
-            unset($payload['reasoning']);
-        }
         // The administration can let a capable model think longer; more thinking needs more room and time for the answer.
-        $effort = ilLearningPageAssistantPlugin::settings()->get('ai_effort', '');
+        // Requests that ask for no effort keep the default of the model.
+        $effort = ilLearningPageAssistantConnections::active()['effort'];
         if (isset($payload['reasoning']) && in_array($effort, ['low', 'medium', 'high'], true)) {
             $payload['reasoning']['effort'] = $effort;
             $factor = ['low' => 1, 'medium' => 2, 'high' => 4][$effort];
@@ -988,110 +970,40 @@ class ilLearningPageAssistantChatGUI
             $timeout = min(600, (int) round($timeout * ['low' => 1, 'medium' => 1.5, 'high' => 2.5][$effort]));
             @set_time_limit($timeout + 30);
         }
-        if (($payload['reasoning']['effort'] ?? null) === 'low'
-            && preg_match('/^gpt-5\.5-pro(?:-\d{4}-\d{2}-\d{2})?$/i', $payload['model'])) {
-            $payload['reasoning']['effort'] = 'medium';
-        }
-        $settings = ilLearningPageAssistantPlugin::settings();
-        $compatible = $settings->get('ai_provider', 'openai') === 'compatible';
-        $baseUrl = rtrim($settings->get('ai_base_url', '') ?: 'https://api.openai.com/v1', '/');
-        if ($compatible) {
-            // Services with the widespread chat completions interface (EU-hosted or school-operated models).
-            $format = $payload['text']['format'] ?? null;
-            $chat = [
-                'model' => $payload['model'],
-                'messages' => [
-                    ['role' => 'system', 'content' => (string) ($payload['instructions'] ?? '')],
-                    ['role' => 'user', 'content' => is_string($payload['input'] ?? null) ? $payload['input'] : self::chatContent($payload['input'] ?? '')],
-                ],
-                'max_tokens' => (int) ($payload['max_output_tokens'] ?? 2000),
-            ];
-            if (($format['type'] ?? null) === 'json_object') {
-                $chat['response_format'] = ['type' => 'json_object'];
-            } elseif (($format['type'] ?? null) === 'json_schema') {
-                $chat['response_format'] = ['type' => 'json_schema', 'json_schema' => [
-                    'name' => $format['name'], 'schema' => $format['schema'], 'strict' => $format['strict'] ?? true,
-                ]];
-            }
-            $payload = $chat;
-        }
-        $curl = curl_init($baseUrl . ($compatible ? '/chat/completions' : '/responses'));
-        curl_setopt_array($curl, [
-            CURLOPT_POST => true,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_TIMEOUT => $timeout,
-            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $key],
-            CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR),
-        ]);
-        $started = microtime(true);
-        $raw = curl_exec($curl);
-        $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-        $apiError = is_string($raw) ? json_decode($raw, true)['error'] ?? [] : [];
-        if ($status === 400 && isset($payload['reasoning']['effort'])
-            && ($apiError['code'] ?? null) === 'unsupported_value'
-            && ($apiError['param'] ?? null) === 'reasoning.effort') {
-            // Let the selected model use its default reasoning effort.
-            unset($payload['reasoning']);
-            curl_setopt($curl, CURLOPT_POSTFIELDS, json_encode($payload, JSON_THROW_ON_ERROR));
-            $raw = curl_exec($curl);
-            $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-            $apiError = is_string($raw) ? json_decode($raw, true)['error'] ?? [] : [];
-        }
-        $curlError = curl_errno($curl);
-        curl_close($curl);
-        if (!is_string($raw) || $status < 200 || $status >= 300) {
-            $errorCode = $apiError['code'] ?? $apiError['type'] ?? '';
-            $errorCode = is_string($errorCode) ? preg_replace('/[^a-z0-9_-]/i', '', substr($errorCode, 0, 80)) : '';
-            $parameter = $apiError['param'] ?? '';
-            $parameter = is_string($parameter) ? preg_replace('/[^a-z0-9_.\[\]-]/i', '', substr($parameter, 0, 80)) : '';
-            ilLearningPageAssistantTrace::aiRequest($payload, is_string($raw) ? $raw : null, (int) $status, microtime(true) - $started, [],
-                'HTTP ' . $status . ', cURL ' . $curlError);
-            $diagnostic = 'Learning Page Assistant: OpenAI HTTP ' . $status . ', cURL ' . $curlError
-                . ', API ' . ($errorCode ?: 'unknown') . ($parameter !== '' ? ', parameter ' . $parameter : '');
-            ilLearningPageAssistantLog::warning($diagnostic);
-            $error = $curlError === CURLE_OPERATION_TIMEDOUT
+        // ilLearningPageAssistantAi translates the request for the provider of the active connection.
+        $result = ilLearningPageAssistantAi::send($payload, $timeout, null, $key);
+        $status = $result['status'];
+        $raw = $result['raw'];
+        if ($raw === null || $status < 200 || $status >= 300) {
+            ilLearningPageAssistantTrace::aiRequest($result['payload'], $raw, $status, $result['seconds'], [],
+                'HTTP ' . $status . ', cURL ' . $result['curl_error']);
+            ilLearningPageAssistantLog::warning('AI request failed: ' . ilLearningPageAssistantConnections::active()['name']
+                . ', HTTP ' . $status . ', cURL ' . $result['curl_error'] . ', API ' . ($result['error_code'] ?: 'unknown')
+                . ($result['parameter'] !== '' ? ', parameter ' . $result['parameter'] : ''));
+            $error = $result['curl_error'] === CURLE_OPERATION_TIMEDOUT
                 ? ilLearningPageAssistantPlugin::text('ai_request_timeout')
                 : match ($status) {
-                0 => ilLearningPageAssistantPlugin::text('ai_service_unreachable'),
+                    0 => ilLearningPageAssistantPlugin::text('ai_service_unreachable'),
                     400, 422 => ilLearningPageAssistantPlugin::text('assistant_ai_request_rejected'),
-                401, 403 => ilLearningPageAssistantPlugin::text('ai_credentials_rejected'),
-                429 => ilLearningPageAssistantPlugin::text('ai_quota_reached'),
-                500, 502, 503, 504 => ilLearningPageAssistantPlugin::text('ai_service_temporarily_unavailable'),
-                default => ilLearningPageAssistantPlugin::text('ai_request_failed'),
-            };
-            $failSoft ? throw new RuntimeException($error . ' (HTTP ' . $status . ($errorCode ? ', ' . $errorCode : '')
-                . ($parameter !== '' ? ', ' . $parameter : '') . ')') : $this->respond(502, ['error' => $error]);
+                    401, 403 => ilLearningPageAssistantPlugin::text('ai_credentials_rejected'),
+                    429, 529 => ilLearningPageAssistantPlugin::text('ai_quota_reached'),
+                    500, 502, 503, 504 => ilLearningPageAssistantPlugin::text('ai_service_temporarily_unavailable'),
+                    default => ilLearningPageAssistantPlugin::text('ai_request_failed'),
+                };
+            $failSoft ? throw new RuntimeException($error . ' (HTTP ' . $status . ($result['error_code'] ? ', ' . $result['error_code'] : '')
+                . ($result['parameter'] !== '' ? ', ' . $result['parameter'] : '') . ')') : $this->respond(502, ['error' => $error]);
         }
         // Successful requests are logged too, with technical data only, so that the log shows the whole activity.
-        $usage = json_decode($raw, true)['usage'] ?? [];
-        ilLearningPageAssistantLog::info(sprintf('AI request: model %s, %.1f s, tokens in %d, out %d', (string) ($payload['model'] ?? ''),
-            microtime(true) - $started, (int) ($usage['input_tokens'] ?? $usage['prompt_tokens'] ?? 0),
-            (int) ($usage['output_tokens'] ?? $usage['completion_tokens'] ?? 0)));
-        $reply = [];
-        if ($compatible) {
-            $content = json_decode($raw, true)['choices'][0]['message']['content'] ?? '';
-            $reply[] = is_string($content) ? $content : '';
-        }
-        foreach ($compatible ? [] : (json_decode($raw, true)['output'] ?? []) as $item) {
-            if (($item['type'] ?? '') !== 'message') {
-                continue;
-            }
-            foreach ($item['content'] ?? [] as $part) {
-                if (in_array($part['type'] ?? '', ['output_text', 'refusal'], true)) {
-                    $reply[] = $part['text'] ?? $part['refusal'] ?? '';
-                }
-            }
-        }
-        ilLearningPageAssistantTrace::aiRequest($payload, implode("
-", $reply), (int) $status, microtime(true) - $started, $usage);
-        if (trim(implode('', $reply)) === '') {
-            $status = json_decode($raw, true)['incomplete_details']['reason'] ?? '';
+        ilLearningPageAssistantLog::info(sprintf('AI request: model %s, %.1f s, tokens in %d, out %d', (string) $payload['model'],
+            $result['seconds'], $result['usage']['input_tokens'], $result['usage']['output_tokens']));
+        ilLearningPageAssistantTrace::aiRequest($result['payload'], $result['text'], $status, $result['seconds'], $result['usage'],
+            $result['incomplete']);
+        if (trim($result['text']) === '') {
             $failSoft ? throw new RuntimeException(ilLearningPageAssistantPlugin::text('ai_text_reply_missing')
-                    . (is_string($status) && $status !== '' ? ' (' . $status . ')' : ''))
+                    . ($result['incomplete'] !== '' ? ' (' . $result['incomplete'] . ')' : ''))
                 : $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('ai_text_reply_missing')]);
         }
-        return implode("\n", $reply);
+        return $result['text'];
     }
 
     private function createModule(mixed $token): never
