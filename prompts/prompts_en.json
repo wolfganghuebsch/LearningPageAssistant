@@ -417,7 +417,7 @@
         "learner_chat_enabled": false,
         "pattern_enabled": true
     },
-    "source_sha256": "2d87249999a2217999a3ec700d7b9dd1ed3f5a3f9ad42fe5d22a8b3bc0b443d0",
+    "source_sha256": "d2cd4781a1f011e9586b7a60f946e5ad40cb32600193f4c2d1d630dca1df7769",
     "translations": {
         "0e5a922be3e75423de8fe2f19b08b3864f46ccf350ef65d8876b38abd864c8fd": "Use the following sample page as a model for the design. Each line describes an element; square brackets specify the block type or form. Design the existing content of the current page using suitable elements from the template. Test questions, flashcards, accordions, code blocks, and can-do lists are optional examples, not mandatory sections. If such elements are missing from the current page, add them only when explicitly instructed to do so. Do not adopt either the content of the sample page or a fixed sequence of its sections.",
         "a7cdd8008e5457f02e28fd38a910f1a2708306832e2858b259dcbb1b226eb432": "There are several sample pages. Each one states which types of pages it applies to. First determine, based on the content and structure of the template, what type of page it is, and apply only the sample page whose description fits best. Do not transfer sections from a sample page intended for a different type of page, such as the learning objective, social format, situational context, or task instructions from a worksheet to an instruction page.",
