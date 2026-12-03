@@ -990,3 +990,20 @@ body.lpa-prefs-active .lpa-preview {
     border-color: #2b6cb0;
     box-shadow: 0 0 0 3px rgba(43, 108, 176, 0.25);
 }
+
+/* "Feinschliff" below "Optimieren": shown while the pointer is on the button group or the keyboard focus is in it. */
+.lpa-has-polish {
+    position: relative;
+}
+
+.lpa-has-polish .lpa-polish {
+    visibility: hidden;
+    padding: 0;
+    font-size: 0.85em;
+    white-space: normal;
+}
+
+.lpa-has-polish:hover .lpa-polish,
+.lpa-has-polish:focus-within .lpa-polish {
+    visibility: visible;
+}

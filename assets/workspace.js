@@ -733,6 +733,9 @@
             const cell = document.createElement("div");
             cell.className = "lpa-perspective-cell";
             cell.append(button(t("ws_check_button"), "btn-default lpa-perspective", () => chooseChecks()));
+            // "Feinschliff" shows below "Optimieren" when the pointer is on it (or the keyboard focus is in it).
+            cell.append(button(t("ws_polish_button"), "btn-link btn-sm lpa-polish", () => polishPage()));
+            cell.classList.add("lpa-has-polish");
             group.append(cell);
         }
         // "Didaktische Tools": interactive exercises, removing them and showing or hiding the solutions. Not every page
@@ -1297,7 +1300,61 @@
 
     /* Runs what was ticked: solutions and checks first (no rewriting), then the perspectives and building blocks,
        and the model solutions always last, so that they stay at the bottom of the finished page. */
+    /* The last selection of "Optimieren" (checks and rewriting steps), for "Feinschliff". */
+    let lastRun = null;
+
+    /*
+     * "Feinschliff": the last optimization once more, now with the polish rule of the administration (polish_prompt),
+     * which makes the AI look again for what can still be improved instead of finding the page already done. Without
+     * an earlier selection it is one general polish pass. First the plugin itself puts the parts of each task
+     * (sub-tasks, material, tips) into one task box (page_polish, no AI).
+     */
+    function polishPage() {
+        if (busy) return;
+        const steps = lastRun?.steps ?? [];
+        const keys = lastRun?.keys ?? [];
+        message("user", [t("ws_polish_button"), ...steps.map(step => "• " + stepName(step.block) + " – " + stepLabel(step)),
+            ...(config.checks ?? []).filter(check => keys.includes(check.key)).map(check => "• " + check.title)].join("\n"));
+        run(t("ws_polish_working"), async () => {
+            const level = storedLevel();
+            const unchanged = [];
+            const failed = [];
+            const ideas = [];
+            // The task boxes first, so that the AI already sees each task as one box.
+            const jobs = [
+                [t("ws_polish_tasks"), () => request({ action: "page_polish", target: config.refId, pageId: config.pageId,
+                    version: page.version, token: draftToken || undefined })],
+                ...(keys.length ? [[t("ws_check_button"), () => request({ action: "check_page", checks: keys, target: config.refId,
+                    pageId: config.pageId, version: page.version, token: draftToken || undefined })]] : []),
+                ...(steps.length ? steps : [{ block: null }]).map(step => [step.block ? stepName(step.block) : t("ws_polish_general"),
+                    () => improveRequest("", step.block, level, step.document ?? "", step.aspects, true)]),
+            ];
+            for (const [index, [name, job]] of jobs.entries()) {
+                const indicator = working(t("ws_block_batch_step", index + 1, jobs.length, name));
+                try {
+                    const result = await job();
+                    if (result.changed) showDraft({ ...result, ideas: "" }, false);
+                    else unchanged.push(name);
+                    if (result.ideas) ideas.push(result.ideas);
+                } catch (error) {
+                    failed.push(name + ": " + error.message);
+                } finally {
+                    indicator.remove();
+                }
+            }
+            const lines = [
+                ...(unchanged.length ? [t("ws_batch_unchanged", unchanged.join(", "))] : []),
+                ...(failed.length ? ["", t("ws_batch_failed"), ...failed.map(line => "• " + line)] : []),
+                ...(ideas.length ? ["", t("ws_import_ideas"), ...ideas] : [])
+            ];
+            if (lines.length) message("assistant", lines.join("\n").trim());
+            if (draftLosses.length) warnLosses();
+        });
+    }
+
     async function runChecks(keys, steps, solutions, model = [], label = t("ws_check_run")) {
+        // Remembered for "Feinschliff" (polishPage()).
+        if (keys.length || steps.length) lastRun = { keys: [...keys], steps: [...steps] };
         if (!keys.length && !steps.length && !solutions && !model.length) {
             message("assistant", t("ws_check_none_chosen"));
             return;
@@ -1531,7 +1588,7 @@
     }
 
     /** The AI rebuilds the whole page; the plugin checks it and lists what really changes. */
-    function improveRequest(requestText, perspective, level, documentId = "", aspects = undefined) {
+    function improveRequest(requestText, perspective, level, documentId = "", aspects = undefined, polish = false) {
         return request({
             action: "optimize_page", target: config.refId, pageId: config.pageId, version: page.version,
             token: draftToken || undefined, request: requestText, perspective: perspective || undefined,
@@ -1539,7 +1596,9 @@
             document: documentId ? Number(documentId.split(":")[1]) : undefined,
             documentScope: documentId ? documentId.split(":")[0] : undefined,
             // The ticked parts of a base perspective instead of its whole standard prompt (list of "Check").
-            aspects: aspects?.length ? aspects : undefined
+            aspects: aspects?.length ? aspects : undefined,
+            // "Feinschliff": look again for what can still be improved (polish_prompt of the administration).
+            polish: polish || undefined
         });
     }
 

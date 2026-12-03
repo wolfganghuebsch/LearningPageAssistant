@@ -154,6 +154,9 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'level_adapt') {
             $this->levelAdapt($body);
         }
+        if ($action === 'page_polish') {
+            $this->pagePolish($body);
+        }
         if ($action === 'import_reset') {
             $this->importReset($body);
         }
@@ -1666,6 +1669,11 @@ class ilLearningPageAssistantChatGUI
             $request = implode(' ', array_map(static fn(array $step): string
                 => ilLearningPageAssistantPlugin::text('ws_perspective_' . $step['perspective'] . '_request'), $chain));
         }
+        // "Feinschliff" without a perspective: one general polish pass (its task is a language variable, its rule polish_prompt).
+        $polish = ($body['polish'] ?? false) === true;
+        if ($polish && $perspective === null && $request === '') {
+            $request = ilLearningPageAssistantPlugin::text('ws_polish_request');
+        }
         // A request may carry pasted questions of the teacher, so it may be long.
         if (($perspective === null && ($request === '' || mb_strlen($request) > 12000)) || mb_strlen($level) > 200) {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
@@ -1769,6 +1777,10 @@ class ilLearningPageAssistantChatGUI
         // flashcards, additional task, explanations) is scaled to it; the rule lives in the administration (didactic_level_prompt).
         if ($level !== '') {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt');
+        }
+        // "Feinschliff": the same optimization once more, looking again for what can still be made better and more uniform.
+        if ($polish) {
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('polish_prompt');
         }
         $input = [
             'seitenname' => $snapshot['draft']['title'],
@@ -2638,6 +2650,35 @@ class ilLearningPageAssistantChatGUI
      * Left out: paragraphs in tables (forms of worksheets), the solution part, paragraphs with links, formulas or
      * marked answers, and the notice of hidden solutions. Bold and italics travel as ** and * markers.
      */
+    /**
+     * "Feinschliff", last step: the plugin itself puts the parts of each task into one task box
+     * (ilLearningPageAssistantOptimizer::groupTaskBoxes()), on the open draft or the saved page; no AI.
+     */
+    private function pagePolish(array $body): never
+    {
+        $snapshot = $this->savedPageSnapshot($body, true);
+        $document = new DOMDocument();
+        $document->loadXML(is_string($body['token'] ?? null) && $body['token'] !== ''
+            ? $this->storedDraft($body, $snapshot)['xml'] : $snapshot['document']->saveXML($snapshot['document']->documentElement), LIBXML_NONET);
+        $moved = ilLearningPageAssistantOptimizer::groupTaskBoxes($document);
+        if ($moved === 0) {
+            $this->respond(200, ['changed' => false, 'proposed' => true]);
+        }
+        $xml = (string) $document->saveXML($document->documentElement);
+        try {
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant page_polish: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
+        }
+        $token = bin2hex(random_bytes(16));
+        ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, null)]);
+        $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
+            'summary' => [ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $moved)],
+            'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
+    }
+
     private function levelAdapt(array $body): never
     {
         $snapshot = $this->savedPageSnapshot($body, true);

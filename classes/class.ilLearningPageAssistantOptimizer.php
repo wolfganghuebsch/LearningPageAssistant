@@ -858,6 +858,124 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
+     * Puts the parts of one task into one task box (Section "Interaction"), without AI: sub-tasks ("c) …"), the material
+     * lines that follow a sub-task (e.g. "2/3 1/4 3/5 1/2"), and tips ("Tipp: …", word list vocab_hint_labels) that stand
+     * loose before or after a task box of the same task are moved into it; a task box that only continues the
+     * sub-tasks of the box before it ("b) …") is merged into that box. Headings, other boxes, tables and media end a task.
+     * Returns how many parts were moved.
+     */
+    public static function groupTaskBoxes(DOMDocument $document): int
+    {
+        $root = $document->documentElement;
+        $paragraphOf = static function (DOMNode $node): ?DOMElement {
+            $child = $node instanceof DOMElement && $node->tagName === 'PageContent' ? $node->firstElementChild : null;
+            return $child?->tagName === 'Paragraph' ? $child : null;
+        };
+        $taskBoxOf = static function (DOMNode $node): ?DOMElement {
+            $child = $node instanceof DOMElement && $node->tagName === 'PageContent' ? $node->firstElementChild : null;
+            return $child?->tagName === 'Section' && $child->getAttribute('Characteristic') === 'Interaction' ? $child : null;
+        };
+        $text = static fn(DOMElement $element): string => trim(preg_replace('/\s+/u', ' ', $element->textContent) ?? '');
+        $subTask = static fn(string $line): bool => (bool) preg_match('/^[a-z]\)\h/u', $line);
+        $tip = static fn(string $line): bool => (bool) preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('hint_labels') . ')\b/iu', $line);
+        // A material line: short, and mostly numbers, fractions and signs, or a list of short items without a sentence end.
+        $material = static fn(string $line): bool => $line !== '' && mb_strlen($line) <= 120
+            && (preg_match('/^[\p{N}\s\/,.;:+\-–=×·÷()%<>≤≥|]+$/u', $line) || (!preg_match('/[.!?]$/u', $line) && preg_match('/\p{N}/u', $line)
+                && mb_strlen($line) <= 60));
+        $boxStartsWithSubTask = static function (DOMElement $box) use ($text, $subTask): bool {
+            foreach ($box->childNodes as $part) {
+                $paragraph = $part instanceof DOMElement ? $part->firstElementChild : null;
+                if ($paragraph?->tagName === 'Paragraph' && $text($paragraph) !== '') {
+                    return $subTask($text($paragraph)) && !preg_match('/^a\)/u', $text($paragraph));
+                }
+            }
+            return false;
+        };
+
+        $moved = 0;
+        $box = null;        // the task box the following loose parts belong to
+        $pending = [];      // loose sub-tasks (with their material) before a task box
+        $lastWasBox = false;      // the node before belongs to the task box
+        $endsWithColon = false;   // the last line of the task box introduces something ("… an:")
+        $afterSubTask = false;
+        foreach (iterator_to_array($root->childNodes) as $node) {
+            if (!$node instanceof DOMElement) {
+                continue;
+            }
+            $paragraph = $paragraphOf($node);
+            $line = $paragraph !== null ? $text($paragraph) : '';
+            $isHeading = $paragraph !== null && str_starts_with($paragraph->getAttribute('Characteristic'), 'Headline');
+            $taskBox = $taskBoxOf($node);
+            if ($taskBox !== null) {
+                if ($box !== null && $boxStartsWithSubTask($taskBox)) {
+                    // The box continues the sub-tasks of the box before it: one task, one box.
+                    foreach (iterator_to_array($taskBox->childNodes) as $part) {
+                        $box->appendChild($part);
+                    }
+                    $root->removeChild($node);
+                    $moved++;
+                } else {
+                    if ($pending && $boxStartsWithSubTask($taskBox)) {
+                        // Loose sub-tasks right before the box belong at its start.
+                        $first = $taskBox->firstChild;
+                        foreach ($pending as $part) {
+                            $taskBox->insertBefore($part, $first);
+                            $moved++;
+                        }
+                    }
+                    $box = $taskBox;
+                }
+                $pending = [];
+                // Material may follow the box when its last line is a sub-task (e.g. "c) Ordnet die folgenden Brüche …").
+                $afterSubTask = false;
+                $endsWithColon = false;
+                foreach ($box->childNodes as $part) {
+                    $last = $part instanceof DOMElement ? $part->firstElementChild : null;
+                    if ($last?->tagName === 'Paragraph' && $text($last) !== '') {
+                        $afterSubTask = $subTask($text($last)) || str_ends_with($text($last), ':');
+                        $endsWithColon = str_ends_with($text($last), ':');
+                    }
+                }
+                $lastWasBox = true;
+                continue;
+            }
+            $loose = $paragraph !== null && !$isHeading && $line !== ''
+                && ($subTask($line) || $tip($line) || ($afterSubTask && $material($line))
+                    // A short label such as "Brüche:" right after a task introduces its material.
+                    || ($box !== null && $lastWasBox && mb_strlen($line) <= 40 && str_ends_with($line, ':')
+                        && ($next = $paragraphOf($node->nextElementSibling ?? $document->createElement('x'))) !== null && $material($text($next))));
+            // A sub-task whose letter the box already has is an answer to it (worksheets with answers), not a new sub-task.
+            if ($loose && $box !== null && preg_match('/^([a-z])\)/u', $line, $letter)
+                && preg_match('/(?<!\p{L})' . $letter[1] . '\)\h/u', implode("\n", array_map($text, iterator_to_array($box->getElementsByTagName('Paragraph')))))) {
+                $loose = false;
+            }
+            if ($loose && $box !== null) {
+                $box->appendChild($node);
+                $moved++;
+                $afterSubTask = $subTask($line) || ($afterSubTask && $material($line)) || str_ends_with($line, ':');
+                $endsWithColon = str_ends_with($line, ':');
+                $lastWasBox = true;
+                continue;
+            }
+            if ($loose && $subTask($line) || ($pending && $loose)) {
+                $pending[] = $node;
+                $afterSubTask = true;
+                $lastWasBox = false;
+                continue;
+            }
+            if ($paragraph !== null && $line === '') {
+                continue;
+            }
+            // Anything else ends the task.
+            $box = null;
+            $pending = [];
+            $afterSubTask = false;
+            $lastWasBox = false;
+        }
+        return $moved;
+    }
+
+    /**
      * Placeholder of a question for the preview; the comment carries the question until it is created on saving.
      * The preview shows the solution, and its first line says so, because learners will not see it.
      */
