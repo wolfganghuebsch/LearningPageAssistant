@@ -1052,6 +1052,54 @@ config_prompt_workflow_learner_chat#:#Learner chat
 config_workflow_selection_count#:#%d selected
 config_tab_assignments#:#Functions
 config_tab_info#:#Info
+config_tab_trace#:#History
+config_trace_info#:#Here you can see how the learning page assistant worked: every action in the chat that uses the AI or a prompt is stored with the prompts it used (in the version that applied then), all AI requests with their answers, messages and the result. Teachers can rate each result in the chat as "good" or "not good" with a comment. Only administrators see the history.
+config_trace_enabled#:#Record the history and offer a rating in the chat
+config_trace_retention#:#Keep for days:
+config_trace_retention_invalid#:#Please enter a number from 1 to 3650 days.
+config_trace_saved#:#The history settings have been saved.
+config_trace_recent#:#Recent actions
+config_trace_filter_all#:#All
+config_trace_filter_feedback#:#Rated
+config_trace_filter_negative#:#Only "not good"
+config_trace_empty#:#No entries yet.
+config_trace_page#:#Learning module › page
+config_trace_actions#:#Function
+config_trace_requests#:#AI requests
+config_trace_duration#:#Duration
+config_trace_errors#:#Errors
+config_trace_rating#:#Rating
+config_trace_comment#:#Comment
+config_trace_no_rating#:#none
+config_trace_prompts#:#Prompts: use and rating
+config_trace_prompts_info#:#How often each prompt was used in an action and how these actions were rated. Prompts with many "not good" ratings come first. "Versions" counts the different texts of the prompt in the period.
+config_trace_prompt#:#Prompt
+config_trace_uses#:#Actions
+config_trace_comments#:#Comments
+config_trace_versions#:#Versions
+config_trace_export_info#:#The export contains the whole history with all prompt texts as a JSON file, for example to evaluate it together with an AI.
+config_trace_export#:#Export history
+config_trace_clear#:#Delete history
+config_trace_clear_confirm#:#Really delete the whole history with all ratings?
+config_trace_cleared#:#The history has been deleted.
+config_trace_back#:#Back to the overview
+config_trace_prompts_used#:#Prompts used
+config_trace_prompt_removed#:#(This prompt text is no longer stored.)
+config_trace_ai_request#:#AI request
+config_trace_instructions#:#Instructions (prompt)
+config_trace_input#:#Input
+config_trace_answer#:#Answer of the AI
+config_trace_notes#:#Messages
+config_trace_request#:#Request to the plugin
+config_trace_result#:#Result sent to the browser
+run_feedback_question#:#How good was the result?
+run_feedback_good#:#Good
+run_feedback_bad#:#Not good
+run_feedback_comment_good#:#Optional: what was especially good?
+run_feedback_comment_bad#:#What was not good? What did you expect?
+run_feedback_send#:#Send comment
+run_feedback_thanks#:#Thank you for your feedback!
+run_feedback_failed#:#The rating could not be saved.
 config_tab_log#:#Log
 config_log_info#:#Errors, warnings and activity of the plugin (AI requests, changes in the administration, prompt files), newest first. Only technical details are stored, no page content or credentials. The last 300 entries are shown; the log keeps at most 5000.
 config_log_unavailable#:#The log table does not exist yet. Update the plugin under Administration → Extending ILIAS (action "Update").

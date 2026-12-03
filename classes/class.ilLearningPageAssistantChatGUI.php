@@ -61,13 +61,24 @@ class ilLearningPageAssistantChatGUI
             $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('reload_ilias_page')]);
         }
 
+        // All requests of one action in the chat share an interaction id, so the run history can group them.
+        $interaction = $request->getHeaderLine('X-XLPA-Interaction');
         if (str_starts_with($request->getHeaderLine('Content-Type'), 'multipart/form-data')) {
-            if ((((array) $request->getParsedBody())['action'] ?? null) === 'docs_add') {
+            $parsed = (array) $request->getParsedBody();
+            ilLearningPageAssistantTrace::start((string) ($parsed['action'] ?? 'document_preview'), (int) ($parsed['contextRef'] ?? 0),
+                (int) ($parsed['pageId'] ?? 0), $interaction, $parsed + ['files' => array_map(
+                    static fn($file): string => $file instanceof PsrHttpMessagePLOADEDFILEINTERFACE ? (STRING) $FILE->GETCLIENTFILENAME() : '',
+                    $REQUEST->GETUPLOADEDFILES())]);
+            IF ((((ARRAY) $REQUEST->GETPARSEDBODY())['ACTION'] ?? NULL) === 'DOCS_ADD') {
                 $this->addOwnDocument($request);
             }
             $this->previewDocument($request);
         }
         $body = json_decode($request->getBody()->read(49153), true);
+        if (is_array($body)) {
+            ilLearningPageAssistantTrace::start((string) ($body['action'] ?? 'help'), (int) ($body['contextRef'] ?? $body['refId'] ?? 0),
+                (int) ($body['pageId'] ?? 0), $interaction, $body);
+        }
         if (($body['action'] ?? null) === 'learner_chat') {
             $this->learnerChat(is_array($body) ? $body : []);
         }
@@ -80,6 +91,12 @@ class ilLearningPageAssistantChatGUI
             $saved = ilLearningPageAssistantFeedback::add($DIC->user()->getId(), (int) $body['contextRef'],
                 is_int($body['pageId'] ?? null) ? $body['pageId'] : 0, $body['text'] ?? null);
             $this->respond($saved ? 200 : 400, $saved ? ['saved' => true] : ['error' => ilLearningPageAssistantPlugin::text('feedback_failed')]);
+        }
+        if ($action === 'run_feedback') {
+            // The teacher rates the result of an action in the chat; the rating goes to the run history.
+            $saved = ilLearningPageAssistantTrace::rate((string) ($body['interaction'] ?? ''), $DIC->user()->getId(),
+                is_int($body['rating'] ?? null) ? $body['rating'] : 0, $body['text'] ?? null);
+            $this->respond($saved ? 200 : 400, $saved ? ['saved' => true] : ['error' => ilLearningPageAssistantPlugin::text('run_feedback_failed')]);
         }
         if (in_array($action, ['prefs_list', 'prefs_add', 'prefs_update', 'prefs_delete'], true)) {
             $this->preferencesCommand($action, $body);
@@ -1028,6 +1045,8 @@ class ilLearningPageAssistantChatGUI
             $errorCode = is_string($errorCode) ? preg_replace('/[^a-z0-9_-]/i', '', substr($errorCode, 0, 80)) : '';
             $parameter = $apiError['param'] ?? '';
             $parameter = is_string($parameter) ? preg_replace('/[^a-z0-9_.\[\]-]/i', '', substr($parameter, 0, 80)) : '';
+            ilLearningPageAssistantTrace::aiRequest($payload, is_string($raw) ? $raw : null, (int) $status, microtime(true) - $started, [],
+                'HTTP ' . $status . ', cURL ' . $curlError);
             $diagnostic = 'Learning Page Assistant: OpenAI HTTP ' . $status . ', cURL ' . $curlError
                 . ', API ' . ($errorCode ?: 'unknown') . ($parameter !== '' ? ', parameter ' . $parameter : '');
             ilLearningPageAssistantLog::warning($diagnostic);
@@ -1064,6 +1083,8 @@ class ilLearningPageAssistantChatGUI
                 }
             }
         }
+        ilLearningPageAssistantTrace::aiRequest($payload, implode("
+", $reply), (int) $status, microtime(true) - $started, $usage);
         if (trim(implode('', $reply)) === '') {
             $status = json_decode($raw, true)['incomplete_details']['reason'] ?? '';
             $failSoft ? throw new RuntimeException(ilLearningPageAssistantPlugin::text('ai_text_reply_missing')
@@ -1490,7 +1511,9 @@ class ilLearningPageAssistantChatGUI
     private static function personalBasePrompt(string $button): string
     {
         global $DIC;
-        return trim((string) $DIC->user()->getPref('xlpa_base_' . $button));
+        $prompt = trim((string) $DIC->user()->getPref('xlpa_base_' . $button));
+        ilLearningPageAssistantTrace::prompt('personal base: ' . $button, $prompt);
+        return $prompt;
     }
     private const OWN_PROMPT = 'xlpa_own_prompt';
     private const OWN_PROMPT_LIMIT = 2000;
@@ -3111,6 +3134,8 @@ class ilLearningPageAssistantChatGUI
             'links' => self::moduleLinks($root, $refId, $pageId),
             'personalBase' => array_values(array_filter(self::PERSONAL_BASE_BUTTONS, static fn(string $button): bool => self::personalBasePrompt($button) !== '')),
             'learnerChat' => ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') === '1',
+            // Whether the chat offers a rating of each result (run history of the administration).
+            'trace' => ilLearningPageAssistantTrace::enabled(),
             // Word lists for the chat commands that the workspace handles without AI (see CHAT_VOCABULARY).
             'vocab' => array_combine(self::CHAT_VOCABULARY, array_map(
                 static fn(string $group): array => ilLearningPageAssistantVocabulary::terms($group), self::CHAT_VOCABULARY)),
@@ -3232,6 +3257,10 @@ class ilLearningPageAssistantChatGUI
 
     private function respond(int $status, array $data): never
     {
+        $traceId = ilLearningPageAssistantTrace::finish($status, $data);
+        if ($traceId !== null) {
+            $data['traceId'] = $traceId;
+        }
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');

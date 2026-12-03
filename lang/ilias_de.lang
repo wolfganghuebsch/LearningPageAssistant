@@ -1052,6 +1052,54 @@ config_prompt_workflow_learner_chat#:#Schülerchat
 config_workflow_selection_count#:#%d ausgewählt
 config_tab_assignments#:#Funktionen
 config_tab_info#:#Info
+config_tab_trace#:#Verlauf
+config_trace_info#:#Hier siehst du, wie der Lernseiten-Assistent gearbeitet hat: Jede Aktion im Chat, die die KI oder einen Prompt nutzt, wird mit den verwendeten Prompts (in der damals gültigen Fassung), allen KI-Anfragen samt Antwort, Meldungen und Ergebnis gespeichert. Lehrkräfte können jedes Ergebnis im Chat mit „gut“ oder „nicht gut“ und einem Kommentar bewerten. Nur Administratoren sehen den Verlauf.
+config_trace_enabled#:#Verlauf aufzeichnen und Bewertung im Chat anbieten
+config_trace_retention#:#Aufbewahren für Tage:
+config_trace_retention_invalid#:#Bitte eine Zahl von 1 bis 3650 Tagen angeben.
+config_trace_saved#:#Die Einstellungen des Verlaufs wurden gespeichert.
+config_trace_recent#:#Letzte Aktionen
+config_trace_filter_all#:#Alle
+config_trace_filter_feedback#:#Mit Bewertung
+config_trace_filter_negative#:#Nur „nicht gut“
+config_trace_empty#:#Noch keine Einträge.
+config_trace_page#:#Lernmodul › Seite
+config_trace_actions#:#Funktion
+config_trace_requests#:#KI-Anfragen
+config_trace_duration#:#Dauer
+config_trace_errors#:#Fehler
+config_trace_rating#:#Bewertung
+config_trace_comment#:#Kommentar
+config_trace_no_rating#:#keine
+config_trace_prompts#:#Prompts: Nutzung und Bewertung
+config_trace_prompts_info#:#Wie oft jeder Prompt in einer Aktion verwendet wurde und wie diese Aktionen bewertet wurden. Prompts mit vielen Bewertungen „nicht gut“ stehen oben. „Fassungen“ zählt die verschiedenen Texte des Prompts im Zeitraum.
+config_trace_prompt#:#Prompt
+config_trace_uses#:#Aktionen
+config_trace_comments#:#Kommentare
+config_trace_versions#:#Fassungen
+config_trace_export_info#:#Der Export enthält den ganzen Verlauf mit allen Prompt-Texten als JSON-Datei, zum Beispiel um ihn gemeinsam mit einer KI auszuwerten.
+config_trace_export#:#Verlauf exportieren
+config_trace_clear#:#Verlauf löschen
+config_trace_clear_confirm#:#Wirklich den ganzen Verlauf mit allen Bewertungen löschen?
+config_trace_cleared#:#Der Verlauf wurde gelöscht.
+config_trace_back#:#Zurück zur Übersicht
+config_trace_prompts_used#:#Verwendete Prompts
+config_trace_prompt_removed#:#(Dieser Prompt-Text ist nicht mehr gespeichert.)
+config_trace_ai_request#:#KI-Anfrage
+config_trace_instructions#:#Anweisungen (Prompt)
+config_trace_input#:#Eingabe
+config_trace_answer#:#Antwort der KI
+config_trace_notes#:#Meldungen
+config_trace_request#:#Anfrage an das Plugin
+config_trace_result#:#Ergebnis an den Browser
+run_feedback_question#:#Wie gut war das Ergebnis?
+run_feedback_good#:#Gut
+run_feedback_bad#:#Nicht gut
+run_feedback_comment_good#:#Optional: Was war besonders gut?
+run_feedback_comment_bad#:#Was war nicht gut? Was hättest du erwartet?
+run_feedback_send#:#Kommentar senden
+run_feedback_thanks#:#Danke für deine Rückmeldung!
+run_feedback_failed#:#Die Bewertung konnte nicht gespeichert werden.
 config_tab_log#:#Log
 config_log_info#:#Fehler, Warnungen und Aktivitäten des Plugins (KI-Anfragen, Änderungen in der Administration, Prompt-Dateien), neueste zuerst. Gespeichert werden nur technische Angaben, keine Seiteninhalte oder Zugangsdaten. Es werden die letzten 300 Einträge angezeigt; das Log behält höchstens 5000.
 config_log_unavailable#:#Die Log-Tabelle fehlt noch. Aktualisiere das Plugin unter Administration → Erweiterungen (Aktion „Aktualisieren“).

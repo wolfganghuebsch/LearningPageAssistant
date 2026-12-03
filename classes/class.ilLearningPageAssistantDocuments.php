@@ -309,6 +309,9 @@ final class ilLearningPageAssistantDocuments
     /** The part of the instructions for an optimization against a document. */
     public static function promptBlock(array $document): string
     {
+        // The run history records the school prompt (or own document) as one prompt, by its title.
+        ilLearningPageAssistantTrace::prompt('school: ' . $document['title'], $document['prompt'] . "
+" . $document['checklist']);
         $title = "\n" . $document['title'] . "\n";
         if (trim($document['checklist']) === '') {
             return $title . ilLearningPageAssistantPlugin::prompt('named_school_prompt_scope_prompt') . "\n" . $document['prompt'];

@@ -97,6 +97,8 @@ final class ilLearningPageAssistantPreferences
         if (!$items) {
             return '';
         }
+        ilLearningPageAssistantTrace::prompt('personal preferences', implode("
+", array_column($items, 'text')));
         return "\n" . ilLearningPageAssistantPlugin::prompt('personal_preferences_scope_prompt') . "\n- "
             . implode("\n- ", array_column($items, 'text'));
     }

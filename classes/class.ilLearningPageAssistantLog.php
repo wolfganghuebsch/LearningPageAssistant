@@ -126,7 +126,10 @@ final class ilLearningPageAssistantLog
         global $DIC;
         // The plugin name is shown by the tab itself; older messages carried it as a prefix.
         $message = trim((string) preg_replace('/^(?:Learning Page Assistant:|LearningPageAssistant)\s*/', '', $message));
-        $message = mb_strimwidth($message, 0, self::MAX_LENGTH, '…');
+        $message = ilLearningPageAssistantPlugin::storable(mb_strimwidth($message, 0, self::MAX_LENGTH, '…'));
+
+        // The run history shows the messages of its request next to the AI requests.
+        ilLearningPageAssistantTrace::note($level, $message);
 
         // The ILIAS log keeps receiving every entry, as before.
         try {

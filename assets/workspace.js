@@ -165,11 +165,14 @@
             credentials: "same-origin",
             headers: {
                 ...(!multipart && { "Content-Type": "application/json" }),
-                "X-XLPA-CSRF": config.csrf
+                "X-XLPA-CSRF": config.csrf,
+                // All requests of one action share this id in the run history of the administration.
+                "X-XLPA-Interaction": interaction.id
             },
             body: multipart ? payload : JSON.stringify({ ...payload, contextRef: config.refId })
         });
         const result = await response.json().catch(() => null);
+        if (result?.traceId) interaction.traced = true;
         if (!response.ok || result === null) {
             // Without JSON the server stopped (often a time limit); the HTTP status then helps to find the cause.
             // Technical details of server errors are only written to the ILIAS log, never sent to the browser.
@@ -182,6 +185,7 @@
     async function run(label, task) {
         if (busy) return;
         setBusy(true);
+        startInteraction();
         const indicator = working(label);
         try {
             await task();
@@ -190,7 +194,78 @@
         } finally {
             indicator.remove();
             setBusy(false);
+            if (interaction.traced && config.trace) ratingPrompt(interaction.id);
         }
+    }
+
+    /*
+     * The current action of the chat. Its id goes with every request, so that the administration sees the requests of
+     * one action together; "traced" tells whether the server recorded one, which the teacher can then rate.
+     */
+    let interaction = { id: "", traced: false };
+
+    function startInteraction() {
+        const id = (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9-]/gu, "");
+        interaction = { id, traced: false };
+        // A rating that was not used is replaced by the one of the new action.
+        log.querySelectorAll(".lpa-rating:not(.lpa-rating-used)").forEach(item => item.remove());
+    }
+    startInteraction();
+
+    /* A rating of the result: thumbs up or down, then an optional comment, all stored with the run history. */
+    function ratingPrompt(id) {
+        const item = document.createElement("div");
+        item.className = "lpa-message lpa-message-assistant lpa-rating";
+        const question = document.createElement("span");
+        question.textContent = t("run_feedback_question") + " ";
+        const note = document.createElement("p");
+        note.className = "lpa-rating-note";
+        const comment = document.createElement("textarea");
+        comment.className = "form-control";
+        comment.rows = 3;
+        comment.maxLength = 4000;
+        comment.hidden = true;
+        let rating = 0;
+        const send = async text => {
+            try {
+                await fetch(config.endpoint, {
+                    method: "POST",
+                    credentials: "same-origin",
+                    headers: { "Content-Type": "application/json", "X-XLPA-CSRF": config.csrf },
+                    body: JSON.stringify({ action: "run_feedback", interaction: id, rating, text, contextRef: config.refId })
+                }).then(response => { if (!response.ok) throw new Error(); });
+                note.textContent = t("run_feedback_thanks");
+            } catch {
+                note.textContent = t("run_feedback_failed");
+            }
+        };
+        const submit = button(t("run_feedback_send"), "btn-default btn-sm", async () => {
+            submit.disabled = true;
+            await send(comment.value.trim());
+            comment.hidden = true;
+            submit.hidden = true;
+        });
+        submit.hidden = true;
+        const thumbs = [[1, "👍", "run_feedback_good", "run_feedback_comment_good"], [-1, "👎", "run_feedback_bad", "run_feedback_comment_bad"]]
+            .map(([value, symbol, title, placeholder]) => {
+                const thumb = button(symbol, "btn-default btn-sm", async () => {
+                    rating = value;
+                    item.classList.add("lpa-rating-used");
+                    thumbs.forEach(other => { other.disabled = true; other.classList.toggle("btn-primary", other === thumb); });
+                    comment.placeholder = t(placeholder);
+                    comment.hidden = false;
+                    submit.hidden = false;
+                    await send("");
+                });
+                thumb.title = t(title);
+                thumb.setAttribute("aria-label", t(title));
+                return thumb;
+            });
+        const row = document.createElement("p");
+        row.append(question, ...thumbs);
+        item.append(row, comment, submit, note);
+        log.append(item);
+        log.scrollTop = log.scrollHeight;
     }
 
     function setStatus(text, kind) {

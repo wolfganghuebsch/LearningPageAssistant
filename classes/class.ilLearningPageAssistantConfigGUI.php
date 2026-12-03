@@ -162,6 +162,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'feedback' => 'config_tab_feedback',
         'pattern' => 'config_tab_pattern',
         'help' => 'config_tab_help',
+        'trace' => 'config_tab_trace',
         'info' => 'config_tab_info',
         'log' => 'config_tab_log',
     ];
@@ -210,7 +211,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -236,6 +237,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'resetLevels' => $this->resetLevels(),
                 'clearFeedback' => $this->clearFeedback(),
                 'clearLog' => $this->clearLog(),
+                'saveTrace' => $this->saveTrace($settings, $body),
+                'exportTraces' => $this->exportTraces(),
+                'clearTraces' => $this->clearTraces(),
                 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern' => $this->changePattern($cmd, $settings, $body),
             };
             // A changed prompt set is written as the prompt files that are bundled with the plugin (see PromptBundle).
@@ -520,6 +524,222 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             ilLearningPageAssistantLog::error('LearningPageAssistant pattern: ' . $error->getMessage());
             return ['failure', $this->txt('config_pattern_failed') . ' (' . $error->getMessage() . ')'];
         }
+    }
+
+    private function saveTrace(ilSetting $settings, array $body): array
+    {
+        $days = filter_var($body['trace_retention_days'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3650]]);
+        if ($days === false) {
+            return ['failure', $this->txt('config_trace_retention_invalid')];
+        }
+        $settings->set('trace_enabled', ($body['trace_enabled'] ?? '') === '1' ? '1' : '0');
+        $settings->set('trace_retention_days', (string) $days);
+        ilLearningPageAssistantTrace::prune();
+        return ['success', $this->txt('config_trace_saved')];
+    }
+
+    /** The whole run history with the prompt texts as a JSON file, e.g. to evaluate it elsewhere. */
+    private function exportTraces(): never
+    {
+        $payload = json_encode(ilLearningPageAssistantTrace::export(),
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Content-Disposition: attachment; filename="learning-page-history-' . date('Y-m-d') . '.json"');
+        header('Cache-Control: no-store');
+        header('X-Content-Type-Options: nosniff');
+        echo $payload . "\n";
+        exit;
+    }
+
+    private function clearTraces(): array
+    {
+        ilLearningPageAssistantTrace::clear();
+        return ['success', $this->txt('config_trace_cleared')];
+    }
+
+    /** The display name of a prompt in the run history: the label of its field in the administration, if it has one. */
+    private function promptName(string $name): string
+    {
+        return isset(self::PROMPTS[$name]) ? $this->txt(self::PROMPTS[$name][0]) : $name;
+    }
+
+    /**
+     * The tab "History": settings, the list of recent actions with their rating, the use and rating per prompt, and
+     * for a chosen action every detail (prompts, AI requests, messages, result, rating).
+     */
+    private function renderTrace(Closure $e, Closure $t, string $box, string $action, string $token): string
+    {
+        global $DIC;
+        if (!ilLearningPageAssistantTrace::available()) {
+            return '<h2>' . $t('config_tab_trace') . '</h2><p>' . $t('config_log_unavailable') . '</p>';
+        }
+        $query = $DIC->http()->wrapper()->query();
+        $string = $DIC->refinery()->kindlyTo()->string();
+        $chosen = $query->has('xlpa_trace') ? $query->retrieve('xlpa_trace', $string) : '';
+        if (preg_match('/^[A-Za-z0-9-]{8,40}$/', $chosen)) {
+            return $this->renderTraceDetail($e, $t, $box, $chosen);
+        }
+        $filter = $query->has('xlpa_trace_filter') ? $query->retrieve('xlpa_trace_filter', $string) : '';
+        $filter = in_array($filter, ['feedback', 'negative'], true) ? $filter : '';
+        $ctrl = $DIC->ctrl();
+        $link = function (string $parameter, string $value) use ($ctrl, $e): string {
+            $ctrl->setParameter($this, $parameter, $value);
+            $url = $ctrl->getLinkTarget($this, 'configure');
+            $ctrl->setParameter($this, $parameter, null);
+            return $e($url);
+        };
+
+        // Settings.
+        $enabled = ilLearningPageAssistantTrace::enabled() ? ' checked' : '';
+        $days = ilLearningPageAssistantTrace::retentionDays();
+        $html = <<<HTML
+            <h2>{$t('config_tab_trace')}</h2>
+            <p class="help-block">{$t('config_trace_info')}</p>
+            <form method="post" action="{$action}" style="{$box}">
+                <input type="hidden" name="csrf" value="{$token}">
+                <label><input type="checkbox" name="trace_enabled" value="1"{$enabled}> {$t('config_trace_enabled')}</label>
+                <div class="form-inline" style="margin:.5rem 0">
+                    <label for="xlpa-trace-days">{$t('config_trace_retention')}</label>
+                    <input class="form-control" id="xlpa-trace-days" type="number" min="1" max="3650" name="trace_retention_days" value="{$days}" style="width:6rem">
+                </div>
+                <button class="btn btn-primary" name="cmd[saveTrace]" type="submit">{$t('config_save')}</button>
+            </form>
+            HTML;
+
+        // Recent actions.
+        $filters = '';
+        foreach (['' => 'config_trace_filter_all', 'feedback' => 'config_trace_filter_feedback', 'negative' => 'config_trace_filter_negative'] as $value => $label) {
+            $filters .= '<a class="btn btn-' . ($value === $filter ? 'primary' : 'default') . ' btn-sm" href="'
+                . $link('xlpa_trace_filter', $value) . '">' . $t($label) . '</a> ';
+        }
+        $titles = [];
+        $rows = '';
+        foreach (ilLearningPageAssistantTrace::interactions($filter) as $entry) {
+            $place = $entry['ref_id'] . '/' . $entry['page_id'];
+            $titles[$place] ??= trim(($entry['ref_id'] > 0 ? ilObject::_lookupTitle(ilObject::_lookupObjId($entry['ref_id'])) : '')
+                . ($entry['page_id'] > 0 ? ' › ' . ilLMObject::_lookupTitle($entry['page_id']) : ''));
+            $rating = match (true) {
+                $entry['rating'] > 0 => '👍',
+                $entry['rating'] < 0 => '👎',
+                default => '',
+            };
+            $rows .= '<tr><td style="white-space:nowrap"><a href="' . $link('xlpa_trace', $entry['interaction']) . '">'
+                . $e(date('Y-m-d H:i', $entry['created'])) . '</a></td>'
+                . '<td>' . $e((string) ilObjUser::_lookupLogin($entry['usr_id'])) . '</td>'
+                . '<td>' . $e($titles[$place]) . '</td>'
+                . '<td><code>' . $e(implode(', ', array_unique($entry['actions']))) . '</code></td>'
+                . '<td style="text-align:right">' . $entry['requests'] . '</td>'
+                . '<td style="text-align:right;white-space:nowrap">' . $e(number_format($entry['duration'] / 1000, 1)) . ' s</td>'
+                . '<td style="color:#c62828">' . ($entry['errors'] > 0 ? $entry['errors'] : '') . '</td>'
+                . '<td>' . $rating . '</td>'
+                . '<td>' . $e(mb_strimwidth($entry['feedback'], 0, 160, '…')) . '</td></tr>';
+        }
+        $html .= '<h3>' . $t('config_trace_recent') . '</h3><div style="margin-bottom:.5rem">' . $filters . '</div>';
+        $html .= $rows === '' ? '<p>' . $t('config_trace_empty') . '</p>' : <<<HTML
+            <table class="table table-condensed table-striped">
+                <thead><tr><th>{$t('config_log_time')}</th><th>{$t('config_log_user')}</th><th>{$t('config_trace_page')}</th>
+                    <th>{$t('config_trace_actions')}</th><th>{$t('config_trace_requests')}</th><th>{$t('config_trace_duration')}</th>
+                    <th>{$t('config_trace_errors')}</th><th>{$t('config_trace_rating')}</th><th>{$t('config_trace_comment')}</th></tr></thead>
+                <tbody>{$rows}</tbody>
+            </table>
+            HTML;
+
+        // Use and rating per prompt.
+        $rows = '';
+        foreach (ilLearningPageAssistantTrace::promptStatistics() as $entry) {
+            $rows .= '<tr><td>' . $e($this->promptName($entry['name'])) . ($this->promptName($entry['name']) !== $entry['name']
+                    ? ' <small><code>' . $e($entry['name']) . '</code></small>' : '') . '</td>'
+                . '<td style="text-align:right">' . $entry['uses'] . '</td>'
+                . '<td style="text-align:right">' . $entry['up'] . '</td>'
+                . '<td style="text-align:right;color:' . ($entry['down'] > 0 ? '#c62828' : 'inherit') . '">' . $entry['down'] . '</td>'
+                . '<td style="text-align:right">' . $entry['comments'] . '</td>'
+                . '<td style="text-align:right">' . $entry['versions'] . '</td></tr>';
+        }
+        if ($rows !== '') {
+            $html .= <<<HTML
+                <h3>{$t('config_trace_prompts')}</h3>
+                <p class="help-block">{$t('config_trace_prompts_info')}</p>
+                <table class="table table-condensed table-striped">
+                    <thead><tr><th>{$t('config_trace_prompt')}</th><th>{$t('config_trace_uses')}</th><th>👍</th><th>👎</th>
+                        <th>{$t('config_trace_comments')}</th><th>{$t('config_trace_versions')}</th></tr></thead>
+                    <tbody>{$rows}</tbody>
+                </table>
+                HTML;
+        }
+
+        return $html . <<<HTML
+            <form method="post" action="{$action}" style="{$box}">
+                <input type="hidden" name="csrf" value="{$token}">
+                <p>{$t('config_trace_export_info')}</p>
+                <button class="btn btn-default" name="cmd[exportTraces]" type="submit">{$t('config_trace_export')}</button>
+                <button class="btn btn-default" name="cmd[clearTraces]" type="submit" onclick="return confirm('{$t('config_trace_clear_confirm')}');">{$t('config_trace_clear')}</button>
+            </form>
+            HTML;
+    }
+
+    /** Every detail of one action: its requests to the plugin with prompts, AI requests, messages, result and rating. */
+    private function renderTraceDetail(Closure $e, Closure $t, string $box, string $interaction): string
+    {
+        global $DIC;
+        $ctrl = $DIC->ctrl();
+        $back = $e($ctrl->getLinkTarget($this, 'configure'));
+        $traces = ilLearningPageAssistantTrace::interaction($interaction);
+        $html = '<h2>' . $t('config_tab_trace') . '</h2><p><a href="' . $back . '">← ' . $t('config_trace_back') . '</a></p>';
+        if ($traces === []) {
+            return $html . '<p>' . $t('config_trace_empty') . '</p>';
+        }
+        $pre = static fn(string $text): string => '<pre style="white-space:pre-wrap;max-height:30rem;overflow:auto">' . $text . '</pre>';
+        $details = static fn(string $summary, string $content, bool $open = false): string
+            => '<details' . ($open ? ' open' : '') . ' style="margin:.25rem 0"><summary>' . $summary . '</summary>' . $content . '</details>';
+        $json = static fn(mixed $value): string => is_string($value) ? $value
+            : (string) json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        // The rating is the same on every trace of the action.
+        $first = $traces[0];
+        $rating = $first['rating'] > 0 ? '👍 ' . $t('run_feedback_good') : ($first['rating'] < 0 ? '👎 ' . $t('run_feedback_bad') : '');
+        $html .= '<div style="' . $box . '"><p><strong>' . $e(date('Y-m-d H:i:s', $first['created'])) . '</strong> · '
+            . $e((string) ilObjUser::_lookupLogin($first['usr_id'])) . ' · '
+            . $e(trim(($first['ref_id'] > 0 ? ilObject::_lookupTitle(ilObject::_lookupObjId($first['ref_id'])) : '')
+                . ($first['page_id'] > 0 ? ' › ' . ilLMObject::_lookupTitle($first['page_id']) : ''))) . '</p>'
+            . '<p><strong>' . $t('config_trace_rating') . ':</strong> ' . ($rating !== '' ? $rating : $t('config_trace_no_rating'))
+            . ((string) $first['feedback'] !== '' ? '</p>' . $pre($e((string) $first['feedback'])) : '</p>') . '</div>';
+
+        foreach ($traces as $number => $trace) {
+            $html .= '<div style="' . $box . '"><h3 style="margin-top:0">' . ($number + 1) . '. <code>' . $e($trace['action']) . '</code>'
+                . ' <small>HTTP ' . $trace['status'] . ' · ' . $e(number_format($trace['duration'] / 1000, 1)) . ' s</small></h3>';
+            // Prompts with the version that applied.
+            $prompts = '';
+            foreach (is_array($trace['prompts']) ? $trace['prompts'] : [] as $name => $sha) {
+                $version = ilLearningPageAssistantTrace::promptVersion((string) $sha);
+                $prompts .= $details($e($this->promptName((string) $name)) . ' <small><code>' . $e((string) $name) . '</code></small>',
+                    $pre($e($version['text'] ?? $this->txt('config_trace_prompt_removed'))));
+            }
+            if ($prompts !== '') {
+                $html .= '<h4>' . $t('config_trace_prompts_used') . '</h4>' . $prompts;
+            }
+            // AI requests in order.
+            foreach (is_array($trace['requests']) ? $trace['requests'] : [] as $index => $request) {
+                $summary = $t('config_trace_ai_request') . ' ' . ($index + 1) . ': ' . $e((string) $request['model']) . ' · '
+                    . $e((string) $request['seconds']) . ' s · ' . (int) $request['tokens_in'] . ' / ' . (int) $request['tokens_out'] . ' Tokens'
+                    . ((string) $request['error'] !== '' ? ' · <span style="color:#c62828">' . $e((string) $request['error']) . '</span>' : '');
+                $html .= $details($summary,
+                    $details($t('config_trace_instructions'), $pre($e((string) $request['instructions'])))
+                    . $details($t('config_trace_input'), $pre($e((string) $request['input'])))
+                    . $details($t('config_trace_answer'), $pre($e((string) ($request['answer'] ?? ''))), true));
+            }
+            // Messages of the plugin log during the request.
+            $notes = '';
+            foreach (is_array($trace['notes']) ? $trace['notes'] : [] as $note) {
+                $notes .= '<li style="color:' . (($note['level'] ?? '') === 'error' ? '#c62828' : '#b26a00') . '">'
+                    . $e((string) ($note['message'] ?? '')) . '</li>';
+            }
+            if ($notes !== '') {
+                $html .= '<h4>' . $t('config_trace_notes') . '</h4><ul>' . $notes . '</ul>';
+            }
+            $html .= $details($t('config_trace_request'), $pre($e($json($trace['request']))))
+                . $details($t('config_trace_result'), $pre($e($json($trace['result'])))) . '</div>';
+        }
+        return $html;
     }
 
     private function clearLog(): array
@@ -1452,6 +1672,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-default" name="cmd[writePromptBundle]" type="submit">{$t('config_prompt_bundle_write')}</button>
             </form>
             HTML;
+        $sections['trace'] = $section === 'trace' ? $this->renderTrace($e, $t, $box, $action, $token) : '';
         $sections['log'] = $section === 'log' ? $this->renderLog($e, $t, $box, $action, $token) : '';
         return $sections[$section] ?? $sections['general'];
     }

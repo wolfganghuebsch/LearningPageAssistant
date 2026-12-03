@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 {
-    /** Plugin ID. Plugin tables start with it (xlpa_…), as is customary for ILIAS plugins. */
+    /** Plugin ID. Plugin tables start with it (xlpa_â¦), as is customary for ILIAS plugins. */
     public const ID = 'xlpa';
 
     /** Provisional ID of earlier versions. Used until ILIAS has registered and updated the plugin under its new ID. */
@@ -145,6 +145,8 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     public const LEVEL_PROMPT_LIMIT = 2000;
 
     public const WORKSPACE_TEXTS = [
+        'run_feedback_question', 'run_feedback_good', 'run_feedback_bad', 'run_feedback_comment_good', 'run_feedback_comment_bad',
+        'run_feedback_send', 'run_feedback_thanks', 'run_feedback_failed',
         'tool_name', 'ws_back', 'ws_preview_title', 'ws_preview_empty', 'ws_preview_loading', 'ws_drop_title', 'ws_drop_hint',
         'ws_choose_file', 'ws_rights', 'ws_import_reading', 'ws_import_cleaning', 'ws_import_prompt_info', 'ws_import_ready', 'ws_import_ideas', 'ws_import_open_points', 'ws_import_save',
         'ws_import_discard', 'ws_import_saved', 'ws_import_cleanup_failed', 'ws_optimize_title', 'ws_perspective_own',
@@ -295,7 +297,10 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     public static function prompt(string $field): string
     {
         $value = trim(ilLearningPageAssistantPlugin::settings()->get($field, ''));
-        return $value !== '' ? $value : self::defaultPrompt($field);
+        $value = $value !== '' ? $value : self::defaultPrompt($field);
+        // The run history records which prompts a request used, in the version that applied.
+        ilLearningPageAssistantTrace::prompt($field, $value);
+        return $value;
     }
 
     /**
@@ -454,6 +459,15 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     public function getPluginName(): string
     {
         return 'LearningPageAssistant';
+    }
+
+    /**
+     * Text that the database can store: the ILIAS database uses a character set without four-byte characters
+     * (e.g. emoji), so these are replaced by U+FFFD; storing them would fail.
+     */
+    public static function storable(string $text): string
+    {
+        return (string) preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\u{FFFD}", $text);
     }
 
     public static function text(string $key, string|int ...$values): string

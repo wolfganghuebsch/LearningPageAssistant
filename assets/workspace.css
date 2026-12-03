@@ -883,3 +883,9 @@ body.lpa-prefs-active .lpa-preview {
 .lpa-feedback > .btn {
     align-self: flex-start;
 }
+
+/* Rating of a result in the chat (run history of the administration). */
+.lpa-rating p { margin: 0; }
+.lpa-rating .btn { margin-left: .25rem; }
+.lpa-rating textarea { margin: .5rem 0 .25rem; }
+.lpa-rating .lpa-rating-note { font-size: .9em; opacity: .8; margin-top: .25rem; }

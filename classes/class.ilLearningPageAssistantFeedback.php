@@ -44,7 +44,7 @@ final class ilLearningPageAssistantFeedback
         if (!is_string($text) || !self::available()) {
             return false;
         }
-        $text = trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $text) ?? '');
+        $text = ilLearningPageAssistantPlugin::storable(trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $text) ?? ''));
         if ($text === '' || mb_strlen($text) > self::LENGTH) {
             return false;
         }

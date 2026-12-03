@@ -101,3 +101,8 @@ if (!$ilDB->tableExists('xlpa_log')) {
     $ilDB->createSequence('xlpa_log');
 }
 ?>
+<#8>
+<?php
+// The run history of the plugin, shown in the administration (see ilLearningPageAssistantTrace).
+ilLearningPageAssistantTrace::createTables($ilDB);
+?>
