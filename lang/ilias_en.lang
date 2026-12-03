@@ -1015,6 +1015,7 @@ pattern_general_why#:#Many accounts are taken over because the password is too s
 pattern_general_background#:#Attackers do not guess passwords by hand; they let programs try millions of possibilities per second. Every additional character multiplies the number of possibilities: with 12 characters from the whole keyboard there are already more than 10[sup]23[/sup].
 pattern_general_key_point#:#A [imp]long[/imp] password is more secure than a short, complicated one.
 pattern_general_steps_heading#:#Step by step
+pattern_general_steps_intro#:#The sentence method gives you a password that is long, contains numbers and punctuation and still stays in your head easily. All you need is a sentence you can remember well and a few minutes. This is how you do it:
 pattern_general_step_1#:#Think of a sentence that only you know.
 pattern_general_step_2#:#Take the first letter of every word and keep numbers and punctuation.
 pattern_general_step_3#:#Use the password for one single account only.
@@ -1066,11 +1067,11 @@ pattern_general_literature_1#:#[xln url="https://www.bsi.bund.de"]Federal Office
 pattern_general_literature_2#:#[xln url="https://www.klicksafe.de"]klicksafe, the initiative for more safety on the internet[/xln]
 pattern_general_more#:#For further advice, contact the IT support of your school.
 pattern_general_closing#:#A good password takes two minutes and protects you for years.
-pattern_general_lock_caption#:#Fig. 1: A password protects your account like a lock protects a door.
+pattern_general_lock_caption#:#Fig. 1: A password protects like a lock.
 pattern_general_lock_alt#:#A closed padlock.
 pattern_general_length_caption#:#Fig. 2: The longer the password, the longer an attack takes (6, 8, 10 and 12 characters).
 pattern_general_length_alt#:#Bar chart: from 6 to 8, 10 and 12 characters the bar for the duration of an attack grows higher and higher.
-pattern_general_method_caption#:#Fig. 3: The first letters of a sentence become the password.
+pattern_general_method_caption#:#Fig. 3: The first letters become the password.
 pattern_general_method_alt#:#A sentence in a speech bubble; an arrow leads from the first letters of the words to a key.
 pattern_general_phone_caption#:#Fig. 4: One-time code
 pattern_general_phone_alt#:#A smartphone showing the code 482 913 and a green tick.

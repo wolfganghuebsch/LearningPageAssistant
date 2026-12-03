@@ -1015,6 +1015,7 @@ pattern_general_why#:#Viele Konten werden übernommen, weil das Passwort zu kurz
 pattern_general_background#:#Angreifer raten Passwörter nicht von Hand, sondern lassen Programme Millionen von Möglichkeiten in der Sekunde ausprobieren. Jedes zusätzliche Zeichen vervielfacht die Zahl der Möglichkeiten: Bei 12 Zeichen aus allen Zeichen der Tastatur sind es schon mehr als 10[sup]23[/sup].
 pattern_general_key_point#:#Ein [imp]langes[/imp] Passwort ist sicherer als ein kurzes, kompliziertes Passwort.
 pattern_general_steps_heading#:#Schritt für Schritt
+pattern_general_steps_intro#:#Mit der Satzmethode entsteht ein Passwort, das lang ist, Zahlen und Satzzeichen enthält und trotzdem leicht im Kopf bleibt. Sie brauchen dafür nur einen Satz, den Sie sich gut merken können, und ein paar Minuten Zeit. So gehen Sie vor:
 pattern_general_step_1#:#Denken Sie sich einen Satz aus, den nur Sie kennen.
 pattern_general_step_2#:#Nehmen Sie von jedem Wort den ersten Buchstaben und behalten Sie Zahlen und Satzzeichen bei.
 pattern_general_step_3#:#Verwenden Sie das Passwort nur für ein einziges Konto.
@@ -1066,11 +1067,11 @@ pattern_general_literature_1#:#[xln url="https://www.bsi.bund.de"]Bundesamt für
 pattern_general_literature_2#:#[xln url="https://www.klicksafe.de"]klicksafe, die Initiative für mehr Sicherheit im Netz[/xln]
 pattern_general_more#:#Weitere Hinweise erhalten Sie bei der IT-Betreuung Ihrer Schule.
 pattern_general_closing#:#Ein gutes Passwort kostet zwei Minuten und schützt Sie jahrelang.
-pattern_general_lock_caption#:#Abb. 1: Ein Passwort schützt Ihr Konto wie ein Schloss die Tür.
+pattern_general_lock_caption#:#Abb. 1: Ein Passwort schützt wie ein Schloss.
 pattern_general_lock_alt#:#Ein geschlossenes Vorhängeschloss.
 pattern_general_length_caption#:#Abb. 2: Je länger das Passwort, desto länger braucht ein Angriff (6, 8, 10 und 12 Zeichen).
 pattern_general_length_alt#:#Balkendiagramm: Von 6 über 8 und 10 bis 12 Zeichen wird der Balken für die Dauer eines Angriffs immer höher.
-pattern_general_method_caption#:#Abb. 3: Aus den Anfangsbuchstaben eines Satzes wird das Passwort.
+pattern_general_method_caption#:#Abb. 3: Aus den Anfangsbuchstaben wird das Passwort.
 pattern_general_method_alt#:#Ein Satz in einer Sprechblase; ein Pfeil führt von den Anfangsbuchstaben der Wörter zu einem Schlüssel.
 pattern_general_phone_caption#:#Abb. 4: Einmal-Code
 pattern_general_phone_alt#:#Ein Smartphone zeigt den Code 482 913 und ein grünes Häkchen.
