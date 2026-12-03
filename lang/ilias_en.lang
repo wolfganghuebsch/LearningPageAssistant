@@ -1052,6 +1052,21 @@ config_prompt_workflow_learner_chat#:#Learner chat
 config_workflow_selection_count#:#%d selected
 config_tab_assignments#:#Functions
 config_tab_info#:#Info
+config_tab_log#:#Log
+config_log_info#:#Errors, warnings and activity of the plugin (AI requests, changes in the administration, prompt files), newest first. Only technical details are stored, no page content or credentials. The last 300 entries are shown; the log keeps at most 5000.
+config_log_unavailable#:#The log table does not exist yet. Update the plugin under Administration → Extending ILIAS (action "Update").
+config_log_empty#:#No entries.
+config_log_all#:#All
+config_log_level#:#Level
+config_log_level_error#:#Error
+config_log_level_warning#:#Warning
+config_log_level_info#:#Info
+config_log_time#:#Time
+config_log_user#:#User
+config_log_message#:#Message
+config_log_clear#:#Clear log
+config_log_clear_confirm#:#Really delete all log entries?
+config_log_cleared#:#The log has been cleared.
 config_export_prompts#:#Download prompts
 config_export_prompts_info#:#Save the current plugin and school prompts, checklists, and levels as a JSON file on your computer.
 config_import_prompts#:#Import prompts

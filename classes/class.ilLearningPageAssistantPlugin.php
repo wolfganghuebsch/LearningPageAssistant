@@ -447,7 +447,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
             ilLearningPageAssistantConfigGUI::applyPromptData($settings, $data);
         } catch (Throwable $error) {
             global $DIC;
-            $DIC->logger()->root()->warning('Learning Page Assistant: bundled prompts could not be installed: ' . $error->getMessage());
+            ilLearningPageAssistantLog::warning('Learning Page Assistant: bundled prompts could not be installed: ' . $error->getMessage());
         }
     }
 

@@ -85,3 +85,19 @@ if (!$ilDB->tableExists('xlpa_feedback')) {
     $ilDB->createSequence('xlpa_feedback');
 }
 ?>
+<#7>
+<?php
+// The log of the plugin, shown in the administration (see ilLearningPageAssistantLog).
+if (!$ilDB->tableExists('xlpa_log')) {
+    $ilDB->createTable('xlpa_log', [
+        'id' => ['type' => 'integer', 'length' => 4, 'notnull' => true],
+        'created' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+        'level' => ['type' => 'text', 'length' => 10, 'notnull' => true, 'default' => 'info'],
+        'usr_id' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+        'message' => ['type' => 'text', 'length' => 4000, 'notnull' => false],
+    ]);
+    $ilDB->addPrimaryKey('xlpa_log', ['id']);
+    $ilDB->addIndex('xlpa_log', ['level'], 'i1');
+    $ilDB->createSequence('xlpa_log');
+}
+?>

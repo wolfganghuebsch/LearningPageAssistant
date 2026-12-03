@@ -41,8 +41,8 @@ current=$(sha256sum "$dir/prompts_de.json" | cut -d' ' -f1)
 recorded=$(sed -n 's/.*"source_sha256"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' "$dir/prompts_en.json" 2>/dev/null | head -n 1)
 if [ "$current" != "$recorded" ]; then
     echo "pre-push: prompts/prompts_en.json is not the translation of the current prompts/prompts_de.json." >&2
-    echo "Open Configure -> Info in the plugin administration, click \"Write prompt files now\" and check the ILIAS log" >&2
-    echo "for translation errors. Then push again." >&2
+    echo "Open Configure -> Info in the plugin administration, click \"Write prompt files now\" and check the tab" >&2
+    echo "\"Log\" for translation errors. Then push again." >&2
     exit 1
 fi
 

@@ -32,8 +32,8 @@ class ilLearningPageAssistantChatGUI
         try {
             $this->handleCommand();
         } catch (Throwable $error) {
-            // The full details of the error go to the ILIAS log, where administrators can find them.
-            $DIC->logger()->root()->error('Learning Page Assistant: ' . $error::class . ': ' . $error->getMessage() . ' @ ' . $error->getFile() . ':' . $error->getLine());
+            // The full details of the error go to the plugin log (administration, tab "Log") and the ILIAS log.
+            ilLearningPageAssistantLog::error('Learning Page Assistant: ' . $error::class . ': ' . $error->getMessage() . ' @ ' . $error->getFile() . ':' . $error->getLine());
             // The browser only gets a general message, so that class names, messages and server paths are not exposed.
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('assistant_unavailable')]);
         }
@@ -801,7 +801,7 @@ class ilLearningPageAssistantChatGUI
             );
             return $outline ?: null;
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant learner view review: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
+            ilLearningPageAssistantLog::error('LearningPageAssistant learner view review: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             return null;
         }
     }
@@ -866,7 +866,7 @@ class ilLearningPageAssistantChatGUI
                 $feedback = null;
             }
             if (!is_array($feedback['teacher'] ?? null) || !is_array($feedback['learner'] ?? null)) {
-                error_log('Learning Page Assistant: invalid review response in round ' . ($round + 1));
+                ilLearningPageAssistantLog::warning('Learning Page Assistant: invalid review response in round ' . ($round + 1));
                 if ($allowUnreviewedDraft && $reviewDocument !== null) {
                     $this->openReviewPoints[] = ilLearningPageAssistantPlugin::text('ws_import_review_unavailable');
                     return json_encode($proposal, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -897,7 +897,7 @@ class ilLearningPageAssistantChatGUI
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             $proposal = json_decode($this->requestModel($revisionRequest, 75, false), true);
             if (!is_array($proposal)) {
-                error_log('Learning Page Assistant: invalid revision response after review round ' . ($round + 1));
+                ilLearningPageAssistantLog::warning('Learning Page Assistant: invalid revision response after review round ' . ($round + 1));
                 $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('proposal_review_failed')]);
             }
         }
@@ -1007,6 +1007,7 @@ class ilLearningPageAssistantChatGUI
             CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Authorization: Bearer ' . $key],
             CURLOPT_POSTFIELDS => json_encode($payload, JSON_THROW_ON_ERROR),
         ]);
+        $started = microtime(true);
         $raw = curl_exec($curl);
         $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         $apiError = is_string($raw) ? json_decode($raw, true)['error'] ?? [] : [];
@@ -1029,8 +1030,7 @@ class ilLearningPageAssistantChatGUI
             $parameter = is_string($parameter) ? preg_replace('/[^a-z0-9_.\[\]-]/i', '', substr($parameter, 0, 80)) : '';
             $diagnostic = 'Learning Page Assistant: OpenAI HTTP ' . $status . ', cURL ' . $curlError
                 . ', API ' . ($errorCode ?: 'unknown') . ($parameter !== '' ? ', parameter ' . $parameter : '');
-            $DIC->logger()->root()->warning($diagnostic);
-            error_log($diagnostic);
+            ilLearningPageAssistantLog::warning($diagnostic);
             $error = $curlError === CURLE_OPERATION_TIMEDOUT
                 ? ilLearningPageAssistantPlugin::text('ai_request_timeout')
                 : match ($status) {
@@ -1044,6 +1044,11 @@ class ilLearningPageAssistantChatGUI
             $failSoft ? throw new RuntimeException($error . ' (HTTP ' . $status . ($errorCode ? ', ' . $errorCode : '')
                 . ($parameter !== '' ? ', ' . $parameter : '') . ')') : $this->respond(502, ['error' => $error]);
         }
+        // Successful requests are logged too, with technical data only, so that the log shows the whole activity.
+        $usage = json_decode($raw, true)['usage'] ?? [];
+        ilLearningPageAssistantLog::info(sprintf('AI request: model %s, %.1f s, tokens in %d, out %d', (string) ($payload['model'] ?? ''),
+            microtime(true) - $started, (int) ($usage['input_tokens'] ?? $usage['prompt_tokens'] ?? 0),
+            (int) ($usage['output_tokens'] ?? $usage['completion_tokens'] ?? 0)));
         $reply = [];
         if ($compatible) {
             $content = json_decode($raw, true)['choices'][0]['message']['content'] ?? '';
@@ -1083,7 +1088,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $module = ilLearningPageAssistantLearningModule::create($pending['target'], $pending['draft']);
         } catch (Throwable $error) {
-            $DIC->logger()->root()->error('Learning Page Assistant: the learning module could not be created: '
+            ilLearningPageAssistantLog::error('Learning Page Assistant: the learning module could not be created: '
                 . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('module_creation_failed')]);
         }
@@ -1125,7 +1130,7 @@ class ilLearningPageAssistantChatGUI
         } catch (InvalidArgumentException $error) {
             $message = $error->getMessage();
         } catch (Throwable $error) {
-            $DIC->logger()->root()->error('Learning Page Assistant: reading the ' . $format . ' file failed: '
+            ilLearningPageAssistantLog::error('Learning Page Assistant: reading the ' . $format . ' file failed: '
                 . $error::class . ': ' . $error->getMessage() . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $message = ilLearningPageAssistantPlugin::text($format === 'pdf' ? 'pdf_local_failed' : 'document_processing_failed');
             // A missing program is a problem of the server, not of the file: say so instead of blaming the file.
@@ -1348,7 +1353,7 @@ class ilLearningPageAssistantChatGUI
                 ($body['tidy'] ?? false) === true
             );
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant ' . $action . ': ' . $error::class
+            ilLearningPageAssistantLog::error('LearningPageAssistant ' . $action . ': ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text($action === 'preview_saved_page'
                 ? 'saved_page_presentation_failed' : 'saved_page_save_failed')]);
@@ -1378,7 +1383,7 @@ class ilLearningPageAssistantChatGUI
         try {
             return ilLearningPageAssistantLearningModule::makeVisible((int) ($body['target'] ?? 0), (int) ($body['pageId'] ?? 0));
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant makeVisible: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine()
+            ilLearningPageAssistantLog::error('LearningPageAssistant makeVisible: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine()
                 . ' ' . mb_substr($error->getMessage(), 0, 200));
             return ['failed' => true];
         }
@@ -1727,7 +1732,7 @@ class ilLearningPageAssistantChatGUI
             }
             $html = ilLearningPageAssistantSavedPage::renderDraft($target, $pageId, $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant optimize_page: ' . $error::class . ' ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant optimize_page: ' . $error::class . ' ' . $error->getMessage());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
@@ -1749,7 +1754,7 @@ class ilLearningPageAssistantChatGUI
         try {
             return ilLearningPageAssistantOptimizer::lossReport($saved, $draft);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant lossReport: ' . $error::class . ' ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant lossReport: ' . $error::class . ' ' . $error->getMessage());
             return ['lines' => [], 'ids' => []];
         }
     }
@@ -1778,7 +1783,7 @@ class ilLearningPageAssistantChatGUI
                 $links['pages'] = preg_match('~^https?://~', $url) ? $url : $root . '/' . ltrim($url, '/');
             }
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant module links: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant module links: ' . $error->getMessage());
         }
         return $links;
     }
@@ -1823,7 +1828,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant solutions_toggle: ' . $error::class . ' ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant solutions_toggle: ' . $error::class . ' ' . $error->getMessage());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
@@ -1883,7 +1888,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $result = json_decode($this->requestModel($payload, 170, false, true), true);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant logic_check: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant logic_check: ' . $error->getMessage());
             $this->respond(200, ['problems' => [], 'failed' => true]);
         }
         $problems = [];
@@ -1916,7 +1921,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant restore_losses: ' . $error::class . ' ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant restore_losses: ' . $error::class . ' ' . $error->getMessage());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
@@ -2033,7 +2038,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant imagemap_insert: ' . $error::class . ' ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant imagemap_insert: ' . $error::class . ' ' . $error->getMessage());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
@@ -2103,7 +2108,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant interactive_remove: ' . $error::class . ' ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant interactive_remove: ' . $error::class . ' ' . $error->getMessage());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
@@ -2198,7 +2203,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $xml = ilLearningPageAssistantLearningModule::createQuestions($stored['xml'], (int) $body['target']);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant createQuestions: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine()
+            ilLearningPageAssistantLog::error('LearningPageAssistant createQuestions: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine()
                 . ' ' . mb_substr($error->getMessage(), 0, 300));
             // The technical reason helps the administration; the page stays unchanged.
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('ws_questions_failed') . ' (' . $error::class . ': '
@@ -2209,7 +2214,7 @@ class ilLearningPageAssistantChatGUI
         $result = $snapshot['page']->update();
         if ($result !== true) {
             $reason = self::updateErrors($result);
-            error_log('LearningPageAssistant save_optimized: ' . $reason);
+            ilLearningPageAssistantLog::error('LearningPageAssistant save_optimized: ' . $reason);
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_save_failed') . ($reason !== '' ? ' (' . $reason . ')' : '')]);
         }
         if ($renamed !== '') {
@@ -2242,7 +2247,7 @@ class ilLearningPageAssistantChatGUI
                 }
             }
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant page title: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant page title: ' . $error->getMessage());
         }
         return [$xml, ''];
     }
@@ -2261,12 +2266,12 @@ class ilLearningPageAssistantChatGUI
                 'text' => ['format' => ['type' => 'json_object']],
             ] + $request, 170, false, true);
         } catch (Throwable $error) {
-            error_log('Learning Page Assistant: checklist request failed: ' . $error::class . ' ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('Learning Page Assistant: checklist request failed: ' . $error::class . ' ' . $error->getMessage());
             throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_checklist_failed') . ' ' . $error->getMessage());
         }
         $checklist = ilLearningPageAssistantDocuments::checklistText($raw);
         if ($checklist === '') {
-            error_log('Learning Page Assistant: checklist answer unusable: ' . mb_substr($raw, 0, 300));
+            ilLearningPageAssistantLog::warning('Learning Page Assistant: checklist answer unusable: ' . mb_substr($raw, 0, 300));
             throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_checklist_failed'));
         }
         return $checklist;
@@ -3031,7 +3036,7 @@ class ilLearningPageAssistantChatGUI
                 $pending['target'], $drafts, $pending['draft']['media'] ?? [], $pending['anchorId'] ?? 0
             );
         } catch (Throwable $error) {
-            $DIC->logger()->root()->error('Learning Page Assistant: page save failed: ' . $error::class
+            ilLearningPageAssistantLog::error('Learning Page Assistant: page save failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
         }
@@ -3214,7 +3219,7 @@ class ilLearningPageAssistantChatGUI
         } catch (InvalidArgumentException $error) {
             $this->respond(409, ['error' => $error->getMessage()]);
         } catch (Throwable $error) {
-            $DIC->logger()->root()->error('Learning Page Assistant: filling page failed: ' . $error::class
+            ilLearningPageAssistantLog::error('Learning Page Assistant: filling page failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
         }

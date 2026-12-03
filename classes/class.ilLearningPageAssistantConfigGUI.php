@@ -163,6 +163,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'pattern' => 'config_tab_pattern',
         'help' => 'config_tab_help',
         'info' => 'config_tab_info',
+        'log' => 'config_tab_log',
     ];
 
     /** Commands that change the prompt set (prompts, school prompts, levels, assignments, general switches). */
@@ -209,7 +210,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -234,6 +235,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'saveLevel', 'addLevel', 'deleteLevel' => $this->changeLevel($cmd, $body),
                 'resetLevels' => $this->resetLevels(),
                 'clearFeedback' => $this->clearFeedback(),
+                'clearLog' => $this->clearLog(),
                 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern' => $this->changePattern($cmd, $settings, $body),
             };
             // A changed prompt set is written as the prompt files that are bundled with the plugin (see PromptBundle).
@@ -250,6 +252,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                     $message[1] .= ' ' . $this->txt('config_prompt_bundle_updated');
                 }
             }
+            // Changes in the administration belong to the activity shown in the log tab.
+            ilLearningPageAssistantLog::info('Administration: ' . $cmd . ' (' . $message[0] . ')');
             $template->setOnScreenMessage($message[0], $message[1], $message[0] === 'success');
             if ($message[0] === 'success') {
                 $ctrl->redirect($this, 'configure');
@@ -513,9 +517,76 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $settings->set('pattern_enabled', ($body['pattern_enabled'] ?? '') === '1' ? '1' : '0');
             return ['success', $this->txt('config_pattern_saved')];
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant pattern: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant pattern: ' . $error->getMessage());
             return ['failure', $this->txt('config_pattern_failed') . ' (' . $error->getMessage() . ')'];
         }
+    }
+
+    private function clearLog(): array
+    {
+        ilLearningPageAssistantLog::clear();
+        return ['success', $this->txt('config_log_cleared')];
+    }
+
+    /**
+     * The log tab: the newest entries of the plugin log (errors, warnings and activity), newest first, with a filter
+     * by level and a button that clears the log.
+     */
+    private function renderLog(Closure $e, Closure $t, string $box, string $action, string $token): string
+    {
+        global $DIC;
+        if (!ilLearningPageAssistantLog::available()) {
+            return '<h2>' . $t('config_tab_log') . '</h2><p>' . $t('config_log_unavailable') . '</p>';
+        }
+        $query = $DIC->http()->wrapper()->query();
+        $level = $query->has('xlpa_log_level')
+            ? $query->retrieve('xlpa_log_level', $DIC->refinery()->kindlyTo()->string()) : '';
+        $levels = [ilLearningPageAssistantLog::ERROR, ilLearningPageAssistantLog::WARNING, ilLearningPageAssistantLog::INFO];
+        $level = in_array($level, $levels, true) ? $level : '';
+
+        // Filter links: all entries or one level, each with its number of entries.
+        $counts = ilLearningPageAssistantLog::counts();
+        $ctrl = $DIC->ctrl();
+        $filters = '';
+        foreach (array_merge([''], $levels) as $option) {
+            $ctrl->setParameter($this, 'xlpa_log_level', $option);
+            $label = $option === '' ? $t('config_log_all') . ' (' . array_sum($counts) . ')'
+                : $t('config_log_level_' . $option) . ' (' . ($counts[$option] ?? 0) . ')';
+            $filters .= '<a class="btn btn-' . ($option === $level ? 'primary' : 'default') . ' btn-sm" href="'
+                . $e($ctrl->getLinkTarget($this, 'configure')) . '">' . $label . '</a> ';
+        }
+        $ctrl->setParameter($this, 'xlpa_log_level', null);
+
+        $colors = [ilLearningPageAssistantLog::ERROR => '#c62828', ilLearningPageAssistantLog::WARNING => '#b26a00',
+            ilLearningPageAssistantLog::INFO => '#555'];
+        $logins = [];
+        $rows = '';
+        foreach (ilLearningPageAssistantLog::entries($level !== '' ? $level : null) as $entry) {
+            $user = $entry['usr_id'];
+            $logins[$user] ??= $user > 0 ? (string) ilObjUser::_lookupLogin($user) : '';
+            $rows .= '<tr><td style="white-space:nowrap">' . $e(date('Y-m-d H:i:s', $entry['created'])) . '</td>'
+                . '<td style="color:' . ($colors[$entry['level']] ?? '#555') . ';white-space:nowrap">'
+                . $t('config_log_level_' . $entry['level']) . '</td>'
+                . '<td>' . $e($logins[$user]) . '</td>'
+                . '<td style="word-break:break-word"><code style="white-space:pre-wrap;background:none;color:inherit">'
+                . $e($entry['message']) . '</code></td></tr>';
+        }
+        $table = $rows === '' ? '<p>' . $t('config_log_empty') . '</p>' : <<<HTML
+            <table class="table table-condensed table-striped">
+                <thead><tr><th>{$t('config_log_time')}</th><th>{$t('config_log_level')}</th><th>{$t('config_log_user')}</th><th>{$t('config_log_message')}</th></tr></thead>
+                <tbody>{$rows}</tbody>
+            </table>
+            HTML;
+        return <<<HTML
+            <h2>{$t('config_tab_log')}</h2>
+            <p class="help-block">{$t('config_log_info')}</p>
+            <div style="margin-bottom:1rem">{$filters}</div>
+            {$table}
+            <form method="post" action="{$action}" style="{$box}" onsubmit="return confirm('{$t('config_log_clear_confirm')}');">
+                <input type="hidden" name="csrf" value="{$token}">
+                <button class="btn btn-default" name="cmd[clearLog]" type="submit">{$t('config_log_clear')}</button>
+            </form>
+            HTML;
     }
 
     private function clearFeedback(): array
@@ -1262,7 +1333,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             } catch (Throwable $error) {
                 $presentation = '<p>' . $t('config_pattern_render_failed') . '</p><p class="help-block">'
                     . $e($error::class . ': ' . mb_substr($error->getMessage(), 0, 300) . ' (' . basename($error->getFile()) . ':' . $error->getLine() . ')') . '</p>';
-                error_log('LearningPageAssistant pattern render: ' . $error->getMessage());
+                ilLearningPageAssistantLog::error('LearningPageAssistant pattern render: ' . $error->getMessage());
             }
             $styleLinks = '';
             try {
@@ -1381,6 +1452,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-default" name="cmd[writePromptBundle]" type="submit">{$t('config_prompt_bundle_write')}</button>
             </form>
             HTML;
+        $sections['log'] = $section === 'log' ? $this->renderLog($e, $t, $box, $action, $token) : '';
         return $sections[$section] ?? $sections['general'];
     }
 

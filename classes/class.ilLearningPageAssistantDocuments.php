@@ -56,7 +56,7 @@ final class ilLearningPageAssistantDocuments
             $db->addIndex(self::TABLE, ['usr_id'], 'i1');
             self::ensureColumns();
         } catch (Throwable $error) {
-            error_log('Learning Page Assistant: creating ' . self::TABLE . ' failed: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('Learning Page Assistant: creating ' . self::TABLE . ' failed: ' . $error->getMessage());
         }
         return $db->tableExists(self::TABLE);
     }
@@ -82,7 +82,7 @@ final class ilLearningPageAssistantDocuments
                 ilLearningPageAssistantPlugin::settings()->set('docs_buttons_width', '400');
             }
         } catch (Throwable $error) {
-            error_log('Learning Page Assistant: adding columns to ' . self::TABLE . ' failed: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('Learning Page Assistant: adding columns to ' . self::TABLE . ' failed: ' . $error->getMessage());
         }
     }
 
@@ -133,7 +133,7 @@ final class ilLearningPageAssistantDocuments
                     $id = $existing ? (int) $existing['id'] : self::add(0, $title, '', '', '', '', 0, [$button]);
                     $settings->set($setting, (string) $id);
                 } catch (Throwable $error) {
-                    error_log('LearningPageAssistant seed ' . $key . ': ' . $error->getMessage());
+                    ilLearningPageAssistantLog::error('LearningPageAssistant seed ' . $key . ': ' . $error->getMessage());
                 }
             }
         }
@@ -150,7 +150,7 @@ final class ilLearningPageAssistantDocuments
                 try {
                     self::add(0, $title, '', '', '', $current, 0, $buttons);
                 } catch (Throwable $error) {
-                    error_log('LearningPageAssistant seed ' . $key . ': ' . $error->getMessage());
+                    ilLearningPageAssistantLog::error('LearningPageAssistant seed ' . $key . ': ' . $error->getMessage());
                 }
                 continue;
             }

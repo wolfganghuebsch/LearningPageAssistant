@@ -100,7 +100,7 @@ final class ilLearningPageAssistantPattern
                 }
             }
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant pattern table: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant pattern table: ' . $error->getMessage());
         }
         return $db->tableExists(self::TABLE);
     }
@@ -239,7 +239,7 @@ final class ilLearningPageAssistantPattern
                 $object->delete();
             }
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant pattern discard: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant pattern discard: ' . $error->getMessage());
         }
     }
 

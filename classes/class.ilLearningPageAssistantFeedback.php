@@ -33,7 +33,7 @@ final class ilLearningPageAssistantFeedback
             $db->addPrimaryKey(self::TABLE, ['id']);
             $db->createSequence(self::TABLE);
         } catch (Throwable $error) {
-            error_log('LearningPageAssistant feedback table: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant feedback table: ' . $error->getMessage());
         }
         return $db->tableExists(self::TABLE);
     }

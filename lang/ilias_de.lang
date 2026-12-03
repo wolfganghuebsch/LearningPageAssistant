@@ -1052,6 +1052,21 @@ config_prompt_workflow_learner_chat#:#Schülerchat
 config_workflow_selection_count#:#%d ausgewählt
 config_tab_assignments#:#Funktionen
 config_tab_info#:#Info
+config_tab_log#:#Log
+config_log_info#:#Fehler, Warnungen und Aktivitäten des Plugins (KI-Anfragen, Änderungen in der Administration, Prompt-Dateien), neueste zuerst. Gespeichert werden nur technische Angaben, keine Seiteninhalte oder Zugangsdaten. Es werden die letzten 300 Einträge angezeigt; das Log behält höchstens 5000.
+config_log_unavailable#:#Die Log-Tabelle fehlt noch. Aktualisiere das Plugin unter Administration → Erweiterungen (Aktion „Aktualisieren“).
+config_log_empty#:#Keine Einträge.
+config_log_all#:#Alle
+config_log_level#:#Stufe
+config_log_level_error#:#Fehler
+config_log_level_warning#:#Warnung
+config_log_level_info#:#Info
+config_log_time#:#Zeit
+config_log_user#:#Benutzer
+config_log_message#:#Meldung
+config_log_clear#:#Log leeren
+config_log_clear_confirm#:#Wirklich alle Log-Einträge löschen?
+config_log_cleared#:#Das Log wurde geleert.
 config_export_prompts#:#Prompts herunterladen
 config_export_prompts_info#:#Speichere die aktuellen Plugin- und Schul-Prompts, Prüfkataloge und Niveaustufen als JSON-Datei auf deinem Computer.
 config_import_prompts#:#Prompts importieren

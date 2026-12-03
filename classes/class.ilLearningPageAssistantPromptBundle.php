@@ -46,12 +46,15 @@ final class ilLearningPageAssistantPromptBundle
             $data = ilLearningPageAssistantConfigGUI::promptData();
             $sourceJson = self::encode($data);
             self::write(self::file($source), $sourceJson);
+            ilLearningPageAssistantLog::info('Prompt file written: ' . self::file($source));
             if ($source !== self::TARGET_LANGUAGE) {
-                self::translate($data, hash('sha256', $sourceJson), $source);
+                $count = self::translate($data, hash('sha256', $sourceJson), $source);
+                ilLearningPageAssistantLog::info(sprintf('Prompt translation %s -> %s written: %d texts newly translated',
+                    $source, self::TARGET_LANGUAGE, $count));
             }
             return null;
         } catch (Throwable $error) {
-            $DIC->logger()->root()->warning('Learning Page Assistant: the prompt files could not be updated: '
+            ilLearningPageAssistantLog::error('The prompt files could not be updated: '
                 . $error::class . ': ' . $error->getMessage());
             // Messages of this class are texts for the administrator; anything else is reported in general terms.
             return $error instanceof ilLearningPageAssistantPromptBundleException
@@ -61,8 +64,9 @@ final class ilLearningPageAssistantPromptBundle
 
     /**
      * Writes the target file: every text of the source set translated, reusing unchanged translations of the last run.
+     * Returns the number of texts that were sent to the AI service.
      */
-    private static function translate(array $data, string $sourceHash, string $source): void
+    private static function translate(array $data, string $sourceHash, string $source): int
     {
         $previous = is_file(self::file(self::TARGET_LANGUAGE))
             ? json_decode((string) file_get_contents(self::file(self::TARGET_LANGUAGE)), true) : null;
@@ -143,6 +147,7 @@ final class ilLearningPageAssistantPromptBundle
         $target['source_sha256'] = $sourceHash;
         $target['translations'] = $newCache;
         self::write(self::file(self::TARGET_LANGUAGE), self::encode($target));
+        return count($pending);
     }
 
     /**
