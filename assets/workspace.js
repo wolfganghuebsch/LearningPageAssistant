@@ -761,7 +761,12 @@
                 ...(config.levels ?? []).filter(({ name }) => name !== pageLevel).map(({ name }) => [name, () => {
                     message("user", name);
                     rememberLevel(name);
-                    message("assistant", t("ws_level_saved", name));
+                    // The new level counts from the next optimization on; the teacher may also adapt the page right away.
+                    // The request text is a language variable (ws_level_adapt_request), the level goes with it as target level.
+                    message("assistant", t("ws_level_saved", name), [[t("ws_level_adapt"), () => {
+                        message("user", t("ws_level_adapt"));
+                        improve(t("ws_level_adapt_request", name), null, name);
+                    }, true]]);
                 }, false]),
                 [t("ws_level_reassess"), () => {
                     rememberLevel("");

@@ -411,7 +411,6 @@ ws_level_current#:#Target level: %s
 ws_level_change#:#change
 ws_level_reset#:#Before the next optimization I will estimate the target level again and ask you.
 ws_level_choose#:#Which target level should apply to this page?
-ws_level_saved#:#The target level of this page is now %s.
 ws_level_reassess#:#Let the AI assess it again
 ws_import_level#:#Suggested target level of this page: %s
 ws_import_level_chosen#:#When saving, I will store the target level %s for this page.
@@ -1617,3 +1616,6 @@ ws_block_present#:#on the page
 ws_block_nothing_changed#:#You changed nothing; the page stays as it is.
 ws_block_remove_selected#:#Remove these activities:
 ws_interactive_challenge#:#Additional task "%s"
+ws_level_saved#:#The target level of this page is now %s. It applies from the next optimization on; you can also have the page adapted right away.
+ws_level_adapt#:#Adapt the page to this level now
+ws_level_adapt_request#:#Adapt the language, sentence length and explanations of the page to the target level "%s". Content, structure, tasks and solutions stay the same in substance.

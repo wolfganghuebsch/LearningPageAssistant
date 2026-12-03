@@ -411,7 +411,6 @@ ws_level_current#:#Zielniveau: %s
 ws_level_change#:#ändern
 ws_level_reset#:#Bei der nächsten Optimierung schätze ich das Zielniveau neu ein und frage dich.
 ws_level_choose#:#Welches Zielniveau soll für diese Seite gelten?
-ws_level_saved#:#Das Zielniveau dieser Seite ist jetzt %s.
 ws_level_reassess#:#Von der KI neu einschätzen lassen
 ws_import_level#:#Vorschlag für das Zielniveau dieser Seite: %s
 ws_import_level_chosen#:#Beim Übernehmen speichere ich das Zielniveau %s für diese Seite.
@@ -1617,3 +1616,6 @@ ws_block_present#:#auf der Seite
 ws_block_nothing_changed#:#Du hast nichts geändert; die Seite bleibt, wie sie ist.
 ws_block_remove_selected#:#Diese Bausteine entfernen:
 ws_interactive_challenge#:#Zusatzaufgabe „%s“
+ws_level_saved#:#Das Zielniveau dieser Seite ist jetzt %s. Es gilt ab der nächsten Optimierung; du kannst die Seite auch gleich anpassen lassen.
+ws_level_adapt#:#Seite jetzt an dieses Niveau anpassen
+ws_level_adapt_request#:#Passe Sprache, Satzlänge und Erklärungen der Seite an das Zielniveau „%s“ an. Inhalt, Aufbau, Aufgabenstellungen und Lösungen bleiben fachlich gleich.
