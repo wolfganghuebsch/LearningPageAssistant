@@ -383,6 +383,21 @@ final class ilLearningPageAssistantPagePlan
                     $lines[] = array_values(array_filter($entryIds, static fn(mixed $id): bool => is_string($id) && isset($fragments[$id]) && !isset($used[$id])));
                 }
                 $lines = array_values(array_filter($lines));
+            } elseif ($type === 'heading' && count($entries) === 1) {
+                // A heading set in lines one below the other (a topic above the title in the head of the sheet)
+                // keeps its lines: a piece that starts below the previous one begins a new line.
+                $bottom = null;
+                foreach ($entries[0] as $id) {
+                    if (!is_string($id) || !isset($fragments[$id]) || isset($used[$id])) {
+                        continue;
+                    }
+                    $piece = $fragments[$id];
+                    if ($bottom === null || $piece['y0'] >= $bottom - 2) {
+                        $lines[] = [];
+                    }
+                    $lines[count($lines) - 1][] = $id;
+                    $bottom = $piece['y1'];
+                }
             }
             foreach ($type === 'list' ? $entries : [array_merge([], ...$entries)] as $ids) {
                 $ids = $take($ids);
