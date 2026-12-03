@@ -221,7 +221,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'exportPrompts' => $this->exportPrompts(),
                 'importPrompts' => $this->importPrompts($settings, $request->getUploadedFiles()['prompt_file'] ?? null),
                 'importBundledPrompts' => $this->importBundledPrompts($settings, $body),
-                'writePromptBundle' => ['success', $this->txt('config_prompt_bundle_written')],
+                'writePromptBundle' => ['success', ''],
                 'saveConnection' => $this->saveConnection($settings, $body),
                 'savePrompts' => $this->savePrompts($settings, $body),
                 'saveWorkflowPrompts', 'resetWorkflowPrompts' => $this->saveWorkflowPrompts($settings, $body, $cmd === 'resetWorkflowPrompts'),
@@ -237,8 +237,18 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern' => $this->changePattern($cmd, $settings, $body),
             };
             // A changed prompt set is written as the prompt files that are bundled with the plugin (see PromptBundle).
+            // The settings are saved in any case; a failure of the prompt files is shown next to the success message.
             if ($message[0] === 'success' && in_array($cmd, self::PROMPT_SET_COMMANDS, true)) {
-                ilLearningPageAssistantPromptBundle::update();
+                $bundleError = ilLearningPageAssistantPromptBundle::update();
+                if ($bundleError !== null && $cmd === 'writePromptBundle') {
+                    $message = ['failure', sprintf($this->txt('config_prompt_bundle_failed'), $bundleError)];
+                } elseif ($bundleError !== null) {
+                    $template->setOnScreenMessage('failure', sprintf($this->txt('config_prompt_bundle_failed'), $bundleError), true);
+                } elseif ($cmd === 'writePromptBundle') {
+                    $message[1] = $this->txt('config_prompt_bundle_written');
+                } else {
+                    $message[1] .= ' ' . $this->txt('config_prompt_bundle_updated');
+                }
             }
             $template->setOnScreenMessage($message[0], $message[1], $message[0] === 'success');
             if ($message[0] === 'success') {

@@ -1244,4 +1244,8 @@ config_prompt_prompt_translation#:#Translation of the bundled prompts
 config_prompt_prompt_translation_info#:#Translates prompts changed on saving for the bundled English prompt file. {source} and {target} are replaced by the language codes. Leave empty to use the default prompt.
 config_prompt_bundle_info#:#When prompts, school prompts, levels and assignments are saved, the plugin writes them as prompt files into the ILIAS data directory and translates changes into English. The git hook of the repository copies both files into the plugin before each push. Here you can also have the files rewritten without a change.
 config_prompt_bundle_write#:#Write prompt files now
-config_prompt_bundle_written#:#The prompt files were written. Translation errors are listed in the ILIAS log.
+config_prompt_bundle_written#:#The prompt files were written and translated into English.
+config_prompt_bundle_updated#:#The prompt files for the repository are up to date.
+config_prompt_bundle_failed#:#The settings are saved, but the prompt files for the repository could not be written completely: %s Before the next push, run "Write prompt files now" under Info again.
+prompt_bundle_translation_incomplete#:#The AI did not translate the text "%s".
+prompt_bundle_failed_general#:#Unexpected error (%s).

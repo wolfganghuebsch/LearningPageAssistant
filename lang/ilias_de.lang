@@ -1244,4 +1244,8 @@ config_prompt_prompt_translation#:#Übersetzung der mitgelieferten Prompts
 config_prompt_prompt_translation_info#:#Übersetzt beim Speichern geänderte Prompts für die mitgelieferte englische Prompt-Datei. {source} und {target} werden durch die Sprachkürzel ersetzt. Ein leeres Feld verwendet den Standardprompt.
 config_prompt_bundle_info#:#Beim Speichern von Prompts, Schulprompts, Niveaustufen und Zuordnungen schreibt das Plugin sie als Prompt-Dateien in das Datenverzeichnis von ILIAS und übersetzt Änderungen ins Englische. Der Git-Hook des Repositorys übernimmt beide Dateien vor jedem Push in das Plugin. Hier kannst du die Dateien auch ohne Änderung neu schreiben lassen.
 config_prompt_bundle_write#:#Prompt-Dateien jetzt schreiben
-config_prompt_bundle_written#:#Die Prompt-Dateien wurden geschrieben. Fehler bei der Übersetzung stehen im ILIAS-Log.
+config_prompt_bundle_written#:#Die Prompt-Dateien wurden geschrieben und ins Englische übersetzt.
+config_prompt_bundle_updated#:#Die Prompt-Dateien für das Repository sind aktualisiert.
+config_prompt_bundle_failed#:#Die Einstellungen sind gespeichert, aber die Prompt-Dateien für das Repository konnten nicht vollständig geschrieben werden: %s Vor dem nächsten Push „Prompt-Dateien jetzt schreiben“ unter Info erneut ausführen.
+prompt_bundle_translation_incomplete#:#Die KI hat den Text „%s“ nicht übersetzt.
+prompt_bundle_failed_general#:#Unerwarteter Fehler (%s).

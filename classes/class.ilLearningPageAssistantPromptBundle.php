@@ -35,9 +35,10 @@ final class ilLearningPageAssistantPromptBundle
 
     /**
      * Writes the source file in the language of the saving administrator and, if that is not the target language,
-     * updates the translation. Failures are logged and never stop the saving in the administration.
+     * updates the translation. Failures never stop the saving in the administration: they are logged and returned as
+     * a message for the administrator (a language variable text), or null if both files were written.
      */
-    public static function update(): void
+    public static function update(): ?string
     {
         global $DIC;
         try {
@@ -48,9 +49,13 @@ final class ilLearningPageAssistantPromptBundle
             if ($source !== self::TARGET_LANGUAGE) {
                 self::translate($data, hash('sha256', $sourceJson), $source);
             }
+            return null;
         } catch (Throwable $error) {
             $DIC->logger()->root()->warning('Learning Page Assistant: the prompt files could not be updated: '
                 . $error::class . ': ' . $error->getMessage());
+            // Messages of this class are texts for the administrator; anything else is reported in general terms.
+            return $error instanceof ilLearningPageAssistantPromptBundleException
+                ? $error->getMessage() : ilLearningPageAssistantPlugin::text('prompt_bundle_failed_general', $error->getMessage());
         }
     }
 
@@ -96,7 +101,8 @@ final class ilLearningPageAssistantPromptBundle
             $answer = self::request($batch, $source);
             foreach ($batch as $id => $text) {
                 if (!is_string($answer[$id] ?? null) || trim($answer[$id]) === '') {
-                    throw new RuntimeException('The translation of ' . $id . ' is missing.');
+                    throw new ilLearningPageAssistantPromptBundleException(
+                        ilLearningPageAssistantPlugin::text('prompt_bundle_translation_incomplete', $id));
                 }
                 $translated[$id] = trim($answer[$id]);
             }
@@ -149,7 +155,7 @@ final class ilLearningPageAssistantPromptBundle
     {
         $key = ilLearningPageAssistantCredential::load();
         if ($key === null) {
-            throw new RuntimeException('No API key is configured.');
+            throw new ilLearningPageAssistantPromptBundleException(ilLearningPageAssistantPlugin::text('ai_key_missing'));
         }
         $settings = ilLearningPageAssistantPlugin::settings();
         $instructions = str_replace(['{source}', '{target}'], [$source, self::TARGET_LANGUAGE],
@@ -175,9 +181,18 @@ final class ilLearningPageAssistantPromptBundle
         @set_time_limit(240);
         $raw = curl_exec($curl);
         $status = curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        $timedOut = curl_errno($curl) === CURLE_OPERATION_TIMEDOUT;
         curl_close($curl);
         if (!is_string($raw) || $status < 200 || $status >= 300) {
-            throw new RuntimeException('The AI service answered with HTTP ' . $status . '.');
+            // The same messages as in the chat, so that the administrator knows what to do.
+            throw new ilLearningPageAssistantPromptBundleException(ilLearningPageAssistantPlugin::text($timedOut ? 'ai_request_timeout'
+                : match ($status) {
+                    0 => 'ai_service_unreachable',
+                    401, 403 => 'ai_credentials_rejected',
+                    429 => 'ai_quota_reached',
+                    500, 502, 503, 504 => 'ai_service_temporarily_unavailable',
+                    default => 'ai_request_failed',
+                }) . ' (HTTP ' . $status . ')');
         }
         $response = json_decode($raw, true);
         $text = '';
@@ -191,7 +206,7 @@ final class ilLearningPageAssistantPromptBundle
         }
         $answer = json_decode($text, true);
         if (!is_array($answer)) {
-            throw new RuntimeException('The AI service returned no JSON object.');
+            throw new ilLearningPageAssistantPromptBundleException(ilLearningPageAssistantPlugin::text('ai_text_reply_missing'));
         }
         return $answer;
     }
@@ -212,4 +227,9 @@ final class ilLearningPageAssistantPromptBundle
             throw new RuntimeException('Could not write ' . $file);
         }
     }
+}
+
+/** A failure of the prompt files whose message is a text for the administrator. */
+final class ilLearningPageAssistantPromptBundleException extends RuntimeException
+{
 }
