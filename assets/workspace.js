@@ -1742,7 +1742,7 @@
         message("user", t("ws_graphic_insert"));
         run(t("ws_working"), async () => {
             const result = await request({ action: "graphic_insert", target: config.refId, pageId: config.pageId, version: page.version,
-                token: draftToken || undefined });
+                token: draftToken || undefined, targetLevel: storedLevel() || undefined });
             graphicDialog = null;
             awaitAnswer(false);
             showDraft(result);

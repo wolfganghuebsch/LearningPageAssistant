@@ -2919,9 +2919,10 @@ class ilLearningPageAssistantChatGUI
                 $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('ws_graphic_save_failed')]);
             }
             $anchor = isset($elements[$graphic['after'] ?? '']) ? self::graphicAnchor($elements[$graphic['after']]) : '';
-            $placed = self::placeGraphic($document, $mobId, $width, $height, $anchor);
+            $explanation = $this->graphicExplanation($body, $elements, $anchor, (string) $graphic['alt'], (string) ($graphic['purpose'] ?? ''));
+            $placed = self::placeGraphic($document, $mobId, $width, $height, $anchor, $explanation);
             ilSession::clear(self::GRAPHIC_DRAFT);
-            $step = ['kind' => 'graphic', 'mob' => $mobId, 'anchor' => $anchor, 'width' => $width, 'height' => $height];
+            $step = ['kind' => 'graphic', 'mob' => $mobId, 'anchor' => $anchor, 'width' => $width, 'height' => $height, 'purpose' => mb_substr((string) ($graphic['purpose'] ?? ''), 0, 300)];
             $graphicName = self::graphicTitle($clean['svg'], (string) $graphic['alt']);
             $summary = ilLearningPageAssistantPlugin::text($placed ? 'opt_graphic_inserted' : 'opt_graphic_inserted_end',
                 self::graphicTitle($clean['svg'], (string) $graphic['alt']));
@@ -2938,8 +2939,12 @@ class ilLearningPageAssistantChatGUI
                 // Already on the page (the base version had it): nothing to do.
                 $this->respond(200, ['changed' => false, 'proposed' => true]);
             }
-            $placed = self::placeGraphic($document, $mobId, $width, $height, $anchor);
-            $step = ['kind' => 'graphic', 'mob' => $mobId, 'anchor' => $anchor, 'width' => $width, 'height' => $height];
+            // The explanation is written anew for the level of now (the graphic itself stays).
+            $purpose = is_string($body['purpose'] ?? null) ? mb_substr($body['purpose'], 0, 300) : '';
+            $alt = trim((string) (new ilObjMediaObject($mobId))->getMediaItem('Standard')?->getTextRepresentation());
+            $explanation = $this->graphicExplanation($body, $elements, $anchor, $alt, $purpose);
+            $placed = self::placeGraphic($document, $mobId, $width, $height, $anchor, $explanation);
+            $step = ['kind' => 'graphic', 'mob' => $mobId, 'anchor' => $anchor, 'width' => $width, 'height' => $height, 'purpose' => $purpose];
             $summary = ilLearningPageAssistantPlugin::text($placed ? 'opt_graphic_placed' : 'opt_graphic_inserted_end',
                 ilObject::_lookupTitle($mobId));
         }
@@ -3112,6 +3117,53 @@ class ilLearningPageAssistantChatGUI
         return mb_strimwidth($title !== '' ? $title : $alt, 0, 80, '…');
     }
 
+    /** Box styles in which a graphic with its explanation may stand (Section characteristics of the content style). */
+    private const GRAPHIC_BOXES = ['Information', 'Interaction'];
+
+    /**
+     * The explanation that goes with a graphic, written for the target level (prompt graphic_insert_prompt): what the
+     * learners see and how it helps them at this place, and the box in which graphic and explanation stand together.
+     * Returns null if the AI gives no usable answer; the graphic is then inserted without explanation.
+     * @return array{text: string, box: string}|null
+     */
+    private function graphicExplanation(array $body, array $elements, string $anchor, string $alt, string $purpose): ?array
+    {
+        $level = is_string($body['targetLevel'] ?? null) ? mb_substr(trim($body['targetLevel']), 0, 200) : '';
+        // The page around the place: three parts before and three after the part the graphic follows.
+        $parts = self::graphicParts($elements);
+        $index = null;
+        foreach ($parts as $number => $part) {
+            $text = mb_substr(trim(preg_replace('/\s+/u', ' ', $part['text']) ?? ''), 0, 200);
+            if ($anchor !== '' && $index === null && (str_starts_with($text, mb_substr($anchor, 0, 60)) || str_starts_with($anchor, mb_substr($text, 0, 60)))) {
+                $index = $number;
+            }
+        }
+        $around = $index === null ? array_slice($parts, -6) : array_slice($parts, max(0, $index - 3), 7);
+        $input = ['grafik' => ['beschreibung' => $alt, 'zweck' => $purpose], 'stelle' => $anchor, 'umgebung' => array_values($around)];
+        if ($level !== '') {
+            $input['zielniveau'] = $level;
+            $input['zielniveau_beschreibung'] = ilLearningPageAssistantPlugin::levelPrompt($level);
+        }
+        try {
+            $answer = json_decode($this->requestModel([
+                '_phase' => 'graphic_insert', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 4000,
+                'reasoning' => ['effort' => 'low'],
+                'text' => ['format' => ['type' => 'json_object']],
+                'instructions' => ilLearningPageAssistantPlugin::prompt('graphic_insert_prompt') . "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt'),
+                'input' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n" . json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ], 120, false, true), true);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant graphic_insert explanation: ' . $error::class . ' ' . $error->getMessage());
+            return null;
+        }
+        $text = is_string($answer['erklaerung'] ?? null) ? trim($answer['erklaerung']) : '';
+        if ($text === '') {
+            return null;
+        }
+        $box = in_array($answer['kasten'] ?? null, self::GRAPHIC_BOXES, true) ? $answer['kasten'] : 'Information';
+        return ['text' => mb_substr($text, 0, 1500), 'box' => $box];
+    }
+
     /** The text that marks the place of a graphic: the start of the page part it follows. */
     private static function graphicAnchor(array $element): string
     {
@@ -3122,10 +3174,21 @@ class ilLearningPageAssistantChatGUI
      * Puts a media object into the page after the top-level part whose text starts like the anchor. Without such a part
      * (or without anchor) the graphic goes before the solution part, or to the end; returns whether the anchor was found.
      */
-    private static function placeGraphic(DOMDocument $document, int $mobId, int $width, int $height, string $anchor): bool
+    private static function placeGraphic(DOMDocument $document, int $mobId, int $width, int $height, string $anchor, ?array $explanation = null): bool
     {
         $content = $document->createElement('PageContent');
-        $object = $content->appendChild($document->createElement('MediaObject'));
+        $media = $content;
+        if ($explanation !== null) {
+            // Graphic and explanation stand together in one box: first the explanation, then the graphic.
+            $section = $content->appendChild($document->createElement('Section'));
+            $section->setAttribute('Characteristic', $explanation['box']);
+            $paragraph = $section->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Paragraph'));
+            $paragraph->setAttribute('Language', 'de');
+            $paragraph->setAttribute('Characteristic', 'Standard');
+            self::setMarkedText($paragraph, $explanation['text']);
+            $media = $section->appendChild($document->createElement('PageContent'));
+        }
+        $object = $media->appendChild($document->createElement('MediaObject'));
         $object->appendChild($document->createElement('MediaAlias'))->setAttribute('OriginId', 'il__mob_' . $mobId);
         $item = $object->appendChild($document->createElement('MediaAliasItem'));
         $item->setAttribute('Purpose', 'Standard');
