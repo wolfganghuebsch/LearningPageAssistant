@@ -1092,6 +1092,7 @@ class ilLearningPageAssistantChatGUI
 
     private function previewDocument(\Psr\Http\Message\ServerRequestInterface $request): never
     {
+        global $DIC;
         $body = (array) $request->getParsedBody();
         $refId = filter_var($body['target'] ?? null, FILTER_VALIDATE_INT);
         if (!$refId || !ilLearningPageAssistantLearningModule::canAppendPages($refId)) {
@@ -1124,7 +1125,17 @@ class ilLearningPageAssistantChatGUI
         } catch (InvalidArgumentException $error) {
             $message = $error->getMessage();
         } catch (Throwable $error) {
+            $DIC->logger()->root()->error('Learning Page Assistant: reading the ' . $format . ' file failed: '
+                . $error::class . ': ' . $error->getMessage() . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $message = ilLearningPageAssistantPlugin::text($format === 'pdf' ? 'pdf_local_failed' : 'document_processing_failed');
+            // A missing program is a problem of the server, not of the file: say so instead of blaming the file.
+            if ($format === 'pdf') {
+                $missing = array_filter(ilLearningPageAssistantRequirements::check()['programs'],
+                    static fn(array $program): bool => $program['required'] && !$program['found']);
+                if ($missing !== []) {
+                    $message = ilLearningPageAssistantPlugin::text('pdf_tools_missing', implode(', ', array_column($missing, 'name')));
+                }
+            }
         } finally {
             if (is_file($temporary)) {
                 unlink($temporary);

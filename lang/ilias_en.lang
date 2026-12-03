@@ -1208,3 +1208,30 @@ vocab_chat_hide_words#:#hide|disable|conceal|don't show|do not show
 vocab_chat_all_words#:#all|every
 vocab_chat_all_targets#:#base prompts|base prompt|perspectives|one after another
 vocab_chat_auto_mode_words#:#auto mode|automatic mode
+requirements_heading#:#Server requirements
+requirements_info#:#For the PDF import the plugin runs programs that are not part of PHP or ILIAS and must be installed on the web server. The check runs each time this page is opened.
+requirements_all_found#:#All programs, language packs and PHP extensions are available.
+requirements_some_missing#:#Something is missing. Without the programs marked in red, the plugin cannot import PDF files.
+requirements_install_debian#:#On Debian or Ubuntu this command installs the missing packages (run it on the web server as administrator):
+requirements_install_docker#:#If ILIAS runs in Docker, add the command as a RUN line to the Dockerfile of the ILIAS image (without sudo); otherwise the packages are gone again after the container is rebuilt. On other systems the packages have similar names (poppler, tesseract, zbar).
+requirements_install_php#:#These PHP extensions are missing and must be enabled in PHP:
+requirements_found#:#available
+requirements_missing#:#missing
+requirements_optional#:#optional
+requirements_program#:#Program
+requirements_package#:#Package (Debian/Ubuntu)
+requirements_purpose#:#Used for
+requirements_php_extension#:#PHP extension
+requirements_purpose_timeout#:#Limits the run time of the other programs
+requirements_purpose_pdf_text#:#Reads the text and layout of PDF files
+requirements_purpose_pdf_pages#:#Renders page images for the AI and the text recognition
+requirements_purpose_pdf_images#:#Takes over images from PDF files
+requirements_purpose_ocr#:#Text recognition for scanned pages and text in images
+requirements_purpose_ocr_language#:#Language pack of the text recognition
+requirements_purpose_qr#:#Recognises QR codes and takes over their links
+requirements_purpose_ai#:#Connection to the AI service
+requirements_purpose_credentials#:#Encrypted storage of the API key
+requirements_purpose_text#:#Processing of texts and pages
+requirements_purpose_word#:#Import of Word files
+requirements_purpose_images#:#Processing of images
+pdf_tools_missing#:#Programs for the PDF import are missing on the server (%s). Ask the administration to install them; the info tab of the plugin administration shows the command.

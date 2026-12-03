@@ -1208,3 +1208,30 @@ vocab_chat_hide_words#:#deaktivier|ausblend|verberg|versteck|unsichtbar|nicht an
 vocab_chat_all_words#:#alle|sämtliche
 vocab_chat_all_targets#:#Grundprompts|Grundprompt|Sichten|Blickwinkel|nacheinander
 vocab_chat_auto_mode_words#:#Automatik|Automatikmodus
+requirements_heading#:#Voraussetzungen auf dem Server
+requirements_info#:#Für den PDF-Import ruft das Plugin Programme auf, die nicht zu PHP oder ILIAS gehören und auf dem Webserver installiert sein müssen. Die Prüfung läuft bei jedem Aufruf dieser Seite.
+requirements_all_found#:#Alle Programme, Sprachpakete und PHP-Erweiterungen sind vorhanden.
+requirements_some_missing#:#Es fehlt etwas. Ohne die rot markierten Programme kann das Plugin keine PDF-Dateien importieren.
+requirements_install_debian#:#Unter Debian oder Ubuntu installiert dieser Befehl die fehlenden Pakete (auf dem Webserver als Administrator ausführen):
+requirements_install_docker#:#Läuft ILIAS in Docker, gehört der Befehl als RUN-Zeile in das Dockerfile des ILIAS-Images (ohne sudo), sonst fehlen die Pakete nach dem nächsten Neuaufbau des Containers wieder. Unter anderen Systemen heißen die Pakete ähnlich (poppler, tesseract, zbar).
+requirements_install_php#:#Diese PHP-Erweiterungen fehlen und müssen in PHP aktiviert werden:
+requirements_found#:#vorhanden
+requirements_missing#:#fehlt
+requirements_optional#:#optional
+requirements_program#:#Programm
+requirements_package#:#Paket (Debian/Ubuntu)
+requirements_purpose#:#Wofür
+requirements_php_extension#:#PHP-Erweiterung
+requirements_purpose_timeout#:#Begrenzt die Laufzeit der übrigen Programme
+requirements_purpose_pdf_text#:#Liest Text und Aufbau von PDF-Dateien
+requirements_purpose_pdf_pages#:#Erzeugt Seitenbilder für die KI und die Texterkennung
+requirements_purpose_pdf_images#:#Übernimmt Bilder aus PDF-Dateien
+requirements_purpose_ocr#:#Texterkennung für gescannte Seiten und Text in Bildern
+requirements_purpose_ocr_language#:#Sprachpaket der Texterkennung
+requirements_purpose_qr#:#Erkennt QR-Codes und übernimmt ihre Links
+requirements_purpose_ai#:#Verbindung zum KI-Dienst
+requirements_purpose_credentials#:#Verschlüsselte Ablage des API-Schlüssels
+requirements_purpose_text#:#Verarbeitung von Texten und Seiten
+requirements_purpose_word#:#Import von Word-Dateien
+requirements_purpose_images#:#Verarbeitung von Bildern
+pdf_tools_missing#:#Auf dem Server fehlen Programme für den PDF-Import (%s). Bitte die Administration, sie zu installieren; die Info-Seite der Plugin-Administration zeigt den Befehl dafür.

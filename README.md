@@ -30,6 +30,16 @@ On an existing installation, run the ILIAS plugin update as needed and reload pl
 
 The repository contains the plugin. ILIAS, the command-line tools and the configured AI service are supplied by the deployment.
 
+On Debian or Ubuntu the command-line tools are installed with:
+
+```sh
+sudo apt-get update && sudo apt-get install -y poppler-utils tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng zbar-tools
+```
+
+If ILIAS runs in Docker, put this command (without `sudo`) as a `RUN` line into the Dockerfile of the ILIAS image, so that the tools survive a rebuild of the container.
+
+**Configure → Info** checks the server: it lists every program, OCR language pack and PHP extension the plugin needs, marks missing ones and shows the install command for exactly the missing packages.
+
 ## Prompts and backups
 
 Built-in prompts ship as plain-text language resources in [German](lang/ilias_de.lang) and [English](lang/ilias_en.lang). The ILIAS administration can override these defaults and assign prompts to functions. A school prompt can also have a checklist derived from a reference document.

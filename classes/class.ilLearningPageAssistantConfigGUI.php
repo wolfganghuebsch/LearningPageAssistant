@@ -1284,8 +1284,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-primary" name="cmd[refreshIliasHelp]" type="submit">{$t('editor_help_refresh')}</button>
             </form>
             HTML;
+        // The server check runs programs, so only when the info tab is shown.
+        $requirements = $section === 'info' ? $this->renderRequirements($e, $t, $box) : '';
         $sections['info'] = <<<HTML
             <h2>{$t('config_tab_info')}</h2>
+            {$requirements}
             <form method="post" action="{$action}" style="{$box}">
                 <input type="hidden" name="csrf" value="{$token}">
                 <p>{$t('config_export_prompts_info')}</p>
@@ -1300,5 +1303,62 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             </form>
             HTML;
         return $sections[$section] ?? $sections['general'];
+    }
+
+    /**
+     * The server check of the info tab: programs, OCR language packs and PHP extensions, each marked as found or
+     * missing, and for missing packages a ready-made install command for Debian and Ubuntu.
+     */
+    private function renderRequirements(Closure $e, Closure $t, string $box): string
+    {
+        $result = ilLearningPageAssistantRequirements::check();
+        $mark = fn(bool $found, bool $required = true): string => $found
+            ? '<span style="color:#2e7d32" title="' . $t('requirements_found') . '">✓</span>'
+            : '<span style="color:' . ($required ? '#c62828' : '#b26a00') . '" title="' . $t('requirements_missing') . '">✗</span>';
+        $rows = '';
+        foreach ($result['programs'] as $program) {
+            $rows .= '<tr><td>' . $mark($program['found'], $program['required']) . '</td><td><code>' . $e($program['name']) . '</code></td><td>'
+                . $e($program['package']) . '</td><td>' . $t($program['purpose'])
+                . ($program['required'] ? '' : ' <small>(' . $t('requirements_optional') . ')</small>') . '</td></tr>';
+        }
+        foreach ($result['languages'] as $language) {
+            $rows .= '<tr><td>' . $mark($language['found']) . '</td><td><code>tesseract ' . $e($language['name']) . '</code></td><td>'
+                . $e($language['package']) . '</td><td>' . $t('requirements_purpose_ocr_language') . '</td></tr>';
+        }
+        $extensions = '';
+        foreach ($result['extensions'] as $extension) {
+            $extensions .= '<tr><td>' . $mark($extension['found']) . '</td><td><code>' . $e($extension['name']) . '</code></td><td>'
+                . $t($extension['purpose']) . '</td></tr>';
+        }
+        $missingExtensions = array_filter($result['extensions'], static fn(array $extension): bool => !$extension['found']);
+        if ($result['packages'] === [] && $missingExtensions === []) {
+            $summary = '<p style="color:#2e7d32"><strong>' . $t('requirements_all_found') . '</strong></p>';
+        } else {
+            $summary = '<p style="color:#c62828"><strong>' . $t('requirements_some_missing') . '</strong></p>';
+            if ($result['packages'] !== []) {
+                $command = 'sudo apt-get update && sudo apt-get install -y ' . implode(' ', $result['packages']);
+                $summary .= '<p>' . $t('requirements_install_debian') . '</p><pre style="white-space:pre-wrap">' . $e($command) . '</pre>'
+                    . '<p class="help-block">' . $t('requirements_install_docker') . '</p>';
+            }
+            if ($missingExtensions !== []) {
+                $summary .= '<p>' . $t('requirements_install_php') . ' <code>'
+                    . $e(implode(', ', array_column($missingExtensions, 'name'))) . '</code></p>';
+            }
+        }
+        return <<<HTML
+            <div style="{$box}">
+                <h3 style="margin-top:0">{$t('requirements_heading')}</h3>
+                <p class="help-block">{$t('requirements_info')}</p>
+                {$summary}
+                <table class="table table-condensed">
+                    <thead><tr><th></th><th>{$t('requirements_program')}</th><th>{$t('requirements_package')}</th><th>{$t('requirements_purpose')}</th></tr></thead>
+                    <tbody>{$rows}</tbody>
+                </table>
+                <table class="table table-condensed">
+                    <thead><tr><th></th><th>{$t('requirements_php_extension')}</th><th>{$t('requirements_purpose')}</th></tr></thead>
+                    <tbody>{$extensions}</tbody>
+                </table>
+            </div>
+            HTML;
     }
 }
