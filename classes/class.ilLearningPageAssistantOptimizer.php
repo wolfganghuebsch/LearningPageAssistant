@@ -1675,16 +1675,27 @@ final class ilLearningPageAssistantOptimizer
             return $text;
         }
         $present = array_flip($own);
+        $normalized = static fn(string $value): string => trim(preg_replace('/\s+/u', ' ', $value) ?? $value);
         $best = null;
-        $score = 0.6;
+        $bestMatch = 0.0;
         foreach ($originals as $element) {
+            // A paragraph the AI took over word for word is the page's own text: nothing to check.
+            if ($normalized($element['text']) === $normalized($text)) {
+                return $text;
+            }
             $words = array_unique(self::longWords($element['text']));
             if (count($words) < 3) {
                 continue;
             }
-            $share = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / count($words);
-            if ($share >= $score) {
-                [$best, $score] = [$element, $share];
+            $common = count(array_filter($words, static fn(string $word): bool => isset($present[$word])));
+            // The paragraph the text comes from: most of its words are in the text (share) and it covers most of
+            // the text (coverage). Share alone is not enough: a short task such as "2. Welches Produkt hat den
+            // höchsten Deckungsbeitrag?" has all its words in a longer situation text above it, and the situation
+            // must not be "restored" as that task.
+            $share = $common / count($words);
+            $match = $share * ($common / count($own));
+            if ($share >= 0.6 && $match > $bestMatch) {
+                [$best, $bestMatch] = [$element, $match];
             }
         }
         if ($best === null || trim($best['text']) === trim($text) || $best['kind'] !== 'text') {
