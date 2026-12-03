@@ -1887,6 +1887,13 @@ class ilLearningPageAssistantChatGUI
         }
         try {
             $xml = ilLearningPageAssistantOptimizer::build($base, $elements, $blocks);
+            // One task, one task box, as on the worksheet pattern page: sub-tasks, material and tips that the AI put
+            // into boxes of their own or left loose are brought together without AI, after every optimization.
+            $grouping = new DOMDocument();
+            if ($grouping->loadXML($xml, LIBXML_NONET) && ($grouped = ilLearningPageAssistantOptimizer::groupTaskBoxes($grouping)) > 0) {
+                $xml = (string) $grouping->saveXML($grouping->documentElement);
+                $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $grouped);
+            }
             if ($groupQuotations) {
                 $document = new DOMDocument();
                 if ($document->loadXML($xml, LIBXML_NONET) && ilLearningPageAssistantOptimizer::groupIntroducedQuotations(

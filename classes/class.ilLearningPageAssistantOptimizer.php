@@ -861,7 +861,10 @@ final class ilLearningPageAssistantOptimizer
      * Puts the parts of one task into one task box (Section "Interaction"), without AI: sub-tasks ("c) …"), the material
      * lines that follow a sub-task (e.g. "2/3 1/4 3/5 1/2"), and tips ("Tipp: …", word list vocab_hint_labels) that stand
      * loose before or after a task box of the same task are moved into it; a task box that only continues the
-     * sub-tasks of the box before it ("b) …") is merged into that box. Headings, other boxes, tables and media end a task.
+     * sub-tasks of the box before it ("b) …", "2. …") is merged into that box. Sub-tasks are lettered ("a)") or
+     * numbered ("1.", "1)"). Tip accordions (all captions start with a word of vocab_hint_labels, e.g. "Tipp 1") go
+     * into the box with their sub-task. A box or paragraph that is only a short label ("Aufgaben:") joins the task box
+     * right after it. Headings, other boxes, tables, media and other accordions end a task.
      * Returns how many parts were moved.
      */
     public static function groupTaskBoxes(DOMDocument $document): int
@@ -876,20 +879,65 @@ final class ilLearningPageAssistantOptimizer
             return $child?->tagName === 'Section' && $child->getAttribute('Characteristic') === 'Interaction' ? $child : null;
         };
         $text = static fn(DOMElement $element): string => trim(preg_replace('/\s+/u', ' ', $element->textContent) ?? '');
-        $subTask = static fn(string $line): bool => (bool) preg_match('/^[a-z]\)\h/u', $line);
+        // Numbered lines ("1.", "2)") are sub-tasks only below a task heading ("Aufgabe 1: …", vocab_task_labels):
+        // elsewhere they may be tasks of their own, each with its own box.
+        $underTask = false;
+        $subTask = static function (string $line) use (&$underTask): bool {
+            return (bool) preg_match('/^[a-z]\)\h/u', $line) || ($underTask && preg_match('/^\d{1,2}[.)]\h/u', $line));
+        };
+        // The marker of a sub-task ("b)", "2."), with which an answer to it would start too.
+        $marker = static fn(string $line): ?string => preg_match('/^([a-z]\)|\d{1,2}[.)])\h/u', $line, $match) ? $match[1] : null;
+        $isFirstMarker = static fn(string $line): bool => (bool) preg_match('/^(?:a\)|1[.)])\h/u', $line);
         $tip = static fn(string $line): bool => (bool) preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('hint_labels') . ')\b/iu', $line);
+        $taskHeading = '/^' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\b/iu';
+        // A short label that introduces what follows ("Aufgaben:").
+        $label = static fn(string $line): bool => $line !== '' && mb_strlen($line) <= 40 && str_ends_with($line, ':');
+        // A tip accordion: every caption starts with a tip word ("Tipp 1", "Tipp 2").
+        $tipAccordion = static function (DOMNode $node) use ($tip, $text): bool {
+            $tabs = $node instanceof DOMElement && $node->tagName === 'PageContent' ? $node->firstElementChild : null;
+            if ($tabs?->tagName !== 'Tabs') {
+                return false;
+            }
+            $captions = $tabs->getElementsByTagName('TabCaption');
+            if ($captions->length === 0) {
+                return false;
+            }
+            foreach ($captions as $caption) {
+                if (!$tip($text($caption))) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        // The text lines of a box, in order.
+        $lines = static function (DOMElement $box) use ($text): array {
+            $result = [];
+            foreach ($box->childNodes as $part) {
+                $paragraph = $part instanceof DOMElement ? $part->firstElementChild : null;
+                if ($paragraph?->tagName === 'Paragraph' && $text($paragraph) !== '') {
+                    $result[] = $text($paragraph);
+                }
+            }
+            return $result;
+        };
         // A material line: short, and mostly numbers, fractions and signs, or a list of short items without a sentence end.
         $material = static fn(string $line): bool => $line !== '' && mb_strlen($line) <= 120
             && (preg_match('/^[\p{N}\s\/,.;:+\-–=×·÷()%<>≤≥|]+$/u', $line) || (!preg_match('/[.!?]$/u', $line) && preg_match('/\p{N}/u', $line)
                 && mb_strlen($line) <= 60));
-        $boxStartsWithSubTask = static function (DOMElement $box) use ($text, $subTask): bool {
-            foreach ($box->childNodes as $part) {
-                $paragraph = $part instanceof DOMElement ? $part->firstElementChild : null;
-                if ($paragraph?->tagName === 'Paragraph' && $text($paragraph) !== '') {
-                    return $subTask($text($paragraph)) && !preg_match('/^a\)/u', $text($paragraph));
-                }
-            }
-            return false;
+        // A box that continues the sub-tasks of the one before ("b) …", "2. …"), not one that starts a task ("a)", "1.").
+        $boxStartsWithSubTask = static function (DOMElement $box) use ($lines, $subTask, $isFirstMarker): bool {
+            $first = $lines($box)[0] ?? '';
+            return $subTask($first) && !$isFirstMarker($first);
+        };
+        // A box that starts a task with its first sub-task ("a) …", "1. …").
+        $boxStartsTask = static function (DOMElement $box) use ($lines, $subTask, $isFirstMarker): bool {
+            $first = $lines($box)[0] ?? '';
+            return $subTask($first) && $isFirstMarker($first);
+        };
+        // A box that holds nothing but a label ("Aufgaben:").
+        $labelBox = static function (DOMElement $box) use ($lines, $label): bool {
+            $all = $lines($box);
+            return count($all) === 1 && $label($all[0]) && $box->getElementsByTagName('Tabs')->length === 0;
         };
 
         $moved = 0;
@@ -905,9 +953,25 @@ final class ilLearningPageAssistantOptimizer
             $paragraph = $paragraphOf($node);
             $line = $paragraph !== null ? $text($paragraph) : '';
             $isHeading = $paragraph !== null && str_starts_with($paragraph->getAttribute('Characteristic'), 'Headline');
+            if ($isHeading) {
+                $underTask = preg_match($taskHeading, $line) === 1;
+            }
             $taskBox = $taskBoxOf($node);
+            // A loose label ("Aufgaben:") right before a box that starts a task goes into that box.
+            if ($taskBox === null && $paragraph !== null && !$isHeading && $label($line)
+                && ($nextBox = $taskBoxOf($node->nextElementSibling ?? $document->createElement('x'))) !== null && $boxStartsTask($nextBox)) {
+                $nextBox->insertBefore($node, $nextBox->firstChild);
+                $moved++;
+                continue;
+            }
+            // Tips for the sub-task before them go into its box.
+            if ($taskBox === null && $box !== null && $lastWasBox && $tipAccordion($node)) {
+                $box->appendChild($node);
+                $moved++;
+                continue;
+            }
             if ($taskBox !== null) {
-                if ($box !== null && $boxStartsWithSubTask($taskBox)) {
+                if ($box !== null && ($boxStartsWithSubTask($taskBox) || ($labelBox($box) && $boxStartsTask($taskBox)))) {
                     // The box continues the sub-tasks of the box before it: one task, one box.
                     foreach (iterator_to_array($taskBox->childNodes) as $part) {
                         $box->appendChild($part);
@@ -944,9 +1008,9 @@ final class ilLearningPageAssistantOptimizer
                     // A short label such as "Brüche:" right after a task introduces its material.
                     || ($box !== null && $lastWasBox && mb_strlen($line) <= 40 && str_ends_with($line, ':')
                         && ($next = $paragraphOf($node->nextElementSibling ?? $document->createElement('x'))) !== null && $material($text($next))));
-            // A sub-task whose letter the box already has is an answer to it (worksheets with answers), not a new sub-task.
-            if ($loose && $box !== null && preg_match('/^([a-z])\)/u', $line, $letter)
-                && preg_match('/(?<!\p{L})' . $letter[1] . '\)\h/u', implode("\n", array_map($text, iterator_to_array($box->getElementsByTagName('Paragraph')))))) {
+            // A sub-task whose marker the box already has is an answer to it (worksheets with answers), not a new sub-task.
+            if ($loose && $box !== null && ($mark = $marker($line)) !== null
+                && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($mark, '/') . '\h/u', implode("\n", $lines($box)))) {
                 $loose = false;
             }
             if ($loose && $box !== null) {
@@ -1546,6 +1610,10 @@ final class ilLearningPageAssistantOptimizer
                 return true;
             }
             $key = self::taskTextKey($block['text']);
+            // A short label such as "Aufgaben:" introduces each task anew; it is no repeated task.
+            if (mb_strlen($key) <= 40 && str_ends_with($key, ':')) {
+                return true;
+            }
             if (isset($seen[$key])) {
                 return false;
             }
@@ -1567,6 +1635,10 @@ final class ilLearningPageAssistantOptimizer
                 return true;
             }
             $key = self::taskTextKey($block['text']);
+            // A short label such as "Aufgaben:" introduces each task anew; it is no repeated task.
+            if (mb_strlen($key) <= 40 && str_ends_with($key, ':')) {
+                return true;
+            }
             if (isset($seen[$key])) {
                 return false;
             }
@@ -1607,11 +1679,24 @@ final class ilLearningPageAssistantOptimizer
         $originals = array_filter($elements, static fn(array $element): bool => in_array($element['kind'], ['text', 'other'], true) && $element['text'] !== '');
         $isCompletion = static fn(array $block): bool => $fillMissing && $block['type'] === 'text'
             && in_array($block['style'], ['Information', 'Interaction'], true);
-        $inventedText = static function (array $block) use ($present, $isCompletion): bool {
+        // The page's own lines, word for word: a short line such as "Aufgaben:" that the AI only put into a box is no
+        // invention, even though it is too short for the word-pair check below.
+        $ownLines = [];
+        foreach ($originals as $element) {
+            foreach (preg_split('/\R/u', $element['text']) ?: [] as $ownLine) {
+                $ownLines[mb_strtolower(trim(preg_replace('/\s+/u', ' ', $ownLine) ?? $ownLine))] = true;
+            }
+        }
+        $inventedText = static function (array $block) use ($present, $isCompletion, $ownLines): bool {
             if ($block['type'] !== 'text') {
                 return false;
             }
             if ($isCompletion($block)) {
+                return false;
+            }
+            $blockLines = array_filter(array_map(static fn(string $value): string => mb_strtolower(trim(preg_replace('/\s+/u', ' ', $value) ?? $value)),
+                preg_split('/\R/u', $block['text']) ?: []), static fn(string $value): bool => $value !== '');
+            if ($blockLines && !array_diff_key(array_flip($blockLines), $ownLines)) {
                 return false;
             }
             // A new overview block made only of lines such as "Lernziel: …", "Zeit: …" or "Sozialform: …"
