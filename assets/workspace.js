@@ -760,13 +760,14 @@
             message("assistant", t("ws_level_choose"), [
                 ...(config.levels ?? []).filter(({ name }) => name !== pageLevel).map(({ name }) => [name, () => {
                     message("user", name);
+                    const previous = pageLevel;
                     rememberLevel(name);
-                    // The new level counts from the next optimization on; the teacher may also adapt the page right away.
-                    // The request text is a language variable (ws_level_adapt_request), the level goes with it as target level.
-                    message("assistant", t("ws_level_saved", name), [[t("ws_level_adapt"), () => {
-                        message("user", t("ws_level_adapt"));
-                        improve(t("ws_level_adapt_request", name), null, name);
-                    }, true]]);
+                    // The new level counts from the next optimization on; the teacher may also adapt the page right away,
+                    // rebuilt from its starting version (rebuildForLevel) or from the page as it is now.
+                    message("assistant", t("ws_level_saved", name), [
+                        [t("ws_level_adapt"), () => rebuildForLevel(name, previous), true],
+                        [t("ws_level_adapt_current"), () => adaptCurrent(name, previous), false]
+                    ]);
                 }, false]),
                 [t("ws_level_reassess"), () => {
                     rememberLevel("");
@@ -823,6 +824,103 @@
 
     function storedLevel() {
         return pageLevel;
+    }
+
+    /*
+     * A change of level is computed from the starting version of the page (kept in the ILIAS page history, see
+     * ilLearningPageAssistantPageLevel), never level on level: the server makes a draft of it, the chat adapts it to
+     * the new level and runs the remembered steps (building blocks, packages, model solutions, own requests) again.
+     */
+    function rebuildForLevel(level, previous) {
+        if (busy) return;
+        if (draftToken) {
+            message("assistant", t("ws_level_draft_open"));
+            return;
+        }
+        message("user", t("ws_level_adapt"));
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "level_base", target: config.refId, pageId: config.pageId, version: page.version,
+                previousLevel: previous || undefined });
+            if (result.missing) {
+                message("assistant", t("ws_level_base_missing"), [[t("ws_level_adapt_current"), () => adaptCurrent(level, previous), true]]);
+                return;
+            }
+            const steps = result.steps ?? [];
+            message("assistant", t("ws_level_rebuild_from", result.base.date, result.base.level || "–", steps.length));
+            // The starting version is the draft now (as showDraft does, without announcing changes: there are none yet).
+            draftLosses = result.losses ?? [];
+            draftToken = result.token;
+            showFrame(renderedPage(result.html, true));
+            setStatus(t("ws_status_draft"), "draft");
+            saveButton.hidden = discardButton.hidden = false;
+            // The starting version written for this very level needs no rewriting, only its steps.
+            if (result.base.level !== level) await adaptStep(level);
+            await replaySteps(steps, level);
+            message("assistant", t("ws_level_rebuild_done", level));
+            if (draftLosses.length) warnLosses();
+        });
+    }
+
+    /* The page as it is now becomes the starting version and is adapted; the remembered steps are part of it already. */
+    function adaptCurrent(level, previous) {
+        if (busy) return;
+        if (draftToken) {
+            message("assistant", t("ws_level_draft_open"));
+            return;
+        }
+        message("user", t("ws_level_adapt_current"));
+        run(t("ws_working"), async () => {
+            await request({ action: "level_base", target: config.refId, pageId: config.pageId, version: page.version,
+                previousLevel: previous || undefined, useCurrent: true });
+            await adaptStep(level);
+            message("assistant", t("ws_level_rebuild_done", level));
+            if (draftLosses.length) warnLosses();
+        });
+    }
+
+    /* Rewrites the current draft (or the saved page) for the level; the server keeps structure and building blocks. */
+    async function adaptStep(level) {
+        const indicator = working(t("ws_level_adapting"));
+        try {
+            const result = await request({ action: "level_adapt", target: config.refId, pageId: config.pageId, version: page.version,
+                token: draftToken || undefined, targetLevel: level });
+            if (result.changed) showDraft(result, false);
+            else message("assistant", t("ws_no_changes"));
+        } finally {
+            indicator.remove();
+        }
+    }
+
+    /* How a remembered step is named in the chat. */
+    function replayName(step) {
+        if (step.kind === "checks") return t("ws_check_button") + ": " + (config.checks ?? [])
+            .filter(check => step.checks.includes(check.key)).map(check => check.title).join(", ");
+        if (step.kind === "solutions") return t("ws_model_solution_" + step.mode);
+        if (step.kind === "toggle") return t(step.mode === "off" ? "ws_solutions_hide" : "ws_solutions_show");
+        if (step.chain) return step.chain.map(entry => stepName(entry.perspective)).join(" + ");
+        if (step.perspective) return stepName(step.perspective);
+        return "„" + step.request + "“";
+    }
+
+    /* Runs the remembered steps one after the other on the draft, each with its own request as when it was made. */
+    async function replaySteps(steps, level) {
+        const actions = { optimize: "optimize_page", checks: "check_page", solutions: "page_solutions", toggle: "solutions_toggle" };
+        for (const [index, step] of steps.entries()) {
+            const action = actions[step.kind];
+            if (!action) continue;
+            const name = replayName(step);
+            const indicator = working(t("ws_level_replay", index + 1, steps.length, name));
+            try {
+                const { kind, ...fields } = step;
+                const result = await request({ ...fields, action, target: config.refId, pageId: config.pageId, version: page.version,
+                    token: draftToken || undefined, targetLevel: level });
+                if (result.changed) showDraft(result, false);
+            } catch (error) {
+                message("assistant", t("ws_level_replay_failed", name) + "\n" + error.message);
+            } finally {
+                indicator.remove();
+            }
+        }
     }
 
     /* Stores the target level of the page; an empty level lets the next optimization assess it again. */

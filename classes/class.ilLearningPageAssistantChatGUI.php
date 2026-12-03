@@ -134,8 +134,17 @@ class ilLearningPageAssistantChatGUI
             if ($level === null || ($level !== '' && !ilLearningPageAssistantPageLevel::known($level))) {
                 $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_level_invalid')]);
             }
+            // The page as it is now is the starting version for later changes of level, written for the level it had
+            // (or, without one, for the level now chosen); only the first time (see ilLearningPageAssistantPageLevel).
+            ilLearningPageAssistantPageLevel::captureBase($pageId, ilLearningPageAssistantPageLevel::get($pageId)['level'] ?? $level);
             ilLearningPageAssistantPageLevel::set($pageId, $level, '', ilLearningPageAssistantPageLevel::SOURCE_TEACHER, $DIC->user()->getId());
             $this->respond(200, ['level' => ilLearningPageAssistantPageLevel::get($pageId)]);
+        }
+        if ($action === 'level_base') {
+            $this->levelBase($body);
+        }
+        if ($action === 'level_adapt') {
+            $this->levelAdapt($body);
         }
         if ($action === 'logic_check') {
             $this->logicCheck($body);
@@ -1874,7 +1883,7 @@ class ilLearningPageAssistantChatGUI
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $target, 'pageId' => $pageId,
-            'version' => $snapshot['version'], 'xml' => $xml]);
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, self::optimizeStep($body))]);
         $this->respond(200, [
             'changed' => true, 'token' => $token, 'html' => $html, 'summary' => $summary, 'ideas' => $ideas,
             'openPoints' => array_slice($notes, 0, 6), 'losses' => self::draftLosses($snapshot['document'], $xml)['lines'],
@@ -2011,7 +2020,7 @@ class ilLearningPageAssistantChatGUI
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
-            'version' => $snapshot['version'], 'xml' => $xml]);
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, ['kind' => 'toggle', 'mode' => $enable ? 'on' : 'off'])]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'losses' => [],
             'summary' => [ilLearningPageAssistantPlugin::text($enable ? 'solutions_shown' : 'solutions_hidden', $changed)]]);
     }
@@ -2285,7 +2294,7 @@ class ilLearningPageAssistantChatGUI
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
-            'version' => $snapshot['version'], 'xml' => $xml]);
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, ['kind' => 'solutions', 'mode' => $create ? 'create' : 'detect'])]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'losses' => [],
             'summary' => $summary, 'openPoints' => $notes]);
     }
@@ -2453,7 +2462,7 @@ class ilLearningPageAssistantChatGUI
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
-            'version' => $snapshot['version'], 'xml' => $xml]);
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, ['kind' => 'checks', 'checks' => $keys])]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'losses' => [],
             'summary' => $summary, 'openPoints' => array_slice($notes, 0, 30)]);
     }
@@ -2494,6 +2503,232 @@ class ilLearningPageAssistantChatGUI
     }
 
     /** The draft of this page that the session holds for the given token, or a conflict answer. */
+    /**
+     * The steps of the draft that a request continues, plus the step of this request (null: none). A request without
+     * the token of the stored draft starts a new draft from the saved page, so its steps start again. On saving they go
+     * to the database (ilLearningPageAssistantPageLevel::addSteps()), to run again after a change of level.
+     */
+    private static function draftSteps(array $body, ?array $step): array
+    {
+        $stored = ilSession::get(self::OPTIMIZE_DRAFT);
+        $steps = is_string($body['token'] ?? null) && $body['token'] !== '' && is_array($stored)
+            && hash_equals((string) $stored['token'], $body['token']) && is_array($stored['steps'] ?? null) ? $stored['steps'] : [];
+        if ($step !== null && (($step['kind'] ?? '') !== 'remove' || !empty($step['blocks']))) {
+            $steps[] = $step;
+        }
+        return array_slice($steps, -40);
+    }
+
+    /**
+     * An optimization as a step to run again: the button (perspective, building block or the automatic chain) with its
+     * chosen prompt, or the teacher's own request. Adapting to a level is no such step, it is what the steps follow.
+     */
+    private static function optimizeStep(array $body): ?array
+    {
+        $step = ['kind' => 'optimize'];
+        foreach (['perspective', 'document', 'documentScope'] as $key) {
+            if (is_string($body[$key] ?? null) || is_int($body[$key] ?? null)) {
+                $step[$key] = $body[$key];
+            }
+        }
+        foreach (['aspects', 'chain'] as $key) {
+            if (is_array($body[$key] ?? null) && $body[$key]) {
+                $step[$key] = $body[$key];
+            }
+        }
+        if (!isset($step['perspective']) && !isset($step['chain'])) {
+            $request = is_string($body['request'] ?? null) ? trim($body['request']) : '';
+            if ($request === '' || mb_strlen($request) > 2000) {
+                return null;
+            }
+            $step['request'] = $request;
+        }
+        return $step;
+    }
+
+    /**
+     * Starts a change of level: a draft made of the starting version of the page (see
+     * ilLearningPageAssistantPageLevel), with the steps saved since, which the chat runs again on the new level.
+     * With "useCurrent" the saved page becomes the new starting version instead (the teacher keeps changes by hand).
+     */
+    private function levelBase(array $body): never
+    {
+        $snapshot = $this->savedPageSnapshot($body, true);
+        $pageId = (int) $body['pageId'];
+        $previous = is_string($body['previousLevel'] ?? null) ? trim($body['previousLevel']) : '';
+        if (!empty($body['useCurrent'])) {
+            ilLearningPageAssistantPageLevel::captureBase($pageId, $previous, true);
+            $this->respond(200, ['current' => true]);
+        }
+        ilLearningPageAssistantPageLevel::captureBase($pageId, $previous);
+        $base = ilLearningPageAssistantPageLevel::base($pageId);
+        $content = ilLearningPageAssistantPageLevel::baseContent($pageId);
+        if ($base === null || $content === null) {
+            $this->respond(200, ['missing' => true]);
+        }
+        $document = new DOMDocument();
+        if (!$document->loadXML($content, LIBXML_NONET)) {
+            $this->respond(200, ['missing' => true]);
+        }
+        $xml = (string) $document->saveXML($document->documentElement);
+        try {
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], $pageId, $snapshot['draft']['title'], $xml);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant level_base: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
+        }
+        $token = bin2hex(random_bytes(16));
+        ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => []]);
+        $date = strtotime($base['change']);
+        $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'summary' => [], 'base' => [
+            'level' => $base['level'], 'date' => $date ? date('d.m.Y H:i', $date) : $base['change'],
+        ], 'steps' => ilLearningPageAssistantPageLevel::steps($pageId),
+            'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
+    }
+
+    /** Inline markup of a paragraph that the level adaptation can carry over as markers; any other keeps the paragraph as it is. */
+    private const ADAPT_MARKUP = ['Strong' => '**', 'Important' => '**', 'Emph' => '*', 'Accent' => '*'];
+
+    /**
+     * Adapts the page (the open draft, or the saved page) to a target level, paragraph by paragraph: the AI rewrites the
+     * text of each paragraph (prompt level_adapt_prompt) and the plugin puts it back into the same paragraph, so the
+     * structure, the boxes, accordions, tables, pictures, questions and every building block stay exactly as they are.
+     * Left out: paragraphs in tables (forms of worksheets), the solution part, paragraphs with links, formulas or
+     * marked answers, and the notice of hidden solutions. Bold and italics travel as ** and * markers.
+     */
+    private function levelAdapt(array $body): never
+    {
+        $snapshot = $this->savedPageSnapshot($body, true);
+        $level = is_string($body['targetLevel'] ?? null) ? trim($body['targetLevel']) : '';
+        if ($level === '' || mb_strlen($level) > 200) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
+        }
+        $document = new DOMDocument();
+        $document->loadXML(is_string($body['token'] ?? null) && $body['token'] !== ''
+            ? $this->storedDraft($body, $snapshot)['xml'] : $snapshot['document']->saveXML($snapshot['document']->documentElement), LIBXML_NONET);
+        // Top-level elements from the solution heading on stay as they are (see toggleSolutions()).
+        $skip = [];
+        $inSolutions = false;
+        foreach ($document->documentElement->childNodes as $node) {
+            if (!$node instanceof DOMElement) {
+                continue;
+            }
+            $child = $node->firstElementChild;
+            if ($child?->tagName === 'Paragraph' && $child->getAttribute('Characteristic') === 'Headline1') {
+                $inSolutions = self::isSolutionHeading(trim($child->textContent));
+            }
+            if ($inSolutions || self::isHiddenSolutionsNotice($node)) {
+                // The node itself is kept in the list, so that its object id stays the same while it is compared below.
+                $skip[spl_object_id($node)] = $node;
+            }
+        }
+        $units = [];
+        $nodes = [];
+        foreach (iterator_to_array($document->getElementsByTagName('Paragraph')) as $paragraph) {
+            $top = $paragraph;
+            $inTable = false;
+            while ($top->parentNode !== null && $top->parentNode !== $document->documentElement) {
+                $top = $top->parentNode;
+                $inTable = $inTable || ($top instanceof DOMElement && in_array($top->tagName, ['Table', 'TableData'], true));
+            }
+            if ($inTable || isset($skip[spl_object_id($top)]) || $paragraph->getAttribute('Characteristic') === 'Code') {
+                continue;
+            }
+            $text = self::markedText($paragraph);
+            if ($text === null || trim(str_replace(['*', "\n"], '', $text)) === '') {
+                continue;
+            }
+            $id = 'a' . count($nodes);
+            $nodes[$id] = $paragraph;
+            $box = $top instanceof DOMElement ? $top->firstElementChild : null;
+            $units[] = ['id' => $id, 'art' => $paragraph->getAttribute('Characteristic') ?: 'Standard',
+                'kasten' => $box?->tagName === 'Section' ? $box->getAttribute('Characteristic') : ($box?->tagName === 'Tabs' ? 'Akkordeon' : ''),
+                'text' => $text];
+        }
+        if (!$units) {
+            $this->respond(200, ['changed' => false, 'proposed' => true]);
+        }
+        $result = json_decode($this->requestModel([
+            '_phase' => 'level_adapt', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
+            'reasoning' => ['effort' => 'low'],
+            'text' => ['format' => ['type' => 'json_object']],
+            'instructions' => ilLearningPageAssistantPlugin::prompt('level_adapt_prompt') . "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt'),
+            'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'zielniveau' => $level,
+                'zielniveau_beschreibung' => ilLearningPageAssistantPlugin::levelPrompt($level), 'absaetze' => $units],
+                JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        ], 170), true);
+        $changed = 0;
+        foreach (is_array($result['absaetze'] ?? null) ? $result['absaetze'] : [] as $edit) {
+            $id = is_array($edit) && is_string($edit['id'] ?? null) ? $edit['id'] : '';
+            $text = is_array($edit) && is_string($edit['text'] ?? null) ? trim($edit['text']) : '';
+            if (!isset($nodes[$id]) || $text === '' || $text === trim((string) self::markedText($nodes[$id]))) {
+                continue;
+            }
+            self::setMarkedText($nodes[$id], mb_substr($text, 0, 4000));
+            unset($nodes[$id]);
+            $changed++;
+        }
+        if ($changed === 0) {
+            $this->respond(200, ['changed' => false, 'proposed' => true]);
+        }
+        $xml = (string) $document->saveXML($document->documentElement);
+        try {
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant level_adapt: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
+        }
+        $token = bin2hex(random_bytes(16));
+        ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, null)]);
+        $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
+            'summary' => [ilLearningPageAssistantPlugin::text('opt_level_adapted', $changed, count($units), $level)],
+            'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
+    }
+
+    /** The text of a paragraph with bold and italics as markers and line breaks as "\n"; null if it holds other markup. */
+    private static function markedText(DOMElement $paragraph): ?string
+    {
+        $text = '';
+        foreach ($paragraph->childNodes as $child) {
+            if ($child instanceof DOMText) {
+                $text .= $child->textContent;
+            } elseif ($child instanceof DOMElement && $child->tagName === 'br') {
+                $text .= "\n";
+            } elseif ($child instanceof DOMElement && isset(self::ADAPT_MARKUP[$child->tagName]) && $child->childElementCount === 0) {
+                $marker = self::ADAPT_MARKUP[$child->tagName];
+                $text .= $marker . $child->textContent . $marker;
+            } elseif ($child instanceof DOMElement) {
+                return null;
+            }
+        }
+        return $text;
+    }
+
+    /** Writes text with ** and * markers and "\n" back into a paragraph as Strong, Emph and br. */
+    private static function setMarkedText(DOMElement $paragraph, string $text): void
+    {
+        while ($paragraph->firstChild !== null) {
+            $paragraph->removeChild($paragraph->firstChild);
+        }
+        $document = $paragraph->ownerDocument;
+        foreach (explode("\n", $text) as $number => $line) {
+            if ($number > 0) {
+                $paragraph->appendChild($document->createElement('br'));
+            }
+            foreach (preg_split('/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/u', $line, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [] as $part) {
+                if (preg_match('/^\*\*([^*]+)\*\*$/u', $part, $match)) {
+                    $paragraph->appendChild($document->createElement('Strong'))->appendChild($document->createTextNode($match[1]));
+                } elseif (preg_match('/^\*([^*]+)\*$/u', $part, $match)) {
+                    $paragraph->appendChild($document->createElement('Emph'))->appendChild($document->createTextNode($match[1]));
+                } else {
+                    $paragraph->appendChild($document->createTextNode($part));
+                }
+            }
+        }
+    }
+
     private function storedDraft(array $body, array $snapshot): array
     {
         $stored = ilSession::get(self::OPTIMIZE_DRAFT);
@@ -2581,7 +2816,7 @@ class ilLearningPageAssistantChatGUI
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
-            'version' => $snapshot['version'], 'xml' => $xml]);
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, null)]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
             'summary' => [ilLearningPageAssistantPlugin::text('loss_restored', count($losses['ids']))],
             'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
@@ -2698,7 +2933,7 @@ class ilLearningPageAssistantChatGUI
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
-            'version' => $snapshot['version'], 'xml' => $xml]);
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, null)]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
             'summary' => [ilLearningPageAssistantPlugin::text('opt_question_imagemap', mb_strimwidth($question, 0, 70, '…'))],
             'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
@@ -2753,12 +2988,17 @@ class ilLearningPageAssistantChatGUI
             }
         }
         $summary = [];
+        // Building blocks taken off the page are no longer steps to run again after a change of level.
+        $removedBlocks = [];
         foreach ($groups as $group) {
             if (!isset($chosen[$group['id']])) {
                 continue;
             }
             foreach ($group['indexes'] as $index) {
                 $nodes[$index]->parentNode?->removeChild($nodes[$index]);
+            }
+            if ($group['block'] !== null) {
+                $removedBlocks[] = $group['block'];
             }
             $summary[] = ilLearningPageAssistantPlugin::text('opt_removed_interactive', $group['label']);
         }
@@ -2774,7 +3014,7 @@ class ilLearningPageAssistantChatGUI
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
-            'version' => $snapshot['version'], 'xml' => $xml]);
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, ['kind' => 'remove', 'blocks' => $removedBlocks])]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'summary' => $summary]);
     }
 
@@ -2936,6 +3176,8 @@ class ilLearningPageAssistantChatGUI
             $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('saved_page_changed')]);
         }
         $before = $snapshot['page']->getXMLContent();
+        // The page before the first save of the assistant is the starting version for changes of level.
+        ilLearningPageAssistantPageLevel::captureBase((int) $body['pageId'], ilLearningPageAssistantPageLevel::get((int) $body['pageId'])['level'] ?? '');
         try {
             $xml = ilLearningPageAssistantLearningModule::createQuestions($stored['xml'], (int) $body['target']);
         } catch (Throwable $error) {
@@ -2957,6 +3199,7 @@ class ilLearningPageAssistantChatGUI
             ilLMObject::_writeTitle((int) $body['pageId'], $renamed);
         }
         $history = $this->rememberSave($body, $before);
+        ilLearningPageAssistantPageLevel::addSteps((int) $body['pageId'], is_array($stored['steps'] ?? null) ? $stored['steps'] : []);
         ilSession::clear(self::OPTIMIZE_DRAFT);
         $this->respond(200, ['saved' => true, 'history' => $history, 'visible' => self::makeVisible($body), 'renamed' => $renamed]);
     }

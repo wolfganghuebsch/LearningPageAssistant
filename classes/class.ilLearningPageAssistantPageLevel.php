@@ -7,6 +7,13 @@ declare(strict_types=1);
  * the teacher in the chat. Later optimisations of the page use it instead of asking again.
  *
  * The level is stored by its name, as the administration defines the levels (ilLearningPageAssistantPlugin::levels()).
+ *
+ * A change of level is always computed from the same starting version of the page (the "base"), never level on level,
+ * so that raising the level again loses nothing. The base is the page as it was when it first got a level. Its content
+ * is not copied: ILIAS keeps every saved version of a page in its history (table page_history, one row per version,
+ * dated with the time of that version), so the base is found by that date and checked by a hash of its content.
+ * The essential steps of the assistant saved on the page since (building blocks, packages, model solutions, own
+ * requests) are kept here too, so that they can run again on the new level.
  */
 final class ilLearningPageAssistantPageLevel
 {
@@ -15,6 +22,34 @@ final class ilLearningPageAssistantPageLevel
     /** Who set the level. */
     public const SOURCE_AI = 'ai';
     public const SOURCE_TEACHER = 'teacher';
+
+    /** How many steps are kept per page; the oldest go first. */
+    private const MAX_STEPS = 20;
+
+    /** Adds the columns of the base and the steps; called by the database update of the plugin. */
+    public static function addBaseColumns(ilDBInterface $db): void
+    {
+        if (!$db->tableExists(self::TABLE)) {
+            return;
+        }
+        $columns = [
+            'base_level' => ['type' => 'text', 'length' => 200, 'notnull' => false],
+            'base_change' => ['type' => 'text', 'length' => 30, 'notnull' => false],
+            'base_hash' => ['type' => 'text', 'length' => 64, 'notnull' => false],
+            'steps' => ['type' => 'clob', 'notnull' => false],
+        ];
+        foreach ($columns as $name => $definition) {
+            if (!$db->tableColumnExists(self::TABLE, $name)) {
+                $db->addTableColumn(self::TABLE, $name, $definition);
+            }
+        }
+    }
+
+    /** Whether the database update with the base columns has run. */
+    private static function hasBase(ilDBInterface $db): bool
+    {
+        return $db->tableExists(self::TABLE) && $db->tableColumnExists(self::TABLE, 'base_hash');
+    }
 
     /** Creates the table; called by the database update of the plugin. */
     public static function createTable(ilDBInterface $db): void
@@ -47,7 +82,8 @@ final class ilLearningPageAssistantPageLevel
         }
         $row = $db->fetchAssoc($db->queryF('SELECT level, reason, source, updated FROM ' . self::TABLE . ' WHERE page_id = %s',
             ['integer'], [$pageId]));
-        return $row ? ['level' => (string) $row['level'], 'reason' => (string) $row['reason'],
+        // A row may only hold the base of a page whose level was taken away again.
+        return $row && (string) $row['level'] !== '' ? ['level' => (string) $row['level'], 'reason' => (string) $row['reason'],
             'source' => (string) $row['source'], 'updated' => (int) $row['updated']] : null;
     }
 
@@ -61,7 +97,23 @@ final class ilLearningPageAssistantPageLevel
         }
         $level = trim($level);
         if ($level === '') {
-            $db->manipulateF('DELETE FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]);
+            // The base and the steps stay: the next level is computed from the same starting version.
+            if (self::base($pageId) !== null) {
+                $db->manipulateF('UPDATE ' . self::TABLE . ' SET level = %s, updated = %s WHERE page_id = %s',
+                    ['text', 'integer', 'integer'], ['', time(), $pageId]);
+            } else {
+                $db->manipulateF('DELETE FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]);
+            }
+            return;
+        }
+        if (self::rowExists($db, $pageId)) {
+            $db->update(self::TABLE, [
+                'level' => ['text', mb_substr($level, 0, 200)],
+                'reason' => ['text', mb_substr(ilLearningPageAssistantPlugin::storable(trim($reason)), 0, 1000)],
+                'source' => ['text', $source === self::SOURCE_TEACHER ? self::SOURCE_TEACHER : self::SOURCE_AI],
+                'usr_id' => ['integer', $userId],
+                'updated' => ['integer', time()],
+            ], ['page_id' => ['integer', $pageId]]);
             return;
         }
         $db->replace(self::TABLE, ['page_id' => ['integer', $pageId]], [
@@ -71,6 +123,138 @@ final class ilLearningPageAssistantPageLevel
             'usr_id' => ['integer', $userId],
             'updated' => ['integer', time()],
         ]);
+    }
+
+    private static function rowExists(ilDBInterface $db, int $pageId): bool
+    {
+        return (bool) $db->fetchAssoc($db->queryF('SELECT page_id FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]));
+    }
+
+    /** The saved row of a learning module page in ILIAS (content and the time of its last change), or null. */
+    private static function pageRow(ilDBInterface $db, int $pageId): ?array
+    {
+        $row = $db->fetchAssoc($db->queryF("SELECT content, last_change FROM page_object WHERE page_id = %s AND parent_type = 'lm'"
+            . " AND lang = '-'", ['integer'], [$pageId]));
+        return is_array($row) && trim((string) $row['content']) !== '' ? $row : null;
+    }
+
+    /**
+     * The base of a page: its level, the time of that version and the hash of its content; null if there is none.
+     *
+     * @return array{level: string, change: string, hash: string}|null
+     */
+    public static function base(int $pageId): ?array
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !self::hasBase($db)) {
+            return null;
+        }
+        $row = $db->fetchAssoc($db->queryF('SELECT base_level, base_change, base_hash FROM ' . self::TABLE . ' WHERE page_id = %s',
+            ['integer'], [$pageId]));
+        if (!is_array($row) || (string) $row['base_hash'] === '') {
+            return null;
+        }
+        return ['level' => (string) $row['base_level'], 'change' => (string) $row['base_change'], 'hash' => (string) $row['base_hash']];
+    }
+
+    /**
+     * Takes the page as it is saved now as its base, with the level it is written for. Without $replace only a page
+     * without a base gets one (the first version with a level); with it the current page becomes the new base and the
+     * steps start again, because they are already part of it.
+     */
+    public static function captureBase(int $pageId, string $level, bool $replace = false): void
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !self::hasBase($db) || (!$replace && self::base($pageId) !== null)) {
+            return;
+        }
+        $page = self::pageRow($db, $pageId);
+        if ($page === null) {
+            return;
+        }
+        $values = [
+            'base_level' => ['text', mb_substr(trim($level), 0, 200)],
+            'base_change' => ['text', (string) $page['last_change']],
+            'base_hash' => ['text', hash('sha256', (string) $page['content'])],
+        ];
+        if ($replace) {
+            $values['steps'] = ['clob', '[]'];
+        }
+        if (self::rowExists($db, $pageId)) {
+            $db->update(self::TABLE, $values, ['page_id' => ['integer', $pageId]]);
+            return;
+        }
+        $db->insert(self::TABLE, ['page_id' => ['integer', $pageId], 'level' => ['text', ''], 'source' => ['text', self::SOURCE_TEACHER],
+            'usr_id' => ['integer', $DIC->user()->getId()], 'updated' => ['integer', time()], 'steps' => ['clob', '[]']] + $values);
+    }
+
+    /**
+     * The content of the base: the saved page itself while it is still that version, otherwise the version in the
+     * ILIAS history with the date of the base. Null if ILIAS no longer has it (the history was cleaned up or is switched
+     * off for the learning module) or if the content is not the one recorded.
+     */
+    public static function baseContent(int $pageId): ?string
+    {
+        global $DIC;
+        $db = $DIC->database();
+        $base = self::base($pageId);
+        if ($base === null) {
+            return null;
+        }
+        $page = self::pageRow($db, $pageId);
+        if ($page !== null && hash_equals($base['hash'], hash('sha256', (string) $page['content']))) {
+            return (string) $page['content'];
+        }
+        $result = $db->queryF("SELECT content FROM page_history WHERE page_id = %s AND parent_type = 'lm' AND lang = '-' AND hdate = %s"
+            . ' ORDER BY nr DESC', ['integer', 'timestamp'], [$pageId, $base['change']]);
+        while ($row = $db->fetchAssoc($result)) {
+            if (hash_equals($base['hash'], hash('sha256', (string) $row['content']))) {
+                return (string) $row['content'];
+            }
+        }
+        return null;
+    }
+
+    /** The essential steps saved on the page since its base, oldest first (see addSteps()). */
+    public static function steps(int $pageId): array
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !self::hasBase($db)) {
+            return [];
+        }
+        $row = $db->fetchAssoc($db->queryF('SELECT steps FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]));
+        $steps = is_array($row) ? json_decode((string) $row['steps'], true) : null;
+        return is_array($steps) ? array_values(array_filter($steps, 'is_array')) : [];
+    }
+
+    /**
+     * Adds the steps of a saved draft. A step that is already there moves to the end (it ran again); a step of kind
+     * "remove" takes the building blocks it names out of the list, because they are no longer on the page.
+     */
+    public static function addSteps(int $pageId, array $new): void
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !$new || !self::hasBase($db) || self::base($pageId) === null) {
+            return;
+        }
+        $steps = self::steps($pageId);
+        foreach ($new as $step) {
+            if (($step['kind'] ?? '') === 'remove') {
+                $blocks = array_flip(is_array($step['blocks'] ?? null) ? $step['blocks'] : []);
+                $steps = array_values(array_filter($steps, static fn(array $old): bool
+                    => !(($old['kind'] ?? '') === 'optimize' && isset($blocks[$old['perspective'] ?? '']))));
+                continue;
+            }
+            $key = json_encode($step);
+            $steps = array_values(array_filter($steps, static fn(array $old): bool => json_encode($old) !== $key));
+            $steps[] = $step;
+        }
+        $steps = array_slice($steps, -self::MAX_STEPS);
+        $db->update(self::TABLE, ['steps' => ['clob', json_encode($steps, JSON_UNESCAPED_UNICODE)]], ['page_id' => ['integer', $pageId]]);
     }
 
     /** Whether a name is one of the levels of the administration. */

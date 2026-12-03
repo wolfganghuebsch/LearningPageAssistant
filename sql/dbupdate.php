@@ -117,3 +117,9 @@ ilLearningPageAssistantPageLevel::createTable($ilDB);
 // Any number of pattern pages, each with a title and a description of the pages it is meant for.
 ilLearningPageAssistantPattern::addMetaColumns($ilDB);
 ?>
+<#11>
+<?php
+// The starting version of each page (found in the ILIAS page history) and the steps of the assistant since,
+// so that a change of level is computed from that version and the steps run again.
+ilLearningPageAssistantPageLevel::addBaseColumns($ilDB);
+?>
