@@ -1834,9 +1834,14 @@ final class ilLearningPageAssistantOptimizer
             // the text (coverage). Share alone is not enough: a short task such as "2. Welches Produkt hat den
             // höchsten Deckungsbeitrag?" has all its words in a longer situation text above it, and the situation
             // must not be "restored" as that task.
+            // Coverage matters too: a new transition such as "Berechnen Sie zuerst den Deckungsbeitrag 1 für jedes
+            // Produkt. Vergleichen Sie anschließend …" contains all words of the short task "1. Berechnen Sie den
+            // Deckungsbeitrag 1 für jedes Produkt.", but is no rewording of it; it must not be "restored" as that task.
+            // A rewording takes at least half of its longer words from the paragraph it comes from.
             $share = $common / count($words);
-            $match = $share * ($common / count($own));
-            if ($share >= 0.6 && $match > $bestMatch) {
+            $coverage = $common / count($own);
+            $match = $share * $coverage;
+            if ($share >= 0.6 && $coverage >= 0.5 && $match > $bestMatch) {
                 [$best, $bestMatch] = [$element, $match];
             }
         }
