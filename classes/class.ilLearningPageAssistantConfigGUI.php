@@ -1164,6 +1164,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private function savePagePlan(ilSetting $settings, array $body): array
     {
         $settings->set('page_plan', ($body['page_plan'] ?? '') === '1' ? '1' : '0');
+        // Whether a draft is compared with the saved page before saving (warning "content missing in the draft").
+        $settings->set('loss_check', ($body['loss_check'] ?? '') === '1' ? '1' : '0');
         return ['success', $this->txt('config_page_plan_saved')];
     }
 
@@ -1880,6 +1882,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
 
         // The AI page plan of the PDF import applies to every connection.
         $pagePlanChecked = $settings->get('page_plan', '0') === '1' ? ' checked' : '';
+        // The comparison of a draft with the saved page before saving; on by default.
+        $lossCheckChecked = $settings->get('loss_check', '1') === '1' ? ' checked' : '';
         $lastPlan = is_file(ilLearningPageAssistantPlugin::lastPlanFile())
             ? '<p><a href="' . $action . (str_contains($action, '?') ? '&amp;' : '?') . 'xlpa_last_plan=1" target="_blank" rel="noopener">'
                 . $t('config_last_plan') . '</a> (' . $e(date('d.m.Y H:i', (int) filemtime(ilLearningPageAssistantPlugin::lastPlanFile()))) . ')</p>'
@@ -1890,6 +1894,10 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <div class="checkbox">
                     <label><input type="checkbox" name="page_plan" value="1"{$pagePlanChecked}> {$t('config_page_plan')}</label>
                     <p class="help-block">{$t('config_page_plan_info')}</p>
+                </div>
+                <div class="checkbox">
+                    <label><input type="checkbox" name="loss_check" value="1"{$lossCheckChecked}> {$t('config_loss_check')}</label>
+                    <p class="help-block">{$t('config_loss_check_info')}</p>
                 </div>
                 {$lastPlan}
                 <button class="btn btn-primary" name="cmd[savePagePlan]" type="submit">{$t('config_save')}</button>

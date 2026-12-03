@@ -1944,11 +1944,7 @@ class ilLearningPageAssistantChatGUI
         }
         // What may never change is enforced before missing parts are put back.
         [$blocks, $guardNotes] = ilLearningPageAssistantOptimizer::guard($blocks, $elements);
-        // The situation of a worksheet ("Handlungssituation") never goes into a box such as "Hinweis".
-        [$blocks, $situationReset] = ilLearningPageAssistantOptimizer::keepSituation($blocks, $elements);
-        if ($situationReset > 0) {
-            ilLearningPageAssistantLog::info('Situation kept as it was: ' . $situationReset . ' paragraph(s) set back to their style');
-        }
+
         // A building block keeps every original element it did not replace; otherwise the usual check of what is covered.
         $issues = in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)
             ? ilLearningPageAssistantOptimizer::untouched($blocks, $elements)
@@ -2116,6 +2112,11 @@ class ilLearningPageAssistantChatGUI
     /** What the draft loses compared with the saved page; checked without the AI before the teacher saves. */
     private static function draftLosses(DOMDocument $saved, string $xml): array
     {
+        // The check can be switched off in the administration (setting "loss_check", on by default): then no
+        // warning about missing content appears and the draft is saved as it is.
+        if (ilLearningPageAssistantPlugin::settings()->get('loss_check', '1') !== '1') {
+            return ['lines' => [], 'ids' => []];
+        }
         $draft = new DOMDocument();
         if (!$draft->loadXML($xml, LIBXML_NONET)) {
             return ['lines' => [], 'ids' => []];
