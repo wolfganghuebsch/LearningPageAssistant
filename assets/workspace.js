@@ -675,6 +675,12 @@
         saveButton.hidden = discardButton.hidden = count === 0;
     }
 
+    /*
+     * The perspective buttons shown in the box "optimize the page". For now only "Check" is offered there; the
+     * perspectives ("own", "colleague", "learner", "interactive") stay in the code and come back by listing them here.
+     */
+    const SHOWN_PERSPECTIVES = [];
+
     function showPageActions() {
         actions.replaceChildren();
         const group = document.createElement("div");
@@ -683,7 +689,7 @@
         title.className = "lpa-actions-title";
         title.textContent = t("ws_optimize_title");
         group.append(title);
-        for (const perspective of ["own", "colleague", "learner", "interactive"]) {
+        for (const perspective of SHOWN_PERSPECTIVES) {
             const cell = document.createElement("div");
             cell.className = "lpa-perspective-cell";
             cell.append(button(t("ws_perspective_" + perspective), "btn-default lpa-perspective",
