@@ -710,11 +710,26 @@ config_pattern_missing#:#Es ist keine Musterseite zum Übernehmen geöffnet.
 config_pattern_failed#:#Die Musterseite konnte nicht bearbeitet werden.
 config_pattern_render_failed#:#Die Präsentationsansicht konnte hier nicht erzeugt werden; die KI-Ansicht zeigt den Inhalt.
 config_pattern_saved#:#Gespeichert.
+default_sample_page_choice_prompt#:#Es gibt mehrere Musterseiten. Jede nennt, für welche Seiten sie gilt. Bestimme zuerst anhand von Inhalt und Aufbau der Vorlage, welche Art von Seite sie ist, und wende nur die Musterseite an, deren Beschreibung am besten passt. Übertrage keine Abschnitte einer Musterseite, die für eine andere Art von Seite gedacht ist, zum Beispiel Lernziel, Sozialform, Handlungssituation oder Arbeitsauftrag eines Arbeitsblatts auf eine Anleitung.
+ai_label_sample_page#:#Musterseite „%s“, verwenden für: %s
+pattern_default_use_worksheet#:#Arbeitsblätter mit Handlungssituation, Arbeitsaufträgen oder Aufgaben für Lernende.
+pattern_default_use_general#:#Alle anderen Seiten, zum Beispiel Anleitungen, Informationstexte, Merkblätter oder Übersichten.
+config_pattern_title#:#Titel
+config_pattern_description#:#Verwenden für
+config_pattern_description_info#:#Beschreibe, für welche Seiten diese Musterseite gilt. Die KI wählt danach die passende Musterseite aus; die Beschreibung geht so an die KI.
+config_pattern_meta_save#:#Titel und Beschreibung speichern
+config_pattern_meta_saved#:#Titel und Beschreibung sind gespeichert.
+config_pattern_new#:#Neue Musterseite
+config_pattern_new_info#:#Gib Titel und Verwendungszweck an. Das Plugin legt die Seite mit seinem allgemeinen Grundmuster an; danach gestaltest du sie im ILIAS-Editor.
+config_pattern_delete#:#Diese Musterseite löschen
+config_pattern_delete_confirm#:#Diese Musterseite wirklich löschen?
+config_pattern_deleted#:#Die Musterseite ist gelöscht.
+config_pattern_delete_last#:#Die letzte Musterseite kann nicht gelöscht werden.
+config_pattern_max#:#Es sind höchstens %s Musterseiten möglich, weil alle mit jeder Anfrage an die KI gehen.
+config_pattern_title_required#:#Bitte einen Titel angeben.
 config_pattern_kind_worksheet#:#Arbeitsblatt
 config_pattern_kind_general#:#Allgemein
 config_pattern_none#:#noch nicht angelegt
-config_pattern_info_worksheet#:#Die Musterseite „Arbeitsblatt“ zeigt den Aufbau eines Arbeitsblatts der Schule. Sie gilt nur für Vorlagen, die Arbeitsblätter sind.
-config_pattern_info_general#:#Die Musterseite „Allgemein“ gilt für alle anderen Seiten, etwa Anleitungen, Informationstexte oder Merkblätter, damit nicht jede Seite in die Form eines Arbeitsblatts gepresst wird. Sind beide Musterseiten angelegt, entscheidet die KI mit dem Prompt „Passende Musterseite wählen“, welche passt.
 config_prompt_block_challenge#:#Baustein-Prompt: Zusatzaufgabe für Schnelle
 config_prompt_block_challenge_info#:#Gilt für den Baustein „Zusatzaufgabe für Schnelle“: wie anspruchsvoll die Aufgabe am Seitenende ist und was der Erwartungshorizont enthält.
 ws_perspective_block_challenge#:#Baustein Zusatzaufgabe für Schnelle
@@ -1067,11 +1082,8 @@ introductory_chapter_title#:#Einführung
 default_sample_page_application_prompt#:#Nutze die folgende Musterseite als Vorbild für die Gestaltung. Jede Zeile beschreibt ein Element, eckige Klammern nennen Blocktyp oder Form. Gestalte den vorhandenen Inhalt der aktuellen Seite mit geeigneten Elementen aus der Vorlage. Testfragen, Lernkarten, Akkordeons, Codeblöcke und Kann-Listen sind optionale Beispiele, keine Pflichtabschnitte. Wenn solche Elemente in der aktuellen Seite fehlen, füge sie nur auf ausdrücklichen Auftrag hinzu. Übernimm weder den Inhalt der Musterseite noch eine feste Abfolge ihrer Abschnitte.
 config_prompt_sample_page_application#:#Musterseite anwenden
 config_prompt_sample_page_application_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
-default_sample_page_choice_prompt#:#Es gibt zwei Musterseiten. Bestimme zuerst anhand von Inhalt und Aufbau der Vorlage, welche Art von Seite sie ist. Die Musterseite „Arbeitsblatt“ gilt nur für Arbeitsblätter mit Handlungssituation, Arbeitsaufträgen oder Aufgaben für Lernende. Für alle anderen Seiten, zum Beispiel Anleitungen, Informationstexte, Merkblätter oder Übersichten, gilt die allgemeine Musterseite. Wende nur die passende Musterseite an. Übertrage keine Abschnitte des Arbeitsblatts wie Lernziel, Sozialform, Handlungssituation oder Arbeitsauftrag auf eine Seite, die kein Arbeitsblatt ist.
 config_prompt_sample_page_choice#:#Passende Musterseite wählen
-config_prompt_sample_page_choice_info#:#Gilt, wenn beide Musterseiten angelegt sind: Die KI entscheidet damit, ob die Vorlage ein Arbeitsblatt ist oder eine andere Seite. Ein leeres Feld verwendet den Standardprompt.
-ai_label_sample_page_worksheet#:#Musterseite „Arbeitsblatt“:
-ai_label_sample_page_general#:#Musterseite „Allgemein“:
+config_prompt_sample_page_choice_info#:#Gilt, wenn mehrere Musterseiten angelegt sind: Die KI wählt damit anhand der Beschreibungen die passende Musterseite. Ein leeres Feld verwendet den Standardprompt.
 default_personal_preferences_scope_prompt#:#Berücksichtige die gepflegten Vorlieben der Lehrkraft nachrangig zu den Schulvorgaben und zum konkreten Auftrag.
 config_prompt_personal_preferences_scope#:#Persönliche Vorlieben anwenden
 config_prompt_personal_preferences_scope_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.

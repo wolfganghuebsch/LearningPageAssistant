@@ -212,7 +212,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -245,7 +245,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'saveTrace' => $this->saveTrace($settings, $body),
                 'exportTraces' => $this->exportTraces(),
                 'clearTraces' => $this->clearTraces(),
-                'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern' => $this->changePattern($cmd, $settings, $body),
+                'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern' => $this->changePattern($cmd, $settings, $body),
             };
             // A changed prompt set is written as the prompt files that are bundled with the plugin (see PromptBundle).
             // The settings are saved in any case; a failure of the prompt files is shown next to the success message.
@@ -506,13 +506,44 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private function changePattern(string $cmd, ilSetting $settings, array $body): array
     {
         global $DIC;
-        // The kind of pattern page the form belongs to; the page that follows shows the same kind.
+        // The pattern page the form belongs to ("new" for the form of a new one); the page that follows shows it.
+        $new = ($body['pattern_kind'] ?? null) === 'new';
         $kind = ilLearningPageAssistantPattern::kind($body['pattern_kind'] ?? null);
-        $DIC->ctrl()->setParameter($this, 'xlpa_pattern', $kind);
+        $DIC->ctrl()->setParameter($this, 'xlpa_pattern', $new ? 'new' : $kind);
+        $title = is_string($body['pattern_title'] ?? null) ? trim($body['pattern_title']) : '';
+        $description = is_string($body['pattern_description'] ?? null) ? trim($body['pattern_description']) : '';
         try {
             if ($cmd === 'createPattern') {
-                ilLearningPageAssistantPattern::createBasic($kind);
+                if ($new) {
+                    // A new pattern page starts from the general basic pattern, with the title and purpose given.
+                    if (count(ilLearningPageAssistantPattern::all()) >= ilLearningPageAssistantPattern::MAX) {
+                        return ['failure', sprintf($this->txt('config_pattern_max'), ilLearningPageAssistantPattern::MAX)];
+                    }
+                    if ($title === '') {
+                        return ['failure', $this->txt('config_pattern_title_required')];
+                    }
+                    $kind = ilLearningPageAssistantPattern::newKey();
+                    ilLearningPageAssistantPattern::createBasic($kind);
+                    ilLearningPageAssistantPattern::setMeta($kind, $title, $description);
+                    $DIC->ctrl()->setParameter($this, 'xlpa_pattern', $kind);
+                } else {
+                    ilLearningPageAssistantPattern::createBasic($kind);
+                }
                 return ['success', $this->txt('config_pattern_created')];
+            }
+            if ($cmd === 'savePatternMeta') {
+                if ($title === '') {
+                    return ['failure', $this->txt('config_pattern_title_required')];
+                }
+                ilLearningPageAssistantPattern::setMeta($kind, $title, $description);
+                return ['success', $this->txt('config_pattern_meta_saved')];
+            }
+            if ($cmd === 'deletePattern') {
+                if (!ilLearningPageAssistantPattern::delete($kind)) {
+                    return ['failure', $this->txt('config_pattern_delete_last')];
+                }
+                $DIC->ctrl()->setParameter($this, 'xlpa_pattern', null);
+                return ['success', $this->txt('config_pattern_deleted')];
             }
             if ($cmd === 'editPattern' || $cmd === 'resetPattern') {
                 // The ILIAS editor opens on the temporary page; the administration stays where it is.
@@ -974,39 +1005,85 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     }
 
     /**
-     * The connection tab: the list of connections with the active one marked, the form of the chosen connection with
-     * the models its service offers (with their capabilities) and the AI page plan of the PDF import.
+     * The pattern page chosen on the pattern tab (query parameter xlpa_pattern): the key of a stored one, "new" for
+     * the form of a new one, else the first stored one (or the worksheet, which can then be created).
      */
-    /** The kind of pattern page chosen on the pattern tab (query parameter xlpa_pattern). */
     private function chosenPattern(): string
     {
         global $DIC;
         $query = $DIC->http()->wrapper()->query();
-        return ilLearningPageAssistantPattern::kind($query->has('xlpa_pattern')
-            ? $query->retrieve('xlpa_pattern', $DIC->refinery()->kindlyTo()->string()) : '');
+        $chosen = $query->has('xlpa_pattern') ? $query->retrieve('xlpa_pattern', $DIC->refinery()->kindlyTo()->string()) : '';
+        if ($chosen === 'new' || ilLearningPageAssistantPattern::get($chosen) !== null) {
+            return $chosen;
+        }
+        return ilLearningPageAssistantPattern::all()[0]['key'] ?? ilLearningPageAssistantPattern::WORKSHEET;
     }
 
     /**
-     * The pattern tab: a choice between the worksheet pattern and the general pattern, and for the chosen one its
-     * presentation, the outline the AI sees and the buttons for editing it.
+     * The pattern tab: one link per pattern page and one for a new one; for the chosen pattern page its title and
+     * description, its presentation, the outline the AI sees and the buttons for editing or deleting it.
      */
     private function renderPattern(Closure $e, Closure $t, string $box, string $action, string $token, ilSetting $settings,
         string $kind): string
     {
         global $DIC;
         $ctrl = $DIC->ctrl();
-        // One link per kind; the chosen one is marked, a missing one says so.
-        $kindLinks = '';
-        foreach (ilLearningPageAssistantPattern::KINDS as $option) {
-            $ctrl->setParameter($this, 'xlpa_pattern', $option);
-            $url = $e($ctrl->getLinkTarget($this, 'configure'));
+        $patterns = ilLearningPageAssistantPattern::all();
+        $link = function (string $key) use ($ctrl, $e): string {
+            $ctrl->setParameter($this, 'xlpa_pattern', $key);
+            $url = $ctrl->getLinkTarget($this, 'configure');
             $ctrl->setParameter($this, 'xlpa_pattern', null);
-            $missing = ilLearningPageAssistantPattern::exists($option) ? '' : ' <small>(' . $t('config_pattern_none') . ')</small>';
-            $kindLinks .= '<a class="btn ' . ($option === $kind ? 'btn-primary' : 'btn-default') . '" href="' . $url . '">'
-                . $t('config_pattern_kind_' . $option) . $missing . '</a>';
+            return $e($url);
+        };
+        // One link per pattern page and one for a new one; the chosen one is marked.
+        $kindLinks = '';
+        foreach ($patterns as $pattern) {
+            $kindLinks .= '<a class="btn ' . ($pattern['key'] === $kind ? 'btn-primary' : 'btn-default') . '" href="' . $link($pattern['key']) . '">'
+                . $e($pattern['title']) . '</a>';
         }
-        $kindLinks = '<div class="btn-group" role="group" style="margin-bottom:12px">' . $kindLinks . '</div>';
-        $editingName = $t('config_pattern_kind_' . ilLearningPageAssistantPattern::editingKind());
+        if (count($patterns) < ilLearningPageAssistantPattern::MAX) {
+            $kindLinks .= '<a class="btn ' . ($kind === 'new' ? 'btn-primary' : 'btn-default') . '" href="' . $link('new') . '">+ '
+                . $t('config_pattern_new') . '</a>';
+        }
+        $kindLinks = '<div class="btn-group" role="group" style="margin-bottom:12px;flex-wrap:wrap">' . $kindLinks . '</div>';
+        $editingName = $e(ilLearningPageAssistantPattern::get(ilLearningPageAssistantPattern::editingKind())['title']
+            ?? $this->txt('config_pattern_new'));
+        $chosen = ilLearningPageAssistantPattern::get($kind);
+        // Title and description of the chosen pattern page; for a new one the form that creates it.
+        $metaTitle = $e($chosen['title'] ?? '');
+        $metaDescription = $e($chosen['description'] ?? '');
+        $metaFields = <<<HTML
+            <div class="form-group">
+                <label for="xlpa_pattern_title">{$t('config_pattern_title')}</label>
+                <input class="form-control" id="xlpa_pattern_title" name="pattern_title" maxlength="120" value="{$metaTitle}" required>
+            </div>
+            <div class="form-group">
+                <label for="xlpa_pattern_description">{$t('config_pattern_description')}</label>
+                <textarea class="form-control" id="xlpa_pattern_description" name="pattern_description" rows="2" maxlength="1000">{$metaDescription}</textarea>
+                <p class="help-block">{$t('config_pattern_description_info')}</p>
+            </div>
+            HTML;
+        if ($kind === 'new') {
+            return <<<HTML
+                <h2>{$t('config_tab_pattern')}</h2>
+                {$kindLinks}
+                <form method="post" action="{$action}" style="{$box}">
+                    <input type="hidden" name="csrf" value="{$token}"><input type="hidden" name="pattern_kind" value="new">
+                    <p class="help-block">{$t('config_pattern_new_info')}</p>
+                    {$metaFields}
+                    <button class="btn btn-primary" name="cmd[createPattern]" type="submit">{$t('config_pattern_create')}</button>
+                </form>
+                HTML;
+        }
+        $deleteConfirm = $e(json_encode($this->txt('config_pattern_delete_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
+        $metaBox = $chosen === null ? '' : <<<HTML
+            <form method="post" action="{$action}" style="{$box}">
+                <input type="hidden" name="csrf" value="{$token}"><input type="hidden" name="pattern_kind" value="{$kind}">
+                {$metaFields}
+                <button class="btn btn-primary" name="cmd[savePatternMeta]" type="submit">{$t('config_pattern_meta_save')}</button>
+                <button class="btn btn-link" name="cmd[deletePattern]" type="submit" formnovalidate onclick="return confirm({$deleteConfirm});">{$t('config_pattern_delete')}</button>
+            </form>
+            HTML;
         $editing = ilLearningPageAssistantPattern::editing();
         $editingBox = '';
         if ($editing !== null) {
@@ -1048,6 +1125,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 ? '<button class="btn btn-default" name="cmd[editPattern]" type="submit">' . $t('config_pattern_view_edit') . '</button>' : '';
             $patternBody = <<<HTML
                 {$editingBox}
+                {$metaBox}
                 <div style="{$box}">
                     <form method="post" action="{$action}" {$openEditor} style="display:inline">
                         <input type="hidden" name="csrf" value="{$token}"><input type="hidden" name="pattern_kind" value="{$kind}">
@@ -1116,11 +1194,15 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         return <<<HTML
             <h2>{$t('config_tab_pattern')}</h2>
             {$kindLinks}
-            <p class="help-block">{$t('config_pattern_info')} {$t('config_pattern_info_' . $kind)}</p>
+            <p class="help-block">{$t('config_pattern_info')}</p>
             {$patternBody}
             HTML;
     }
 
+    /**
+     * The connection tab: the list of connections with the active one marked, the form of the chosen connection with
+     * the models its service offers (with their capabilities) and the AI page plan of the PDF import.
+     */
     private function renderConnections(Closure $e, Closure $t, string $box, string $action, string $token, ilSetting $settings): string
     {
         global $DIC;

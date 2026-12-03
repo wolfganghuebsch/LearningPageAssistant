@@ -3,24 +3,121 @@
 declare(strict_types=1);
 
 /**
- * The school's pattern pages: they show how a well designed learning page looks. There are two kinds: the pattern of
- * a worksheet of the school and a general pattern for every other page, such as instructions or information texts,
- * so that not every page is pressed into the form of a worksheet. The plugin keeps them itself (as page XML);
- * for editing it opens a temporary learning module with the ILIAS editor and takes the page back afterwards.
- * Their outlines go along with every import and optimisation as templates for the design, never for the content;
- * the prompts of the administration tell the AI which one fits.
+ * The school's pattern pages: they show how a well designed learning page looks. The administration keeps any number
+ * of them, each with a title and a description of the pages it is meant for, e.g. the worksheet of the school and a
+ * general pattern for instructions or information texts, so that not every page is pressed into the form of a
+ * worksheet. The plugin keeps them itself (as page XML); for editing it opens a temporary learning module with the
+ * ILIAS editor and takes the page back afterwards. Their outlines go along with every import and optimisation as
+ * templates for the design, never for the content; the AI chooses the fitting one by its description.
+ *
+ * Each pattern page has a key (column "kind"): "worksheet" for the pattern of earlier versions, "general" for the
+ * general pattern and a generated key for every other one.
  */
 final class ilLearningPageAssistantPattern
 {
-    /** The kinds of pattern pages; the first one is the pattern of earlier versions. */
+    /** Keys of the two pattern pages the plugin brings a basic pattern, a title and a description for. */
     public const WORKSHEET = 'worksheet';
     public const GENERAL = 'general';
-    public const KINDS = [self::WORKSHEET, self::GENERAL];
 
-    /** A known kind of pattern page; anything else is the worksheet. */
+    /** Most pattern pages; every one goes to the AI with each request, so their number stays small. */
+    public const MAX = 8;
+
+    /** A valid key of a pattern page; anything else is the worksheet. */
     public static function kind(mixed $kind): string
     {
-        return in_array($kind, self::KINDS, true) ? $kind : self::WORKSHEET;
+        return is_string($kind) && preg_match('/^[a-z0-9]{1,20}$/', $kind) ? $kind : self::WORKSHEET;
+    }
+
+    /** A new key for a pattern page. */
+    public static function newKey(): string
+    {
+        return 'p' . bin2hex(random_bytes(5));
+    }
+
+    /**
+     * All stored pattern pages in the order they were created, with title and description (the defaults of the
+     * plugin where the administration left them empty).
+     *
+     * @return list<array{key: string, title: string, description: string}>
+     */
+    public static function all(): array
+    {
+        global $DIC;
+        $patterns = [];
+        try {
+            if (!self::available()) {
+                return [];
+            }
+            $db = $DIC->database();
+            $result = $db->query('SELECT kind, title, description FROM ' . self::TABLE . ' ORDER BY id');
+            while ($row = $db->fetchAssoc($result)) {
+                $key = self::kind($row['kind'] ?? '');
+                $patterns[$key] = ['key' => $key, 'title' => self::title($key, (string) ($row['title'] ?? '')),
+                    'description' => self::description($key, (string) ($row['description'] ?? ''))];
+            }
+        } catch (Throwable) {
+            return [];
+        }
+        // The worksheet stays first, as the pattern every installation had.
+        uksort($patterns, static fn(string $a, string $b): int => ($b === self::WORKSHEET) <=> ($a === self::WORKSHEET));
+        return array_values($patterns);
+    }
+
+    /** The pattern page with a key, or null. */
+    public static function get(string $key): ?array
+    {
+        foreach (self::all() as $pattern) {
+            if ($pattern['key'] === $key) {
+                return $pattern;
+            }
+        }
+        return null;
+    }
+
+    /** The title of a pattern page; without one the plugin names the worksheet and the general pattern itself. */
+    private static function title(string $key, string $title): string
+    {
+        $title = trim($title);
+        if ($title !== '') {
+            return $title;
+        }
+        return in_array($key, [self::WORKSHEET, self::GENERAL], true)
+            ? ilLearningPageAssistantPlugin::text('config_pattern_kind_' . $key) : $key;
+    }
+
+    /** The description of the pages a pattern is meant for; the plugin has defaults for its two patterns. */
+    private static function description(string $key, string $description): string
+    {
+        $description = trim($description);
+        if ($description !== '') {
+            return $description;
+        }
+        return in_array($key, [self::WORKSHEET, self::GENERAL], true)
+            ? ilLearningPageAssistantPlugin::text('pattern_default_use_' . $key) : '';
+    }
+
+    /** Changes title and description of a stored pattern page. */
+    public static function setMeta(string $key, string $title, string $description): void
+    {
+        global $DIC;
+        if (!self::available()) {
+            return;
+        }
+        $DIC->database()->update(self::TABLE, [
+            'title' => ['text', mb_substr(ilLearningPageAssistantPlugin::storable(trim($title)), 0, 120)],
+            'description' => ['text', mb_substr(ilLearningPageAssistantPlugin::storable(trim($description)), 0, 1000)],
+        ], ['kind' => ['text', self::kind($key)]]);
+    }
+
+    /** Deletes a pattern page; the last one stays, so that the AI always has a pattern if the switch is on. */
+    public static function delete(string $key): bool
+    {
+        global $DIC;
+        if (count(self::all()) < 2 || self::get($key) === null) {
+            return false;
+        }
+        $DIC->database()->manipulateF('DELETE FROM ' . self::TABLE . ' WHERE kind = %s', ['text'], [self::kind($key)]);
+        return true;
     }
 
     /**
@@ -29,7 +126,8 @@ final class ilLearningPageAssistantPattern
      */
     private static function basicBlocks(string $kind): array
     {
-        if ($kind === self::GENERAL) {
+        // Every pattern page other than the worksheet starts from the general basic pattern.
+        if ($kind !== self::WORKSHEET) {
             return self::generalBlocks();
         }
         return [
@@ -133,6 +231,8 @@ final class ilLearningPageAssistantPattern
                 'body' => ['type' => 'clob', 'notnull' => false],
                 'created' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
                 'kind' => ['type' => 'text', 'length' => 20, 'notnull' => true, 'default' => self::WORKSHEET],
+                'title' => ['type' => 'text', 'length' => 120, 'notnull' => false],
+                'description' => ['type' => 'text', 'length' => 1000, 'notnull' => false],
             ]);
             $db->addPrimaryKey(self::TABLE, ['id']);
             $db->createSequence(self::TABLE);
@@ -159,6 +259,20 @@ final class ilLearningPageAssistantPattern
         }
     }
 
+    /** Adds title and description to a table of earlier versions; empty values stand for the defaults. */
+    public static function addMetaColumns(ilDBInterface $db): void
+    {
+        if (!$db->tableExists(self::TABLE)) {
+            return;
+        }
+        if (!$db->tableColumnExists(self::TABLE, 'title')) {
+            $db->addTableColumn(self::TABLE, 'title', ['type' => 'text', 'length' => 120, 'notnull' => false]);
+        }
+        if (!$db->tableColumnExists(self::TABLE, 'description')) {
+            $db->addTableColumn(self::TABLE, 'description', ['type' => 'text', 'length' => 1000, 'notnull' => false]);
+        }
+    }
+
     private static function load(string $kind): string
     {
         global $DIC;
@@ -182,7 +296,12 @@ final class ilLearningPageAssistantPattern
             throw new RuntimeException('The database table of the plugin is missing: ' . self::TABLE);
         }
         $db = $DIC->database();
-        $db->manipulateF('DELETE FROM ' . self::TABLE . ' WHERE kind = %s', ['text'], [$kind]);
+        // A stored page keeps its row, with its title and description; a new one gets a row of its own.
+        $exists = $db->fetchAssoc($db->queryF('SELECT id FROM ' . self::TABLE . ' WHERE kind = %s', ['text'], [$kind]));
+        if ($exists) {
+            $db->update(self::TABLE, ['body' => ['clob', $xml]], ['kind' => ['text', $kind]]);
+            return;
+        }
         $db->insert(self::TABLE, ['id' => ['integer', $db->nextId(self::TABLE)], 'body' => ['clob', $xml],
             'created' => ['integer', time()], 'kind' => ['text', $kind]]);
     }
@@ -422,11 +541,12 @@ final class ilLearningPageAssistantPattern
             return '';
         }
         $outlines = [];
-        foreach (self::KINDS as $kind) {
-            $lines = self::outline($kind);
+        foreach (self::all() as $pattern) {
+            $lines = self::outline($pattern['key']);
             if ($lines) {
-                // The labels are language variables (ai_label_sample_page_<kind>).
-                $outlines[] = ilLearningPageAssistantPlugin::text('ai_label_sample_page_' . $kind) . "\n" . implode("\n", $lines);
+                // The label names the pattern page and the pages it is meant for (language variable ai_label_sample_page).
+                $outlines[] = ilLearningPageAssistantPlugin::text('ai_label_sample_page', $pattern['title'], $pattern['description'])
+                    . "\n" . implode("\n", $lines);
             }
         }
         if (!$outlines) {

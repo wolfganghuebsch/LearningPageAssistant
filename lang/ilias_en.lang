@@ -710,11 +710,26 @@ config_pattern_missing#:#No pattern page is open to take over.
 config_pattern_failed#:#The pattern page could not be edited.
 config_pattern_render_failed#:#The presentation view could not be created here; the AI view shows the content.
 config_pattern_saved#:#Saved.
+default_sample_page_choice_prompt#:#There are several sample pages. Each one names the pages it applies to. First decide from the content and structure of the source which kind of page it is, and apply only the sample page whose description fits best. Do not carry sections of a sample page meant for another kind of page over, for example the learning objective, form of work, work situation or assignment of a worksheet to instructions.
+ai_label_sample_page#:#Sample page "%s", to be used for: %s
+pattern_default_use_worksheet#:#Worksheets with a work situation, assignments or tasks for learners.
+pattern_default_use_general#:#All other pages, for example instructions, information texts, fact sheets or overviews.
+config_pattern_title#:#Title
+config_pattern_description#:#Use for
+config_pattern_description_info#:#Describe the pages this pattern page applies to. The AI chooses the fitting pattern page by it; the description goes to the AI as it is.
+config_pattern_meta_save#:#Save title and description
+config_pattern_meta_saved#:#Title and description are saved.
+config_pattern_new#:#New pattern page
+config_pattern_new_info#:#Enter title and purpose. The plugin creates the page with its general basic pattern; then you design it in the ILIAS editor.
+config_pattern_delete#:#Delete this pattern page
+config_pattern_delete_confirm#:#Really delete this pattern page?
+config_pattern_deleted#:#The pattern page is deleted.
+config_pattern_delete_last#:#The last pattern page cannot be deleted.
+config_pattern_max#:#At most %s pattern pages are possible, because all of them go to the AI with every request.
+config_pattern_title_required#:#Please enter a title.
 config_pattern_kind_worksheet#:#Worksheet
 config_pattern_kind_general#:#General
 config_pattern_none#:#not created yet
-config_pattern_info_worksheet#:#The pattern page "Worksheet" shows the structure of a worksheet of the school. It applies only to sources that are worksheets.
-config_pattern_info_general#:#The pattern page "General" applies to every other page, such as instructions, information texts or fact sheets, so that not every page is pressed into the form of a worksheet. When both pattern pages exist, the AI decides with the prompt "Choose the fitting pattern page" which one fits.
 config_prompt_block_challenge#:#Building block prompt: additional task for fast learners
 config_prompt_block_challenge_info#:#Applies to the building block "Additional task for fast learners": how demanding the task at the end of the page is and what the expected answer contains.
 ws_perspective_block_challenge#:#Building block additional task for fast learners
@@ -1067,11 +1082,8 @@ introductory_chapter_title#:#Introduction
 default_sample_page_application_prompt#:#Use the following sample page as a layout example. Each line describes one element; brackets specify the block type or form. Choose suitable elements for the existing content of the current page. Test questions, flashcards, accordions, code blocks, and self-assessment checklists are optional examples. If the current page does not contain them, add them only when explicitly requested. Do not copy the sample content or impose its section order.
 config_prompt_sample_page_application#:#Apply the sample page
 config_prompt_sample_page_application_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
-default_sample_page_choice_prompt#:#There are two sample pages. First decide from the content and structure of the source which kind of page it is. The sample page "Worksheet" applies only to worksheets with a work situation, assignments or tasks for learners. For every other page, for example instructions, information texts, fact sheets or overviews, the general sample page applies. Apply only the fitting sample page. Do not carry sections of the worksheet such as learning objective, form of work, work situation or assignment over to a page that is not a worksheet.
 config_prompt_sample_page_choice#:#Choose the fitting pattern page
-config_prompt_sample_page_choice_info#:#Applies when both pattern pages exist: with it the AI decides whether the source is a worksheet or another page. An empty field uses the default prompt.
-ai_label_sample_page_worksheet#:#Sample page "Worksheet":
-ai_label_sample_page_general#:#Sample page "General":
+config_prompt_sample_page_choice_info#:#Applies when several pattern pages exist: with it the AI chooses the fitting pattern page by their descriptions. An empty field uses the default prompt.
 default_personal_preferences_scope_prompt#:#Apply the teacher’s saved preferences after the school guidelines and the specific request.
 config_prompt_personal_preferences_scope#:#Apply personal preferences
 config_prompt_personal_preferences_scope_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.

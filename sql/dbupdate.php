@@ -112,3 +112,8 @@ ilLearningPageAssistantTrace::createTables($ilDB);
 ilLearningPageAssistantPattern::addKindColumn($ilDB);
 ilLearningPageAssistantPageLevel::createTable($ilDB);
 ?>
+<#10>
+<?php
+// Any number of pattern pages, each with a title and a description of the pages it is meant for.
+ilLearningPageAssistantPattern::addMetaColumns($ilDB);
+?>
