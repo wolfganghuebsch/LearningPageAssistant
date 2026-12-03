@@ -222,6 +222,38 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
+     * Pictures that stand side by side on the original (on the same page, overlapping in height by at least half)
+     * stay side by side: consecutive picture blocks of such a row become one block with all of them from left to
+     * right, marked as a row ("imageRow"), which the page shows in columns.
+     */
+    private static function pictureRows(array $blocks, array $images): array
+    {
+        $picture = static fn(array $block): bool => trim((string) ($block['text'] ?? '')) === '' && !isset($block['rows'])
+            && ($block['imageIds'] ?? []) !== [] && !array_diff($block['imageIds'], array_keys($images));
+        $besides = static function (string $a, string $b) use ($images): bool {
+            [$first, $second] = [$images[$a], $images[$b]];
+            $overlap = min($first['y1'], $second['y1']) - max($first['y0'], $second['y0']);
+            $smaller = min($first['y1'] - $first['y0'], $second['y1'] - $second['y0']);
+            return $first['page'] === $second['page'] && $smaller > 0 && $overlap >= 0.5 * $smaller;
+        };
+        $result = [];
+        foreach ($blocks as $block) {
+            $last = count($result) - 1;
+            if ($last >= 0 && $picture($block) && $picture($result[$last])
+                && ($block['task'] ?? null) === ($result[$last]['task'] ?? null) && ($block['callout'] ?? '') === ($result[$last]['callout'] ?? '')
+                && $besides(end($result[$last]['imageIds']), $block['imageIds'][0])) {
+                $ids = array_merge($result[$last]['imageIds'], $block['imageIds']);
+                usort($ids, static fn(string $a, string $b): int => $images[$a]['x0'] <=> $images[$b]['x0']);
+                $result[$last]['imageIds'] = $ids;
+                $result[$last]['imageRow'] = true;
+                continue;
+            }
+            $result[] = $block;
+        }
+        return $result;
+    }
+
+    /**
      * Builds the import draft from the plan: the blocks of the learning page, each with the original text of its
      * pieces. Returns null if the answer is no plan at all.
      */
@@ -256,7 +288,7 @@ final class ilLearningPageAssistantPagePlan
                     $text .= ' ' . $part;
                 }
             }
-            return trim($text);
+            return trim(ilLearningPageAssistantPdf::degreeSigns($text));
         };
         $blocks = [];
         $origin = [];
@@ -342,6 +374,16 @@ final class ilLearningPageAssistantPagePlan
                 }
                 continue;
             }
+            // Every entry of a list is a block of its own. The entries of any other region are the lines of the
+            // original (a) and b), the names of a short enumeration, numbered steps of a solution): they stay lines,
+            // one paragraph each, instead of running together.
+            $lines = [];
+            if ($type !== 'list' && count($entries) > 1) {
+                foreach ($entries as $entryIds) {
+                    $lines[] = array_values(array_filter($entryIds, static fn(mixed $id): bool => is_string($id) && isset($fragments[$id]) && !isset($used[$id])));
+                }
+                $lines = array_values(array_filter($lines));
+            }
             foreach ($type === 'list' ? $entries : [array_merge([], ...$entries)] as $ids) {
                 $ids = $take($ids);
                 // A short piece in the margin beside the paragraph (a paragraph reference) goes to its end in brackets.
@@ -361,7 +403,10 @@ final class ilLearningPageAssistantPagePlan
                     }
                     $ids = array_values($ids);
                 }
-                $text = $join($ids) . ($margin ? ' (' . $join($margin) . ')' : '');
+                $text = (count($lines) > 1
+                    ? implode("\n", array_filter(array_map(static fn(array $line): string
+                        => $join(array_values(array_diff($line, $margin))), $lines)))
+                    : $join($ids)) . ($margin ? ' (' . $join($margin) . ')' : '');
                 $ids = array_merge($ids, $margin);
                 // A bare answer placeholder ("1)") and a bare task label ("Aufgabe:", vocab_task_labels) carry nothing:
                 // the task box shows it (T5).
@@ -494,8 +539,14 @@ final class ilLearningPageAssistantPagePlan
         if (!array_filter(array_column($result, 'text'))) {
             return null;
         }
-        $title = is_string($answer['title'] ?? null) && preg_match_all('/\p{L}/u', $answer['title']) >= 3
-            ? mb_substr(trim($answer['title']), 0, 120) : $fallbackTitle;
+        $result = self::pictureRows($result, $plan['images']);
+        $sheetTitle = is_string($answer['title'] ?? null) && preg_match_all('/\p{L}/u', $answer['title']) >= 3
+            ? mb_substr(trim($answer['title']), 0, 120) : '';
+        $title = $sheetTitle !== '' ? $sheetTitle : $fallbackTitle;
+        // The title of the sheet heads the page, as on the original and on the pattern pages.
+        if ($sheetTitle !== '' && !array_filter($result, static fn(array $block): bool => (int) ($block['heading'] ?? 0) === 1)) {
+            array_unshift($result, ['text' => $sheetTitle, 'heading' => 1, 'callout' => '', 'imageIds' => []]);
+        }
         return ['title' => $title, 'text' => implode("\n", array_column($result, 'text')), 'blocks' => $result,
             'restored' => $restored, 'planned' => true, 'spelling' => $corrected];
     }

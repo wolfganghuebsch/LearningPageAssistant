@@ -80,7 +80,7 @@ final class ilLearningPageAssistantPdf
             unset($block);
             // A raised o or 0 after a number is the degree sign of the original: "-30^{o}C", "130 oC" become "-30 °C", "130 °C".
             foreach ($blocks as &$block) {
-                $block['text'] = preg_replace(['/(\d)\h*\^\{[oO0°]\}\h*([CF])\b/u', '/(\d)\h*[oO°]([CF])\b/u'], '$1 °$2', (string) $block['text']) ?? $block['text'];
+                $block['text'] = self::degreeSigns((string) $block['text']);
             }
             unset($block);
             $blocks = self::joinLeadLabels($blocks);
@@ -731,6 +731,12 @@ final class ilLearningPageAssistantPdf
             }
         }
         return $media;
+    }
+
+    /** A raised o or 0 after a number is the degree sign of the original: "-30^{o}C", "130 oC" become "-30 °C", "130 °C". */
+    public static function degreeSigns(string $text): string
+    {
+        return preg_replace(['/(\d)\h*\^\{[oO0°]\}\h*([CF])\b/u', '/(\d)\h*[oO°]([CF])\b/u'], '$1 °$2', $text) ?? $text;
     }
 
     /**

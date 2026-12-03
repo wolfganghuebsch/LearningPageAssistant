@@ -1013,12 +1013,27 @@ class ilLearningPageAssistantLearningModule
                 $taskBox = null;
                 $taskKey = null;
             }
+            // Pictures side by side on the original stand in columns of a grid, one column each; on small screens
+            // they go below one another.
+            $imageCell = null;
+            $known = array_values(array_filter($block['imageIds'] ?? [], static fn($id): bool => isset($media[$id])));
+            if (!empty($block['imageRow']) && count($known) > 1) {
+                $grid = $target->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Grid'));
+                $width = (string) max(2, intdiv(12, min(6, count($known))));
+                $imageCell = static function () use ($document, $grid, $width): DOMElement {
+                    $cell = $grid->appendChild($document->createElement('GridCell'));
+                    foreach (['WIDTH_XS' => '12', 'WIDTH_S' => $width, 'WIDTH_M' => $width, 'WIDTH_L' => $width, 'WIDTH_XL' => $width] as $name => $value) {
+                        $cell->setAttribute($name, $value);
+                    }
+                    return $cell;
+                };
+            }
             foreach ($block['imageIds'] ?? [] as $id) {
                 if (!isset($media[$id])) {
                     continue;
                 }
                 $image = $media[$id];
-                $content = $target->appendChild($document->createElement('PageContent'));
+                $content = ($imageCell !== null ? $imageCell() : $target)->appendChild($document->createElement('PageContent'));
                 $object = $content->appendChild($document->createElement('MediaObject'));
                 $alias = $object->appendChild($document->createElement('MediaAlias'));
                 $alias->setAttribute('OriginId', 'il__mob_' . $image['objectId']);

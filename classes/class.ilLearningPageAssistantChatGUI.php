@@ -613,7 +613,7 @@ class ilLearningPageAssistantChatGUI
             }
             $pending['originalText'] ??= $pending['draft']['single'][0]['text'];
             $pending['originalNestedTables'] ??= array_values(array_filter(array_column($pending['draft']['single'][0]['blocks'], 'nestedTables')));
-            $pending['draft']['single'] = [$draft];
+            $pending['draft']['single'] = [self::asInOriginal($draft)];
             // The target level of the page is suggested right away; the teacher can change it in the chat.
             $pending['draft']['level'] = $this->assessImportLevel($draft);
             if ($pdfRebuild) {
@@ -1147,6 +1147,18 @@ class ilLearningPageAssistantChatGUI
     }
 
     /**
+     * The import rebuilds the document as it is: solutions stay ordinary text where the original has them. Hiding
+     * them in an accordion is a change of the fine-tuning, not of the import.
+     */
+    private static function asInOriginal(array $draft): array
+    {
+        foreach ($draft['blocks'] ?? [] as $index => $block) {
+            unset($draft['blocks'][$index]['solution']);
+        }
+        return $draft;
+    }
+
+    /**
      * Suggests the target level of an imported page: a short request of its own (phase "level") with the level prompt
      * and the levels of the administration. Returns the level and its reason, or null when the AI gave none; the
      * import goes on without a level then.
@@ -1239,7 +1251,7 @@ class ilLearningPageAssistantChatGUI
             $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('worksheet_changed')]);
         }
         $current['originalText'] ??= $single['text'] ?? '';
-        $current['draft']['single'] = [$draft];
+        $current['draft']['single'] = [self::asInOriginal($draft)];
         // The target level of the page is suggested right away; the teacher can change it in the chat.
         $current['draft']['level'] = $this->assessImportLevel($draft);
         $current['draft']['pdfCleanupComplete'] = true;
