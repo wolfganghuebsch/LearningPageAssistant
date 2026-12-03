@@ -826,7 +826,7 @@
             : state.source === "plan" ? t("ws_pattern_current_plan", state.title, state.plan)
             : t("ws_pattern_current_" + state.source, state.title)) + " · ";
         patternInfo.append(text, button(t("ws_level_change"), "btn-link btn-sm", () => {
-            message("assistant", t("ws_pattern_choose"), [
+            message("assistant", t("ws_pattern_choose", state.title || t("ws_pattern_ai")), [
                 ...(config.patterns ?? []).filter(({ key }) => key !== state.key).map(({ key, title }) => [title, () => {
                     message("user", title);
                     rememberPattern(key);

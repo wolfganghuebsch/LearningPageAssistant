@@ -435,7 +435,7 @@ ws_pattern_current_page#:#Musterseite: %s (für diese Seite gewählt)
 ws_pattern_current_plan#:#Musterseite: %s (aus dem Seitenplan „%s“)
 ws_pattern_current_setting#:#Musterseite: %s (für alle Seiten festgelegt)
 ws_pattern_current_choice#:#Musterseite: wählt die KI (für diese Seite ist kein Seitenplan bekannt)
-ws_pattern_choose#:#Welche Musterseite soll diese Seite gestalten? Die Wahl gilt nur für diese Seite, ab der nächsten Optimierung.
+ws_pattern_choose#:#Diese Seite wird nach der Musterseite „%s“ gestaltet. Nur wenn du eine andere willst, wähle sie hier. Die Wahl gilt nur für diese Seite. Ohne Klick bleibt alles, wie es ist.
 ws_pattern_follow_plan#:#Wieder dem Seitenplan folgen
 ws_pattern_saved#:#Gespeichert: Diese Seite wird ab jetzt nach der Musterseite „%s“ gestaltet.
 ws_pattern_applies#:#Gestaltet wird nach der Musterseite „%s“.

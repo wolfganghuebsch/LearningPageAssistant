@@ -435,7 +435,7 @@ ws_pattern_current_page#:#Pattern page: %s (chosen for this page)
 ws_pattern_current_plan#:#Pattern page: %s (from the page plan "%s")
 ws_pattern_current_setting#:#Pattern page: %s (set for all pages)
 ws_pattern_current_choice#:#Pattern page: chosen by the AI (no page plan is known for this page)
-ws_pattern_choose#:#Which pattern page should shape this page? The choice applies to this page only, from the next optimisation on.
+ws_pattern_choose#:#This page is shaped by the pattern page "%s". Only if you want another one, choose it here. The choice applies to this page only. Without a click everything stays as it is.
 ws_pattern_follow_plan#:#Follow the page plan again
 ws_pattern_saved#:#Saved: from now on this page is shaped by the pattern page "%s".
 ws_pattern_applies#:#The page is shaped by the pattern page "%s".
