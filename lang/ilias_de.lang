@@ -1509,7 +1509,7 @@ page_plan_standard_title#:#Arbeitsblatt (Standard)
 page_plan_standard_description#:#Arbeitsblätter und Aufgabenblätter, auch mit Lösungen, Tabellen und Bildern
 ai_label_page_plan#:#Seitenplan %s: „%s“ – verwenden für: %s
 config_tab_checks#:#Prüfungen
-config_checks_info#:#Mit dem Knopf „Prüfen“ im Chat sucht die KI auf einer Seite nach kleinen Fehlern, die sofort ins Auge fallen. Jede Prüfung hat einen Namen, eine Kategorie und einen Prompt; im Chat hakt die Lehrkraft an, welche Prüfungen laufen. Die Prüfungen der Kategorie „Allgemein“ stehen immer oben und sind schon angehakt. Die KI darf nur kleine Ersetzungen vorschlagen; das Ergebnis ist ein Entwurf, den die Lehrkraft ansieht und speichert.
+config_checks_info#:#Hier stehen die Einträge der Liste, die der Knopf „Prüfen“ im Chat öffnet. Prüfungen suchen kleine Fehler, die sofort ins Auge fallen, und schlagen nur kleine Ersetzungen vor; sie sind nach Kategorie gruppiert, „Allgemein“ steht oben und ist schon angehakt. Die Teile der Sichten (Anwendersicht, Schulische Vorgaben, Schülersicht) zerlegen deren Standard-Prompt in einzelne Gesichtspunkte; was die Lehrkraft anhakt, überarbeitet die Seite. Das Ergebnis ist immer ein Entwurf, den die Lehrkraft ansieht und speichert.
 config_checks_title#:#Name
 config_checks_category#:#Kategorie
 config_checks_category_info#:#Leer lassen für „Allgemein“. Im Chat werden die Prüfungen nach Kategorie gruppiert.
@@ -1549,3 +1549,30 @@ ws_base_function_own#:#Lernziel und Lernweg schärfen
 ws_base_function_colleague#:#Ohne Einweisung einsetzbar machen
 ws_base_function_learner#:#Verständlichkeit für Lernende prüfen
 ws_base_function_personal#:#%s (mit meinem Text)
+config_checks_kind#:#Art
+config_checks_kind_info#:#Eine Prüfung sucht nur kleine Fehler und schlägt kleine Ersetzungen vor. Ein Teil einer Sicht überarbeitet die Seite; im Chat steht er unter seiner Sicht, und die angehakten Teile ersetzen dort den ganzen Standard-Prompt der Sicht. Die Art der mitgelieferten Einträge ist fest.
+config_checks_kind_check#:#Prüfung (kleine Korrekturen)
+config_checks_kind_own#:#Teil der Anwendersicht
+config_checks_kind_colleague#:#Teil der Schulischen Vorgaben
+config_checks_kind_learner#:#Teil der Schülersicht
+ai_label_perspective_parts#:#Überarbeite die Seite nur unter den folgenden Gesichtspunkten; andere Gesichtspunkte dieser Sicht gehören nicht zum Auftrag:
+default_page_check_own_goal_title#:#Lernziel deutlich machen
+default_page_check_own_goal_prompt#:#Prüfe aus Sicht der verantwortlichen Lehrkraft, ob erkennbar ist, was die Lernenden mit dieser Seite lernen und am Ende können sollen. Mache den Schwerpunkt der Seite mit dem vorhandenen Material deutlicher, z. B. durch eine treffendere Überschrift oder einen klareren Einleitungssatz. Erfinde kein neues Lernziel und ergänze keine Lernzielliste.
+default_page_check_own_level_title#:#Fachlichen Anspruch prüfen
+default_page_check_own_level_prompt#:#Prüfe, ob fachlicher Anspruch, Sprache und Aufgaben zum bestätigten Zielniveau passen. Passe nur erklärende Texte an, die zu schwer oder zu leicht sind; Aufgabenstellungen, Fachbegriffe und Inhalte bleiben erhalten.
+default_page_check_own_path_title#:#Lernweg ordnen
+default_page_check_own_path_prompt#:#Prüfe, ob die Abfolge der Seite dem geplanten Lernweg folgt: Einstieg, Information, Aufgaben, Sicherung. Behebe offensichtliche Brüche, z. B. eine Aufgabe vor dem Material, das sie braucht. Ändere die Reihenfolge nur, wenn der Lernweg sonst nicht funktioniert.
+default_page_check_colleague_tasks_title#:#Arbeitsaufträge eindeutig
+default_page_check_colleague_tasks_prompt#:#Prüfe, ob eine andere Lehrkraft jeden Arbeitsauftrag ohne mündliche Erklärung einsetzen kann: Ist klar, was zu tun ist, in welcher Form und mit welchem Ergebnis? Mache unklare Aufträge eindeutig und ändere dabei so wenig Text wie möglich. Erhalte Nummern, Lücken und Operatoren.
+default_page_check_colleague_materials_title#:#Bezüge zwischen Aufgaben und Materialien
+default_page_check_colleague_materials_prompt#:#Prüfe, ob jeder Arbeitsauftrag eindeutig auf das richtige Material verweist (M1, Text, Tabelle, Bild) und ob jedes Material zu einer Aufgabe gehört. Kläre fehlende oder falsche Verweise mit vorhandenen Bezeichnungen.
+default_page_check_colleague_briefing_title#:#Ohne Einweisung einsetzbar
+default_page_check_colleague_briefing_prompt#:#Prüfe, ob Angaben fehlen, die eine fremde Lehrkraft für den Einsatz braucht (z. B. Hilfsmittel, Sozialform, Bearbeitungsform), soweit sie aus dem Material eindeutig hervorgehen. Erhalte vorhandene organisatorische Angaben und gehe sparsam mit Textänderungen um. Erfinde keine Zeitangaben oder Vorgaben; was fehlt und nicht ableitbar ist, nennst du als Hinweis.
+default_page_check_learner_next_title#:#Nächster Schritt erkennbar
+default_page_check_learner_next_prompt#:#Lies die Seite aus Sicht der Lernenden auf dem bestätigten Niveau. Ist an jeder Stelle klar, was als Nächstes zu tun ist? Behebe konkrete Hürden direkt, z. B. eine fehlende Überleitung oder einen Auftrag, der im Text versteckt ist. Erhalte Fachinhalt, Aufgaben und Lösungen.
+default_page_check_learner_materials_title#:#Materialbezüge klar
+default_page_check_learner_materials_prompt#:#Prüfe aus Sicht der Lernenden, ob sie zu jeder Aufgabe das richtige Material finden. Mache unklare Bezüge eindeutig (welcher Text, welche Tabelle, welches Bild). Erhalte Fachinhalt, Aufgaben und Lösungen.
+default_page_check_learner_result_title#:#Erwartetes Ergebnis klar
+default_page_check_learner_result_prompt#:#Prüfe aus Sicht der Lernenden, ob bei jeder Aufgabe erkennbar ist, welches Ergebnis erwartet wird (z. B. Stichpunkte, ganze Sätze, Tabelle ausfüllen). Ergänze das nur, wenn es aus der Aufgabe eindeutig hervorgeht. Erhalte Fachinhalt, Aufgaben und Lösungen.
+default_page_check_learner_layout_title#:#Reihenfolge und Darstellung
+default_page_check_learner_layout_prompt#:#Prüfe die Darstellung aus Sicht der Lernenden: Reihenfolge der Blöcke, doppelte Überschriften und Inhalte, irreführende Hervorhebungen, leere Blöcke. Behebe diese Störungen direkt im Entwurf. Erhalte Fachinhalt, Aufgaben und Lösungen.

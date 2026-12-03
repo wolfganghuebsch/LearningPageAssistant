@@ -1509,7 +1509,7 @@ page_plan_standard_title#:#Worksheet (standard)
 page_plan_standard_description#:#Worksheets and task sheets, also with solutions, tables and pictures
 ai_label_page_plan#:#Page plan %s: "%s" – use for: %s
 config_tab_checks#:#Checks
-config_checks_info#:#With the button "Check" in the chat the AI looks through a page for small errors that are plain to see. Every check has a name, a category and a prompt; in the chat the teacher ticks which checks run. The checks of the category "General" always come first and are ticked already. The AI may only propose small replacements; the result is a draft that the teacher looks at and saves.
+config_checks_info#:#These are the entries of the list that the button "Check" opens in the chat. Checks look for small errors that are plain to see and only propose small replacements; they are grouped by category, "General" comes first and is ticked. The parts of the perspectives (own view, school guidelines, learner view) split their standard prompt into single aspects; what the teacher ticks revises the page. The result is always a draft that the teacher looks at and saves.
 config_checks_title#:#Name
 config_checks_category#:#Category
 config_checks_category_info#:#Leave empty for "General". In the chat the checks are grouped by category.
@@ -1549,3 +1549,30 @@ ws_base_function_own#:#Sharpen learning goal and learning path
 ws_base_function_colleague#:#Make it usable without briefing
 ws_base_function_learner#:#Check clarity for learners
 ws_base_function_personal#:#%s (with my text)
+config_checks_kind#:#Kind
+config_checks_kind_info#:#A check only looks for small errors and proposes small replacements. A part of a perspective revises the page; in the chat it is listed under its perspective, and the ticked parts replace the whole standard prompt of the perspective there. The kind of the supplied entries is fixed.
+config_checks_kind_check#:#Check (small corrections)
+config_checks_kind_own#:#Part of the own view
+config_checks_kind_colleague#:#Part of the school guidelines
+config_checks_kind_learner#:#Part of the learner view
+ai_label_perspective_parts#:#Revise the page only under the following aspects; other aspects of this perspective are not part of the task:
+default_page_check_own_goal_title#:#Make the learning goal clear
+default_page_check_own_goal_prompt#:#Check from the view of the responsible teacher whether it is clear what learners learn with this page and should be able to do at the end. Make the focus of the page clearer with the existing material, e.g. with a more fitting heading or a clearer introductory sentence. Do not invent a new learning goal and do not add a list of learning goals.
+default_page_check_own_level_title#:#Check the subject level
+default_page_check_own_level_prompt#:#Check whether subject level, language and tasks fit the confirmed target level. Only adapt explanatory texts that are too hard or too easy; tasks, technical terms and content stay.
+default_page_check_own_path_title#:#Order the learning path
+default_page_check_own_path_prompt#:#Check whether the order of the page follows the planned learning path: introduction, information, tasks, consolidation. Fix obvious breaks, e.g. a task before the material it needs. Change the order only if the learning path does not work otherwise.
+default_page_check_colleague_tasks_title#:#Clear tasks
+default_page_check_colleague_tasks_prompt#:#Check whether another teacher can use every task without spoken explanation: is it clear what to do, in which form and with which result? Make unclear tasks clear and change as little text as possible. Keep numbers, gaps and operators.
+default_page_check_colleague_materials_title#:#Links between tasks and materials
+default_page_check_colleague_materials_prompt#:#Check whether every task clearly refers to the right material (M1, text, table, picture) and whether every material belongs to a task. Clarify missing or wrong references with the existing labels.
+default_page_check_colleague_briefing_title#:#Usable without briefing
+default_page_check_colleague_briefing_prompt#:#Check whether information is missing that another teacher needs to use the page (e.g. aids, social form, form of work), as far as it follows clearly from the material. Keep existing organisational details and change text sparingly. Do not invent times or requirements; what is missing and cannot be derived you name as a hint.
+default_page_check_learner_next_title#:#Next step recognisable
+default_page_check_learner_next_prompt#:#Read the page from the view of the learners at the confirmed level. Is it clear at every point what to do next? Fix concrete obstacles directly, e.g. a missing transition or a task hidden in the text. Keep subject content, tasks and solutions.
+default_page_check_learner_materials_title#:#Clear material references
+default_page_check_learner_materials_prompt#:#Check from the view of the learners whether they find the right material for every task. Make unclear references clear (which text, which table, which picture). Keep subject content, tasks and solutions.
+default_page_check_learner_result_title#:#Expected result clear
+default_page_check_learner_result_prompt#:#Check from the view of the learners whether every task shows which result is expected (e.g. key words, full sentences, filling in a table). Add this only if it follows clearly from the task. Keep subject content, tasks and solutions.
+default_page_check_learner_layout_title#:#Order and presentation
+default_page_check_learner_layout_prompt#:#Check the presentation from the view of the learners: order of the blocks, doubled headings and content, misleading emphasis, empty blocks. Fix these problems directly in the draft. Keep subject content, tasks and solutions.

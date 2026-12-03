@@ -882,8 +882,9 @@
     function chooseChecks() {
         if (busy) return;
         message("user", t("ws_check_button"));
-        const checks = config.checks ?? [];
-        // What is ticked: check keys, perspective steps { block, document } and the solutions mode.
+        // The entries of the tab "Checks": checks for small errors, and the parts of the base perspectives.
+        const checks = (config.checks ?? []).filter(entry => entry.kind === "check");
+        // What is ticked: check keys, steps { block, document, aspects } and the solutions mode.
         const chosenChecks = new Set();
         const chosenSteps = new Map();
         let solutions = "";
@@ -930,10 +931,23 @@
             if (general) chosenChecks.add(check.key);
             choice(check.title, general, checked => checked ? chosenChecks.add(check.key) : chosenChecks.delete(check.key));
         }
-        // 2. The base perspectives: the base prompt and every named prompt assigned to the button.
+        // 2. The base perspectives, each split into its parts (tab "Checks"). The ticked parts of one perspective run
+        //    together in one step instead of its whole standard prompt. Then the teacher's own text of the perspective,
+        //    if there is one, and every named prompt assigned to the button, each as a step of its own.
         for (const perspective of CHAIN) {
             heading(t("ws_perspective_" + perspective), perspective);
-            for (const documentId of ["", ...(config.documents?.[perspective] ?? []).map(entry => entry.scope + ":" + entry.id)]) {
+            const parts = (config.checks ?? []).filter(entry => entry.kind === perspective);
+            const partStep = { block: perspective, document: "", aspects: [] };
+            for (const part of parts) {
+                choice(part.title, false, checked => {
+                    partStep.aspects = checked ? [...partStep.aspects, part.key] : partStep.aspects.filter(key => key !== part.key);
+                    if (partStep.aspects.length) chosenSteps.set(perspective + "|parts", partStep);
+                    else chosenSteps.delete(perspective + "|parts");
+                });
+            }
+            // Without parts (all deleted) or with an own text, the whole prompt of the perspective can be chosen.
+            const whole = !parts.length || (config.personalBase ?? []).includes(perspective) ? [""] : [];
+            for (const documentId of [...whole, ...(config.documents?.[perspective] ?? []).map(entry => entry.scope + ":" + entry.id)]) {
                 const id = perspective + "|" + documentId;
                 choice(promptLabel(perspective, documentId), false, checked => checked
                     ? chosenSteps.set(id, { block: perspective, document: documentId }) : chosenSteps.delete(id));
@@ -976,6 +990,11 @@
     /* The name of a step of the list: a perspective or a building block. */
     const stepName = block => t(block.startsWith("block_") ? "ws_" + block : "ws_perspective_" + block);
 
+    /* The prompt of a step: the ticked parts of a perspective by name, otherwise the prompt chosen for it. */
+    const stepLabel = ({ block, document, aspects }) => aspects?.length
+        ? (config.checks ?? []).filter(entry => aspects.includes(entry.key)).map(entry => entry.title).join(", ")
+        : promptLabel(block, document);
+
     /* Runs what was ticked: solutions and checks first (no rewriting), then the perspectives and building blocks. */
     async function runChecks(keys, steps, solutions) {
         if (!keys.length && !steps.length && !solutions) {
@@ -985,7 +1004,7 @@
         const titles = [
             ...(config.checks ?? []).filter(check => keys.includes(check.key)).map(check => "• " + check.title),
             ...(solutions ? ["• " + t(solutions === "off" ? "ws_solutions_hide" : "ws_solutions_show")] : []),
-            ...steps.map(({ block, document }) => "• " + stepName(block) + " – " + promptLabel(block, document))
+            ...steps.map(step => "• " + stepName(step.block) + " – " + stepLabel(step))
         ];
         message("user", [t("ws_check_run"), ...titles].join("\n"));
         if (solutions || keys.length) {
@@ -1025,8 +1044,8 @@
             return;
         }
         if (announce) {
-            message("user", t("ws_block_apply_selected") + "\n" + selection.map(({ block, document }) =>
-                "• " + stepName(block) + " – " + promptLabel(block, document)).join("\n"));
+            message("user", t("ws_block_apply_selected") + "\n" + selection.map(step =>
+                "• " + stepName(step.block) + " – " + stepLabel(step)).join("\n"));
         }
         const level = storedLevel();
         if (level) {
@@ -1039,10 +1058,10 @@
 
     function improveSelected(selection, level) {
         run(t("ws_working"), async () => {
-            for (const [index, { block, document }] of selection.entries()) {
+            for (const [index, { block, document, aspects }] of selection.entries()) {
                 const indicator = working(t("ws_block_batch_step", index + 1, selection.length, stepName(block)));
                 try {
-                    showDraft(await improveRequest("", block, level, document), false);
+                    showDraft(await improveRequest("", block, level, document, aspects), false);
                 } catch (error) {
                     message("assistant", t("ws_block_batch_failed", stepName(block)) + "\n" + error.message);
                 } finally {
@@ -1194,13 +1213,15 @@
     }
 
     /** The AI rebuilds the whole page; the plugin checks it and lists what really changes. */
-    function improveRequest(requestText, perspective, level, documentId = "") {
+    function improveRequest(requestText, perspective, level, documentId = "", aspects = undefined) {
         return request({
             action: "optimize_page", target: config.refId, pageId: config.pageId, version: page.version,
             token: draftToken || undefined, request: requestText, perspective: perspective || undefined,
             targetLevel: level || storedLevel() || undefined,
             document: documentId ? Number(documentId.split(":")[1]) : undefined,
-            documentScope: documentId ? documentId.split(":")[0] : undefined
+            documentScope: documentId ? documentId.split(":")[0] : undefined,
+            // The ticked parts of a base perspective instead of its whole standard prompt (list of "Check").
+            aspects: aspects?.length ? aspects : undefined
         });
     }
 

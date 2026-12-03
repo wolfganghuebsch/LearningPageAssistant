@@ -649,6 +649,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $key = ilLearningPageAssistantChecks::key($body['check_key'] ?? null);
         $title = is_string($body['check_title'] ?? null) ? trim($body['check_title']) : '';
         $category = is_string($body['check_category'] ?? null) ? trim($body['check_category']) : '';
+        $kind = ilLearningPageAssistantChecks::kind($body['check_kind'] ?? null);
         $prompt = is_string($body['check_prompt'] ?? null) ? trim($body['check_prompt']) : '';
         $active = ($body['check_active'] ?? '') === '1';
         try {
@@ -667,14 +668,14 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 if (count(ilLearningPageAssistantChecks::all()) >= ilLearningPageAssistantChecks::MAX) {
                     return ['failure', sprintf($this->txt('config_checks_max'), ilLearningPageAssistantChecks::MAX)];
                 }
-                $key = ilLearningPageAssistantChecks::save('', $title, $category, $prompt, true);
+                $key = ilLearningPageAssistantChecks::save('', $kind, $title, $category, $prompt, true);
                 $DIC->ctrl()->setParameter($this, 'xlpa_check', $key);
                 return ['success', $this->txt('config_checks_created')];
             }
             if ($key === '') {
                 return ['failure', $this->txt('config_checks_failed')];
             }
-            ilLearningPageAssistantChecks::save($key, $title, $category, $prompt, $active);
+            ilLearningPageAssistantChecks::save($key, $kind, $title, $category, $prompt, $active);
             $DIC->ctrl()->setParameter($this, 'xlpa_check', $key);
             return ['success', $this->txt('config_checks_saved')];
         } catch (Throwable $error) {
@@ -1278,17 +1279,29 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $limit = self::PROMPT_LIMIT;
         $hidden = static fn(string $key): string => '<input type="hidden" name="csrf" value="' . $token . '">'
             . '<input type="hidden" name="check_key" value="' . $e($key) . '">';
-        // Name, category and prompt of a check, with ids of their own for each box.
+        // Name, kind, category and prompt of an entry, with ids of their own for each box. The kind of the plugin's
+        // own entries is fixed (see ilLearningPageAssistantChecks::DEFAULTS), so it is only shown there.
         $fields = static function (string $id, array $check) use ($e, $t, $limit): string {
             $title = $e($check['title']);
             $category = $e($check['category']);
             $prompt = $e($check['prompt']);
             $titleLimit = ilLearningPageAssistantChecks::TITLE_LIMIT;
             $categoryLimit = ilLearningPageAssistantChecks::CATEGORY_LIMIT;
+            $fixed = isset(ilLearningPageAssistantChecks::DEFAULTS[$check['key'] ?? '']) ? ' disabled' : '';
+            $options = '';
+            foreach (ilLearningPageAssistantChecks::KINDS as $kind) {
+                $options .= '<option value="' . $kind . '"' . (($check['kind'] ?? 'check') === $kind ? ' selected' : '') . '>'
+                    . $t('config_checks_kind_' . $kind) . '</option>';
+            }
             return <<<HTML
                 <div class="form-group">
                     <label for="xlpa_check_title_{$id}">{$t('config_checks_title')}</label>
                     <input class="form-control" id="xlpa_check_title_{$id}" name="check_title" maxlength="{$titleLimit}" value="{$title}" required>
+                </div>
+                <div class="form-group">
+                    <label for="xlpa_check_kind_{$id}">{$t('config_checks_kind')}</label>
+                    <select class="form-control" id="xlpa_check_kind_{$id}" name="check_kind" style="max-width:30rem"{$fixed}>{$options}</select>
+                    <p class="help-block">{$t('config_checks_kind_info')}</p>
                 </div>
                 <div class="form-group">
                     <label for="xlpa_check_category_{$id}">{$t('config_checks_category')}</label>
@@ -1302,16 +1315,23 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 HTML;
         };
         $deleteConfirm = $e(json_encode($this->txt('config_checks_delete_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
-        $colours = ['#2e6da4', '#5b8a3c', '#b35c1e', '#7a4f9a', '#1f8a8a', '#a8323e'];
+        // The colours of the kinds are those of the boxes in the list of the chat (assets/workspace.css).
+        $colours = ['check' => '#4a6489', 'own' => '#2e7d5b', 'colleague' => '#8a5a14', 'learner' => '#7a4f9a'];
         $boxes = '';
+        $currentKind = null;
         foreach ($checks as $index => $check) {
             $key = $check['key'];
             $id = $e($key);
-            // Switched off checks are grey: the chat does not offer them.
-            $colour = $check['active'] ? $colours[$index % count($colours)] : '#888';
+            // A heading before the entries of each kind: the checks, then the parts of each perspective.
+            if ($check['kind'] !== $currentKind) {
+                $currentKind = $check['kind'];
+                $boxes .= '<h3 style="margin:2rem 0 1rem;color:' . $colours[$currentKind] . '">' . $t('config_checks_kind_' . $currentKind) . '</h3>';
+            }
+            // Switched off entries are grey: the chat does not offer them.
+            $colour = $check['active'] ? $colours[$check['kind']] : '#888';
             $number = $index + 1;
             $title = $e($check['title']);
-            $category = $e($check['category']);
+            $category = $check['kind'] === 'check' ? $e($check['category']) : $t('config_checks_kind_' . $check['kind']);
             $checked = $check['active'] ? ' checked' : '';
             $boxes .= <<<HTML
                 <section id="xlpa-check-{$id}"
@@ -1337,7 +1357,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             <form method="post" action="{$action}" style="{$box}">
                 {$hidden('')}
                 <h3 style="margin-top:0">{$t('config_checks_new')}</h3>
-                {$fields('new', ['title' => '', 'category' => '', 'prompt' => ''])}
+                {$fields('new', ['key' => '', 'kind' => 'check', 'title' => '', 'category' => '', 'prompt' => ''])}
                 <button class="btn btn-primary" name="cmd[createCheck]" type="submit">{$t('config_checks_create')}</button>
             </form>
             HTML : '<p class="help-block">' . $e(sprintf($this->txt('config_checks_max'), ilLearningPageAssistantChecks::MAX)) . '</p>';

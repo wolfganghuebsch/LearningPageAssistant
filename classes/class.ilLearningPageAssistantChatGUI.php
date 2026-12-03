@@ -1669,6 +1669,15 @@ class ilLearningPageAssistantChatGUI
             $personal = in_array($perspective, self::PERSONAL_BASE_BUTTONS, true) ? self::personalBasePrompt($perspective) : '';
             $field = 'perspective_' . $perspective . '_prompt';
             $workflow = 'perspective_' . $perspective;
+            // The parts of the perspective the teacher ticked in the list of "Check" take the place of its whole
+            // standard prompt (see ilLearningPageAssistantChecks); assigned prompts of the school still apply.
+            $aspects = array_values(array_filter(is_array($body['aspects'] ?? null) ? $body['aspects'] : [], 'is_string'));
+            if ($aspects) {
+                $personal = ilLearningPageAssistantChecks::perspectiveInstructions($perspective, $aspects);
+                if ($personal === '') {
+                    $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_check_none_chosen')]);
+                }
+            }
             $instructions .= "\n" . ilLearningPageAssistantPlugin::text(str_starts_with($perspective, 'block_') ? 'ai_label_building_block_prompt' : 'ai_label_perspective_prompts') . ' '
                 . (isset(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS[$workflow])
                     ? ilLearningPageAssistantPlugin::workflowPrompt($workflow, $personal !== '' ? [$field => $personal] : [])
