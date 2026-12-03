@@ -890,12 +890,18 @@
         let solutions = "";
         // The model solutions ("detect", "create"): always last in the list and last in the run.
         const modelSolutions = new Set();
-        const item = message("assistant", t("ws_check_choose"), [
+        // One click: a package for the kind of page (tab "Checks" of the administration). The single entries stay
+        // reachable under "Einzeln auswählen".
+        const item = message("assistant", t("ws_package_choose"), [
+            ...PACKAGES.map(name => [t("ws_package_" + name), () => runPackage(name), false]),
             [t("ws_check_run"), () => runChecks([...chosenChecks], [...chosenSteps.values()], solutions,
                 MODEL_SOLUTION_MODES.filter(mode => modelSolutions.has(mode))), true]
         ]);
         const actions = item.querySelector(".lpa-message-buttons");
-        const apply = actions.querySelector("button");
+        const [apply, ...rest] = [...actions.querySelectorAll("button")].reverse();
+        const packageButtons = rest.reverse();
+        for (const button of packageButtons) button.classList.add("lpa-package-button");
+        suggestPackage(packageButtons);
         const update = () => { apply.disabled = !chosenChecks.size && !chosenSteps.size && !solutions && !modelSolutions.size; };
         const choices = document.createElement("div");
         choices.className = "lpa-block-choices";
@@ -991,9 +997,52 @@
             choice(t("ws_model_solution_" + mode), false, checked => checked ? modelSolutions.add(mode) : modelSolutions.delete(mode));
         }
         update();
-        actions.prepend(choices);
+        // The single entries are folded away: the packages are the usual way.
+        const single = document.createElement("details");
+        single.className = "lpa-package-single";
+        const summary = document.createElement("summary");
+        summary.textContent = t("ws_package_single");
+        single.append(summary, choices, apply);
+        actions.append(single);
         // The list is long: the chat shows its beginning (the question and the first choices), not its end.
         log.scrollTop += item.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
+    }
+
+    /* The packages of the button "Optimieren", in the order of their buttons. */
+    const PACKAGES = ["worksheet", "guide"];
+    /* The package the AI suggested for a page state (version and draft), so that it is asked once. */
+    const packageSuggestions = new Map();
+
+    /* Marks the button of the package that fits the page (the AI tells the kind of page); without an answer both stay alike. */
+    async function suggestPackage(buttons) {
+        const state = page.version + "|" + (draftToken || "");
+        try {
+            if (!packageSuggestions.has(state)) {
+                packageSuggestions.set(state, (await request({ action: "page_kind", target: config.refId, pageId: config.pageId,
+                    token: draftToken || undefined })).kind || "");
+            }
+        } catch (error) {
+            packageSuggestions.set(state, "");
+        }
+        const index = PACKAGES.indexOf(packageSuggestions.get(state));
+        const button = buttons[index];
+        if (!button) return;
+        button.classList.replace("btn-default", "btn-primary");
+        const hint = document.createElement("small");
+        hint.className = "lpa-package-hint";
+        hint.textContent = t("ws_package_recommended");
+        button.append(hint);
+    }
+
+    /* Runs a package with one click: its checks, the ticked parts of the perspectives and the model solutions. */
+    function runPackage(name) {
+        const keys = config.packages?.[name] ?? [];
+        const entries = (config.checks ?? []).filter(entry => keys.includes(entry.key));
+        const steps = CHAIN.map(perspective => ({ block: perspective, document: "",
+            aspects: entries.filter(entry => entry.kind === perspective).map(entry => entry.key) }))
+            .filter(step => step.aspects.length);
+        runChecks(entries.filter(entry => entry.kind === "check").map(entry => entry.key), steps, "",
+            MODEL_SOLUTION_MODES.filter(mode => keys.includes("solution_" + mode)), t("ws_package_" + name));
     }
 
     /* The name of a step of the list: a perspective or a building block. */
@@ -1025,7 +1074,7 @@
 
     /* Runs what was ticked: solutions and checks first (no rewriting), then the perspectives and building blocks,
        and the model solutions always last, so that they stay at the bottom of the finished page. */
-    async function runChecks(keys, steps, solutions, model = []) {
+    async function runChecks(keys, steps, solutions, model = [], label = t("ws_check_run")) {
         if (!keys.length && !steps.length && !solutions && !model.length) {
             message("assistant", t("ws_check_none_chosen"));
             return;
@@ -1036,7 +1085,7 @@
             ...steps.map(step => "• " + stepName(step.block) + " – " + stepLabel(step)),
             ...model.map(mode => "• " + t("ws_model_solution_" + mode))
         ];
-        message("user", [t("ws_check_run"), ...titles].join("\n"));
+        message("user", [label, ...titles].join("\n"));
         const after = model.length ? () => modelSolutionSteps(model) : null;
         if (solutions || keys.length || (after && !steps.length)) {
             await run(t("ws_check_working"), async () => {

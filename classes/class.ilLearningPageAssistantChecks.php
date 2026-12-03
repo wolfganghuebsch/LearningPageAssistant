@@ -325,4 +325,70 @@ class ilLearningPageAssistantChecks
             'title' => trim($check['title']), 'category' => trim($check['category']), 'active' => $check['active'],
         ], $checks));
     }
+
+    /**
+     * The packages of the button "Optimieren": one click runs a fixed selection of entries for a kind of page
+     * (worksheet, or general page such as a guide). A package lists keys of entries of this list and the two entries
+     * for model solutions (SOLUTION_ENTRIES). The administration puts them together in the tab "Checks"; the setting
+     * "page_check_packages" holds them, without it the plugin's own selection (PACKAGES) applies.
+     */
+    public const PACKAGES = [
+        'worksheet' => ['spelling', 'punctuation', 'pairs', 'colleague_tasks', 'colleague_materials', 'learner_next', 'learner_result',
+            'solution_detect', 'solution_create'],
+        'guide' => ['spelling', 'punctuation', 'pairs', 'own_path', 'learner_next', 'learner_materials', 'learner_layout'],
+    ];
+
+    /** The entries for model solutions, which always stand last (see ilLearningPageAssistantChatGUI::pageSolutions()). */
+    public const SOLUTION_ENTRIES = ['solution_detect', 'solution_create'];
+
+    /** The packages with the keys they hold, entries that no longer exist left out. */
+    public static function packages(): array
+    {
+        $stored = json_decode(ilLearningPageAssistantPlugin::storedPrompt('page_check_packages'), true);
+        $known = array_merge(array_column(self::all(), 'key'), self::SOLUTION_ENTRIES);
+        $packages = [];
+        foreach (self::PACKAGES as $package => $defaults) {
+            $keys = is_array($stored) && is_array($stored[$package] ?? null) ? $stored[$package] : $defaults;
+            $packages[$package] = array_values(array_intersect($known, array_filter($keys, 'is_string')));
+        }
+        return $packages;
+    }
+
+    /** Stores the keys of one package. */
+    public static function savePackage(string $package, array $keys): bool
+    {
+        if (!isset(self::PACKAGES[$package])) {
+            return false;
+        }
+        $stored = json_decode(ilLearningPageAssistantPlugin::storedPrompt('page_check_packages'), true);
+        $packages = is_array($stored) ? array_intersect_key($stored, self::PACKAGES) : [];
+        $known = array_merge(array_column(self::all(), 'key'), self::SOLUTION_ENTRIES);
+        $packages[$package] = array_values(array_intersect($known, array_filter($keys, 'is_string')));
+        ilLearningPageAssistantPlugin::storePrompt('page_check_packages', (string) json_encode($packages));
+        return true;
+    }
+
+    /** The packages for a prompt file, and whether those of a file can be taken over. */
+    public static function exportPackages(): array
+    {
+        return self::packages();
+    }
+
+    public static function validPackages(mixed $packages): bool
+    {
+        if (!is_array($packages) || array_diff_key($packages, self::PACKAGES)) {
+            return false;
+        }
+        foreach ($packages as $keys) {
+            if (!is_array($keys) || !array_is_list($keys) || count($keys) > self::MAX + 2 || array_filter($keys, static fn(mixed $key): bool => !is_string($key))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    public static function importPackages(array $packages): void
+    {
+        ilLearningPageAssistantPlugin::storePrompt('page_check_packages', (string) json_encode($packages));
+    }
 }

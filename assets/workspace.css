@@ -920,3 +920,27 @@ body.lpa-prefs-active .lpa-preview {
 .lpa-check-group-learner { --lpa-group-colour: #7a4f9a; }
 .lpa-check-group-interactive { --lpa-group-colour: #1f7a8a; }
 .lpa-check-group-solution { --lpa-group-colour: #4f6b3a; }
+
+/* The packages of the button "Optimieren": large buttons, the fitting one marked; the single entries folded below. */
+.lpa-package-button {
+    display: block;
+    width: 100%;
+    margin: 0 0 .4rem;
+    padding: .6rem .8rem;
+    font-size: 1.05em;
+    text-align: left;
+    white-space: normal;
+}
+.lpa-package-hint {
+    display: block;
+    font-size: .8em;
+    opacity: .85;
+}
+.lpa-package-single {
+    width: 100%;
+    margin-top: .3rem;
+}
+.lpa-package-single > summary {
+    cursor: pointer;
+    margin-bottom: .4rem;
+}

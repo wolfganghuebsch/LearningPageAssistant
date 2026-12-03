@@ -113,6 +113,9 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'solutions_toggle') {
             $this->toggleSolutions($body);
         }
+        if ($action === 'page_kind') {
+            $this->pageKind($body);
+        }
         if ($action === 'page_solutions') {
             $this->pageSolutions($body);
         }
@@ -1968,6 +1971,54 @@ class ilLearningPageAssistantChatGUI
     }
 
     /**
+     * The kind of the page for the button "Optimieren": "worksheet" (tasks for learners to work on) or "guide" (a
+     * general page, e.g. information or instructions). The AI decides with the prompt page_kind_prompt from the
+     * beginning of every element; the chat only highlights the fitting package, the teacher still chooses.
+     */
+    private function pageKind(array $body): never
+    {
+        $snapshot = $this->savedPageSnapshot($body, false);
+        $document = $snapshot['document'];
+        if (is_string($body['token'] ?? null) && $body['token'] !== '') {
+            $stored = ilSession::get(self::OPTIMIZE_DRAFT);
+            if (is_array($stored) && hash_equals((string) $stored['token'], $body['token'])) {
+                $document = new DOMDocument();
+                $document->loadXML($stored['xml'], LIBXML_NONET);
+            }
+        }
+        $page = [];
+        foreach (ilLearningPageAssistantOptimizer::describe(ilLearningPageAssistantOptimizer::elements($document)) as $entry) {
+            unset($entry['verdacht']);
+            // The beginning of each element is enough to tell the kind of page, and keeps the request quick.
+            foreach (['text', 'inhalt'] as $key) {
+                if (isset($entry[$key])) {
+                    $entry[$key] = mb_strimwidth($entry[$key], 0, 300, '…');
+                }
+            }
+            $page[] = $entry;
+        }
+        if (!$page) {
+            $this->respond(200, ['kind' => '']);
+        }
+        try {
+            $result = json_decode($this->requestModel([
+                '_phase' => 'page_kind', 'store' => false, 'max_output_tokens' => 800,
+                'reasoning' => ['effort' => 'low'],
+                'text' => ['format' => ['type' => 'json_object']],
+                'instructions' => ilLearningPageAssistantPlugin::prompt('page_kind_prompt'),
+                'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'seite' => array_slice($page, 0, 120)],
+                    JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ], 60, false, true), true);
+        } catch (Throwable) {
+            // Without a suggestion both packages stay offered alike.
+            $this->respond(200, ['kind' => '']);
+        }
+        $kind = is_array($result) && is_string($result['kind'] ?? null) && isset(ilLearningPageAssistantChecks::PACKAGES[$result['kind']])
+            ? $result['kind'] : '';
+        $this->respond(200, ['kind' => $kind]);
+    }
+
+    /**
      * Model solutions, always at the bottom of the page (list "Check", entries "Musterlösungen erkennen" and
      * "Musterlösung erzeugen"). The page ends with a part of its own under a heading of level 1 "Lösungen"
      * (page_plan_solution_heading), as the import makes it; each group of it is led by a heading of level 3 that names
@@ -3671,7 +3722,7 @@ class ilLearningPageAssistantChatGUI
             'editorId' => bin2hex(random_bytes(8)),
             'documents' => self::documentChoicesSafe($DIC->user()->getId()),
             // The checks of the button "Check", grouped by category (see ilLearningPageAssistantChecks::offered()).
-            'checks' => ilLearningPageAssistantChecks::offered(),
+            'checks' => ilLearningPageAssistantChecks::offered(), 'packages' => ilLearningPageAssistantChecks::packages(),
             'empty' => $empty, 'pageTitle' => $pageTitle, 'moduleTitle' => ilObject::_lookupTitle(ilObject::_lookupObjId($refId)),
             'editUrl' => $editUrl, 'styles' => $styles, 'labels' => $labels,
             'links' => self::moduleLinks($root, $refId, $pageId),

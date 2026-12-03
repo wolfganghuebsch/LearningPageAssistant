@@ -84,6 +84,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'page_check_prompt' => ['config_prompt_page_check', 10],
         'page_solution_detect_prompt' => ['config_prompt_page_solution_detect', 10],
         'page_solution_create_prompt' => ['config_prompt_page_solution_create', 10],
+        'page_kind_prompt' => ['config_prompt_page_kind', 6],
         'draft_review_prompt' => ['config_prompt_draft_review', 8],
         'source_fidelity_review_prompt' => ['config_prompt_source_fidelity_review', 6],
         'pdf_fidelity_review_prompt' => ['config_prompt_pdf_fidelity_review', 8],
@@ -178,7 +179,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts',
         'savePromptGroup', 'saveDocumentButtons', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument',
         'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'importPrompts', 'importBundledPrompts', 'writePromptBundle',
-        'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck'];
+        'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage'];
 
     public function performCommand(string $cmd): void
     {
@@ -219,7 +220,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -255,6 +256,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern' => $this->changePattern($cmd, $settings, $body),
                 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant' => $this->changePagePlans($cmd, $body),
                 'saveCheck', 'createCheck', 'deleteCheck' => $this->changeChecks($cmd, $body),
+                'savePackage' => ilLearningPageAssistantChecks::savePackage((string) ($body['package'] ?? ''),
+                    is_array($body['package_keys'] ?? null) ? $body['package_keys'] : [])
+                    ? ['success', $this->txt('config_packages_saved')] : ['failure', $this->txt('config_checks_failed')],
             };
             // A changed prompt set is written as the prompt files that are bundled with the plugin (see PromptBundle).
             // The settings are saved in any case; a failure of the prompt files is shown next to the success message.
@@ -320,6 +324,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             'level_prompt' => ilLearningPageAssistantPlugin::prompt('level_prompt'), 'assignments' => $assignments,
             'page_plans' => ilLearningPageAssistantPagePlans::exportData(), 'page_plan_active' => ilLearningPageAssistantPagePlans::active(),
             'page_checks' => ilLearningPageAssistantChecks::exportData(),
+            'page_check_packages' => ilLearningPageAssistantChecks::exportPackages(),
             'general' => [
                 'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                 'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
@@ -469,7 +474,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if ((array_key_exists('page_plans', $data) && !ilLearningPageAssistantPagePlans::validData($data['page_plans'], self::PROMPT_LIMIT))
             || (array_key_exists('page_plan_active', $data) && !is_string($data['page_plan_active']))
             // Checks came with later prompt files too; a file without them leaves the checks as they are.
-            || (array_key_exists('page_checks', $data) && !ilLearningPageAssistantChecks::validData($data['page_checks'], self::PROMPT_LIMIT))) {
+            || (array_key_exists('page_checks', $data) && !ilLearningPageAssistantChecks::validData($data['page_checks'], self::PROMPT_LIMIT))
+            || (array_key_exists('page_check_packages', $data) && !ilLearningPageAssistantChecks::validPackages($data['page_check_packages']))) {
             return $invalid;
         }
         foreach ($assignments as $fields) {
@@ -526,6 +532,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         if (array_key_exists('page_checks', $data)) {
             ilLearningPageAssistantChecks::importData($data['page_checks']);
+        }
+        if (array_key_exists('page_check_packages', $data)) {
+            ilLearningPageAssistantChecks::importPackages($data['page_check_packages']);
         }
         return true;
     }
@@ -744,7 +753,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const PHASES = ['page_plan_choice', 'page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
         'level', 'review', 'review_revision', 'block_split', 'block_conversion', 'block_fix', 'logic_review', 'image_question',
         'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification', 'page_check',
-        'page_solution_detect', 'page_solution_create'];
+        'page_solution_detect', 'page_solution_create', 'page_kind'];
 
     /** The readable name of a step of a run; an unknown one keeps its technical name. */
     private function phaseName(string $phase): string
@@ -1392,12 +1401,66 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 </div>
             </section>
             HTML;
+        // The packages of the button "Optimieren" (one click each): which entries each runs, and the prompt with which
+        // the AI tells the kind of page so that the chat can point at the fitting package.
+        $entryNames = array_column($checks, 'title', 'key') + [
+            'solution_detect' => $this->txt('ws_model_solution_detect'), 'solution_create' => $this->txt('ws_model_solution_create')];
+        $entryKinds = array_column($checks, 'kind', 'key') + ['solution_detect' => 'solution', 'solution_create' => 'solution'];
+        $packageForms = '';
+        foreach (ilLearningPageAssistantChecks::packages() as $package => $chosen) {
+            $groups = '';
+            foreach ([...ilLearningPageAssistantChecks::KINDS, 'solution'] as $kind) {
+                $items = '';
+                foreach ($entryNames as $key => $name) {
+                    if (($entryKinds[$key] ?? '') !== $kind) {
+                        continue;
+                    }
+                    $checked = in_array($key, $chosen, true) ? ' checked' : '';
+                    $items .= '<div class="checkbox" style="margin:.15rem 0"><label><input type="checkbox" name="package_keys[]" value="'
+                        . $e($key) . '"' . $checked . '> ' . $e($name) . '</label></div>';
+                }
+                if ($items !== '') {
+                    $groups .= '<div style="min-width:14rem;flex:1"><strong>' . $t($kind === 'solution' ? 'ws_model_solution_heading' : 'config_checks_kind_' . $kind)
+                        . '</strong>' . $items . '</div>';
+                }
+            }
+            $packageForms .= <<<HTML
+                <form method="post" action="{$action}" style="border-top:1px solid #d5dde6;padding-top:.5rem;margin-top:.5rem">
+                    <input type="hidden" name="csrf" value="{$token}">
+                    <input type="hidden" name="package" value="{$package}">
+                    <h4 style="margin:.25rem 0 .5rem">{$t('ws_package_' . $package)}</h4>
+                    <div style="display:flex;flex-wrap:wrap;gap:1rem">{$groups}</div>
+                    <button class="btn btn-primary" name="cmd[savePackage]" type="submit" style="margin-top:.5rem">{$t('config_save')}</button>
+                </form>
+                HTML;
+        }
+        $kindPrompt = trim(ilLearningPageAssistantPlugin::storedPrompt('page_kind_prompt'));
+        $kindPrompt = $e($kindPrompt !== '' ? $kindPrompt : ilLearningPageAssistantPlugin::defaultPrompt('page_kind_prompt'));
+        $packages = <<<HTML
+            <section style="border:2px solid #2f4b6e;border-radius:6px;margin:0 0 2rem;background:#fff;overflow:hidden">
+                <div style="background:#2f4b6e;color:#fff;padding:.6rem 1rem"><h3 style="margin:0;color:#fff">{$t('config_packages_heading')}</h3></div>
+                <div style="padding:.75rem 1rem">
+                    <p class="help-block">{$t('config_packages_info')}</p>
+                    {$packageForms}
+                    <details style="margin-top:1rem">
+                        <summary>{$t('config_prompt_page_kind')}</summary>
+                        <form method="post" action="{$action}">
+                            <input type="hidden" name="csrf" value="{$token}">
+                            <p class="help-block">{$t('config_prompt_page_kind_info')}</p>
+                            <textarea class="form-control" name="page_kind_prompt" rows="8" maxlength="{$limit}">{$kindPrompt}</textarea>
+                            <button class="btn btn-primary" name="cmd[savePrompts]" type="submit" style="margin-top:.5rem">{$t('config_save')}</button>
+                        </form>
+                    </details>
+                </div>
+            </section>
+            HTML;
         // The general rules that apply to every check (what a replacement may be, the answer format).
         $rules = trim(ilLearningPageAssistantPlugin::storedPrompt('page_check_prompt'));
         $rules = $e($rules !== '' ? $rules : ilLearningPageAssistantPlugin::defaultPrompt('page_check_prompt'));
         return <<<HTML
             <h2>{$t('config_tab_checks')}</h2>
             <p class="help-block">{$t('config_checks_info')}</p>
+            {$packages}
             <details style="{$box}">
                 <summary>{$t('config_prompt_page_check')}</summary>
                 <form method="post" action="{$action}">
