@@ -1172,6 +1172,8 @@ class ilLearningPageAssistantLearningModule
         if ($pageContent->update() !== true) {
             throw new RuntimeException(ilLearningPageAssistantPlugin::text('page_content_rejected'));
         }
+        // The page as the import wrote it: the teacher can go back to this version later.
+        ilLearningPageAssistantPageLevel::captureImport($page->getId());
     }
 
     /**

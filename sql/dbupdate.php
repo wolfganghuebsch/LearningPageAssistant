@@ -123,3 +123,8 @@ ilLearningPageAssistantPattern::addMetaColumns($ilDB);
 // so that a change of level is computed from that version and the steps run again.
 ilLearningPageAssistantPageLevel::addBaseColumns($ilDB);
 ?>
+<#12>
+<?php
+// The version of each page right after its import (found in the ILIAS page history), to go back to it.
+ilLearningPageAssistantPageLevel::addImportColumns($ilDB);
+?>

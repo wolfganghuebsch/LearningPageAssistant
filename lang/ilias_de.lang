@@ -1635,3 +1635,10 @@ ws_level_rebuild_done#:#Fertig: Die Seite ist an das Niveau %s angepasst. Prüfe
 ws_level_adapting#:#Ich schreibe die Absätze für das Niveau um …
 opt_level_adapted#:#%d von %d Absätzen für das Niveau „%s“ umgeschrieben; Aufbau, Kästen und Bausteine sind unverändert.
 config_trace_phase_level_adapt#:#Seite an Zielniveau anpassen
+ws_import_reset_button#:#Zur Importfassung zurück
+ws_import_reset_confirm#:#Willst du die Seite wirklich auf den Stand direkt nach dem Import zurücksetzen? Alles, was seitdem ergänzt oder geändert wurde (Bausteine, Optimierungen, Änderungen von Hand), fehlt dann. Du siehst zuerst einen Entwurf; erst beim Speichern wird die Seite zurückgesetzt.
+ws_import_reset_yes#:#Ja, zur Importfassung zurück
+ws_import_reset_no#:#Nein, Seite behalten
+ws_import_reset_missing#:#Die Importfassung dieser Seite finde ich im ILIAS-Verlauf nicht mehr (vielleicht wurde der Verlauf gekürzt oder ist für dieses Lernmodul abgeschaltet).
+ws_import_reset_kept#:#Gut, die Seite bleibt, wie sie ist.
+opt_import_reset#:#Seite auf den Stand direkt nach dem Import zurückgesetzt. Beim Speichern wird diese Fassung auch die Ausgangsfassung für Niveauwechsel; die gemerkten Schritte entfallen.

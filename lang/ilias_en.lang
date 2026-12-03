@@ -1637,3 +1637,10 @@ opt_level_adapted#:#%d of %d paragraphs rewritten for the level "%s"; structure,
 config_trace_phase_level_adapt#:#Adapt page to target level
 opt_level_adapted#:#%d of %d paragraphs rewritten for the level "%s"; structure, boxes and building blocks are unchanged.
 config_trace_phase_level_adapt#:#Adapt page to target level
+ws_import_reset_button#:#Back to the imported version
+ws_import_reset_confirm#:#Do you really want to reset the page to how it was right after the import? Everything added or changed since (building blocks, optimizations, changes by hand) will be gone. You see a draft first; the page is only reset when you save it.
+ws_import_reset_yes#:#Yes, back to the imported version
+ws_import_reset_no#:#No, keep the page
+ws_import_reset_missing#:#I can no longer find the imported version of this page in the ILIAS history (the history may have been shortened or is switched off for this learning module).
+ws_import_reset_kept#:#Fine, the page stays as it is.
+opt_import_reset#:#Page reset to how it was right after the import. When saved, this version also becomes the starting version for changes of level; the remembered steps are dropped.

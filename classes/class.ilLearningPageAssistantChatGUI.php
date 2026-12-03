@@ -146,6 +146,9 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'level_adapt') {
             $this->levelAdapt($body);
         }
+        if ($action === 'import_reset') {
+            $this->importReset($body);
+        }
         if ($action === 'logic_check') {
             $this->logicCheck($body);
         }
@@ -1485,7 +1488,8 @@ class ilLearningPageAssistantChatGUI
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text($action === 'preview_saved_page'
                 ? 'saved_page_presentation_failed' : 'saved_page_save_failed')]);
         }
-        $this->respond(200, ['saved' => true, 'history' => $this->rememberSave($body, $before), 'visible' => self::makeVisible($body)]);
+        $this->respond(200, ['saved' => true, 'history' => $this->rememberSave($body, $before), 'visible' => self::makeVisible($body),
+            'importOriginal' => ilLearningPageAssistantPageLevel::importState((int) $body['pageId'])]);
     }
 
     /** The validation messages ILIAS returns when it rejects page XML, short enough for the chat. */
@@ -2587,6 +2591,35 @@ class ilLearningPageAssistantChatGUI
             'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
     }
 
+    /**
+     * Back to the page as the import wrote it: a draft of that version (from the ILIAS history, see
+     * ilLearningPageAssistantPageLevel::importContent()) that the teacher sees and saves. Saving it also makes it the
+     * starting version for changes of level and forgets the steps since (see saveOptimized()).
+     */
+    private function importReset(array $body): never
+    {
+        $snapshot = $this->savedPageSnapshot($body, true);
+        $pageId = (int) $body['pageId'];
+        $content = ilLearningPageAssistantPageLevel::importContent($pageId);
+        $document = new DOMDocument();
+        if ($content === null || !$document->loadXML($content, LIBXML_NONET)) {
+            $this->respond(200, ['missing' => true]);
+        }
+        $xml = (string) $document->saveXML($document->documentElement);
+        try {
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], $pageId, $snapshot['draft']['title'], $xml);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant import_reset: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
+        }
+        $token = bin2hex(random_bytes(16));
+        ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => [], 'reset' => true]);
+        $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
+            'summary' => [ilLearningPageAssistantPlugin::text('opt_import_reset')],
+            'losses' => []]);
+    }
+
     /** Inline markup of a paragraph that the level adaptation can carry over as markers; any other keeps the paragraph as it is. */
     private const ADAPT_MARKUP = ['Strong' => '**', 'Important' => '**', 'Emph' => '*', 'Accent' => '*'];
 
@@ -3200,8 +3233,13 @@ class ilLearningPageAssistantChatGUI
         }
         $history = $this->rememberSave($body, $before);
         ilLearningPageAssistantPageLevel::addSteps((int) $body['pageId'], is_array($stored['steps'] ?? null) ? $stored['steps'] : []);
+        // Back at the import version: it is the starting version again, and the steps since are gone with it.
+        if (!empty($stored['reset'])) {
+            ilLearningPageAssistantPageLevel::captureBase((int) $body['pageId'], ilLearningPageAssistantPageLevel::get((int) $body['pageId'])['level'] ?? '', true);
+        }
         ilSession::clear(self::OPTIMIZE_DRAFT);
-        $this->respond(200, ['saved' => true, 'history' => $history, 'visible' => self::makeVisible($body), 'renamed' => $renamed]);
+        $this->respond(200, ['saved' => true, 'history' => $history, 'visible' => self::makeVisible($body), 'renamed' => $renamed,
+            'importOriginal' => ilLearningPageAssistantPageLevel::importState((int) $body['pageId'])]);
     }
 
     /**
@@ -4094,6 +4132,8 @@ class ilLearningPageAssistantChatGUI
             'endpoint' => $endpoint, 'csrf' => self::csrfToken(), 'refId' => $refId, 'pageId' => $pageId,
             // The stored target level of the page (see ilLearningPageAssistantPageLevel).
             'pageLevel' => $pageId > 0 ? ilLearningPageAssistantPageLevel::get((int) $pageId) : null,
+            // Only an imported page can go back to its import version (null for pages made by hand).
+            'importOriginal' => $pageId > 0 ? ilLearningPageAssistantPageLevel::importState((int) $pageId) : null,
             // The names of the levels the chat offers for choosing (the descriptions stay on the server).
             'levels' => array_map(static fn(array $level): array => ['name' => $level['name']], ilLearningPageAssistantPlugin::levels()),
             'editorId' => bin2hex(random_bytes(8)),

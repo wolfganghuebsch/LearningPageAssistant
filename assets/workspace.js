@@ -606,6 +606,9 @@
     let historyCount = 0;
     const undoLastButton = button(t("ws_history_last"), "btn-default", () => undo("last"));
     const undoAllButton = button(t("ws_history_all"), "btn-link", () => undo("all"));
+    /* Back to the version of the import; only for imported pages, once the assistant or the teacher changed them. */
+    let importOriginal = config.importOriginal ?? null;
+    const importResetButton = button(t("ws_import_reset_button"), "btn-link", () => confirmImportReset());
     /* Chosen check documents for the own and the colleague view; empty means the prompt only. */
     const documentChoice = { own: "", colleague: "", learner: "", interactive: "" };
     const documentSelects = {};
@@ -734,7 +737,7 @@
         updateLevelInfo();
         const draft = document.createElement("div");
         draft.className = "lpa-draft-actions";
-        draft.append(saveButton, discardButton, undoLastButton, undoAllButton);
+        draft.append(saveButton, discardButton, undoLastButton, undoAllButton, importResetButton);
         // Appending material is only offered while no draft is open, in a row of its own.
         const append = button(t("ws_append_button"), "btn-link lpa-append", () => showDropZone(true));
         const syncAppend = () => { append.hidden = !saveButton.hidden; };
@@ -808,6 +811,32 @@
     function updateHistoryButtons() {
         undoLastButton.hidden = historyCount === 0;
         undoAllButton.hidden = historyCount < 2;
+        importResetButton.hidden = !importOriginal?.changed;
+    }
+
+    /* Asks once more: going back drops everything added since the import (it comes as a draft that still has to be saved). */
+    function confirmImportReset() {
+        if (busy) return;
+        if (draftToken) {
+            message("assistant", t("ws_level_draft_open"));
+            return;
+        }
+        message("user", t("ws_import_reset_button"));
+        message("assistant", t("ws_import_reset_confirm"), [
+            [t("ws_import_reset_yes"), () => importReset(), true],
+            [t("ws_import_reset_no"), () => message("assistant", t("ws_import_reset_kept")), false]
+        ]);
+    }
+
+    function importReset() {
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "import_reset", target: config.refId, pageId: config.pageId, version: page.version });
+            if (result.missing) {
+                message("assistant", t("ws_import_reset_missing"));
+                return;
+            }
+            showDraft(result, false);
+        });
     }
 
     function undo(mode) {
@@ -1880,6 +1909,8 @@
                     token: draftToken, editorId: config.editorId })
                 : await request({ action: "save_saved_page", ...draftPayload(), editorId: config.editorId });
             historyCount = saved.history ?? historyCount;
+            // An imported page differs from its import version after a save (a reset saved goes back to it).
+            if (importOriginal) importOriginal = { changed: saved.importOriginal?.changed ?? true };
             draftLosses = [];
             updateHistoryButtons();
             await loadPage();

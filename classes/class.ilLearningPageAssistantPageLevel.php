@@ -14,6 +14,9 @@ declare(strict_types=1);
  * dated with the time of that version), so the base is found by that date and checked by a hash of its content.
  * The essential steps of the assistant saved on the page since (building blocks, packages, model solutions, own
  * requests) are kept here too, so that they can run again on the new level.
+ *
+ * The version of a page right after an import is recorded the same way (date and hash), so that the teacher can go
+ * back to it; pages made by hand have none.
  */
 final class ilLearningPageAssistantPageLevel
 {
@@ -43,6 +46,99 @@ final class ilLearningPageAssistantPageLevel
                 $db->addTableColumn(self::TABLE, $name, $definition);
             }
         }
+    }
+
+    /** Adds the columns of the import version; called by the database update of the plugin. */
+    public static function addImportColumns(ilDBInterface $db): void
+    {
+        if (!$db->tableExists(self::TABLE)) {
+            return;
+        }
+        foreach (['import_change' => 30, 'import_hash' => 64] as $name => $length) {
+            if (!$db->tableColumnExists(self::TABLE, $name)) {
+                $db->addTableColumn(self::TABLE, $name, ['type' => 'text', 'length' => $length, 'notnull' => false]);
+            }
+        }
+    }
+
+    /** Whether the database update with the import columns has run. */
+    private static function hasImport(ilDBInterface $db): bool
+    {
+        return $db->tableExists(self::TABLE) && $db->tableColumnExists(self::TABLE, 'import_hash');
+    }
+
+    /** Records the page as it is saved now as its import version (called right after an import wrote the page). */
+    public static function captureImport(int $pageId): void
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !self::hasImport($db)) {
+            return;
+        }
+        $page = self::pageRow($db, $pageId);
+        if ($page === null) {
+            return;
+        }
+        $values = ['import_change' => ['text', (string) $page['last_change']], 'import_hash' => ['text', hash('sha256', (string) $page['content'])]];
+        if (self::rowExists($db, $pageId)) {
+            $db->update(self::TABLE, $values, ['page_id' => ['integer', $pageId]]);
+            return;
+        }
+        $db->insert(self::TABLE, ['page_id' => ['integer', $pageId], 'level' => ['text', ''], 'source' => ['text', self::SOURCE_AI],
+            'usr_id' => ['integer', $DIC->user()->getId()], 'updated' => ['integer', time()], 'steps' => ['clob', '[]']] + $values);
+    }
+
+    /**
+     * Whether the page came from an import and whether it changed since: null for a page made by hand.
+     *
+     * @return array{changed: bool}|null
+     */
+    public static function importState(int $pageId): ?array
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !self::hasImport($db)) {
+            return null;
+        }
+        $row = $db->fetchAssoc($db->queryF('SELECT import_hash FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]));
+        if (!is_array($row) || (string) $row['import_hash'] === '') {
+            return null;
+        }
+        $page = self::pageRow($db, $pageId);
+        return ['changed' => $page === null || !hash_equals((string) $row['import_hash'], hash('sha256', (string) $page['content']))];
+    }
+
+    /** The content of the page right after its import (from the page itself or the ILIAS history), or null. */
+    public static function importContent(int $pageId): ?string
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !self::hasImport($db)) {
+            return null;
+        }
+        $row = $db->fetchAssoc($db->queryF('SELECT import_change, import_hash FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]));
+        return is_array($row) && (string) $row['import_hash'] !== ''
+            ? self::versionContent($db, $pageId, (string) $row['import_change'], (string) $row['import_hash']) : null;
+    }
+
+    /**
+     * A saved version of a page by its date and hash: the page itself while it is still that version, otherwise the
+     * entry of the ILIAS history with that date. Null if ILIAS no longer has it or the content is not the recorded one.
+     */
+    private static function versionContent(ilDBInterface $db, int $pageId, string $change, string $hash): ?string
+    {
+        $page = self::pageRow($db, $pageId);
+        if ($page !== null && hash_equals($hash, hash('sha256', (string) $page['content']))) {
+            return (string) $page['content'];
+        }
+        $result = $db->queryF("SELECT content FROM page_history WHERE page_id = %s AND parent_type = 'lm' AND lang = '-' AND hdate = %s"
+            . ' ORDER BY nr DESC', ['integer', 'timestamp'], [$pageId, $change]);
+        while ($row = $db->fetchAssoc($result)) {
+            if (hash_equals($hash, hash('sha256', (string) $row['content']))) {
+                return (string) $row['content'];
+            }
+        }
+        return null;
     }
 
     /** Whether the database update with the base columns has run. */
@@ -200,21 +296,7 @@ final class ilLearningPageAssistantPageLevel
         global $DIC;
         $db = $DIC->database();
         $base = self::base($pageId);
-        if ($base === null) {
-            return null;
-        }
-        $page = self::pageRow($db, $pageId);
-        if ($page !== null && hash_equals($base['hash'], hash('sha256', (string) $page['content']))) {
-            return (string) $page['content'];
-        }
-        $result = $db->queryF("SELECT content FROM page_history WHERE page_id = %s AND parent_type = 'lm' AND lang = '-' AND hdate = %s"
-            . ' ORDER BY nr DESC', ['integer', 'timestamp'], [$pageId, $base['change']]);
-        while ($row = $db->fetchAssoc($result)) {
-            if (hash_equals($base['hash'], hash('sha256', (string) $row['content']))) {
-                return (string) $row['content'];
-            }
-        }
-        return null;
+        return $base === null ? null : self::versionContent($db, $pageId, $base['change'], $base['hash']);
     }
 
     /** The essential steps saved on the page since its base, oldest first (see addSteps()). */
