@@ -42,6 +42,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'graphic_check_prompt' => ['config_prompt_graphic_check', 7],
         'graphic_insert_prompt' => ['config_prompt_graphic_insert', 7],
         'polish_prompt' => ['config_prompt_polish', 7],
+        'polish_original_prompt' => ['config_prompt_polish_original', 7],
+        'polish_consistency_prompt' => ['config_prompt_polish_consistency', 7],
         'draft_question_edits_prompt' => ['config_prompt_draft_question_edits', 7],
         'visible_page_audit_prompt' => ['config_prompt_visible_page_audit', 7],
         'source_comparison_audit_prompt' => ['config_prompt_source_comparison_audit', 7],

@@ -1795,3 +1795,16 @@ vocab_mail_closings#:#Mit freundlichen Grüßen|Freundliche Grüße|Viele Grüß
 vocab_mail_header_labels#:#Von|An|Cc|Datum|Betreff|Gesendet
 vocab_mail_salutations#:#Sehr geehrte|Sehr geehrter|Sehr geehrtes|Liebe|Lieber|Hallo|Guten Tag
 opt_head_kept#:#Lernfeld und Lernsituation im Kopfkasten wiederhergestellt: %s.
+config_prompt_polish_consistency#:#Feinschliff: Stimmigkeit der Seite
+config_prompt_polish_consistency_info#:#Gilt für „Feinschliff“: Das Plugin prüft die Seite selbst auf Unstimmigkeiten (Lücken in der Nummerierung, uneinheitliche Aufgabenüberschriften, leere Platzhalter, Schreiblinien, Lösungen ohne passende Aufgabe) und gibt sie der KI als Aufträge.
+config_prompt_polish_original#:#Feinschliff: Abgleich mit dem Original
+config_prompt_polish_original_info#:#Gilt für „Feinschliff“, wenn die Seite importiert wurde: Die KI bekommt den Aufbau der Seite direkt nach dem Import (Überschriften und Nummern) und gleicht die Seite damit ab.
+consistency_number_gap#:#In der Nummerierung der Aufgaben fehlt %s (vorhanden: %s).
+consistency_open#:#Noch offen: %s
+consistency_placeholder#:#Unter „%s“ steht nur der Platzhalter „…“: Fülle ihn mit passendem Inhalt oder entferne ihn.
+consistency_solution_labels#:#In den Lösungen steht %s, auf der Seite gibt es keine Teilaufgabe dazu.
+consistency_task_forms#:#Aufgabenüberschriften sind uneinheitlich: als Überschrift „%s“, als Text „%s“. Alle Aufgaben bekommen eine Überschrift.
+consistency_writing_lines#:#Schreiblinien „____“ vom Papier in „%s“: Entferne sie auf der digitalen Seite.
+default_polish_consistency_prompt#:#Unter pruefung_stimmigkeit stehen Unstimmigkeiten, die das Plugin auf der Seite gefunden hat. Behebe jede davon. Prüfe die Seite außerdem selbst auf innere Stimmigkeit: Gleichartige Teile (alle Aufgabenüberschriften, alle Aufgabenkästen, alle Teilaufgaben) sehen überall gleich aus, die Nummerierung hat keine Lücken, und jede Aufgabe ist als eigene Aufgabe mit Überschrift und eigenem Aufgabenkasten zu erkennen.
+default_polish_original_prompt#:#Unter aufbau_original steht der Aufbau der Seite direkt nach dem Import: ihre Überschriften und die Zeilen mit Nummern oder Buchstaben, in Reihenfolge. Gleiche die Seite damit ab. Jede Aufgabe beginnt mit ihrer Überschrift aus dem Original, mit derselben Nummer, und hat darunter ihren eigenen Aufgabenkasten; eine Aufgabenüberschrift steht nie als Text in einem Kasten. Teilaufgaben (a), b) …) und nummerierte Zeilen stehen bei ihrer Aufgabe, in der Reihenfolge des Originals, ohne Lücke in der Zählung.
+opt_headings_restored#:#Aufgabenüberschriften wieder als Überschrift gesetzt: %s.

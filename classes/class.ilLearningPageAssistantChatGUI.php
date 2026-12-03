@@ -1857,8 +1857,26 @@ class ilLearningPageAssistantChatGUI
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt');
         }
         // "Feinschliff": the same optimization once more, looking again for what can still be made better and more uniform.
+        // The page right after its import (ILIAS history), as the original that "Feinschliff" compares the page with.
+        $importElements = [];
+        $findings = [];
         if ($polish) {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('polish_prompt');
+            $imported = ilLearningPageAssistantPageLevel::importContent($pageId);
+            $importDocument = new DOMDocument();
+            if ($imported !== null && $importDocument->loadXML($imported, LIBXML_NONET)) {
+                self::takeSolutionPart($importDocument);
+                $importElements = ilLearningPageAssistantOptimizer::elements($importDocument);
+            }
+            if ($importElements) {
+                $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('polish_original_prompt');
+            }
+            // What does not fit together on the page (numbers, forms of the task headings, placeholders …): each a task for the AI.
+            $findings = ilLearningPageAssistantOptimizer::consistencyFindings($elements, $solutionPart);
+            if ($findings) {
+                $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('polish_consistency_prompt');
+                ilLearningPageAssistantLog::info('Feinschliff consistency check: ' . implode(' / ', $findings));
+            }
         }
         $input = [
             'seitenname' => $snapshot['draft']['title'],
@@ -1866,7 +1884,9 @@ class ilLearningPageAssistantChatGUI
             'zielniveau_beschreibung' => ilLearningPageAssistantPlugin::levelPrompt($level),
             'auftrag' => $request !== '' ? $request : ilLearningPageAssistantPlugin::text('ws_perspective_' . $perspective . '_request'),
             'seite' => ilLearningPageAssistantOptimizer::describe($elements),
-        ];
+        ]
+            + ($importElements ? ['aufbau_original' => ilLearningPageAssistantOptimizer::outline($importElements)] : [])
+            + ($findings ? ['pruefung_stimmigkeit' => $findings] : []);
         $payload = [
             'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
             // Building blocks mostly transcribe or add short items: little thinking, so long pages stay within time.
@@ -1928,6 +1948,15 @@ class ilLearningPageAssistantChatGUI
         }
         // What may never change is enforced before missing parts are put back.
         [$blocks, $guardNotes] = ilLearningPageAssistantOptimizer::guard($blocks, $elements);
+        // Headings stay headings: a task heading that the AI put into a box as a line, or dropped, comes back as the
+        // heading of its task; with "Feinschliff" also the headings of the page right after its import.
+        [$blocks, $headingsRestored] = ilLearningPageAssistantOptimizer::restoreHeadings($blocks, $elements,
+            ilLearningPageAssistantOptimizer::headingReferences($elements));
+        if ($importElements) {
+            [$blocks, $fromOriginal] = ilLearningPageAssistantOptimizer::restoreHeadings($blocks, $elements,
+                ilLearningPageAssistantOptimizer::headingReferences($importElements, false));
+            $headingsRestored += $fromOriginal;
+        }
         // The situation of a worksheet ("Handlungssituation") keeps its wording and never goes into a box such as
         // "Hinweis"; a quoted e-mail or letter in it stays in the box "Zitat".
         [$blocks, $situationReset] = ilLearningPageAssistantOptimizer::keepSituation($blocks, $elements);
@@ -1946,7 +1975,8 @@ class ilLearningPageAssistantChatGUI
         // Each correction is named in the log of the administration and in the summary of the draft.
         $corrections = [];
         foreach (['opt_situation_kept' => $situationReset, 'opt_mails_laid_out' => $mailsLaidOut,
-            'opt_duplicates_dropped' => $duplicatesDropped, 'opt_head_kept' => $headKept, 'opt_tasks_boxed' => $tasksBoxed] as $key => $count) {
+            'opt_duplicates_dropped' => $duplicatesDropped, 'opt_head_kept' => $headKept, 'opt_tasks_boxed' => $tasksBoxed,
+            'opt_headings_restored' => $headingsRestored] as $key => $count) {
             if ($count > 0) {
                 $corrections[] = ilLearningPageAssistantPlugin::text($key, $count);
                 ilLearningPageAssistantLog::info('Optimization corrected: ' . $key . ' ' . $count);
@@ -2018,6 +2048,17 @@ class ilLearningPageAssistantChatGUI
             }
             // The solution part at the bottom of the page was not shown to the AI: it comes back unchanged.
             $xml = self::restoreSolutionPart($xml, $solutionPart);
+            // "Feinschliff": what still does not fit together after the run is named in the summary, for the teacher.
+            if ($polish) {
+                $checked = new DOMDocument();
+                if ($checked->loadXML($xml, LIBXML_NONET)) {
+                    $remainingSolution = self::takeSolutionPart($checked);
+                    foreach (ilLearningPageAssistantOptimizer::consistencyFindings(ilLearningPageAssistantOptimizer::elements($checked), $remainingSolution) as $finding) {
+                        $summary[] = ilLearningPageAssistantPlugin::text('consistency_open', $finding);
+                        ilLearningPageAssistantLog::info('Feinschliff consistency still open: ' . $finding);
+                    }
+                }
+            }
             if ($groupQuotations) {
                 $document = new DOMDocument();
                 if ($document->loadXML($xml, LIBXML_NONET) && ilLearningPageAssistantOptimizer::groupIntroducedQuotations(

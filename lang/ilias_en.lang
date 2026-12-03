@@ -1795,3 +1795,16 @@ vocab_mail_closings#:#Kind regards|Best regards|Yours sincerely|Yours faithfully
 vocab_mail_header_labels#:#From|To|Cc|Date|Subject|Sent
 vocab_mail_salutations#:#Dear|Hello|Hi
 opt_head_kept#:#Learning field and learning situation restored in the head box: %s.
+config_prompt_polish_consistency#:#Polish: consistency of the page
+config_prompt_polish_consistency_info#:#Applies to "Polish": the plugin checks the page itself for inconsistencies (gaps in the numbering, task headings in different forms, empty placeholders, writing lines, solutions without a matching task) and gives them to the AI as tasks.
+config_prompt_polish_original#:#Polish: comparison with the original
+config_prompt_polish_original_info#:#Applies to "Polish" when the page was imported: the AI gets the outline of the page right after its import (headings and numbers) and compares the page with it.
+consistency_number_gap#:#The numbering of the tasks lacks %s (present: %s).
+consistency_open#:#Still open: %s
+consistency_placeholder#:#Below "%s" there is only the placeholder "…": fill it with suitable content or remove it.
+consistency_solution_labels#:#The solutions contain %s, but no task of the page has such a part.
+consistency_task_forms#:#Task headings are inconsistent: as heading "%s", as text "%s". Every task gets a heading.
+consistency_writing_lines#:#Writing lines "____" from the paper in "%s": remove them on the digital page.
+default_polish_consistency_prompt#:#pruefung_stimmigkeit holds inconsistencies the plugin found on the page. Fix each of them. Also check the page yourself for inner consistency: parts of the same kind (all task headings, all task boxes, all parts of tasks) look the same everywhere, the numbering has no gaps, and every task can be recognised as a task of its own with a heading and its own task box.
+default_polish_original_prompt#:#aufbau_original holds the outline of the page right after its import: its headings and the lines with numbers or letters, in order. Compare the page with it. Every task begins with its heading from the original, with the same number, and has its own task box below it; a task heading never stands as text inside a box. Parts of tasks (a), b) …) and numbered lines stand with their task, in the order of the original, without a gap in the numbering.
+opt_headings_restored#:#Task headings set as headings again: %s.

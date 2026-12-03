@@ -74,6 +74,8 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'graphic_check_prompt',
         'graphic_insert_prompt',
         'polish_prompt',
+        'polish_original_prompt',
+        'polish_consistency_prompt',
         'draft_question_edits_prompt',
         'visible_page_audit_prompt',
         'source_comparison_audit_prompt',
