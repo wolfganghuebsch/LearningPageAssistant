@@ -976,6 +976,100 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
+     * Which standard box a paragraph with a label belongs in, by word list (language variables vocab_<group>):
+     * "Merke: …" is a rule, "Achtung: …" a warning, "Beispiel: …" an example, "Zusammenfassung: …" a wrap-up,
+     * "Zusatzaufgabe …: …" an extension task and "Exkurs: …" or "Wusstest du? …" background knowledge.
+     */
+    private const LABEL_BOXES = [
+        'mnemonic_labels' => 'Mnemonic',
+        'attention_labels' => 'Attention',
+        'example_labels' => 'Example',
+        'summary_labels' => 'Confirmation',
+        'extension_labels' => 'Additional',
+        'excursus_labels' => 'Excursus',
+    ];
+
+    /** Longest paragraph that is put into a box because of its label; longer text is a section, not a box. */
+    private const LABEL_BOX_MAX_LENGTH = 400;
+
+    /**
+     * Puts paragraphs that start with a label into the standard box of their function, without AI (see LABEL_BOXES):
+     * the box has its own colour or symbol in the content style, so the page shows at a glance what is a rule, a
+     * warning or an extra. A label alone on its line ("Merke:") takes the next paragraph along. Paragraphs with the
+     * same box in a row share one box. A task box whose text starts with an extension label becomes an extension box.
+     * Paragraphs inside boxes, tables and accordions stay where they are, and so does the solution part of the page.
+     * Returns how many paragraphs or boxes were changed.
+     */
+    public static function labelBoxes(DOMDocument $document): int
+    {
+        $root = $document->documentElement;
+        $text = static fn(DOMElement $element): string => trim(preg_replace('/\s+/u', ' ', $element->textContent) ?? '');
+        // The box of a line, or null: the label, up to 30 further characters without a sentence end, then ":" or "?".
+        $boxOf = static function (string $line): ?string {
+            foreach (self::LABEL_BOXES as $group => $box) {
+                if (preg_match('/^' . ilLearningPageAssistantVocabulary::pattern($group) . '\b[^:?.!\n]{0,30}[:?]/iu', $line)) {
+                    return $box;
+                }
+            }
+            return null;
+        };
+        $solutions = '/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu';
+
+        $changed = 0;
+        $open = null;   // the box the paragraph before was put into, which a following one with the same box joins
+        $take = null;   // the box for the paragraph after a label that stands alone on its line
+        foreach (iterator_to_array($root->childNodes) as $node) {
+            if (!$node instanceof DOMElement || $node->tagName !== 'PageContent') {
+                continue;
+            }
+            $child = $node->firstElementChild;
+            $style = $child?->getAttribute('Characteristic') ?? '';
+            if ($child?->tagName === 'Paragraph' && $style === 'Headline1' && preg_match($solutions, $text($child))) {
+                // The solution part keeps its form.
+                break;
+            }
+            if ($child?->tagName === 'Section' && $style === 'Interaction') {
+                // An extension task that the AI or an older version put into a task box gets the extension box.
+                $first = $child->getElementsByTagName('Paragraph')->item(0);
+                if ($first !== null && $boxOf($text($first)) === 'Additional') {
+                    $child->setAttribute('Characteristic', 'Additional');
+                    $changed++;
+                }
+                $open = $take = null;
+                continue;
+            }
+            if ($child?->tagName !== 'Paragraph' || !in_array($style, ['', 'Standard'], true)) {
+                $open = $take = null;
+                continue;
+            }
+            $line = $text($child);
+            if ($line === '') {
+                continue;
+            }
+            $box = $take ?? $boxOf($line);
+            $take = null;
+            if ($box === null || mb_strlen($line) > self::LABEL_BOX_MAX_LENGTH) {
+                $open = null;
+                continue;
+            }
+            if ($open === null || $open->getAttribute('Characteristic') !== $box) {
+                // A new box in place of the paragraph; the paragraph moves into it.
+                $content = $document->createElement('PageContent');
+                $open = $content->appendChild($document->createElement('Section'));
+                $open->setAttribute('Characteristic', $box);
+                $root->insertBefore($content, $node);
+            }
+            $open->appendChild($node);
+            $changed++;
+            if (preg_match('/[:?]$/u', $line) && mb_strlen($line) <= 40) {
+                // "Merke:" alone: the rule itself is the next paragraph.
+                $take = $box;
+            }
+        }
+        return $changed;
+    }
+
+    /**
      * Placeholder of a question for the preview; the comment carries the question until it is created on saving.
      * The preview shows the solution, and its first line says so, because learners will not see it.
      */

@@ -2660,8 +2660,18 @@ class ilLearningPageAssistantChatGUI
         $document = new DOMDocument();
         $document->loadXML(is_string($body['token'] ?? null) && $body['token'] !== ''
             ? $this->storedDraft($body, $snapshot)['xml'] : $snapshot['document']->saveXML($snapshot['document']->documentElement), LIBXML_NONET);
+        // Two steps without AI: the parts of each task into its task box, then labelled paragraphs ("Merke: …",
+        // "Achtung: …") into the standard box of their function.
         $moved = ilLearningPageAssistantOptimizer::groupTaskBoxes($document);
-        if ($moved === 0) {
+        $labelled = ilLearningPageAssistantOptimizer::labelBoxes($document);
+        $summary = [];
+        if ($moved > 0) {
+            $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $moved);
+        }
+        if ($labelled > 0) {
+            $summary[] = ilLearningPageAssistantPlugin::text('opt_boxes_labelled', $labelled);
+        }
+        if ($summary === []) {
             $this->respond(200, ['changed' => false, 'proposed' => true]);
         }
         $xml = (string) $document->saveXML($document->documentElement);
@@ -2675,7 +2685,7 @@ class ilLearningPageAssistantChatGUI
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
             'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, null)]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
-            'summary' => [ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $moved)],
+            'summary' => $summary,
             'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
     }
 

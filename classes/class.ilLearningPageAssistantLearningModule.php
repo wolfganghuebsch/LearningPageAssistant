@@ -22,7 +22,13 @@ class ilLearningPageAssistantLearningModule
         'Special' => 'native_block_special',
     ];
 
-    public const PRIMARY_CALLOUTS = ['Information', 'Mnemonic', 'Attention', 'Example', 'Citation', 'Interaction'];
+    /**
+     * The boxes of the ILIAS standard content style that the plugin and the AI use, each for one function (see
+     * callout_style_guidance_prompt): Confirmation for a short wrap-up, Additional for optional extension tasks and
+     * Excursus for background knowledge have their own symbol or colour, so a page looks structured without an own style.
+     */
+    public const PRIMARY_CALLOUTS = ['Information', 'Mnemonic', 'Attention', 'Example', 'Citation', 'Interaction',
+        'Confirmation', 'Additional', 'Excursus'];
 
     public const HEADING_STYLES = ['Headline1', 'Headline2', 'Headline3'];
     /** Inline style of the content style in which imported solutions stand out in colour, as on a worksheet. */
