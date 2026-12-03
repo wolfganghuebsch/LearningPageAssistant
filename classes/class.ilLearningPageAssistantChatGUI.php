@@ -550,13 +550,10 @@ class ilLearningPageAssistantChatGUI
         $timeout = !empty($assessLevel) ? 20 : ($rebuildMode && !$pdfRebuild ? 110 : ($wordReview ? 75 : 35));
         $text = $this->requestModel($payload, $timeout);
         $proposal = json_decode($text, true);
-        if (($rebuildMode && !empty($proposal['blocks'])) || ($reviseMode && (!empty($proposal['edits']) || !empty($proposal['media_moves']) || !empty($proposal['inserts'])))) {
-            $buildReviewDocument = $rebuildMode
-                ? static fn(array $value): ?array => self::rebuiltWordDraft(
-                    $value, array_merge([], ...array_column($drafts[0]['blocks'], 'imageIds')), $pdfRebuild,
-                    $pdfRebuild ? $drafts[0]['blocks'] : []
-                )
-                : static function (array $value) use ($sections, $savedRevision, $candidates, $removable, $restylable, $editorTypes, $drafts, $pageLayout, $saved, $body): array {
+        // The import only builds the general page layout from the document; it is not reviewed here. Checking and
+        // fine-tuning follow on the saved page.
+        if ($reviseMode && (!empty($proposal['edits']) || !empty($proposal['media_moves']) || !empty($proposal['inserts']))) {
+            $buildReviewDocument = static function (array $value) use ($sections, $savedRevision, $candidates, $removable, $restylable, $editorTypes, $drafts, $pageLayout, $saved, $body): array {
                     if ($savedRevision) {
                         $result = self::savedRevisionResult($value, $candidates, $removable, $editorTypes, $drafts[0]['blocks'], $restylable);
                         $document = self::applyReviewEdits($sections, (array) $result['edits'], (array) $result['headings'], $result['inserts']);
@@ -578,13 +575,11 @@ class ilLearningPageAssistantChatGUI
                     return self::applyReviewEdits($sections,
                         self::validatedTextEdits(is_array($value['edits'] ?? null) ? $value['edits'] : [], $candidates, $removable));
                 };
-            // The import is meant to be a short pass: one review round, then the valid result is shown with open points.
-            $quickImport = $rebuildMode;
             // Optimizing a saved page yields a draft that the teacher reviews before saving: one revision round,
             // then the valid draft is shown together with the points the review still sees.
             $draftForTeacher = $savedRevision && !empty($perspective);
-            $text = $this->reviewDraftProposal($payload, $proposal, !empty($pdfRebuild), $buildReviewDocument,
-                $quickImport ? 0 : ($draftForTeacher ? 1 : 3), $quickImport || $draftForTeacher, $quickImport);
+            $text = $this->reviewDraftProposal($payload, $proposal, false, $buildReviewDocument,
+                $draftForTeacher ? 1 : 3, $draftForTeacher);
         }
         if (!empty($assessLevel)) {
             $result = json_decode($text, true);
@@ -626,8 +621,7 @@ class ilLearningPageAssistantChatGUI
             }
             $this->respond(200, ['preview' => $pending['draft'], 'suggestions' => $hints, 'level' => $pending['draft']['level'],
                 'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'] ?? [], 0, 12)),
-                'openPoints' => array_slice(array_merge($pdfRebuild ? [] : ilLearningPageAssistantOptimizer::overviewNotes($draft['blocks']),
-                    $this->openReviewPoints), 0, 3)]);
+                'openPoints' => []]);
         }
         if ($reviseMode) {
             $result = json_decode($text, true);
