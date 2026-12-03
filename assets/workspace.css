@@ -919,3 +919,4 @@ body.lpa-prefs-active .lpa-preview {
 .lpa-check-group-colleague { --lpa-group-colour: #8a5a14; }
 .lpa-check-group-learner { --lpa-group-colour: #7a4f9a; }
 .lpa-check-group-interactive { --lpa-group-colour: #1f7a8a; }
+.lpa-check-group-solution { --lpa-group-colour: #4f6b3a; }

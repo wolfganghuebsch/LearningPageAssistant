@@ -888,12 +888,15 @@
         const chosenChecks = new Set();
         const chosenSteps = new Map();
         let solutions = "";
+        // The model solutions ("detect", "create"): always last in the list and last in the run.
+        const modelSolutions = new Set();
         const item = message("assistant", t("ws_check_choose"), [
-            [t("ws_check_run"), () => runChecks([...chosenChecks], [...chosenSteps.values()], solutions), true]
+            [t("ws_check_run"), () => runChecks([...chosenChecks], [...chosenSteps.values()], solutions,
+                MODEL_SOLUTION_MODES.filter(mode => modelSolutions.has(mode))), true]
         ]);
         const actions = item.querySelector(".lpa-message-buttons");
         const apply = actions.querySelector("button");
-        const update = () => { apply.disabled = !chosenChecks.size && !chosenSteps.size && !solutions; };
+        const update = () => { apply.disabled = !chosenChecks.size && !chosenSteps.size && !solutions && !modelSolutions.size; };
         const choices = document.createElement("div");
         choices.className = "lpa-block-choices";
         // Every category is a box of its own with a coloured head, so that the areas stand out; kind gives the colour
@@ -982,6 +985,11 @@
                 if (checked) solutionBoxes[mode === "off" ? "on" : "off"].checked = false;
             });
         }
+        // 4. Model solutions, always at the bottom: they collect the solutions at the end of the page under "Lösungen".
+        heading(t("ws_model_solution_heading"), "solution");
+        for (const mode of MODEL_SOLUTION_MODES) {
+            choice(t("ws_model_solution_" + mode), false, checked => checked ? modelSolutions.add(mode) : modelSolutions.delete(mode));
+        }
         update();
         actions.prepend(choices);
         log.scrollTop = log.scrollHeight;
@@ -995,19 +1003,41 @@
         ? (config.checks ?? []).filter(entry => aspects.includes(entry.key)).map(entry => entry.title).join(", ")
         : promptLabel(block, document);
 
-    /* Runs what was ticked: solutions and checks first (no rewriting), then the perspectives and building blocks. */
-    async function runChecks(keys, steps, solutions) {
-        if (!keys.length && !steps.length && !solutions) {
+    /* The two entries for model solutions, in this order: first collect the solutions, then write the missing ones. */
+    const MODEL_SOLUTION_MODES = ["detect", "create"];
+
+    /* Runs the chosen model solution steps one after the other on the current draft (inside a running "run"). */
+    async function modelSolutionSteps(modes) {
+        for (const mode of modes) {
+            const indicator = working(t("ws_model_solution_working"));
+            try {
+                const result = await request({ action: "page_solutions", mode, target: config.refId, pageId: config.pageId,
+                    version: page.version, token: draftToken || undefined });
+                if (result.changed) showDraft(result, false);
+                else message("assistant", [result.note || t("ws_no_changes"),
+                    ...(result.notes?.length ? ["", t("ws_opt_notes"), ...result.notes.map(point => "• " + point)] : [])].join("\n"));
+            } finally {
+                indicator.remove();
+            }
+        }
+    }
+
+    /* Runs what was ticked: solutions and checks first (no rewriting), then the perspectives and building blocks,
+       and the model solutions always last, so that they stay at the bottom of the finished page. */
+    async function runChecks(keys, steps, solutions, model = []) {
+        if (!keys.length && !steps.length && !solutions && !model.length) {
             message("assistant", t("ws_check_none_chosen"));
             return;
         }
         const titles = [
             ...(config.checks ?? []).filter(check => keys.includes(check.key)).map(check => "• " + check.title),
             ...(solutions ? ["• " + t(solutions === "off" ? "ws_solutions_hide" : "ws_solutions_show")] : []),
-            ...steps.map(step => "• " + stepName(step.block) + " – " + stepLabel(step))
+            ...steps.map(step => "• " + stepName(step.block) + " – " + stepLabel(step)),
+            ...model.map(mode => "• " + t("ws_model_solution_" + mode))
         ];
         message("user", [t("ws_check_run"), ...titles].join("\n"));
-        if (solutions || keys.length) {
+        const after = model.length ? () => modelSolutionSteps(model) : null;
+        if (solutions || keys.length || (after && !steps.length)) {
             await run(t("ws_check_working"), async () => {
                 if (solutions) {
                     const result = await request({ action: "solutions_toggle", mode: solutions, target: config.refId, pageId: config.pageId,
@@ -1015,28 +1045,33 @@
                     if (result.note) message("assistant", result.note);
                     else showDraft(result);
                 }
-                if (!keys.length) return;
-                const result = await request({ action: "check_page", checks: keys, target: config.refId, pageId: config.pageId,
-                    version: page.version, token: draftToken || undefined });
-                if (!result.changed) {
-                    // Nothing replaced: what the AI could not replace itself is still shown, for correcting by hand.
-                    message("assistant", [result.note || t("ws_no_changes"),
-                        ...(result.notes?.length ? ["", t("ws_opt_notes"), ...result.notes.map(point => "• " + point)] : [])].join("\n"));
-                    return;
+                if (keys.length) {
+                    const result = await request({ action: "check_page", checks: keys, target: config.refId, pageId: config.pageId,
+                        version: page.version, token: draftToken || undefined });
+                    if (!result.changed) {
+                        // Nothing replaced: what the AI could not replace itself is still shown, for correcting by hand.
+                        message("assistant", [result.note || t("ws_no_changes"),
+                            ...(result.notes?.length ? ["", t("ws_opt_notes"), ...result.notes.map(point => "• " + point)] : [])].join("\n"));
+                    } else {
+                        showDraft(result);
+                    }
                 }
-                showDraft(result);
+                // Without rewriting steps the model solutions follow right here.
+                if (after && !steps.length) await after();
             });
         }
-        // The rewriting functions follow on the draft, with the target level as before.
-        if (steps.length) optimizeSelected(steps, false);
+        // The rewriting functions follow on the draft, with the target level as before; the model solutions after them.
+        if (steps.length) optimizeSelected(steps, false, after);
     }
 
     /* announce: whether the chat names the selection; the list of "Check" has named it already. */
-    function optimizeSelected(selection, announce = true) {
+    /* after: work that follows the whole selection in the same run (the model solutions of the list "Check"). */
+    function optimizeSelected(selection, announce = true, after = null) {
         if (selection.some(({ block }) => block === "block_imagemap")) {
             const remaining = selection.filter(({ block }) => block !== "block_imagemap");
             message("user", t("ws_block_imagemap"));
-            chooseImage(remaining.length ? () => optimizeSelected(remaining, announce) : null);
+            chooseImage(remaining.length ? () => optimizeSelected(remaining, announce, after)
+                : after ? () => run(t("ws_model_solution_working"), after) : null);
             return;
         }
         if (selection.length === 1 && announce) {
@@ -1049,14 +1084,14 @@
         }
         const level = storedLevel();
         if (level) {
-            improveSelected(selection, level);
+            improveSelected(selection, level, after);
             return;
         }
         const first = selection[0].block;
-        chooseTargetLevel(t("ws_perspective_" + first + "_request"), first, { selection });
+        chooseTargetLevel(t("ws_perspective_" + first + "_request"), first, { selection, after });
     }
 
-    function improveSelected(selection, level) {
+    function improveSelected(selection, level, after = null) {
         run(t("ws_working"), async () => {
             for (const [index, { block, document, aspects }] of selection.entries()) {
                 const indicator = working(t("ws_block_batch_step", index + 1, selection.length, stepName(block)));
@@ -1068,6 +1103,7 @@
                     indicator.remove();
                 }
             }
+            if (after) await after();
             if (draftLosses.length) warnLosses();
         });
     }
@@ -1206,7 +1242,7 @@
         message("user", level);
         rememberLevel(level);
         if (pending.selection) {
-            improveSelected(pending.selection, level);
+            improveSelected(pending.selection, level, pending.after);
         } else {
             improve("", pending.perspective, level, pending.document);
         }

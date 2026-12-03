@@ -82,6 +82,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'pdf_page_plan_prompt' => ['config_prompt_pdf_page_plan', 8],
         'page_plan_choice_prompt' => ['config_prompt_page_plan_choice', 6],
         'page_check_prompt' => ['config_prompt_page_check', 10],
+        'page_solution_detect_prompt' => ['config_prompt_page_solution_detect', 10],
+        'page_solution_create_prompt' => ['config_prompt_page_solution_create', 10],
         'draft_review_prompt' => ['config_prompt_draft_review', 8],
         'source_fidelity_review_prompt' => ['config_prompt_source_fidelity_review', 6],
         'pdf_fidelity_review_prompt' => ['config_prompt_pdf_fidelity_review', 8],
@@ -741,7 +743,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     /** Steps of a run that the history names (see the "_phase" of the AI requests in ilLearningPageAssistantChatGUI). */
     private const PHASES = ['page_plan_choice', 'page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
         'level', 'review', 'review_revision', 'block_split', 'block_conversion', 'block_fix', 'logic_review', 'image_question',
-        'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification', 'page_check'];
+        'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification', 'page_check',
+        'page_solution_detect', 'page_solution_create'];
 
     /** The readable name of a step of a run; an unknown one keeps its technical name. */
     private function phaseName(string $phase): string
@@ -1361,6 +1364,34 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-primary" name="cmd[createCheck]" type="submit">{$t('config_checks_create')}</button>
             </form>
             HTML : '<p class="help-block">' . $e(sprintf($this->txt('config_checks_max'), ilLearningPageAssistantChecks::MAX)) . '</p>';
+        // The two entries for model solutions stand at the bottom of the list "Check" (always last), each with its
+        // own prompt; they are no checks of the list above and cannot be deleted.
+        $solutionPrompts = '';
+        foreach (['page_solution_detect_prompt' => 'config_prompt_page_solution_detect',
+            'page_solution_create_prompt' => 'config_prompt_page_solution_create'] as $field => $label) {
+            $value = trim(ilLearningPageAssistantPlugin::storedPrompt($field));
+            $value = $e($value !== '' ? $value : ilLearningPageAssistantPlugin::defaultPrompt($field));
+            $solutionPrompts .= <<<HTML
+                <details style="margin-bottom:.5rem">
+                    <summary>{$t($label)}</summary>
+                    <form method="post" action="{$action}">
+                        <input type="hidden" name="csrf" value="{$token}">
+                        <p class="help-block">{$t($label . '_info')}</p>
+                        <textarea class="form-control" name="{$field}" rows="12" maxlength="{$limit}">{$value}</textarea>
+                        <button class="btn btn-primary" name="cmd[savePrompts]" type="submit" style="margin-top:.5rem">{$t('config_save')}</button>
+                    </form>
+                </details>
+                HTML;
+        }
+        $solutionPrompts = <<<HTML
+            <section style="border:2px solid #4f6b3a;border-radius:6px;margin:0 0 2rem;background:#fff;overflow:hidden">
+                <div style="background:#4f6b3a;color:#fff;padding:.6rem 1rem"><h3 style="margin:0;color:#fff">{$t('config_checks_solutions_heading')}</h3></div>
+                <div style="padding:.75rem 1rem">
+                    <p class="help-block">{$t('config_checks_solutions_info')}</p>
+                    {$solutionPrompts}
+                </div>
+            </section>
+            HTML;
         // The general rules that apply to every check (what a replacement may be, the answer format).
         $rules = trim(ilLearningPageAssistantPlugin::storedPrompt('page_check_prompt'));
         $rules = $e($rules !== '' ? $rules : ilLearningPageAssistantPlugin::defaultPrompt('page_check_prompt'));
@@ -1378,6 +1409,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             </details>
             {$boxes}
             {$newCheck}
+            {$solutionPrompts}
             <script>
                 // After a command the page shows the check it was about.
                 document.getElementById('xlpa-check-' + new URLSearchParams(location.search).get('xlpa_check'))?.scrollIntoView();

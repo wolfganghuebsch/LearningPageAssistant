@@ -113,6 +113,9 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'solutions_toggle') {
             $this->toggleSolutions($body);
         }
+        if ($action === 'page_solutions') {
+            $this->pageSolutions($body);
+        }
         if ($action === 'check_page') {
             $this->checkPage($body);
         }
@@ -1962,6 +1965,302 @@ class ilLearningPageAssistantChatGUI
             'version' => $snapshot['version'], 'xml' => $xml]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'losses' => [],
             'summary' => [ilLearningPageAssistantPlugin::text($enable ? 'solutions_shown' : 'solutions_hidden', $changed)]]);
+    }
+
+    /**
+     * Model solutions, always at the bottom of the page (list "Check", entries "Musterlösungen erkennen" and
+     * "Musterlösung erzeugen"). The page ends with a part of its own under a heading of level 1 "Lösungen"
+     * (page_plan_solution_heading), as the import makes it; each group of it is led by a heading of level 3 that names
+     * its task (page_plan_solution_for).
+     *
+     * - mode "detect": the AI names the elements of the page that are solutions or filled-in answers (prompt
+     *   page_solution_detect_prompt) and the task each belongs to; the plugin moves these elements unchanged to the
+     *   solution part. The AI writes nothing.
+     * - mode "create": the AI writes a model solution for every task that has none yet (prompt
+     *   page_solution_create_prompt); the plugin adds it to the solution part as plain paragraphs.
+     *
+     * The result is a draft that the teacher sees and saves, like every other change in the chat.
+     */
+    private function pageSolutions(array $body): never
+    {
+        $snapshot = $this->savedPageSnapshot($body, true);
+        $document = $snapshot['document'];
+        if (is_string($body['token'] ?? null) && $body['token'] !== '') {
+            $document = new DOMDocument();
+            $document->loadXML($this->storedDraft($body, $snapshot)['xml'], LIBXML_NONET);
+        } else {
+            $document = clone $document;
+        }
+        $create = ($body['mode'] ?? '') === 'create';
+        $elements = ilLearningPageAssistantOptimizer::elements($document);
+        // A paragraph with markup that the optimizer does not take apart (e.g. text marked in colour, which is how
+        // answers filled into a sheet often look) is still text here: it is only moved, never rewritten. Its marking
+        // goes to the AI as a hint.
+        $marked = [];
+        foreach ($elements as $id => $element) {
+            $paragraph = $element['node']->firstElementChild;
+            if ($element['kind'] !== 'other' || !$paragraph instanceof DOMElement || $paragraph->tagName !== 'Paragraph'
+                || trim($paragraph->textContent) === '') {
+                continue;
+            }
+            $elements[$id]['kind'] = 'text';
+            $elements[$id]['text'] = trim((string) preg_replace('/\s+/u', ' ', $paragraph->textContent));
+            $elements[$id]['heading'] = preg_match('/^Headline([1-3])$/', $paragraph->getAttribute('Characteristic'), $match) ? (int) $match[1] : 0;
+            $classes = [];
+            foreach ($paragraph->getElementsByTagName('Marked') as $mark) {
+                $classes[$mark->getAttribute('Class')] = true;
+            }
+            if ($classes) {
+                $marked[$id] = implode(', ', array_keys($classes));
+            }
+        }
+        // The solution part that the page already has: everything after its heading.
+        $heading = null;
+        $inPart = [];
+        foreach ($elements as $id => $element) {
+            if ($heading === null && $element['kind'] === 'text' && $element['heading'] === 1 && self::isSolutionHeading($element['text'])) {
+                $heading = $element['node'];
+                continue;
+            }
+            if ($heading !== null) {
+                $inPart[$id] = true;
+            }
+        }
+        $shown = array_filter($elements, static fn(array $element): bool
+            => in_array($element['kind'], ['text', 'table', 'accordion', 'question'], true) && trim($element['text']) !== '');
+        if (!$shown || count($shown) > 300) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_no_editable_text')]);
+        }
+        $page = [];
+        foreach (ilLearningPageAssistantOptimizer::describe($shown) as $entry) {
+            unset($entry['verdacht']);
+            // A table is shown whole, so that the AI can name every filled cell (see emptyTableCells).
+            if (isset($entry['inhalt']) && $shown[$entry['id']]['kind'] === 'table') {
+                $entry['inhalt'] = mb_strimwidth($shown[$entry['id']]['text'], 0, 8000, '…');
+            }
+            if (isset($marked[$entry['id']])) {
+                $entry['markiert'] = $marked[$entry['id']];
+            }
+            // The AI sees which elements already stand in the solution part at the bottom.
+            if (isset($inPart[$entry['id']])) {
+                $entry['im_loesungsteil'] = true;
+            }
+            $page[] = $entry;
+        }
+        $field = $create ? 'page_solution_create_prompt' : 'page_solution_detect_prompt';
+        $payload = [
+            '_phase' => $create ? 'page_solution_create' : 'page_solution_detect', 'store' => false,
+            'max_output_tokens' => $create ? 12000 : 4000,
+            'reasoning' => ['effort' => 'medium'],
+            'text' => ['format' => ['type' => 'json_object']],
+            'instructions' => ilLearningPageAssistantPlugin::prompt($field),
+            'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'seite' => $page], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        ];
+        $result = json_decode($this->requestModel($payload, 170, false), true);
+
+        $root = $document->documentElement;
+        // The heading of the solution part is made the first time something goes there.
+        $part = static function () use (&$heading, $document, $root): void {
+            if ($heading === null) {
+                $heading = self::solutionParagraph($document, ilLearningPageAssistantPlugin::text('page_plan_solution_heading'), 'Headline1');
+                $root->appendChild($heading);
+            }
+        };
+        // The name of a task for the heading of its group: its first line, shortened.
+        $taskName = static function (?string $taskId) use ($elements): string {
+            $text = $taskId !== null && isset($elements[$taskId]) ? trim((string) strtok($elements[$taskId]['text'], "\n")) : '';
+            return $text === '' ? '' : mb_strimwidth((string) preg_replace('/\s+/u', ' ', $text), 0, 90, '…');
+        };
+        $groupHeading = static function (string $name) use ($document, $root): void {
+            if ($name !== '') {
+                $root->appendChild(self::solutionParagraph($document, ilLearningPageAssistantPlugin::text('page_plan_solution_for', $name), 'Headline3'));
+            }
+        };
+        $summary = [];
+        $entries = is_array($result['solutions'] ?? null) ? array_slice($result['solutions'], 0, 60) : [];
+        if ($create) {
+            foreach ($entries as $entry) {
+                $taskId = is_array($entry) && is_string($entry['task'] ?? null) ? $entry['task'] : '';
+                $text = is_array($entry) && is_string($entry['text'] ?? null) ? trim($entry['text']) : '';
+                // Only for a task of the page above the solution part, and only text of a sensible length.
+                if (!isset($shown[$taskId]) || isset($inPart[$taskId]) || $text === '' || mb_strlen($text) > 4000) {
+                    continue;
+                }
+                $part();
+                $name = $taskName($taskId);
+                $groupHeading($name);
+                foreach (preg_split('/\R/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $line) {
+                    $root->appendChild(self::solutionParagraph($document, trim($line), 'Standard'));
+                }
+                $summary[] = ilLearningPageAssistantPlugin::text('ws_model_solution_created', $name !== '' ? $name : $taskId);
+            }
+        } else {
+            $moved = [];
+            $cells = [];
+            $parts = [];
+            foreach ($entries as $entry) {
+                $id = is_array($entry) && is_string($entry['id'] ?? null) ? $entry['id'] : '';
+                $taskId = is_array($entry) && is_string($entry['task'] ?? null) ? $entry['task'] : null;
+                // A solution is moved as a whole element; headings, questions and what already stands below stay.
+                if (!isset($shown[$id]) || isset($inPart[$id]) || isset($moved[$id]) || $shown[$id]['heading'] > 0
+                    || $shown[$id]['kind'] === 'question') {
+                    continue;
+                }
+                $moved[$id] = $taskId !== null && isset($shown[$taskId]) && $taskId !== $id ? $taskId : null;
+                // A table that mixes the given text and filled-in answers: the AI names the filled cells by their text
+                // (exactly as it stands in the table), which cannot be miscounted like row and column numbers.
+                if ($shown[$id]['kind'] === 'table' && is_array($entry['cells'] ?? null)) {
+                    $cells[$id] = array_values(array_filter(array_slice($entry['cells'], 0, 400),
+                        static fn(mixed $cell): bool => is_string($cell) && trim($cell) !== ''));
+                }
+                // A task box that holds the task and below it the answer in lines of their own: the AI names the
+                // answer lines by their text; only these lines go down, the task stays in its box.
+                if ($shown[$id]['kind'] === 'text' && is_array($entry['parts'] ?? null)) {
+                    $parts[$id] = array_values(array_filter(array_slice($entry['parts'], 0, 100),
+                        static fn(mixed $part): bool => is_string($part) && trim($part) !== ''));
+                    // Parts that make up the whole element: the element goes down as a whole.
+                    if (self::solutionKey(implode('', $parts[$id])) === self::solutionKey($shown[$id]['text'])) {
+                        unset($parts[$id]);
+                    }
+                }
+            }
+            // The groups follow the order of the page; answers of one task stay together.
+            $order = array_flip(array_keys($elements));
+            // Sorted by their task first, so that every task has one group, even if its answers stand apart.
+            $position = static fn(string $id): array => [$order[$moved[$id] ?? $id] ?? $order[$id], $order[$id]];
+            uksort($moved, static fn(string $a, string $b): int => $position($a) <=> $position($b));
+            $last = false;
+            foreach ($moved as $id => $taskId) {
+                // A task that is itself moved (rare) does not lead a group.
+                $taskId = $taskId !== null && !isset($moved[$taskId]) ? $taskId : null;
+                $lines = [];
+                if (isset($parts[$id])) {
+                    $lines = self::takeBoxLines($elements[$id]['node'], $parts[$id]);
+                    if (!$lines) {
+                        // No line matched: the element stays where it is, nothing is moved by guess.
+                        continue;
+                    }
+                    // The task stays in the same box as its answer was: the box names the group.
+                    $taskId ??= $id;
+                }
+                $part();
+                if ($taskId !== $last) {
+                    $groupHeading($taskName($taskId));
+                    $last = $taskId;
+                }
+                if ($lines) {
+                    foreach ($lines as $line) {
+                        $root->appendChild($line);
+                    }
+                    $summary[] = ilLearningPageAssistantPlugin::text('ws_model_solution_moved',
+                        mb_strimwidth((string) preg_replace('/\s+/u', ' ', implode(' ', array_map(
+                            static fn(DOMElement $line): string => $line->textContent, $lines))), 0, 70, '…'));
+                    continue;
+                }
+                if (isset($cells[$id])) {
+                    // The table stays on the page as a form with the filled cells empty; its filled copy is the solution.
+                    $root->appendChild($elements[$id]['node']->cloneNode(true));
+                    self::emptyTableCells($elements[$id]['node'], $cells[$id]);
+                } else {
+                    $root->appendChild($elements[$id]['node']);
+                }
+                $summary[] = ilLearningPageAssistantPlugin::text('ws_model_solution_moved',
+                    mb_strimwidth((string) preg_replace('/\s+/u', ' ', $elements[$id]['text']), 0, 70, '…'));
+            }
+        }
+        $notes = [];
+        foreach (is_array($result['notes'] ?? null) ? array_slice($result['notes'], 0, 20) : [] as $note) {
+            $text = is_array($note) && is_string($note['text'] ?? null) ? trim($note['text']) : (is_string($note) ? trim($note) : '');
+            if ($text !== '') {
+                $notes[] = mb_substr($text, 0, 300);
+            }
+        }
+        if (!$summary) {
+            $this->respond(200, ['changed' => false, 'proposed' => true, 'notes' => $notes,
+                'note' => ilLearningPageAssistantPlugin::text($create ? 'ws_model_solution_none_created' : 'ws_model_solution_none_found')]);
+        }
+        $xml = $document->saveXML($document->documentElement) ?: '';
+        try {
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant page_solutions: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
+        }
+        $token = bin2hex(random_bytes(16));
+        ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
+            'version' => $snapshot['version'], 'xml' => $xml]);
+        $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'losses' => [],
+            'summary' => $summary, 'openPoints' => $notes]);
+    }
+
+    /** Empties the cells of the first table in a page element whose text is one of $texts: their text goes, the cells stay. */
+    private static function emptyTableCells(DOMElement $content, array $texts): void
+    {
+        $table = $content->getElementsByTagName('Table')->item(0);
+        if (!$table instanceof DOMElement) {
+            return;
+        }
+        $wanted = array_flip(array_map([self::class, 'solutionKey'], $texts));
+        foreach (iterator_to_array($table->getElementsByTagName('TableData')) as $cell) {
+            if (!isset($wanted[self::solutionKey($cell->textContent)])) {
+                continue;
+            }
+            foreach (iterator_to_array($cell->getElementsByTagName('Paragraph')) as $paragraph) {
+                while ($paragraph->firstChild !== null) {
+                    $paragraph->removeChild($paragraph->firstChild);
+                }
+            }
+        }
+    }
+
+    /** Text compared only by its letters and digits, so that spaces, bullets and punctuation of the AI's copy do not matter. */
+    private static function solutionKey(string $text): string
+    {
+        return mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $text));
+    }
+
+    /**
+     * Takes the lines of a task box (Section) whose text is one of $texts out of the box and returns them, as page
+     * elements of their own in the order of the box. A box left without lines is removed.
+     */
+    private static function takeBoxLines(DOMElement $content, array $texts): array
+    {
+        $section = $content->firstElementChild;
+        if (!$section instanceof DOMElement || $section->tagName !== 'Section') {
+            return [];
+        }
+        $wanted = array_flip(array_map([self::class, 'solutionKey'], $texts));
+        $taken = [];
+        foreach (iterator_to_array($section->childNodes) as $line) {
+            if ($line instanceof DOMElement && $line->tagName === 'PageContent' && self::solutionKey($line->textContent) !== ''
+                && isset($wanted[self::solutionKey($line->textContent)])) {
+                $taken[] = $section->removeChild($line);
+            }
+        }
+        if ($taken && !array_filter(iterator_to_array($section->childNodes), static fn(DOMNode $node): bool => $node instanceof DOMElement)) {
+            $content->parentNode?->removeChild($content);
+        }
+        return $taken;
+    }
+
+    /** Whether a heading opens the solution part: "Lösungen" or another word of page_plan_solution_words alone. */
+    private static function isSolutionHeading(string $text): bool
+    {
+        $text = mb_strtolower(trim((string) preg_replace('/[\s:]+$/u', '', $text)));
+        $words = array_map(static fn(string $word): string => mb_strtolower(trim($word)),
+            explode('|', ilLearningPageAssistantPlugin::text('page_plan_solution_words')));
+        return $text === mb_strtolower(ilLearningPageAssistantPlugin::text('page_plan_solution_heading')) || in_array($text, $words, true);
+    }
+
+    /** A paragraph of the solution part (heading or text) as a page element of its own. */
+    private static function solutionParagraph(DOMDocument $document, string $line, string $style): DOMElement
+    {
+        $content = $document->createElement('PageContent');
+        $paragraph = $content->appendChild($document->createElement('Paragraph'));
+        $paragraph->setAttribute('Characteristic', $style);
+        $paragraph->setAttribute('Language', 'de');
+        ilLearningPageAssistantLearningModule::appendLabeledText($paragraph, $line);
+        return $content;
     }
 
     /**
