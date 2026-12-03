@@ -668,7 +668,7 @@
         page.splits = {};
         page.tidy = false;
         draftToken = null;
-        // The template button follows the saved page: after discarding a draft of "Vorlage anwenden" it offers to
+        // The template button follows the saved page: after discarding a draft of "Musterseite anwenden" it offers to
         // apply the template again; after saving it, to complete it.
         if (typeof result.templateApplied === "boolean") {
             templateApplied = result.templateApplied;
@@ -749,7 +749,7 @@
             }
             group.append(cell);
         }
-        // "Vorlage anwenden" (later "Vorlage ergänzen"): the form of the pattern page chosen above, see applyTemplate().
+        // "Musterseite anwenden" (later "Musterseite ergänzen"): the form of the pattern page chosen above, see applyTemplate().
         if (config.templateEntries?.apply && config.pagePattern) {
             const cell = document.createElement("div");
             cell.className = "lpa-perspective-cell lpa-template-cell lpa-cell-wide";
@@ -1419,9 +1419,9 @@
     }
 
     /*
-     * "Vorlage anwenden": the page takes the form of the pattern page chosen above, its content stays as it is; this
+     * "Musterseite anwenden": the page takes the form of the pattern page chosen above, its content stays as it is; this
      * is the named school prompt "Arbeitsblatt nach Musterseite gliedern" on the button "Schulische Vorgaben". Once the
-     * template is applied to the page, the button becomes "Vorlage ergänzen": the named school prompt "Fehlende
+     * template is applied to the page, the button becomes "Musterseite ergänzen": the named school prompt "Fehlende
      * Inhalte ergänzen" on the button "Anwendersicht" fills what the template asks for and the original lacks.
      */
     let templateApplied = !!config.templateApplied;
@@ -1492,7 +1492,7 @@
      * "Feinschliff": the last optimization once more, now with the polish rule of the administration (polish_prompt),
      * which makes the AI look again for what can still be improved instead of finding the page already done. Without
      * an earlier selection it is one general polish pass. The plugin changes nothing of the form by itself here; the
-     * form of the page comes only from "Vorlage anwenden".
+     * form of the page comes only from "Musterseite anwenden".
      */
     function polishPage() {
         if (busy) return;

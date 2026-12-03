@@ -411,9 +411,9 @@ config_level_list_info#:#Jede Stufe hat einen Namen, der im Chat zum Anklicken e
 ws_level_yes_named#:#Ja, passt: %s
 ws_level_current#:#Zielniveau: %s
 ws_level_change#:#ändern
-ws_template_apply#:#Vorlage anwenden
-ws_template_fill#:#Vorlage ergänzen
-ws_template_missing#:#Für „Vorlage anwenden“ fehlt der Schul-Prompt „Arbeitsblatt nach Musterseite gliedern“. Er lässt sich in der Administration unter „Prompts“ wieder anlegen.
+ws_template_apply#:#Musterseite anwenden
+ws_template_fill#:#Musterseite ergänzen
+ws_template_missing#:#Für „Musterseite anwenden“ fehlt der Schul-Prompt „Arbeitsblatt nach Musterseite gliedern“. Er lässt sich in der Administration unter „Prompts“ wieder anlegen.
 ws_auto_button#:#Automatisch optimieren
 ws_individual_button#:#Individuell optimieren
 ws_plan_working#:#Ich prüfe, was sich auf der Seite jetzt verbessern lässt …
@@ -424,7 +424,7 @@ ws_individual_intro_none#:#Ich habe gerade keine Vorschläge gefunden. Wähle au
 ws_individual_suggested#:#Vorschläge für diese Seite
 ws_strengthen#:#verstärken
 config_optimize_plan_heading#:#Automatisch und individuell optimieren
-config_optimize_plan_info#:#Bei „Automatisch optimieren“ und „Individuell optimieren“ prüft die KI die Seite bei jedem Klick neu und wählt aus den Einträgen dieses Reiters und den Musterlösungen, was jetzt passt. „Automatisch“ führt die Auswahl sofort aus, „Individuell“ zeigt sie zum Anhaken. Die Gestaltung nach der Musterseite macht nur „Vorlage anwenden“.
+config_optimize_plan_info#:#Bei „Automatisch optimieren“ und „Individuell optimieren“ prüft die KI die Seite bei jedem Klick neu und wählt aus den Einträgen dieses Reiters und den Musterlösungen, was jetzt passt. „Automatisch“ führt die Auswahl sofort aus, „Individuell“ zeigt sie zum Anhaken. Die Gestaltung nach der Musterseite macht nur „Musterseite anwenden“.
 config_prompt_optimize_plan#:#Auswahl für die Optimierung
 config_prompt_optimize_plan_info#:#Die KI bekommt die Seite ohne Lösungsteil, das Zielniveau und die Liste der Einträge (Schlüssel, Bereich, Name, Auftrag) und antwortet mit den passenden Schlüsseln und je einer Begründung.
 config_prompt_aspect_emphasis#:#Punkt verstärken
@@ -1349,8 +1349,8 @@ worksheet_fill_school_title#:#Fehlende Inhalte ergänzen
 worksheet_fill_school_prompt#:#Prüfe, welche Felder des Arbeitsblatts fehlen oder leer sind. Fülle ein leeres Lernziel mit einer beobachtbaren Handlung, die zu den Aufgaben passt. Trage eine geeignete Sozialform ein, wenn sie fehlt und sich aus der Aufgabe begründen lässt. Ergänze eine fehlende Handlungssituation aus den vorhandenen Fakten in einem Informationsblock. Ergänze einen fehlenden Arbeitsauftrag im Aufgabenblock mit einem klaren Handlungsverb, Materialbezug und erwartetem Ergebnis. Bei einem nur teilweise leeren Block ersetze ausschließlich die Lücke. Wenn die Grundlage fehlt, belasse das Feld leer und benenne in ideas kurz, welche Angabe fehlt. Wenn du einen leeren Aufgabenblock ausfüllst, ersetze den Platzhalter in der Ausgabe. Führe seine Element-ID nicht zusätzlich als keep. Setze zusammengehörige nummerierte Teilaufgaben in einen einzigen Aufgabenblock.
 config_prompt_worksheet_fill_scope#:#Umfang beim Ergänzen fehlender Arbeitsblatt-Inhalte
 default_worksheet_fill_scope_prompt#:#Die Lehrkraft hat fehlende Inhalte ausdrücklich zur Ergänzung ausgewählt. Dieser Auftrag erlaubt gezielte Vorschläge für fehlende Lernziele, Sozialform, Handlungssituationen und Arbeitsaufträge. Erhalte vorhandene Inhalte, Aufgaben, Nummern, Materialien und Lösungen. Behalte unveränderte Elemente mit keep. Verwende Information für Lernziel, Sozialform und Handlungssituation sowie Interaction für Arbeitsaufträge. Erfinde keine Fakten, Zahlen, Quellen oder Materialien. Ergänze keine Tests, Lernkarten, Kann-Listen, Glossare oder Lösungen.
-config_prompt_worksheet_template_scope#:#Umfang bei „Vorlage anwenden“
-default_worksheet_template_scope_prompt#:#„Vorlage anwenden“: Gib der Seite das Gerüst der Arbeitsblatt-Musterseite. Ein Kopfkasten mit Zeilen wie „Lernziel: …“ und „Sozialform: …“ sowie die Überschriften der Musterseite sind hier ausdrücklich erlaubt; was das Blatt nicht hergibt, bleibt als Platzhalter „…“ stehen und wird später ergänzt. Es gibt genau eine Handlungssituation: Steht im Blatt schon eine Situation, ein Fall oder eine Ausgangslage, gehört dieser Text unverändert in den Kasten unter „Handlungssituation“ und steht nicht ein zweites Mal bei einer Aufgabe; nur ohne solchen Text bleibt dort der Platzhalter. Erfinde keine Inhalte.
+config_prompt_worksheet_template_scope#:#Umfang bei „Musterseite anwenden“
+default_worksheet_template_scope_prompt#:#„Musterseite anwenden“: Gib der Seite das Gerüst der Arbeitsblatt-Musterseite. Ein Kopfkasten mit Zeilen wie „Lernziel: …“ und „Sozialform: …“ sowie die Überschriften der Musterseite sind hier ausdrücklich erlaubt; was das Blatt nicht hergibt, bleibt als Platzhalter „…“ stehen und wird später ergänzt. Es gibt genau eine Handlungssituation: Steht im Blatt schon eine Situation, ein Fall oder eine Ausgangslage, gehört dieser Text unverändert in den Kasten unter „Handlungssituation“ und steht nicht ein zweites Mal bei einer Aufgabe; nur ohne solchen Text bleibt dort der Platzhalter. Erfinde keine Inhalte.
 default_draft_request_prompt#:#Erstelle den Entwurf im JSON-Format. Auftrag:
 config_prompt_draft_request#:#Einleitung des Entwurfsauftrags
 config_prompt_draft_request_info#:#Steht vor dem Auftrag der Lehrkraft, wenn ein neuer Entwurf erstellt wird. Ein leeres Feld verwendet den Standardprompt.

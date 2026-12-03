@@ -1449,7 +1449,7 @@ class ilLearningPageAssistantChatGUI
                 'solutionGroups' => ilLearningPageAssistantSavedPage::solutionGroups($snapshot),
                 'accordionsToClose' => ilLearningPageAssistantSavedPage::accordionsToClose($snapshot['document'])->length,
                 'layoutRepairsAvailable' => $before !== $layout->saveXML(),
-                // Whether the saved page has the template applied: the chat names its button "Vorlage ergänzen" then.
+                // Whether the saved page has the template applied: the chat names its button "Musterseite ergänzen" then.
                 'templateApplied' => self::templateApplied((int) ($body['pageId'] ?? 0))]);
         }
 
@@ -1779,7 +1779,7 @@ class ilLearningPageAssistantChatGUI
             $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
             $requireTask = ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
             $fillMissing = ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
-            // "Vorlage anwenden": the frame of the pattern page, with the situation the sheet already has in it.
+            // "Musterseite anwenden": the frame of the pattern page, with the situation the sheet already has in it.
             if ($requireTask) {
                 $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('worksheet_template_scope_prompt');
             }
@@ -1830,7 +1830,7 @@ class ilLearningPageAssistantChatGUI
         }
         // With a target level, every didactic part (hints, transitions, starter, self-tests, checklist, glossary,
         // flashcards, additional task, explanations) is scaled to it; the rule lives in the administration (didactic_level_prompt).
-        // Not for "Vorlage anwenden" and "Vorlage ergänzen": they take the form of the pattern page and fill its gaps,
+        // Not for "Musterseite anwenden" and "Musterseite ergänzen": they take the form of the pattern page and fill its gaps,
         // as they did before this rule existed.
         if ($level !== '' && !$requireTask && !$fillMissing) {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt');
@@ -1944,7 +1944,7 @@ class ilLearningPageAssistantChatGUI
         }
         try {
             $xml = ilLearningPageAssistantOptimizer::build($base, $elements, $blocks);
-            // Only "Vorlage anwenden" (the named school prompt "Arbeitsblatt nach Musterseite gliedern") changes the
+            // Only "Musterseite anwenden" (the named school prompt "Arbeitsblatt nach Musterseite gliedern") changes the
             // form of the page beyond what the AI proposed: the parts of each task into one task box and labelled
             // paragraphs ("Merke: …") into the box of their function, as on the pattern page. Every other optimization
             // keeps the form the AI gave, so the page keeps its one situation and its own outline.
@@ -1995,7 +1995,7 @@ class ilLearningPageAssistantChatGUI
     }
 
 
-    /** Whether "Vorlage anwenden" was saved on a page: a remembered step with the named prompt of the template. */
+    /** Whether "Musterseite anwenden" was saved on a page: a remembered step with the named prompt of the template. */
     private static function templateApplied(int $pageId): bool
     {
         // A page that is its import version again (reset, or the changes undone) has no template applied, whatever
@@ -4771,7 +4771,7 @@ class ilLearningPageAssistantChatGUI
             // The page plans (kinds of sheets) the teacher can switch this page to.
             'pagePlans' => array_map(static fn(array $plan): array => ['key' => $plan['key'], 'title' => $plan['title']],
                 ilLearningPageAssistantPagePlans::all()),
-            // "Vorlage anwenden" and "Vorlage ergänzen": the named school prompts they run (0 if missing), and whether
+            // "Musterseite anwenden" and "Musterseite ergänzen": the named school prompts they run (0 if missing), and whether
             // the template was already applied to this page (a saved step with the first of them).
             'templateEntries' => ['apply' => ilLearningPageAssistantDocuments::worksheetPatternEntry(),
                 'fill' => ilLearningPageAssistantDocuments::worksheetFillEntry()],

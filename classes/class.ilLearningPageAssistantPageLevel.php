@@ -134,7 +134,7 @@ final class ilLearningPageAssistantPageLevel
 
     /**
      * Records the page plan of a page (key of ilLearningPageAssistantPagePlans), so that later optimisations and
-     * "Vorlage anwenden" apply its structure and its pattern page (ilLearningPageAssistantPattern::forPagePlan()),
+     * "Musterseite anwenden" apply its structure and its pattern page (ilLearningPageAssistantPattern::forPagePlan()),
      * with the reason of the AI and who chose it. The import calls it after captureImport(); the teacher changes it in
      * the chat. A page without a row (made by hand) gets one.
      */

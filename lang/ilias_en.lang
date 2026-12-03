@@ -411,9 +411,9 @@ config_level_list_info#:#Each level has a name, which can be clicked in the chat
 ws_level_yes_named#:#Yes, fits: %s
 ws_level_current#:#Target level: %s
 ws_level_change#:#change
-ws_template_apply#:#Apply template
-ws_template_fill#:#Complete template
-ws_template_missing#:#"Apply template" needs the school prompt "Structure worksheet by pattern page". It can be created again in the administration under "Prompts".
+ws_template_apply#:#Apply pattern page
+ws_template_fill#:#Complete pattern page
+ws_template_missing#:#"Apply pattern page" needs the school prompt "Structure worksheet by pattern page". It can be created again in the administration under "Prompts".
 ws_auto_button#:#Optimise automatically
 ws_individual_button#:#Optimise individually
 ws_plan_working#:#Checking what can be improved on the page now …
@@ -424,7 +424,7 @@ ws_individual_intro_none#:#I found no suggestions right now. Choose from the sin
 ws_individual_suggested#:#Suggestions for this page
 ws_strengthen#:#strengthen
 config_optimize_plan_heading#:#Optimise automatically and individually
-config_optimize_plan_info#:#With "Optimise automatically" and "Optimise individually" the AI checks the page anew on every click and picks from the entries of this tab and the model solutions what fits now. "Automatically" runs the choice at once, "individually" shows it to tick. Only "Apply template" shapes the page by the pattern page.
+config_optimize_plan_info#:#With "Optimise automatically" and "Optimise individually" the AI checks the page anew on every click and picks from the entries of this tab and the model solutions what fits now. "Automatically" runs the choice at once, "individually" shows it to tick. Only "Apply pattern page" shapes the page by the pattern page.
 config_prompt_optimize_plan#:#Choice for the optimisation
 config_prompt_optimize_plan_info#:#The AI gets the page without its solution part, the target level and the list of entries (key, area, name, task) and answers with the fitting keys and a reason for each.
 config_prompt_aspect_emphasis#:#Strengthen a point
@@ -1349,8 +1349,8 @@ worksheet_fill_school_title#:#Fill in missing content
 worksheet_fill_school_prompt#:#Check which worksheet fields are missing or blank. Fill a missing objective with an observable action aligned with the tasks. Suggest a working arrangement when the task supports one. Add a missing scenario based on existing facts in an Information box. Add a missing task in an Interaction box with a clear action, material reference, and expected output. If a box is partially blank, fill only the gap. If evidence is insufficient, leave the field blank and briefly identify the missing information in ideas. When filling an empty task box, replace its placeholder in the output. Do not retain its element ID separately with keep. Put related numbered subtasks in one task box.
 config_prompt_worksheet_fill_scope#:#Scope for filling gaps in worksheets
 default_worksheet_fill_scope_prompt#:#The teacher explicitly selected completion of missing content. This allows targeted suggestions for missing objectives, working arrangements, scenarios, and tasks. Preserve existing content, tasks, numbers, materials, and solutions. Use keep for unchanged elements. Use Information for objectives, working arrangements, and scenarios, and Interaction for tasks. Do not invent facts, figures, sources, or materials. Add no tests, flashcards, self-assessment lists, glossaries, or solutions.
-config_prompt_worksheet_template_scope#:#Scope of "Apply template"
-default_worksheet_template_scope_prompt#:#"Apply template": give the page the frame of the worksheet pattern page. A head box with lines such as "Learning objective: …" and "Social form: …" and the headings of the pattern page are expressly allowed here; what the sheet does not provide stays as a placeholder "…" and is completed later. There is exactly one situation: if the sheet already has a situation, a case or an initial scenario, this text goes unchanged into the box under "Handlungssituation" and does not stand a second time at a task; only without such a text the placeholder stays there. Do not invent content.
+config_prompt_worksheet_template_scope#:#Scope of "Apply pattern page"
+default_worksheet_template_scope_prompt#:#"Apply pattern page": give the page the frame of the worksheet pattern page. A head box with lines such as "Learning objective: …" and "Social form: …" and the headings of the pattern page are expressly allowed here; what the sheet does not provide stays as a placeholder "…" and is completed later. There is exactly one situation: if the sheet already has a situation, a case or an initial scenario, this text goes unchanged into the box under "Handlungssituation" and does not stand a second time at a task; only without such a text the placeholder stays there. Do not invent content.
 default_draft_request_prompt#:#Create the draft in JSON format. Request:
 config_prompt_draft_request#:#Introduction of the draft request
 config_prompt_draft_request_info#:#Precedes the teacher's request when a new draft is created. Leave empty to use the default prompt.

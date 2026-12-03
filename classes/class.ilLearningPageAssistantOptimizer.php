@@ -1727,9 +1727,9 @@ final class ilLearningPageAssistantOptimizer
         $originals = array_filter($elements, static fn(array $element): bool => in_array($element['kind'], ['text', 'other'], true) && $element['text'] !== '');
         $isCompletion = static fn(array $block): bool => $fillMissing && $block['type'] === 'text'
             && in_array($block['style'], ['Information', 'Interaction'], true);
-        // "Vorlage anwenden" ($template) gives the page the frame of the worksheet pattern page: a head box of lines
+        // "Musterseite anwenden" ($template) gives the page the frame of the worksheet pattern page: a head box of lines
         // such as "Lernziel: …" / "Sozialform: …" and boxes that only hold a placeholder ("…") under the headings of the
-        // pattern ("Handlungssituation" …). They stay, so that "Vorlage ergänzen" can fill them later; new content of
+        // pattern ("Handlungssituation" …). They stay, so that "Musterseite ergänzen" can fill them later; new content of
         // any other kind is still not allowed.
         $metaLabels = '(?:' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '|'
             . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . ')';
