@@ -992,7 +992,8 @@
         }
         update();
         actions.prepend(choices);
-        log.scrollTop = log.scrollHeight;
+        // The list is long: the chat shows its beginning (the question and the first choices), not its end.
+        log.scrollTop += item.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
     }
 
     /* The name of a step of the list: a perspective or a building block. */

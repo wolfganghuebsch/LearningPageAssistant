@@ -1511,7 +1511,7 @@ page_plan_standard_title#:#Worksheet (standard)
 page_plan_standard_description#:#Worksheets and task sheets, also with solutions, tables and pictures
 ai_label_page_plan#:#Page plan %s: "%s" – use for: %s
 config_tab_checks#:#Checks
-config_checks_info#:#These are the entries of the list that the button "Check" opens in the chat. Checks look for small errors that are plain to see and only propose small replacements; they are grouped by category, "General" comes first and is ticked. The parts of the perspectives (own view, school guidelines, learner view) split their standard prompt into single aspects; what the teacher ticks revises the page. The result is always a draft that the teacher looks at and saves.
+config_checks_info#:#These are the entries of the list that the button "Optimise" opens in the chat. Checks look for small errors that are plain to see and only propose small replacements; they are grouped by category, "General" comes first and is ticked. The parts of the perspectives (own view, school guidelines, learner view) split their standard prompt into single aspects; what the teacher ticks revises the page. The result is always a draft that the teacher looks at and saves.
 config_checks_title#:#Name
 config_checks_category#:#Category
 config_checks_category_info#:#Leave empty for "General". In the chat the checks are grouped by category.
@@ -1540,11 +1540,11 @@ default_page_check_punctuation_title#:#Punctuation and print remnants
 default_page_check_punctuation_prompt#:#Find punctuation and characters that are plainly wrong or remnants of printing or conversion: "(.)" or "( . )" instead of ".", doubled punctuation ("..", ",,"), spaces before punctuation, missing spaces after punctuation, double spaces, hyphens from line breaks in the middle of a word ("class- room"), stray control or replacement characters (□, �) and wrong quotation marks. Ellipses ("…") and gaps stay.
 default_page_check_pairs_title#:#Brackets and quotation marks
 default_page_check_pairs_prompt#:#Find brackets and quotation marks without a partner: an opening bracket without a closing one, a quotation mark without the second. Add the missing character only if it is clear where it belongs; otherwise as a hint.
-ws_check_button#:#Check
+ws_check_button#:#Optimise
 ws_check_choose#:#What shall I do? The checks only propose small corrections; the perspectives and interactive exercises revise the page. Everything runs one after another, and you see the result as a draft before anything is saved.
-ws_check_run#:#Start check
-ws_check_none_chosen#:#Please tick at least one check.
-ws_check_working#:#Checking the page …
+ws_check_run#:#Start optimisation
+ws_check_none_chosen#:#Please tick at least one entry.
+ws_check_working#:#Optimising the page …
 ws_check_clean#:#I found nothing that needs changing.
 ws_check_change#:#"%s" → "%s"
 ws_base_function_own#:#Sharpen learning goal and learning path
@@ -1591,7 +1591,7 @@ config_prompt_page_solution_detect_info#:#The AI names the elements of the page 
 config_prompt_page_solution_create#:#Create model solution
 config_prompt_page_solution_create_info#:#The AI writes a model solution for every task without one. The plugin puts it at the end of the page under "Solutions", each task with "For: …".
 config_checks_solutions_heading#:#Model solutions (always at the bottom of the list)
-config_checks_solutions_info#:#These two entries always stand at the very bottom of the list "Check". The solutions always go to the end of the page under the heading "Solutions", each task with a heading "For: …".
+config_checks_solutions_info#:#These two entries always stand at the very bottom of the list "Optimise". The solutions always go to the end of the page under the heading "Solutions", each task with a heading "For: …".
 config_trace_phase_page_solution_detect#:#Detect model solutions
 config_trace_phase_page_solution_create#:#Create model solution
 default_page_solution_detect_prompt#:#You find the model solutions and the filled-in answers on a learning page. You get the elements of the page with id, kind and text. A solution is an element that answers or solves a task: an answer written under the task (also a whole paragraph or list), a solution text, an accordion with the solution, a table whose cells are filled in. Name every element of an answer, also lists and short lines such as "Includes:" or "Aim:" that belong to it; an answer often stands in several elements in a row. No solutions are the tasks and work orders themselves, material and information texts, examples that belong to the task, headings and ILIAS questions. Elements with markiert hold text marked in colour; filled-in answers often look like this. Elements with im_loesungsteil already stand at the bottom with the solutions and are ignored.\nIf an element (e.g. a task box) holds the task and below it the answer in lines of their own, name the element as a solution and give the text of every answer line in parts, exactly as it stands in the element; the task then stays. If task and answer stand in the same line, only name it as a hint in notes. A table that mixes given text and filled-in answers (a filled-in form) is named as a solution, with the text of every cell holding a filled-in answer in cells, exactly as it stands in the table; the form then stays with these cells empty. You change and write no text.\nFor every solution name the id of the task it belongs to (task); if no task can be seen, leave task empty.\nAnswer only with JSON: {"solutions":[{"id":"p:7","task":"p:5"},{"id":"p:9","task":"p:8","cells":["…","…"]},{"id":"p:12","task":"p:12","parts":["…"]}],"notes":[{"text":"…"}]}. If you find no solution, answer {"solutions":[],"notes":[]}.

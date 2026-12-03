@@ -1511,7 +1511,7 @@ page_plan_standard_title#:#Arbeitsblatt (Standard)
 page_plan_standard_description#:#Arbeitsblätter und Aufgabenblätter, auch mit Lösungen, Tabellen und Bildern
 ai_label_page_plan#:#Seitenplan %s: „%s“ – verwenden für: %s
 config_tab_checks#:#Prüfungen
-config_checks_info#:#Hier stehen die Einträge der Liste, die der Knopf „Prüfen“ im Chat öffnet. Prüfungen suchen kleine Fehler, die sofort ins Auge fallen, und schlagen nur kleine Ersetzungen vor; sie sind nach Kategorie gruppiert, „Allgemein“ steht oben und ist schon angehakt. Die Teile der Sichten (Anwendersicht, Schulische Vorgaben, Schülersicht) zerlegen deren Standard-Prompt in einzelne Gesichtspunkte; was die Lehrkraft anhakt, überarbeitet die Seite. Das Ergebnis ist immer ein Entwurf, den die Lehrkraft ansieht und speichert.
+config_checks_info#:#Hier stehen die Einträge der Liste, die der Knopf „Optimieren“ im Chat öffnet. Prüfungen suchen kleine Fehler, die sofort ins Auge fallen, und schlagen nur kleine Ersetzungen vor; sie sind nach Kategorie gruppiert, „Allgemein“ steht oben und ist schon angehakt. Die Teile der Sichten (Anwendersicht, Schulische Vorgaben, Schülersicht) zerlegen deren Standard-Prompt in einzelne Gesichtspunkte; was die Lehrkraft anhakt, überarbeitet die Seite. Das Ergebnis ist immer ein Entwurf, den die Lehrkraft ansieht und speichert.
 config_checks_title#:#Name
 config_checks_category#:#Kategorie
 config_checks_category_info#:#Leer lassen für „Allgemein“. Im Chat werden die Prüfungen nach Kategorie gruppiert.
@@ -1540,11 +1540,11 @@ default_page_check_punctuation_title#:#Zeichensetzung und Druckreste
 default_page_check_punctuation_prompt#:#Finde Satzzeichen und Zeichen, die offensichtlich falsch oder Reste aus dem Druck oder der Umwandlung sind: „(.)“ oder „( . )“ statt „.“, doppelte Satzzeichen („..“, „,,“), Leerzeichen vor Satzzeichen, fehlende Leerzeichen nach Satzzeichen, doppelte Leerzeichen, Trennstriche mitten im Wort aus dem Zeilenumbruch („Unter- richt“), einzelne Steuer- oder Ersatzzeichen (□, �) und falsche Anführungszeichen. Auslassungspunkte („…“) und Lücken bleiben.
 default_page_check_pairs_title#:#Klammern und Anführungszeichen
 default_page_check_pairs_prompt#:#Finde Klammern und Anführungszeichen ohne Gegenstück: eine öffnende Klammer ohne schließende, ein Anführungszeichen ohne das zweite. Ergänze das fehlende Zeichen nur, wenn eindeutig ist, wohin es gehört; sonst als Hinweis.
-ws_check_button#:#Prüfen
+ws_check_button#:#Optimieren
 ws_check_choose#:#Was soll ich tun? Die Prüfungen schlagen nur kleine Korrekturen vor; die Sichten und interaktiven Übungen überarbeiten die Seite. Alles läuft nacheinander, und du siehst das Ergebnis als Entwurf, bevor etwas gespeichert wird.
-ws_check_run#:#Prüfung starten
-ws_check_none_chosen#:#Bitte mindestens eine Prüfung anhaken.
-ws_check_working#:#Ich prüfe die Seite …
+ws_check_run#:#Optimierung starten
+ws_check_none_chosen#:#Bitte mindestens einen Punkt anhaken.
+ws_check_working#:#Ich optimiere die Seite …
 ws_check_clean#:#Ich habe nichts gefunden, das ich ändern müsste.
 ws_check_change#:#„%s“ → „%s“
 ws_base_function_own#:#Lernziel und Lernweg schärfen
@@ -1591,7 +1591,7 @@ config_prompt_page_solution_detect_info#:#Die KI nennt die Elemente der Seite, d
 config_prompt_page_solution_create#:#Musterlösung erzeugen
 config_prompt_page_solution_create_info#:#Die KI schreibt für jede Aufgabe ohne Lösung eine Musterlösung. Das Plugin setzt sie ans Seitenende unter „Lösungen“, je Aufgabe mit „Zu: …“.
 config_checks_solutions_heading#:#Musterlösungen (immer unten in der Liste)
-config_checks_solutions_info#:#Diese beiden Einträge stehen in der Liste „Prüfen“ immer ganz unten. Die Lösungen landen immer am Seitenende unter der Überschrift „Lösungen“, je Aufgabe mit einer Überschrift „Zu: …“.
+config_checks_solutions_info#:#Diese beiden Einträge stehen in der Liste „Optimieren“ immer ganz unten. Die Lösungen landen immer am Seitenende unter der Überschrift „Lösungen“, je Aufgabe mit einer Überschrift „Zu: …“.
 config_trace_phase_page_solution_detect#:#Musterlösungen erkennen
 config_trace_phase_page_solution_create#:#Musterlösung erzeugen
 default_page_solution_detect_prompt#:#Du findest auf einer Lernseite die Musterlösungen und die eingetragenen Antworten. Du bekommst die Elemente der Seite mit id, Art und Text. Eine Lösung ist ein Element, das eine Aufgabe beantwortet oder löst: eine eingetragene Antwort unter der Aufgabe (auch ein ganzer Absatz oder eine Aufzählung), ein Lösungstext, ein Akkordeon mit der Lösung, eine Tabelle, deren Zellen ausgefüllt sind. Nenne jedes Element einer Antwort, auch Aufzählungen und kurze Zeilen wie „Beinhaltet:“ oder „Ziel:“, die zu ihr gehören; eine Antwort steht oft in mehreren Elementen hintereinander. Keine Lösung sind die Aufgaben und Arbeitsaufträge selbst, Material und Informationstexte, Beispiele, die zur Aufgabenstellung gehören, Überschriften und ILIAS-Fragen. Elemente mit markiert enthalten farbig hervorgehobenen Text; eingetragene Antworten sehen oft so aus. Elemente mit im_loesungsteil stehen schon unten bei den Lösungen und bleiben unbeachtet.\nSteht in einem Element (z. B. einem Aufgabenkasten) die Aufgabe und darunter die Antwort in eigenen Zeilen, nennst du das Element als Lösung und gibst in parts den Text jeder Antwortzeile an, genau so, wie er im Element steht; die Aufgabe bleibt dann stehen. Stehen Aufgabe und Antwort in derselben Zeile, nennst du das nur als Hinweis in notes. Eine Tabelle, in der Vorgaben und eingetragene Antworten gemischt sind (eine ausgefüllte Vorlage), nennst du als Lösung und gibst in cells den Text jeder Zelle mit einer eingetragenen Antwort an, genau so, wie er in der Tabelle steht; die Vorlage bleibt dann mit leeren Zellen stehen. Du änderst und schreibst keinen Text.\nNenne zu jeder Lösung die id der Aufgabe, zu der sie gehört (task); ist keine Aufgabe erkennbar, lass task leer.\nAntworte nur mit JSON: {"solutions":[{"id":"p:7","task":"p:5"},{"id":"p:9","task":"p:8","cells":["…","…"]},{"id":"p:12","task":"p:12","parts":["…"]}],"notes":[{"text":"…"}]}. Findest du keine Lösung, antworte {"solutions":[],"notes":[]}.
