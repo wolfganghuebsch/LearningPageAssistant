@@ -1063,12 +1063,17 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $resetConfirm = $e(json_encode($this->txt('config_pattern_reset_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
         $deleteConfirm = $e(json_encode($this->txt('config_pattern_delete_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
 
-        // Every pattern page in its own box, one below the other.
+        // Every pattern page in its own box, one below the other. A coloured head with number, title and purpose
+        // sets the boxes apart; the colours repeat after six pattern pages.
+        $colours = ['#2e6da4', '#5b8a3c', '#b35c1e', '#7a4f9a', '#1f8a8a', '#a8323e'];
         $pages = '';
-        foreach ($patterns as $pattern) {
+        foreach ($patterns as $index => $pattern) {
             $key = $pattern['key'];
             $id = $e($key);
             $title = $e($pattern['title']);
+            $purpose = $e($pattern['description']);
+            $number = $index + 1;
+            $colour = $colours[$index % count($colours)];
             $outline = $e(implode("\n", ilLearningPageAssistantPattern::outline($key)));
             try {
                 $presentation = ilLearningPageAssistantPattern::render($key);
@@ -1086,8 +1091,16 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 ? '<button class="btn btn-link" name="cmd[deletePattern]" type="submit" formnovalidate onclick="return confirm(' . $deleteConfirm . ');">'
                     . $t('config_pattern_delete') . '</button>' : '';
             $pages .= <<<HTML
-                <section data-xlpa-pattern="{$id}" id="xlpa-pattern-{$id}" style="{$box}">
-                    <h3 style="margin-top:0">{$title}</h3>
+                <section data-xlpa-pattern="{$id}" id="xlpa-pattern-{$id}"
+                    style="border:2px solid {$colour};border-radius:6px;margin:0 0 2.5rem;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden">
+                    <div style="background:{$colour};color:#fff;padding:.6rem 1rem;display:flex;gap:.75rem;align-items:baseline">
+                        <span style="font-size:1.6rem;font-weight:700;line-height:1">{$number}</span>
+                        <div>
+                            <h3 style="margin:0;color:#fff">{$title}</h3>
+                            <div style="font-size:.9em;opacity:.9">{$purpose}</div>
+                        </div>
+                    </div>
+                    <div style="padding:.75rem 1rem">
                     <form method="post" action="{$action}">
                         {$hidden($key)}
                         {$metaFields($key, $pattern['title'], $pattern['description'])}
@@ -1108,6 +1121,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                     <div data-xlpa-panel="ai" hidden>
                         <p class="help-block">{$t('config_pattern_outline')}</p>
                         <textarea class="form-control" rows="18" readonly style="font-family:monospace;font-size:12px">{$outline}</textarea>
+                    </div>
                     </div>
                 </section>
                 HTML;
