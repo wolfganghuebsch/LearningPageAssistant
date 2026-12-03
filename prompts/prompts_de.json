@@ -231,7 +231,7 @@
     "page_plans": [
         {
             "key": "standard",
-            "title": "Arbeitsblatt (Standard)",
+            "title": "Aufgabenblatt allgemein",
             "description": "Einzelnes Arbeitsblatt mit nummerierten Aufgaben und Teilaufgaben, oft mit Tabellen, Bildern oder Schaubildern und mit einer Lösungsseite oder einem zweiten Exemplar mit Lösungen. Auch für alles, was zu keinem anderen Seitenplan deutlich passt.",
             "prompt": "",
             "pattern": ""
