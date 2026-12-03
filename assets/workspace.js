@@ -653,6 +653,12 @@
         page.splits = {};
         page.tidy = false;
         draftToken = null;
+        // The template button follows the saved page: after discarding a draft of "Vorlage anwenden" it offers to
+        // apply the template again; after saving it, to complete it.
+        if (typeof result.templateApplied === "boolean") {
+            templateApplied = result.templateApplied;
+            updateTemplateButton();
+        }
     }
 
     async function refreshPreview() {
@@ -951,6 +957,9 @@
                 return;
             }
             showDraft(result, false);
+            // The draft is the import version: the template is not applied to it.
+            templateApplied = false;
+            updateTemplateButton();
         });
     }
 

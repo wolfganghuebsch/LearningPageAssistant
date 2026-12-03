@@ -1448,7 +1448,9 @@ class ilLearningPageAssistantChatGUI
             $this->respond(200, ['version' => $snapshot['version'], 'draft' => $snapshot['draft'],
                 'solutionGroups' => ilLearningPageAssistantSavedPage::solutionGroups($snapshot),
                 'accordionsToClose' => ilLearningPageAssistantSavedPage::accordionsToClose($snapshot['document'])->length,
-                'layoutRepairsAvailable' => $before !== $layout->saveXML()]);
+                'layoutRepairsAvailable' => $before !== $layout->saveXML(),
+                // Whether the saved page has the template applied: the chat names its button "Vorlage ergänzen" then.
+                'templateApplied' => self::templateApplied((int) ($body['pageId'] ?? 0))]);
         }
 
         // Parts of a draft that no longer fit the page are left out and reported, so that the rest can still be shown.
@@ -1995,6 +1997,11 @@ class ilLearningPageAssistantChatGUI
     /** Whether "Vorlage anwenden" was saved on a page: a remembered step with the named prompt of the template. */
     private static function templateApplied(int $pageId): bool
     {
+        // A page that is its import version again (reset, or the changes undone) has no template applied, whatever
+        // steps are still recorded.
+        if ((ilLearningPageAssistantPageLevel::importState($pageId)['changed'] ?? true) === false) {
+            return false;
+        }
         foreach (ilLearningPageAssistantPageLevel::steps($pageId) as $step) {
             if (is_int($step['document'] ?? null) && ilLearningPageAssistantDocuments::isWorksheetPatternEntry($step['document'])) {
                 return true;
