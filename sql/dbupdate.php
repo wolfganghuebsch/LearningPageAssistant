@@ -138,3 +138,10 @@ ilLearningPageAssistantPageLevel::addPlanColumn($ilDB);
 // The pattern page a teacher chose for a single page in the chat, in place of the one of its page plan.
 ilLearningPageAssistantPageLevel::addPatternColumn($ilDB);
 ?>
+<#15>
+<?php
+// Only two pattern pages remain (worksheet and standard); the kinds of sheets are page plans. Each page also keeps
+// the reason why it has its page plan and who chose it, to show them in the chat.
+ilLearningPageAssistantPattern::removeExtra($ilDB);
+ilLearningPageAssistantPageLevel::addPlanReasonColumns($ilDB);
+?>

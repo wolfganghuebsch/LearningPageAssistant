@@ -432,7 +432,7 @@ config_prompt_aspect_emphasis_info#:#Wird angehängt, wenn die Lehrkraft unter �
 default_optimize_plan_prompt#:#Du planst die Optimierung einer Lernseite. Du bekommst die Seite (seite, ohne Lösungsteil), das Zielniveau und eine Liste von Einträgen (eintraege), jeder mit key, bereich, name und auftrag. Wähle die Einträge, die auf dieser Seite jetzt eine spürbare Verbesserung bringen, und nur diese; ein Eintrag, dessen Ziel die Seite schon erfüllt, gehört nicht dazu. Prüfungen auf kleine Fehler wählst du nur, wenn du solche Fehler auf der Seite siehst. „solution_detect“ wählst du, wenn eingetragene Antworten oder Lösungen zwischen den Aufgaben stehen; „solution_create“ nur, wenn die Seite Aufgaben hat und es zu ihnen noch keine Lösungen gibt (hat_loesungsteil ist false oder Aufgaben fehlen dort). Schreibe zu jedem gewählten Eintrag eine Begründung in einem kurzen Satz, die eine konkrete Stelle der Seite nennt, mit ihrer Überschrift oder ihren ersten Worten, nie mit ihrer Kennung wie „p:6“.\nAntworte nur mit JSON: {"chosen":[{"key":"…","reason":"…"}]}. Ist nichts zu tun, bleibt chosen leer.
 default_aspect_emphasis_prompt#:#Gehe bei den folgenden Punkten besonders gründlich vor: Prüfe jede Stelle der Seite darauf und setze jede nötige Verbesserung um, auch kleinere, statt nur die auffälligsten. Die Punkte:
 ws_pattern_current_page#:#Musterseite: %s (für diese Seite gewählt)
-ws_pattern_current_plan#:#Musterseite: %s (aus dem Seitenplan „%s“)
+ws_pattern_current_plan#:#Musterseite: %s (aus dem Seitenplan)
 ws_pattern_current_setting#:#Musterseite: %s (für alle Seiten festgelegt)
 ws_pattern_current_choice#:#Musterseite: wählt die KI (für diese Seite ist kein Seitenplan bekannt)
 ws_pattern_choose#:#Diese Seite wird nach der Musterseite „%s“ gestaltet. Nur wenn du eine andere willst, wähle sie hier. Die Wahl gilt nur für diese Seite. Ohne Klick bleibt alles, wie es ist.
@@ -441,6 +441,19 @@ ws_pattern_saved#:#Gespeichert: Diese Seite wird ab jetzt nach der Musterseite �
 ws_pattern_applies#:#Gestaltet wird nach der Musterseite „%s“.
 ws_pattern_ai#:#Wahl der KI
 ws_pattern_invalid#:#Diese Musterseite gibt es nicht mehr.
+ws_plan_current#:#Seitenplan: %s
+ws_plan_current_ai#:#Seitenplan: %s (von der KI gewählt)
+ws_plan_current_setting#:#Seitenplan: %s (für alle Importe festgelegt)
+ws_plan_current_teacher#:#Seitenplan: %s (von dir gewählt)
+ws_plan_none#:#Seitenplan: keiner (die Seite wurde nicht mit dem Plugin importiert)
+ws_plan_reason#:#Begründung: %s
+ws_plan_choose#:#Diese Seite hat den Seitenplan „%s“. Er gibt die Gliederung vor und bestimmt die Musterseite. Nur wenn du einen anderen willst, wähle ihn hier. Die Wahl gilt nur für diese Seite. Ohne Klick bleibt alles, wie es ist.
+ws_plan_choose_none#:#Welcher Seitenplan passt zu dieser Seite? Er gibt die Gliederung vor und bestimmt die Musterseite. Die Wahl gilt nur für diese Seite.
+ws_plan_saved#:#Gespeichert: Diese Seite hat jetzt den Seitenplan „%s“ und wird nach der Musterseite „%s“ gestaltet.
+ws_plan_invalid#:#Diesen Seitenplan gibt es nicht mehr.
+config_pattern_two_info#:#Es gibt genau zwei Musterseiten: „Arbeitsblatt“ und „Standard“ für alle anderen Seiten. Die verschiedenen Blattarten (Lernsituation, Fallsammlung, Übungsblatt …) sind Seitenpläne: Sie geben die Gliederung vor und nennen je eine der beiden Musterseiten (Reiter „Seitenpläne“).
+config_pattern_create_missing_info#:#Diese Musterseite fehlt. Das Plugin legt sie mit seinem Grundmuster an; danach kannst du sie mit dem ILIAS-Editor gestalten.
+ai_label_page_plan_structure#:#Gliederung der Blattart „%s“ (verwenden für: %s). Halte diese Gliederung ein; die Musterseite gibt nur die Gestaltung vor.
 ws_level_reset#:#Bei der nächsten Optimierung schätze ich das Zielniveau neu ein und frage dich.
 ws_level_choose#:#Welches Zielniveau soll für diese Seite gelten?
 ws_level_reassess#:#Von der KI neu einschätzen lassen
@@ -764,7 +777,7 @@ config_pattern_delete_last#:#Die letzte Musterseite kann nicht gelöscht werden.
 config_pattern_max#:#Es sind höchstens %s Musterseiten möglich, weil alle mit jeder Anfrage an die KI gehen.
 config_pattern_title_required#:#Bitte einen Titel angeben.
 config_pattern_kind_worksheet#:#Arbeitsblatt
-config_pattern_kind_general#:#Allgemein
+config_pattern_kind_general#:#Standard
 config_pattern_none#:#noch nicht angelegt
 config_prompt_block_challenge#:#Baustein-Prompt: Zusatzaufgabe für Schnelle
 config_prompt_block_challenge_info#:#Gilt für den Baustein „Zusatzaufgabe für Schnelle“: wie anspruchsvoll die Aufgabe am Seitenende ist und was der Erwartungshorizont enthält.
@@ -1522,9 +1535,9 @@ config_page_plans_description#:#Verwenden für
 config_page_plans_description_info#:#Nach dieser Beschreibung wählt die KI bei „Automatisch“ den Seitenplan aus. Beschreiben Sie, für welche Art von Dokument er gedacht ist und woran man sie erkennt.
 config_page_plans_prompt#:#Prompt des Seitenplans
 config_page_plans_pattern#:#Musterseite
-config_page_plans_pattern_info#:#Diese Musterseite gibt die Gestaltung aller Seiten vor, die mit diesem Seitenplan importiert wurden: beim Import und bei jeder späteren Optimierung. Sie gilt, wenn im Reiter „Musterseiten“ „Automatisch“ eingestellt ist. Lehrkräfte können sie im Chat für eine einzelne Seite ändern.
-config_page_plans_pattern_same#:#Passende Musterseite (%s)
-config_page_plans_pattern_none#:#Keine – die KI wählt aus allen Musterseiten
+config_page_plans_pattern_info#:#Es gibt zwei Musterseiten: „Arbeitsblatt“ und „Standard“. Diese hier gibt die Gestaltung aller Seiten vor, die mit diesem Seitenplan importiert wurden: beim Import und bei jeder späteren Optimierung. Der Seitenplan selbst gibt die Gliederung der Blattart vor. Ohne eigene Wahl gilt „Arbeitsblatt“. Lehrkräfte können beides im Chat für eine einzelne Seite ändern.
+config_page_plans_pattern_same#:#Ohne eigene Wahl: %s
+config_page_plans_pattern_none#:#Keine – die KI wählt zwischen Arbeitsblatt und Standard
 config_page_plans_pattern_head#:#Musterseite: %s
 config_packages_whole_perspective#:#%s (ganze Perspektive)
 config_page_plans_standard_info#:#Dies ist der Standard-Seitenplan. Er gilt, wenn kein anderer gewählt ist oder die automatische Wahl scheitert, und kann nicht gelöscht werden.
@@ -1544,7 +1557,7 @@ config_page_plan_prompt_name#:#Seitenplan „%s“
 config_prompt_page_plan_choice#:#Wahl des Seitenplans
 config_prompt_page_plan_choice_info#:#Mit diesem Prompt wählt die KI bei „Automatisch“ den Seitenplan. Die Liste der Seitenpläne mit ihren Beschreibungen hängt das Plugin selbst an.
 config_trace_phase_page_plan_choice#:#Wahl des Seitenplans
-default_page_plan_choice_prompt#:#Du siehst die ersten Seiten eines Dokuments als Bilder und dazu ihren Text. Bestimme, um welche Art von Dokument es sich handelt, und wähle aus der folgenden Liste den Seitenplan, dessen Beschreibung („verwenden für“) am besten passt. Passt keiner deutlich besser, nimm den Standard-Seitenplan. Antworte mit dem Schlüssel des Seitenplans und einer kurzen Begründung auf Deutsch (ein Satz).
+default_page_plan_choice_prompt#:#Du siehst die ersten Seiten eines Dokuments als Bilder und dazu ihren Text. Bestimme, um welche Art von Dokument es sich handelt, und wähle aus der folgenden Liste gezielt den Seitenplan, dessen Beschreibung („verwenden für“) zu dieser Art passt. Nimm den Standard-Seitenplan nur, wenn wirklich keiner der anderen passt. Antworte mit dem Schlüssel des Seitenplans und einer kurzen Begründung auf Deutsch (ein Satz), die sagt, woran du die Art des Dokuments erkennst.
 page_plan_solution_heading#:#Lösungen
 page_plan_solution_for#:#Zu: %s
 page_plan_solution_words#:#Lösungen|Lösung|Musterlösungen|Musterlösung|Lösungsvorschlag|Lösungsvorschläge|Lösungsblatt|Lösungsschlüssel|Lösungshinweise|Erwartungshorizont

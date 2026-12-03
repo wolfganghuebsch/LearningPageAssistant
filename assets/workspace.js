@@ -760,7 +760,7 @@
         }
         fillDocumentSelects();
         // Target level and pattern page stand above the buttons: they say what the buttons work with.
-        title.after(levelInfo, patternInfo);
+        title.after(levelInfo, planInfo, patternInfo);
         updateLevelInfo();
         updatePatternInfo();
         const draft = document.createElement("div");
@@ -816,7 +816,52 @@
     const patternInfo = document.createElement("div");
     patternInfo.className = "lpa-level-info lpa-pattern-info";
 
+    /*
+     * The page plan of this page (the kind of sheet: its structure, and which of the two pattern pages shapes it), who
+     * chose it and, when the AI chose it at the import, why. "change" lets the teacher choose another one.
+     */
+    const planInfo = document.createElement("div");
+    planInfo.className = "lpa-level-info lpa-pattern-info";
+
+    function updatePlanInfo() {
+        const state = config.pagePattern;
+        planInfo.replaceChildren();
+        planInfo.hidden = !state || !config.pageId;
+        if (planInfo.hidden) return;
+        const text = document.createElement("span");
+        text.textContent = (state.planKey
+            ? t(["ai", "setting", "teacher"].includes(state.planSource) ? "ws_plan_current_" + state.planSource : "ws_plan_current", state.plan)
+            : t("ws_plan_none")) + " · ";
+        planInfo.append(text, button(t("ws_level_change"), "btn-link btn-sm", () => {
+            message("assistant", state.planKey ? t("ws_plan_choose", state.plan) : t("ws_plan_choose_none"),
+                (config.pagePlans ?? []).filter(({ key }) => key !== state.planKey).map(({ key, title }) => [title, () => {
+                    message("user", title);
+                    rememberPlan(key);
+                }, false]));
+        }));
+        if (state.planReason) {
+            const reason = document.createElement("small");
+            reason.className = "lpa-block-reason";
+            reason.textContent = t("ws_plan_reason", state.planReason);
+            planInfo.append(reason);
+        }
+    }
+
+    /* Stores another page plan for this page; its pattern page follows (unless one was chosen for the page). */
+    function rememberPlan(key) {
+        request({ action: "page_plan_save", target: config.refId, pageId: config.pageId, plan: key })
+            .then(result => {
+                config.pagePattern = result.pattern ?? null;
+                updatePatternInfo();
+                if (config.pagePattern) {
+                    message("assistant", t("ws_plan_saved", config.pagePattern.plan, config.pagePattern.title || t("ws_pattern_ai")));
+                }
+            })
+            .catch(error => message("assistant", error.message));
+    }
+
     function updatePatternInfo() {
+        updatePlanInfo();
         const state = config.pagePattern;
         patternInfo.replaceChildren();
         patternInfo.hidden = !state || !config.pageId;

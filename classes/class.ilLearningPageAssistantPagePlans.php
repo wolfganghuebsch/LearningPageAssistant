@@ -74,7 +74,7 @@ class ilLearningPageAssistantPagePlans
                 'prompt' => $key === self::STANDARD
                     ? ilLearningPageAssistantPlugin::prompt('pdf_page_plan_prompt')
                     : trim(ilLearningPageAssistantPlugin::storedPrompt(self::promptField($key))),
-                // The pattern page chosen for this page plan in the administration; '' means the one with the same title.
+                // The pattern page chosen for this page plan in the administration; '' means the worksheet.
                 'pattern' => is_string($entry['pattern'] ?? null) ? $entry['pattern'] : '',
             ];
         }

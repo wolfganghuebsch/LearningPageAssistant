@@ -111,19 +111,70 @@ final class ilLearningPageAssistantPageLevel
     }
 
     /**
-     * Records which page plan the import of a page used (key of ilLearningPageAssistantPagePlans), so that later
-     * optimisations apply the matching pattern page (ilLearningPageAssistantPattern::forPagePlan()). Called after
-     * captureImport(), which creates the row.
+     * Adds the columns of why a page has its page plan: the reason the AI gave for its choice at the import, and who
+     * chose it (ai, setting, teacher); called by the database update of the plugin.
      */
-    public static function setPagePlan(int $pageId, string $planKey): void
+    public static function addPlanReasonColumns(ilDBInterface $db): void
+    {
+        if (!$db->tableExists(self::TABLE)) {
+            return;
+        }
+        if (!$db->tableColumnExists(self::TABLE, 'page_plan_reason')) {
+            $db->addTableColumn(self::TABLE, 'page_plan_reason', ['type' => 'text', 'length' => 400, 'notnull' => false]);
+        }
+        if (!$db->tableColumnExists(self::TABLE, 'page_plan_source')) {
+            $db->addTableColumn(self::TABLE, 'page_plan_source', ['type' => 'text', 'length' => 10, 'notnull' => false]);
+        }
+    }
+
+    /** Who chose the page plan of a page: the AI at the import, the administration (one page plan for all), the teacher. */
+    public const PLAN_AI = 'ai';
+    public const PLAN_SETTING = 'setting';
+    public const PLAN_TEACHER = 'teacher';
+
+    /**
+     * Records the page plan of a page (key of ilLearningPageAssistantPagePlans), so that later optimisations and
+     * "Vorlage anwenden" apply its structure and its pattern page (ilLearningPageAssistantPattern::forPagePlan()),
+     * with the reason of the AI and who chose it. The import calls it after captureImport(); the teacher changes it in
+     * the chat. A page without a row (made by hand) gets one.
+     */
+    public static function setPagePlan(int $pageId, string $planKey, string $reason = '', string $source = self::PLAN_AI): void
     {
         global $DIC;
         $db = $DIC->database();
-        if ($pageId <= 0 || $planKey === '' || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'page_plan')
-            || !self::rowExists($db, $pageId)) {
+        if ($pageId <= 0 || $planKey === '' || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'page_plan')) {
             return;
         }
-        $db->update(self::TABLE, ['page_plan' => ['text', mb_substr($planKey, 0, 40)]], ['page_id' => ['integer', $pageId]]);
+        $value = ['page_plan' => ['text', mb_substr($planKey, 0, 40)]];
+        if ($db->tableColumnExists(self::TABLE, 'page_plan_reason')) {
+            $value['page_plan_reason'] = ['text', mb_substr(trim($reason), 0, 400)];
+            $value['page_plan_source'] = ['text', in_array($source, [self::PLAN_AI, self::PLAN_SETTING, self::PLAN_TEACHER], true) ? $source : self::PLAN_AI];
+        }
+        if (self::rowExists($db, $pageId)) {
+            $db->update(self::TABLE, $value, ['page_id' => ['integer', $pageId]]);
+            return;
+        }
+        $db->insert(self::TABLE, ['page_id' => ['integer', $pageId], 'level' => ['text', ''], 'source' => ['text', self::SOURCE_TEACHER],
+            'usr_id' => ['integer', $DIC->user()->getId()], 'updated' => ['integer', time()], 'steps' => ['clob', '[]']] + $value);
+    }
+
+    /**
+     * Why a page has its page plan: the reason of the AI ('' when none was recorded) and who chose it ('' for pages
+     * imported before this was recorded).
+     *
+     * @return array{reason: string, source: string}
+     */
+    public static function pagePlanReason(int $pageId): array
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'page_plan_reason')) {
+            return ['reason' => '', 'source' => ''];
+        }
+        $row = $db->fetchAssoc($db->queryF('SELECT page_plan_reason, page_plan_source FROM ' . self::TABLE . ' WHERE page_id = %s',
+            ['integer'], [$pageId]));
+        return ['reason' => is_array($row) ? (string) ($row['page_plan_reason'] ?? '') : '',
+            'source' => is_array($row) ? (string) ($row['page_plan_source'] ?? '') : ''];
     }
 
     /** The page plan the import of a page used, or '' for a page made by hand or imported before it was recorded. */

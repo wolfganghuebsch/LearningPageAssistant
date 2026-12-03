@@ -19,8 +19,13 @@ final class ilLearningPageAssistantPattern
     public const WORKSHEET = 'worksheet';
     public const GENERAL = 'general';
 
-    /** Most pattern pages; every one goes to the AI with each request, so their number stays small. */
-    public const MAX = 8;
+    /**
+     * There are exactly two pattern pages: the worksheet and the standard pattern page (key "general") for all other
+     * pages. They decide the design; the many kinds of sheets are told apart by the page plans, which decide the
+     * structure and each name one of these two pattern pages.
+     */
+    public const KEYS = [self::WORKSHEET, self::GENERAL];
+    public const MAX = 2;
 
     /** A valid key of a pattern page; anything else is the worksheet. */
     public static function kind(mixed $kind): string
@@ -52,6 +57,10 @@ final class ilLearningPageAssistantPattern
             $result = $db->query('SELECT kind, title, description FROM ' . self::TABLE . ' ORDER BY id');
             while ($row = $db->fetchAssoc($result)) {
                 $key = self::kind($row['kind'] ?? '');
+                // Pattern pages of earlier versions beyond the two are left out (removed by the database update).
+                if (!in_array($key, self::KEYS, true)) {
+                    continue;
+                }
                 $patterns[$key] = ['key' => $key, 'title' => self::title($key, (string) ($row['title'] ?? '')),
                     'description' => self::description($key, (string) ($row['description'] ?? ''))];
             }
@@ -107,6 +116,29 @@ final class ilLearningPageAssistantPattern
             'title' => ['text', mb_substr(ilLearningPageAssistantPlugin::storable(trim($title)), 0, 120)],
             'description' => ['text', mb_substr(ilLearningPageAssistantPlugin::storable(trim($description)), 0, 1000)],
         ], ['kind' => ['text', self::kind($key)]]);
+    }
+
+    /**
+     * Removes every pattern page beyond the worksheet and the standard pattern page, with the usages of its pictures,
+     * and gives the standard pattern page back its name where it still has the old one ("Allgemein"); called by the
+     * database update of the plugin.
+     */
+    public static function removeExtra(ilDBInterface $db): void
+    {
+        if (!$db->tableExists(self::TABLE)) {
+            return;
+        }
+        $result = $db->query('SELECT id, kind FROM ' . self::TABLE);
+        while ($row = $db->fetchAssoc($result)) {
+            if (!in_array((string) $row['kind'], self::KEYS, true)) {
+                ilObjMediaObject::_deleteAllUsages(self::MOB_USAGE, (int) $row['id']);
+                $db->manipulateF('DELETE FROM ' . self::TABLE . ' WHERE id = %s', ['integer'], [(int) $row['id']]);
+            }
+        }
+        if ($db->tableColumnExists(self::TABLE, 'title')) {
+            $db->manipulateF('UPDATE ' . self::TABLE . ' SET title = %s WHERE kind = %s AND title IN (%s, %s)',
+                ['text', 'text', 'text', 'text'], ['', self::GENERAL, 'Allgemein', 'General']);
+        }
     }
 
     /** Deletes a pattern page; the last one stays, so that the AI always has a pattern if the switch is on. */
@@ -908,9 +940,8 @@ final class ilLearningPageAssistantPattern
     }
 
     /**
-     * The pattern page that belongs to a page plan, or null: the one chosen for the page plan in the tab "Seitenpläne";
-     * without a choice the pattern page with the same title as the page plan, and for the standard page plan
-     * ("Arbeitsblatt (Standard)") the basic worksheet pattern page.
+     * The pattern page that belongs to a page plan, or null without a page plan: the one chosen for the page plan in
+     * the tab "Seitenpläne", else the worksheet (most kinds of sheets are worksheets).
      */
     public static function forPagePlan(string $planKey): ?string
     {
@@ -924,14 +955,8 @@ final class ilLearningPageAssistantPattern
         if ($plan['pattern'] !== '' && self::get($plan['pattern']) !== null) {
             return $plan['pattern'];
         }
-        if ($planKey === ilLearningPageAssistantPagePlans::STANDARD && self::get(self::WORKSHEET) !== null) {
+        if (self::get(self::WORKSHEET) !== null) {
             return self::WORKSHEET;
-        }
-        $title = mb_strtolower(trim((string) $plan['title']));
-        foreach (self::all() as $pattern) {
-            if (mb_strtolower(trim((string) $pattern['title'])) === $title) {
-                return $pattern['key'];
-            }
         }
         return null;
     }

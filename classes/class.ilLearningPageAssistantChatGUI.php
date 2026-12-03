@@ -163,6 +163,22 @@ class ilLearningPageAssistantChatGUI
             ilLearningPageAssistantPageLevel::setPagePattern($pageId, $pattern);
             $this->respond(200, ['pattern' => self::patternState($pageId)]);
         }
+        if ($action === 'page_plan_save') {
+            // The teacher chooses another page plan (kind of sheet) for this page in the chat; its pattern page follows,
+            // unless a pattern page was chosen for the page itself.
+            $target = $body['target'] ?? null;
+            $pageId = $body['pageId'] ?? null;
+            $plan = is_string($body['plan'] ?? null) ? trim($body['plan']) : '';
+            if (!is_int($target) || !is_int($pageId) || !ilLearningPageAssistantLearningModule::canAppendPages($target)
+                || ilLMObject::_lookupContObjID($pageId) !== ilObject::_lookupObjId($target)) {
+                $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('saved_page_unavailable')]);
+            }
+            if (ilLearningPageAssistantPagePlans::get($plan) === null) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_plan_invalid')]);
+            }
+            ilLearningPageAssistantPageLevel::setPagePlan($pageId, $plan, '', ilLearningPageAssistantPageLevel::PLAN_TEACHER);
+            $this->respond(200, ['pattern' => self::patternState($pageId)]);
+        }
         if ($action === 'level_base') {
             $this->levelBase($body);
         }
@@ -1373,6 +1389,10 @@ class ilLearningPageAssistantChatGUI
         $current['draft']['level'] = $this->assessImportLevel($draft);
         // The page plan is kept with the page, so that its optimisations apply the matching pattern page.
         $current['draft']['pagePlan'] = $pagePlan;
+        // Why: the reason of the AI, or the page plan the administration set for all documents. The chat shows it.
+        $current['draft']['pagePlanReason'] = $pagePlanReason;
+        $current['draft']['pagePlanSource'] = ilLearningPageAssistantPagePlans::active() !== ilLearningPageAssistantPagePlans::AUTO
+            ? ilLearningPageAssistantPageLevel::PLAN_SETTING : ilLearningPageAssistantPageLevel::PLAN_AI;
         $current['draft']['pdfCleanupComplete'] = true;
         $current['draft']['importNotice'] = ilLearningPageAssistantPlugin::text('pdf_plan_used');
         unset($current['draft']['plan']);
@@ -1757,6 +1777,11 @@ class ilLearningPageAssistantChatGUI
             $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
             $requireTask = ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
             $fillMissing = ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
+            // "Vorlage anwenden" and "Vorlage ergänzen": the pattern page gives the design, the page plan of the page
+            // (the kind of sheet) its structure.
+            if ($requireTask || $fillMissing) {
+                $instructions .= self::pagePlanStructure($pageId);
+            }
         }
         if ($chain) {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::workflowPrompt('combined_perspectives');
@@ -1991,14 +2016,37 @@ class ilLearningPageAssistantChatGUI
         }
         $choice = ilLearningPageAssistantPattern::forPage($pageId);
         $plan = $choice['plan'] !== '' ? ilLearningPageAssistantPagePlans::get($choice['plan']) : null;
+        $why = ilLearningPageAssistantPageLevel::pagePlanReason($pageId);
         return [
             'key' => $choice['key'],
             'title' => $choice['key'] === ilLearningPageAssistantPattern::AUTO ? '' : (string) (ilLearningPageAssistantPattern::get($choice['key'])['title'] ?? ''),
             'source' => $choice['source'],
             'plan' => $plan !== null ? $plan['title'] : '',
+            // The page plan of the page: its key, why the AI chose it and who chose it (ai, setting, teacher).
+            'planKey' => $plan !== null ? $plan['key'] : '',
+            'planReason' => $why['reason'],
+            'planSource' => $why['source'],
             // The package of the button "Optimieren" for this pattern page (worksheet or guide).
             'package' => ilLearningPageAssistantPattern::package($choice['key']),
         ];
+    }
+
+    /**
+     * The structure of the kind of sheet a page has (its page plan) for "Vorlage anwenden": name, purpose and own
+     * prompt of the page plan under the label ai_label_page_plan_structure. '' without a page plan.
+     */
+    private static function pagePlanStructure(int $pageId): string
+    {
+        $key = ilLearningPageAssistantPageLevel::pagePlan($pageId);
+        $plan = $key !== '' ? ilLearningPageAssistantPagePlans::get($key) : null;
+        if ($plan === null) {
+            return '';
+        }
+        // The standard page plan has no prompt of its own, only the import workflow (numbered text pieces), which does
+        // not fit here; its name and purpose say enough.
+        $prompt = $plan['key'] === ilLearningPageAssistantPagePlans::STANDARD ? '' : trim((string) $plan['prompt']);
+        return "\n" . ilLearningPageAssistantPlugin::text('ai_label_page_plan_structure', $plan['title'], $plan['description'])
+            . ($prompt !== '' ? "\n" . $prompt : '');
     }
 
     /** What the draft loses compared with the saved page; checked without the AI before the teacher saves. */
@@ -4730,6 +4778,9 @@ class ilLearningPageAssistantChatGUI
             'pagePattern' => $pageId > 0 ? self::patternState((int) $pageId) : null,
             'patterns' => ilLearningPageAssistantPattern::enabled() ? array_map(static fn(array $pattern): array
                 => ['key' => $pattern['key'], 'title' => $pattern['title']], ilLearningPageAssistantPattern::all()) : [],
+            // The page plans (kinds of sheets) the teacher can switch this page to.
+            'pagePlans' => array_map(static fn(array $plan): array => ['key' => $plan['key'], 'title' => $plan['title']],
+                ilLearningPageAssistantPagePlans::all()),
             // "Vorlage anwenden" and "Vorlage ergänzen": the named school prompts they run (0 if missing), and whether
             // the template was already applied to this page (a saved step with the first of them).
             'templateEntries' => ['apply' => ilLearningPageAssistantDocuments::worksheetPatternEntry(),
@@ -4863,7 +4914,9 @@ class ilLearningPageAssistantChatGUI
         }
         // The page plan of the import, for the pattern page of later optimisations (a page that gets material appended keeps its own).
         if (!$append && is_string($pending['draft']['pagePlan'] ?? null)) {
-            ilLearningPageAssistantPageLevel::setPagePlan($pageId, $pending['draft']['pagePlan']);
+            ilLearningPageAssistantPageLevel::setPagePlan($pageId, $pending['draft']['pagePlan'],
+                (string) ($pending['draft']['pagePlanReason'] ?? ''),
+                (string) ($pending['draft']['pagePlanSource'] ?? ilLearningPageAssistantPageLevel::PLAN_AI));
         }
         // The target level: the one the teacher chose in the chat, else the suggestion of the AI. Material appended to
         // a page keeps the level the page already has.

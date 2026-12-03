@@ -1623,16 +1623,23 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 </form>
                 HTML;
         }
-        // The form for a new pattern page below the existing ones.
-        $newPage = count($patterns) < ilLearningPageAssistantPattern::MAX ? <<<HTML
-            <form method="post" action="{$action}" style="{$box}">
-                {$hidden('new')}
-                <h3 style="margin-top:0">{$t('config_pattern_new')}</h3>
-                <p class="help-block">{$t('config_pattern_new_info')}</p>
-                {$metaFields('new', '', '')}
-                <button class="btn btn-primary" name="cmd[createPattern]" type="submit">{$t('config_pattern_create')}</button>
-            </form>
-            HTML : '<p class="help-block">' . $e(sprintf($this->txt('config_pattern_max'), ilLearningPageAssistantPattern::MAX)) . '</p>';
+        // There are only the two pattern pages (worksheet and standard); one that is missing can be created again from
+        // the basic pattern of the plugin. The kinds of sheets are told apart by the page plans.
+        $newPage = '';
+        $present = array_column($patterns, 'key');
+        foreach (ilLearningPageAssistantPattern::KEYS as $missing) {
+            if ($patterns !== [] && !in_array($missing, $present, true)) {
+                $missingTitle = $e($this->txt('config_pattern_kind_' . $missing));
+                $newPage .= <<<HTML
+                    <form method="post" action="{$action}" style="{$box}">
+                        {$hidden($missing)}
+                        <p class="help-block">{$t('config_pattern_create_missing_info')}</p>
+                        <button class="btn btn-primary" name="cmd[createPattern]" type="submit">{$t('config_pattern_create')} ({$missingTitle})</button>
+                    </form>
+                    HTML;
+            }
+        }
+        $newPage .= '<p class="help-block">' . $t('config_pattern_two_info') . '</p>';
         // One choice for import and optimisation: a pattern page, the AI picks by the descriptions, or none.
         $option = static fn(string $value, string $label, bool $selected): string
             => '<option value="' . $e($value) . '"' . ($selected ? ' selected' : '') . '>' . $e($label) . '</option>';

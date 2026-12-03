@@ -432,7 +432,7 @@ config_prompt_aspect_emphasis_info#:#Added when the teacher strengthens a point 
 default_optimize_plan_prompt#:#You plan the optimisation of a learning page. You get the page (seite, without its solution part), the target level and a list of entries (eintraege), each with key, bereich, name and auftrag. Choose the entries that bring a noticeable improvement to this page now, and only these; an entry whose aim the page already meets does not belong. Choose checks for small errors only if you see such errors on the page. Choose "solution_detect" if filled-in answers or solutions stand between the tasks; "solution_create" only if the page has tasks without solutions yet (hat_loesungsteil is false or tasks are missing there). Write a reason of one short sentence for every chosen entry that names a concrete place on the page, by its heading or its first words, never by its id such as "p:6".\nAnswer only with JSON: {"chosen":[{"key":"…","reason":"…"}]}. If there is nothing to do, chosen stays empty.
 default_aspect_emphasis_prompt#:#Go about the following points especially thoroughly: check every place of the page for them and make every needed improvement, also smaller ones, instead of only the most obvious. The points:
 ws_pattern_current_page#:#Pattern page: %s (chosen for this page)
-ws_pattern_current_plan#:#Pattern page: %s (from the page plan "%s")
+ws_pattern_current_plan#:#Pattern page: %s (from the page plan)
 ws_pattern_current_setting#:#Pattern page: %s (set for all pages)
 ws_pattern_current_choice#:#Pattern page: chosen by the AI (no page plan is known for this page)
 ws_pattern_choose#:#This page is shaped by the pattern page "%s". Only if you want another one, choose it here. The choice applies to this page only. Without a click everything stays as it is.
@@ -441,6 +441,19 @@ ws_pattern_saved#:#Saved: from now on this page is shaped by the pattern page "%
 ws_pattern_applies#:#The page is shaped by the pattern page "%s".
 ws_pattern_ai#:#the AI's choice
 ws_pattern_invalid#:#This pattern page no longer exists.
+ws_plan_current#:#Page plan: %s
+ws_plan_current_ai#:#Page plan: %s (chosen by the AI)
+ws_plan_current_setting#:#Page plan: %s (set for all imports)
+ws_plan_current_teacher#:#Page plan: %s (chosen by you)
+ws_plan_none#:#Page plan: none (the page was not imported with the plugin)
+ws_plan_reason#:#Reason: %s
+ws_plan_choose#:#This page has the page plan "%s". It sets the structure and decides the pattern page. Only if you want another one, choose it here. The choice applies to this page only. Without a click everything stays as it is.
+ws_plan_choose_none#:#Which page plan fits this page? It sets the structure and decides the pattern page. The choice applies to this page only.
+ws_plan_saved#:#Saved: this page now has the page plan "%s" and is shaped by the pattern page "%s".
+ws_plan_invalid#:#This page plan no longer exists.
+config_pattern_two_info#:#There are exactly two pattern pages: "Worksheet" and "Standard" for all other pages. The different kinds of sheets (learning situation, case collection, exercise sheet …) are page plans: they set the structure and each name one of the two pattern pages (tab "Page plans").
+config_pattern_create_missing_info#:#This pattern page is missing. The plugin creates it with its basic pattern; then you can design it with the ILIAS editor.
+ai_label_page_plan_structure#:#Structure of the kind of sheet "%s" (use for: %s). Keep this structure; the pattern page only sets the design.
 ws_level_reset#:#Before the next optimization I will estimate the target level again and ask you.
 ws_level_choose#:#Which target level should apply to this page?
 ws_level_reassess#:#Let the AI assess it again
@@ -764,7 +777,7 @@ config_pattern_delete_last#:#The last pattern page cannot be deleted.
 config_pattern_max#:#At most %s pattern pages are possible, because all of them go to the AI with every request.
 config_pattern_title_required#:#Please enter a title.
 config_pattern_kind_worksheet#:#Worksheet
-config_pattern_kind_general#:#General
+config_pattern_kind_general#:#Standard
 config_pattern_none#:#not created yet
 config_prompt_block_challenge#:#Building block prompt: additional task for fast learners
 config_prompt_block_challenge_info#:#Applies to the building block "Additional task for fast learners": how demanding the task at the end of the page is and what the expected answer contains.
@@ -1522,9 +1535,9 @@ config_page_plans_description#:#Use for
 config_page_plans_description_info#:#With "Automatic" the AI picks the page plan by this description. Describe the kind of document it is meant for and how to recognise it.
 config_page_plans_prompt#:#Prompt of the page plan
 config_page_plans_pattern#:#Pattern page
-config_page_plans_pattern_info#:#This pattern page sets the design of all pages imported with this page plan: on import and on every later optimisation. It applies when "Automatic" is set in the tab "Pattern pages". Teachers can change it in the chat for a single page.
-config_page_plans_pattern_same#:#Matching pattern page (%s)
-config_page_plans_pattern_none#:#None – the AI picks from all pattern pages
+config_page_plans_pattern_info#:#There are two pattern pages: "Worksheet" and "Standard". This one sets the design of all pages imported with this page plan: on import and on every later optimisation. The page plan itself sets the structure of the kind of sheet. Without a choice of its own "Worksheet" applies. Teachers can change both in the chat for a single page.
+config_page_plans_pattern_same#:#Without a choice of its own: %s
+config_page_plans_pattern_none#:#None – the AI picks between worksheet and standard
 config_page_plans_pattern_head#:#Pattern page: %s
 config_packages_whole_perspective#:#%s (whole perspective)
 config_page_plans_standard_info#:#This is the standard page plan. It applies when no other one is chosen or the automatic choice fails, and cannot be deleted.
@@ -1544,7 +1557,7 @@ config_page_plan_prompt_name#:#Page plan "%s"
 config_prompt_page_plan_choice#:#Choice of the page plan
 config_prompt_page_plan_choice_info#:#With this prompt the AI picks the page plan when "Automatic" is set. The plugin itself appends the list of page plans with their descriptions.
 config_trace_phase_page_plan_choice#:#Choice of the page plan
-default_page_plan_choice_prompt#:#You see the first pages of a document as pictures together with their text. Determine what kind of document it is and pick from the following list the page plan whose description ("use for") fits best. If none fits clearly better, take the standard page plan. Answer with the key of the page plan and a short reason (one sentence).
+default_page_plan_choice_prompt#:#You see the first pages of a document as pictures together with their text. Determine what kind of document it is and pick from the following list, deliberately, the page plan whose description ("use for") fits this kind. Take the standard page plan only if really none of the others fits. Answer with the key of the page plan and a short reason (one sentence) that says how you recognise the kind of document.
 page_plan_solution_heading#:#Solutions
 page_plan_solution_for#:#For: %s
 page_plan_solution_words#:#Solutions|Solution|Model answers|Model answer|Answer key|Answers|Suggested solutions|Expected answers
