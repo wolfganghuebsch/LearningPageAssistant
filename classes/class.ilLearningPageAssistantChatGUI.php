@@ -1190,6 +1190,7 @@ class ilLearningPageAssistantChatGUI
         $anchorId = max(0, (int) filter_var($body['anchorId'] ?? null, FILTER_VALIDATE_INT));
         ilSession::set('xlpa_word_draft', [
             'token' => $token, 'target' => $refId, 'anchorId' => $anchorId, 'draft' => $draft, 'format' => $format,
+            'fileTitle' => $title,
         ]);
         $blockStyles = [];
         foreach (ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS as $style) {
@@ -1696,6 +1697,8 @@ class ilLearningPageAssistantChatGUI
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_unavailable')]);
         }
         $snapshot = $this->savedPageSnapshot($body, true);
+        // The uploads of a page made of several files, for "Musterseite anwenden" (filled below).
+        $uploads = [];
         $perspective = in_array($body['perspective'] ?? null, ilLearningPageAssistantDocuments::BUTTONS, true) ? $body['perspective'] : null;
         $request = is_string($body['request'] ?? null) ? trim($body['request']) : '';
         $level = is_string($body['targetLevel'] ?? null) ? trim($body['targetLevel']) : '';
@@ -1787,6 +1790,14 @@ class ilLearningPageAssistantChatGUI
             // "Musterseite anwenden": the frame of the pattern page, with the situation the sheet already has in it.
             if ($requireTask) {
                 $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('worksheet_template_scope_prompt');
+                // A page made of several uploads: the AI orders them into one page (prompt "multi_upload_prompt") and
+                // gets the list of uploads in the input ("uploads").
+                $uploads = self::pageUploads($pageId);
+                if (count($uploads) > 1) {
+                    $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('multi_upload_prompt');
+                } else {
+                    $uploads = [];
+                }
             }
         }
         // Further named prompts of the same button in the same pass ("Individuell optimieren" ticks several prompts of
@@ -1882,7 +1893,8 @@ class ilLearningPageAssistantChatGUI
             'zielniveau_beschreibung' => ilLearningPageAssistantPlugin::levelPrompt($level),
             'auftrag' => $request !== '' ? $request : ilLearningPageAssistantPlugin::text('ws_perspective_' . $perspective . '_request'),
             'seite' => ilLearningPageAssistantOptimizer::describe($elements),
-        ] + ($importElements ? ['seite_nach_import' => ilLearningPageAssistantOptimizer::describe($importElements)] : []);
+        ] + ($importElements ? ['seite_nach_import' => ilLearningPageAssistantOptimizer::describe($importElements)] : [])
+            + (!empty($uploads) ? ['uploads' => $uploads] : []);
         $payload = [
             'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
             // Building blocks mostly transcribe or add short items: little thinking, so long pages stay within time.
@@ -4993,11 +5005,52 @@ class ilLearningPageAssistantChatGUI
             ilLearningPageAssistantPageLevel::set($pageId, $suggested['level'], $suggested['reason'],
                 ilLearningPageAssistantPageLevel::SOURCE_AI, $DIC->user()->getId());
         }
+        self::recordUpload($pageId, (string) ($pending['fileTitle'] ?? ''), $before, $append);
         ilSession::set('xlpa_word_draft', null);
         // Appending to a page can be taken back like every other save in the workspace.
         $history = $append ? $this->rememberSave(['target' => $pending['target'], 'pageId' => $pageId, 'editorId' => $body['editorId'] ?? null], $before) : 0;
         $this->respond(200, ['saved' => true, 'history' => $history,
             'visible' => self::makeVisible(['target' => $pending['target'], 'pageId' => $pageId])]);
+    }
+
+    /**
+     * Records which upload put content on a page: the file name and the beginning of the first text it added, in the
+     * order of the uploads. A new import (not appended) starts the list again. "Musterseite anwenden" passes the list
+     * to the AI when a page is made of several uploads (see pageUploads()). Stored in the plugin settings per page.
+     */
+    private static function recordUpload(int $pageId, string $file, string $before, bool $append): void
+    {
+        try {
+            // The top-level page contents before and after the import: the new ones are those behind the old count.
+            $contents = static function (string $xml): array {
+                $document = new DOMDocument();
+                if (trim($xml) === '' || !$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
+                    return [];
+                }
+                return iterator_to_array((new DOMXPath($document))->query('/PageObject/PageContent'));
+            };
+            $old = $append ? count($contents($before)) : 0;
+            $start = '';
+            foreach (array_slice($contents((new ilLMPage($pageId))->getXMLContent()), $old) as $content) {
+                $start = trim((string) preg_replace('/\s+/u', ' ', $content->textContent));
+                if ($start !== '') {
+                    break;
+                }
+            }
+            $uploads = $append ? self::pageUploads($pageId) : [];
+            $uploads[] = ['datei' => mb_substr($file, 0, 120), 'beginnt_mit' => mb_substr($start, 0, 120)];
+            ilLearningPageAssistantPlugin::settings()->set('page_uploads_' . $pageId,
+                (string) json_encode(array_slice($uploads, -10), JSON_UNESCAPED_UNICODE));
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::warning('Learning Page Assistant: upload list not recorded: ' . $error->getMessage());
+        }
+    }
+
+    /** The uploads that put content on a page, in their order (see recordUpload()); empty for a page made by hand. */
+    private static function pageUploads(int $pageId): array
+    {
+        $uploads = json_decode((string) ilLearningPageAssistantPlugin::settings()->get('page_uploads_' . $pageId, '[]'), true);
+        return is_array($uploads) ? array_values(array_filter($uploads, 'is_array')) : [];
     }
 
     private function respond(int $status, array $data): never
