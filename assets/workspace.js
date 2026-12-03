@@ -162,8 +162,9 @@
         });
         const result = await response.json().catch(() => null);
         if (!response.ok || result === null) {
-            // The technical reason helps to find the cause; without JSON the server stopped (often a time limit).
-            const reason = result?.debug ? " (" + result.debug + ")" : (result === null ? " (HTTP " + response.status + ")" : "");
+            // Without JSON the server stopped (often a time limit); the HTTP status then helps to find the cause.
+            // Technical details of server errors are only written to the ILIAS log, never sent to the browser.
+            const reason = result === null ? " (HTTP " + response.status + ")" : "";
             throw new Error((result?.error || t("assistant_unavailable")) + reason);
         }
         return result;

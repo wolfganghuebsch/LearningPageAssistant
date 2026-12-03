@@ -32,8 +32,10 @@ class ilLearningPageImportChatGUI
         try {
             $this->handleCommand();
         } catch (Throwable $error) {
-            $DIC->logger()->root()->error('Lernseiten-Assistent: ' . $error::class . ': ' . $error->getMessage() . ' @ ' . $error->getFile() . ':' . $error->getLine());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('assistant_unavailable'), 'debug' => $error::class . ': ' . $error->getMessage() . ' @ ' . basename($error->getFile()) . ':' . $error->getLine()]);
+            // The full details of the error go to the ILIAS log, where administrators can find them.
+            $DIC->logger()->root()->error('Learning Page Assistant: ' . $error::class . ': ' . $error->getMessage() . ' @ ' . $error->getFile() . ':' . $error->getLine());
+            // The browser only gets a general message, so that class names, messages and server paths are not exposed.
+            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('assistant_unavailable')]);
         }
     }
 
