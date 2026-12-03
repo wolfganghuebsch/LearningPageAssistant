@@ -1449,7 +1449,7 @@ class ilLearningPageAssistantChatGUI
                 'solutionGroups' => ilLearningPageAssistantSavedPage::solutionGroups($snapshot),
                 'accordionsToClose' => ilLearningPageAssistantSavedPage::accordionsToClose($snapshot['document'])->length,
                 'layoutRepairsAvailable' => $before !== $layout->saveXML(),
-                // Whether the saved page has the template applied: the chat names its button "Musterseite ergänzen" then.
+                // Whether the saved page has the template applied: the chat names its button "Fehlende Infos ergänzen" then.
                 'templateApplied' => self::templateApplied((int) ($body['pageId'] ?? 0))]);
         }
 
@@ -1830,7 +1830,7 @@ class ilLearningPageAssistantChatGUI
         }
         // With a target level, every didactic part (hints, transitions, starter, self-tests, checklist, glossary,
         // flashcards, additional task, explanations) is scaled to it; the rule lives in the administration (didactic_level_prompt).
-        // Not for "Musterseite anwenden" and "Musterseite ergänzen": they take the form of the pattern page and fill its gaps,
+        // Not for "Musterseite anwenden" and "Fehlende Infos ergänzen": they take the form of the pattern page and fill its gaps,
         // as they did before this rule existed.
         if ($level !== '' && !$requireTask && !$fillMissing) {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt');
@@ -4771,7 +4771,7 @@ class ilLearningPageAssistantChatGUI
             // The page plans (kinds of sheets) the teacher can switch this page to.
             'pagePlans' => array_map(static fn(array $plan): array => ['key' => $plan['key'], 'title' => $plan['title']],
                 ilLearningPageAssistantPagePlans::all()),
-            // "Musterseite anwenden" and "Musterseite ergänzen": the named school prompts they run (0 if missing), and whether
+            // "Musterseite anwenden" and "Fehlende Infos ergänzen": the named school prompts they run (0 if missing), and whether
             // the template was already applied to this page (a saved step with the first of them).
             'templateEntries' => ['apply' => ilLearningPageAssistantDocuments::worksheetPatternEntry(),
                 'fill' => ilLearningPageAssistantDocuments::worksheetFillEntry()],

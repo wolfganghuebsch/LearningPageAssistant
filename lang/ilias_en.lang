@@ -412,7 +412,7 @@ ws_level_yes_named#:#Yes, fits: %s
 ws_level_current#:#Target level: %s
 ws_level_change#:#change
 ws_template_apply#:#Apply pattern page
-ws_template_fill#:#Complete pattern page
+ws_template_fill#:#Add missing information
 ws_template_missing#:#"Apply pattern page" needs the school prompt "Structure worksheet by pattern page". It can be created again in the administration under "Prompts".
 ws_auto_button#:#Optimise automatically
 ws_individual_button#:#Optimise individually

@@ -749,7 +749,7 @@
             }
             group.append(cell);
         }
-        // "Musterseite anwenden" (later "Musterseite ergänzen"): the form of the pattern page chosen above, see applyTemplate().
+        // "Musterseite anwenden" (later "Fehlende Infos ergänzen"): the form of the pattern page chosen above, see applyTemplate().
         if (config.templateEntries?.apply && config.pagePattern) {
             const cell = document.createElement("div");
             cell.className = "lpa-perspective-cell lpa-template-cell lpa-cell-wide";
@@ -1421,7 +1421,7 @@
     /*
      * "Musterseite anwenden": the page takes the form of the pattern page chosen above, its content stays as it is; this
      * is the named school prompt "Arbeitsblatt nach Musterseite gliedern" on the button "Schulische Vorgaben". Once the
-     * template is applied to the page, the button becomes "Musterseite ergänzen": the named school prompt "Fehlende
+     * template is applied to the page, the button becomes "Fehlende Infos ergänzen": the named school prompt "Fehlende
      * Inhalte ergänzen" on the button "Anwendersicht" fills what the template asks for and the original lacks.
      */
     let templateApplied = !!config.templateApplied;

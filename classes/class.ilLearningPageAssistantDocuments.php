@@ -337,7 +337,7 @@ final class ilLearningPageAssistantDocuments
         return (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_PATTERN_ENTRY, '0');
     }
 
-    /** The id of the named school prompt "Fehlende Inhalte ergänzen" (button "Musterseite ergänzen"), or 0. */
+    /** The id of the named school prompt "Fehlende Inhalte ergänzen" (button "Fehlende Infos ergänzen"), or 0. */
     public static function worksheetFillEntry(): int
     {
         return (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_FILL_ENTRY, '0');
