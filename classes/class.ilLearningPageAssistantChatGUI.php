@@ -1217,17 +1217,65 @@ class ilLearningPageAssistantChatGUI
         return ['level' => $level, 'reason' => mb_substr(trim((string) ($answer['reason'] ?? '')), 0, 400)];
     }
 
+    /**
+     * The page plan for a document: the one the administration chose, or, when the AI picks (AUTO), the one whose
+     * purpose fits best. The AI sees the first pages as pictures and the text pieces; the history shows the request
+     * (phase "page_plan_choice") with its reason. Without an answer the standard page plan applies.
+     *
+     * @return array{0: string, 1: string} key of the page plan and the reason of the AI ('' without a choice)
+     */
+    private function choosePagePlan(array $plan): array
+    {
+        $active = ilLearningPageAssistantPagePlans::active();
+        if ($active !== ilLearningPageAssistantPagePlans::AUTO) {
+            return [$active, ''];
+        }
+        $keys = array_column(ilLearningPageAssistantPagePlans::all(), 'key');
+        $input = ilLearningPageAssistantPagePlan::input(['pages' => array_slice($plan['pages'], 0, 2, true)] + $plan);
+        try {
+            $answer = json_decode($this->requestModel([
+                '_phase' => 'page_plan_choice',
+                'instructions' => ilLearningPageAssistantPlugin::prompt('page_plan_choice_prompt')
+                    . "\n" . ilLearningPageAssistantPagePlans::choiceList(),
+                'input' => $input,
+                'text' => ['format' => [
+                    'type' => 'json_schema', 'name' => 'page_plan_choice', 'strict' => true,
+                    'schema' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'page_plan' => ['type' => 'string', 'enum' => $keys],
+                            'reason' => ['type' => 'string'],
+                        ],
+                        'required' => ['page_plan', 'reason'],
+                        'additionalProperties' => false,
+                    ],
+                ]],
+                'store' => false,
+            ], 90, false, true), true);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::warning('Page plan not chosen, the standard page plan applies: ' . $error->getMessage());
+            return [ilLearningPageAssistantPagePlans::STANDARD, ''];
+        }
+        $key = is_string($answer['page_plan'] ?? null) && in_array($answer['page_plan'], $keys, true)
+            ? $answer['page_plan'] : ilLearningPageAssistantPagePlans::STANDARD;
+        // The log tab names the chosen page plan as well, next to the history.
+        ilLearningPageAssistantLog::info('Page plan chosen by the AI: ' . (ilLearningPageAssistantPagePlans::get($key)['title'] ?? $key));
+        return [$key,mb_substr(trim((string) ($answer['reason'] ?? '')), 0, 400)];
+    }
+
     private function respondWithPagePlan(array $pending, string $token): never
     {
         $plan = $pending['draft']['plan'];
         $single = $pending['draft']['single'][0] ?? [];
         // Many pages take a capable model several minutes.
         @set_time_limit(420);
+        // The page plan of the administration, or the one the AI picks for this document (see choosePagePlan).
+        [$pagePlan, $pagePlanReason] = $this->choosePagePlan($plan);
         try {
             $raw = $this->requestModel([
                 '_phase' => 'page_plan',
                 '_model' => ilLearningPageAssistantPlugin::planModel(),
-                'instructions' => ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan')
+                'instructions' => ilLearningPageAssistantPagePlans::instructions($pagePlan)
                     . self::importDesignPrompt(),
                 'input' => ilLearningPageAssistantPagePlan::input($plan),
                 'text' => ['format' => ilLearningPageAssistantPagePlan::format()],
@@ -1243,6 +1291,7 @@ class ilLearningPageAssistantChatGUI
         // The last plan is kept for diagnosis: the numbered pieces, the answer of the AI and what was built from it.
         @file_put_contents(ilLearningPageAssistantPlugin::lastPlanFile(), json_encode([
             'time' => date('c'), 'model' => ilLearningPageAssistantPlugin::planModel(),
+            'pagePlan' => $pagePlan, 'pagePlanReason' => $pagePlanReason,
             'fragments' => $plan['fragments'], 'images' => array_map(static fn(array $image): array => $image, $plan['images']),
             'answer' => $answer ?? ($raw ?? null), 'error' => $reason ?? null,
             'blocks' => $draft['blocks'] ?? null, 'restored' => $draft['restored'] ?? null,

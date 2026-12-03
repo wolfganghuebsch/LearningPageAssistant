@@ -1476,3 +1476,34 @@ config_prompt_bundle_updated#:#Die Prompt-Dateien für das Repository sind aktua
 config_prompt_bundle_failed#:#Die Einstellungen sind gespeichert, aber die Prompt-Dateien für das Repository konnten nicht vollständig geschrieben werden: %s Vor dem nächsten Push „Prompt-Dateien jetzt schreiben“ unter Info erneut ausführen.
 prompt_bundle_translation_incomplete#:#Die KI hat den Text „%s“ nicht übersetzt.
 prompt_bundle_failed_general#:#Unerwarteter Fehler (%s).
+config_tab_page_plans#:#Seitenpläne
+config_page_plans_info#:#Ein Seitenplan sagt der KI, wie sie die Seiten einer PDF-Datei beim Import als Lernseite anlegt. Für verschiedene Arten von Dokumenten (Arbeitsblatt mit Lösungen, Informationstext, Test …) kann es eigene Seitenpläne geben. Der erste Seitenplan ist der Standard; sein Prompt ist derselbe wie „PDF-Seitenplan“ unter Prompts.
+config_page_plans_active#:#Seitenplan beim Import
+config_page_plans_active_info#:#Bei „Automatisch“ bestimmt die KI vor dem Import mit einer kurzen Anfrage anhand der ersten Seiten und der Beschreibungen, welcher Seitenplan passt. Der Verlauf zeigt die Wahl und ihre Begründung.
+config_page_plans_auto#:#Automatisch: Die KI wählt anhand der Beschreibungen den passenden Seitenplan
+config_page_plans_active_badge#:#aktiv
+config_page_plans_title#:#Name
+config_page_plans_description#:#Verwenden für
+config_page_plans_description_info#:#Nach dieser Beschreibung wählt die KI bei „Automatisch“ den Seitenplan aus. Beschreiben Sie, für welche Art von Dokument er gedacht ist und woran man sie erkennt.
+config_page_plans_prompt#:#Prompt des Seitenplans
+config_page_plans_standard_info#:#Dies ist der Standard-Seitenplan. Er gilt, wenn kein anderer gewählt ist oder die automatische Wahl scheitert, und kann nicht gelöscht werden.
+config_page_plans_delete#:#Seitenplan löschen
+config_page_plans_delete_confirm#:#Diesen Seitenplan wirklich löschen?
+config_page_plans_new#:#Neuer Seitenplan
+config_page_plans_new_info#:#Der neue Seitenplan beginnt mit dem Prompt des Standard-Seitenplans. Passen Sie ihn für die Art von Dokument an, die Sie unter „Verwenden für“ beschreiben.
+config_page_plans_create#:#Seitenplan anlegen
+config_page_plans_max#:#Es sind höchstens %s Seitenpläne möglich.
+config_page_plans_required#:#Bitte geben Sie einen Namen und einen Prompt an.
+config_page_plans_saved#:#Der Seitenplan wurde gespeichert.
+config_page_plans_created#:#Der Seitenplan wurde angelegt.
+config_page_plans_deleted#:#Der Seitenplan wurde gelöscht.
+config_page_plans_choice_saved#:#Die Auswahl des Seitenplans wurde gespeichert.
+config_page_plans_failed#:#Der Seitenplan konnte nicht geändert werden.
+config_page_plan_prompt_name#:#Seitenplan „%s“
+config_prompt_page_plan_choice#:#Wahl des Seitenplans
+config_prompt_page_plan_choice_info#:#Mit diesem Prompt wählt die KI bei „Automatisch“ den Seitenplan. Die Liste der Seitenpläne mit ihren Beschreibungen hängt das Plugin selbst an.
+config_trace_phase_page_plan_choice#:#Wahl des Seitenplans
+default_page_plan_choice_prompt#:#Du siehst die ersten Seiten eines Dokuments als Bilder und dazu ihren Text. Bestimme, um welche Art von Dokument es sich handelt, und wähle aus der folgenden Liste den Seitenplan, dessen Beschreibung („verwenden für“) am besten passt. Passt keiner deutlich besser, nimm den Standard-Seitenplan. Antworte mit dem Schlüssel des Seitenplans und einer kurzen Begründung auf Deutsch (ein Satz).
+page_plan_standard_title#:#Arbeitsblatt (Standard)
+page_plan_standard_description#:#Arbeitsblätter und Aufgabenblätter, auch mit Lösungen, Tabellen und Bildern
+ai_label_page_plan#:#Seitenplan %s: „%s“ – verwenden für: %s

@@ -80,6 +80,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'pdf_cleanup_prompt' => ['config_prompt_pdf_cleanup', 8],
         'word_rebuild_prompt' => ['config_prompt_word_rebuild', 8],
         'pdf_page_plan_prompt' => ['config_prompt_pdf_page_plan', 8],
+        'page_plan_choice_prompt' => ['config_prompt_page_plan_choice', 6],
         'draft_review_prompt' => ['config_prompt_draft_review', 8],
         'source_fidelity_review_prompt' => ['config_prompt_source_fidelity_review', 6],
         'pdf_fidelity_review_prompt' => ['config_prompt_pdf_fidelity_review', 8],
@@ -162,6 +163,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'levels' => 'config_tab_levels',
         'feedback' => 'config_tab_feedback',
         'pattern' => 'config_tab_pattern',
+        'page_plans' => 'config_tab_page_plans',
         'help' => 'config_tab_help',
         'trace' => 'config_tab_trace',
         'info' => 'config_tab_info',
@@ -171,7 +173,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     /** Commands that change the prompt set (prompts, school prompts, levels, assignments, general switches). */
     private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts',
         'savePromptGroup', 'saveDocumentButtons', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument',
-        'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'importPrompts', 'importBundledPrompts', 'writePromptBundle'];
+        'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'importPrompts', 'importBundledPrompts', 'writePromptBundle',
+        'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant'];
 
     public function performCommand(string $cmd): void
     {
@@ -212,7 +215,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -246,6 +249,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'exportTraces' => $this->exportTraces(),
                 'clearTraces' => $this->clearTraces(),
                 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern' => $this->changePattern($cmd, $settings, $body),
+                'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant' => $this->changePagePlans($cmd, $body),
             };
             // A changed prompt set is written as the prompt files that are bundled with the plugin (see PromptBundle).
             // The settings are saved in any case; a failure of the prompt files is shown next to the success message.
@@ -309,6 +313,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         return ['version' => 1, 'prompts' => $prompts, 'school_prompts' => $schoolPrompts, 'levels' => ilLearningPageAssistantPlugin::levels(),
             'level_prompt' => ilLearningPageAssistantPlugin::prompt('level_prompt'), 'assignments' => $assignments,
+            'page_plans' => ilLearningPageAssistantPagePlans::exportData(), 'page_plan_active' => ilLearningPageAssistantPagePlans::active(),
             'general' => [
                 'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                 'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
@@ -454,6 +459,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 return $invalid;
             }
         }
+        // Page plans came with later prompt files; a file without them leaves the page plans as they are.
+        if ((array_key_exists('page_plans', $data) && !ilLearningPageAssistantPagePlans::validData($data['page_plans'], self::PROMPT_LIMIT))
+            || (array_key_exists('page_plan_active', $data) && !is_string($data['page_plan_active']))) {
+            return $invalid;
+        }
         foreach ($assignments as $fields) {
             if ($fields === null) {
                 continue;
@@ -499,6 +509,12 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         foreach ($general as $key => $value) {
             $settings->set($key, $value ? '1' : '0');
+        }
+        if (array_key_exists('page_plans', $data)) {
+            ilLearningPageAssistantPagePlans::importData($data['page_plans']);
+        }
+        if (array_key_exists('page_plan_active', $data)) {
+            ilLearningPageAssistantPagePlans::setActive($data['page_plan_active']);
         }
         return true;
     }
@@ -568,6 +584,55 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
     }
 
+    /** The commands of the tab "Page plans": the choice for the import, and name, purpose and prompt of each page plan. */
+    private function changePagePlans(string $cmd, array $body): array
+    {
+        global $DIC;
+        $key = ilLearningPageAssistantPagePlans::key($body['page_plan_key'] ?? null);
+        $title = is_string($body['page_plan_title'] ?? null) ? trim($body['page_plan_title']) : '';
+        $description = is_string($body['page_plan_description'] ?? null) ? trim($body['page_plan_description']) : '';
+        $prompt = is_string($body['page_plan_prompt'] ?? null) ? trim($body['page_plan_prompt']) : '';
+        try {
+            if ($cmd === 'savePagePlanChoice') {
+                $choice = is_string($body['page_plan_active'] ?? null) ? $body['page_plan_active'] : '';
+                ilLearningPageAssistantPagePlans::setActive($choice === ilLearningPageAssistantPagePlans::AUTO
+                    ? $choice : ilLearningPageAssistantPagePlans::key($choice));
+                return ['success', $this->txt('config_page_plans_choice_saved')];
+            }
+            if ($cmd === 'deletePagePlanVariant') {
+                if (!ilLearningPageAssistantPagePlans::delete($key)) {
+                    return ['failure', $this->txt('config_page_plans_failed')];
+                }
+                // An automatic choice needs two page plans; with one left the standard page plan applies.
+                return ['success', $this->txt('config_page_plans_deleted')];
+            }
+            // Creating and saving need a name and a prompt; the purpose is what the AI picks by.
+            if ($title === '' || $prompt === '') {
+                return ['failure', $this->txt('config_page_plans_required')];
+            }
+            if (mb_strlen($prompt) > self::PROMPT_LIMIT) {
+                return ['failure', sprintf($this->txt('config_prompt_too_long'), self::PROMPT_LIMIT)];
+            }
+            if ($cmd === 'createPagePlanVariant') {
+                if (count(ilLearningPageAssistantPagePlans::all()) >= ilLearningPageAssistantPagePlans::MAX) {
+                    return ['failure', sprintf($this->txt('config_page_plans_max'), ilLearningPageAssistantPagePlans::MAX)];
+                }
+                $key = ilLearningPageAssistantPagePlans::save('', $title, $description, $prompt);
+                $DIC->ctrl()->setParameter($this, 'xlpa_page_plan', $key);
+                return ['success', $this->txt('config_page_plans_created')];
+            }
+            if ($key === '') {
+                return ['failure', $this->txt('config_page_plans_failed')];
+            }
+            ilLearningPageAssistantPagePlans::save($key, $title, $description, $prompt);
+            $DIC->ctrl()->setParameter($this, 'xlpa_page_plan', $key);
+            return ['success', $this->txt('config_page_plans_saved')];
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant page plans: ' . $error->getMessage());
+            return ['failure', $this->txt('config_page_plans_failed') . ' (' . $error->getMessage() . ')'];
+        }
+    }
+
     private function saveTrace(ilSetting $settings, array $body): array
     {
         $days = filter_var($body['trace_retention_days'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3650]]);
@@ -602,11 +667,21 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     /** The display name of a prompt in the run history: the label of its field in the administration, if it has one. */
     private function promptName(string $name): string
     {
-        return isset(self::PROMPTS[$name]) ? $this->txt(self::PROMPTS[$name][0]) : $name;
+        if (isset(self::PROMPTS[$name])) {
+            return $this->txt(self::PROMPTS[$name][0]);
+        }
+        // The prompt of a further page plan is named by the page plan.
+        if (str_starts_with($name, 'page_plan_prompt_')) {
+            $plan = ilLearningPageAssistantPagePlans::get(ilLearningPageAssistantPagePlans::key(substr($name, strlen('page_plan_prompt_'))));
+            if ($plan !== null) {
+                return sprintf($this->txt('config_page_plan_prompt_name'), $plan['title']);
+            }
+        }
+        return $name;
     }
 
     /** Steps of a run that the history names (see the "_phase" of the AI requests in ilLearningPageAssistantChatGUI). */
-    private const PHASES = ['page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
+    private const PHASES = ['page_plan_choice', 'page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
         'level', 'review', 'review_revision', 'block_split', 'block_conversion', 'block_fix', 'logic_review', 'image_question',
         'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification'];
 
@@ -1011,6 +1086,131 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
      * The pattern tab: all pattern pages one below the other, each with its title, its description, its presentation,
      * the outline the AI sees and the buttons for editing or deleting it; below them the form for a new pattern page.
      */
+    /**
+     * The tab "Page plans": which page plan lays out the pages of a PDF on import (a fixed one, or the AI picks by the
+     * purposes), the prompt for that choice, and one box per page plan with name, purpose and prompt.
+     */
+    private function renderPagePlans(Closure $e, Closure $t, string $box, string $action, string $token): string
+    {
+        $plans = ilLearningPageAssistantPagePlans::all();
+        $active = ilLearningPageAssistantPagePlans::active();
+        $limit = self::PROMPT_LIMIT;
+        $hidden = static fn(string $key): string => '<input type="hidden" name="csrf" value="' . $token . '">'
+            . '<input type="hidden" name="page_plan_key" value="' . $e($key) . '">';
+        // Name, purpose and prompt of a page plan, with ids of their own for each box.
+        $fields = static function (string $id, array $plan) use ($e, $t, $limit): string {
+            $title = $e($plan['title']);
+            $description = $e($plan['description']);
+            $prompt = $e($plan['prompt']);
+            $titleLimit = ilLearningPageAssistantPagePlans::TITLE_LIMIT;
+            $descriptionLimit = ilLearningPageAssistantPagePlans::DESCRIPTION_LIMIT;
+            return <<<HTML
+                <div class="form-group">
+                    <label for="xlpa_page_plan_title_{$id}">{$t('config_page_plans_title')}</label>
+                    <input class="form-control" id="xlpa_page_plan_title_{$id}" name="page_plan_title" maxlength="{$titleLimit}" value="{$title}" required>
+                </div>
+                <div class="form-group">
+                    <label for="xlpa_page_plan_description_{$id}">{$t('config_page_plans_description')}</label>
+                    <textarea class="form-control" id="xlpa_page_plan_description_{$id}" name="page_plan_description" rows="2" maxlength="{$descriptionLimit}">{$description}</textarea>
+                    <p class="help-block">{$t('config_page_plans_description_info')}</p>
+                </div>
+                <div class="form-group">
+                    <label for="xlpa_page_plan_prompt_{$id}">{$t('config_page_plans_prompt')}</label>
+                    <textarea class="form-control" id="xlpa_page_plan_prompt_{$id}" name="page_plan_prompt" rows="14" maxlength="{$limit}" required>{$prompt}</textarea>
+                </div>
+                HTML;
+        };
+        $deleteConfirm = $e(json_encode($this->txt('config_page_plans_delete_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
+        // Every page plan in its own box with a coloured head, as on the tab of the pattern pages.
+        $colours = ['#2e6da4', '#5b8a3c', '#b35c1e', '#7a4f9a', '#1f8a8a', '#a8323e'];
+        $boxes = '';
+        foreach ($plans as $index => $plan) {
+            $key = $plan['key'];
+            $id = $e($key);
+            $colour = $colours[$index % count($colours)];
+            $number = $index + 1;
+            $title = $e($plan['title']);
+            $purpose = $e($plan['description']);
+            $badge = $active === $key
+                ? ' <span class="label label-success" style="font-size:.6em;vertical-align:middle">' . $t('config_page_plans_active_badge') . '</span>' : '';
+            $standardInfo = $key === ilLearningPageAssistantPagePlans::STANDARD
+                ? '<p class="help-block">' . $t('config_page_plans_standard_info') . '</p>' : '';
+            $deleteButton = $key !== ilLearningPageAssistantPagePlans::STANDARD
+                ? '<button class="btn btn-link" name="cmd[deletePagePlanVariant]" type="submit" formnovalidate onclick="return confirm(' . $deleteConfirm . ');">'
+                    . $t('config_page_plans_delete') . '</button>' : '';
+            $boxes .= <<<HTML
+                <section id="xlpa-page-plan-{$id}"
+                    style="border:2px solid {$colour};border-radius:6px;margin:0 0 2rem;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden">
+                    <div style="background:{$colour};color:#fff;padding:.6rem 1rem;display:flex;gap:.75rem;align-items:baseline">
+                        <span style="font-size:1.6rem;font-weight:700;line-height:1">{$number}</span>
+                        <div>
+                            <h3 style="margin:0;color:#fff">{$title}{$badge}</h3>
+                            <div style="font-size:.9em;opacity:.9">{$purpose}</div>
+                        </div>
+                    </div>
+                    <form method="post" action="{$action}" style="padding:.75rem 1rem">
+                        {$hidden($key)}
+                        {$standardInfo}
+                        {$fields($id, $plan)}
+                        <button class="btn btn-primary" name="cmd[savePagePlanVariant]" type="submit">{$t('config_save')}</button>
+                        {$deleteButton}
+                    </form>
+                </section>
+                HTML;
+        }
+        // A new page plan starts from the prompt of the standard page plan, so that only the differences need writing.
+        $newPlan = count($plans) < ilLearningPageAssistantPagePlans::MAX ? <<<HTML
+            <form method="post" action="{$action}" style="{$box}">
+                {$hidden('')}
+                <h3 style="margin-top:0">{$t('config_page_plans_new')}</h3>
+                <p class="help-block">{$t('config_page_plans_new_info')}</p>
+                {$fields('new', ['title' => '', 'description' => '', 'prompt' => $plans[0]['prompt']])}
+                <button class="btn btn-primary" name="cmd[createPagePlanVariant]" type="submit">{$t('config_page_plans_create')}</button>
+            </form>
+            HTML : '<p class="help-block">' . $e(sprintf($this->txt('config_page_plans_max'), ilLearningPageAssistantPagePlans::MAX)) . '</p>';
+        // The choice for the import: one page plan, or the AI picks (only with more than one page plan).
+        $option = static fn(string $value, string $label, bool $selected): string
+            => '<option value="' . $e($value) . '"' . ($selected ? ' selected' : '') . '>' . $e($label) . '</option>';
+        $options = '';
+        foreach ($plans as $plan) {
+            $options .= $option($plan['key'], $plan['title'], $active === $plan['key']);
+        }
+        if (count($plans) > 1) {
+            $options .= $option(ilLearningPageAssistantPagePlans::AUTO, $this->txt('config_page_plans_auto'), $active === ilLearningPageAssistantPagePlans::AUTO);
+        }
+        // The prompt with which the AI picks a page plan; it is only used with the automatic choice.
+        $choicePrompt = trim(ilLearningPageAssistantPlugin::storedPrompt('page_plan_choice_prompt'));
+        $choicePrompt = $e($choicePrompt !== '' ? $choicePrompt : ilLearningPageAssistantPlugin::defaultPrompt('page_plan_choice_prompt'));
+        return <<<HTML
+            <h2>{$t('config_tab_page_plans')}</h2>
+            <p class="help-block">{$t('config_page_plans_info')}</p>
+            <form method="post" action="{$action}" style="{$box}">
+                {$hidden('')}
+                <div class="form-group">
+                    <label for="xlpa_page_plan_active">{$t('config_page_plans_active')}</label>
+                    <select class="form-control" id="xlpa_page_plan_active" name="page_plan_active" style="max-width:40rem">{$options}</select>
+                    <p class="help-block">{$t('config_page_plans_active_info')}</p>
+                </div>
+                <button class="btn btn-primary" name="cmd[savePagePlanChoice]" type="submit">{$t('config_save')}</button>
+            </form>
+            <details style="{$box}">
+                <summary>{$t('config_prompt_page_plan_choice')}</summary>
+                <form method="post" action="{$action}">
+                    <input type="hidden" name="csrf" value="{$token}">
+                    <p class="help-block">{$t('config_prompt_page_plan_choice_info')}</p>
+                    <textarea class="form-control" name="page_plan_choice_prompt" rows="6" maxlength="{$limit}">{$choicePrompt}</textarea>
+                    <button class="btn btn-primary" name="cmd[savePrompts]" type="submit" style="margin-top:.5rem">{$t('config_save')}</button>
+                </form>
+            </details>
+            {$boxes}
+            {$newPlan}
+            <script>
+                // After a command the page shows the page plan it was about.
+                document.getElementById('xlpa-page-plan-' + new URLSearchParams(location.search).get('xlpa_page_plan'))?.scrollIntoView();
+            </script>
+            HTML;
+    }
+
     private function renderPattern(Closure $e, Closure $t, string $box, string $action, string $token, ilSetting $settings): string
     {
         $patterns = ilLearningPageAssistantPattern::all();
@@ -1984,6 +2184,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             </form>
             HTML;
         $sections['pattern'] = $section === 'pattern' ? $this->renderPattern($e, $t, $box, $action, $token, $settings) : '';
+        $sections['page_plans'] = $section === 'page_plans' ? $this->renderPagePlans($e, $t, $box, $action, $token) : '';
         $sections['help'] = <<<HTML
             <h2>{$t('editor_help_button')}</h2>
             <form method="post" action="{$action}" style="{$box}">

@@ -112,6 +112,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'pdf_cleanup_prompt',
         'word_rebuild_prompt',
         'pdf_page_plan_prompt',
+        'page_plan_choice_prompt',
         'draft_review_prompt',
         'source_fidelity_review_prompt',
         'pdf_fidelity_review_prompt',

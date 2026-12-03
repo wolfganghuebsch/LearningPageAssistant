@@ -87,6 +87,11 @@ final class ilLearningPageAssistantPromptBundle
                 $texts['school_prompts.' . $index . '.' . $key] = $document[$key];
             }
         }
+        foreach ($data['page_plans'] ?? [] as $index => $plan) {
+            foreach (['title', 'description', 'prompt'] as $key) {
+                $texts['page_plans.' . $index . '.' . $key] = $plan[$key];
+            }
+        }
 
         // Only new or changed texts go to the AI service; a translation is kept by the hash of its source text.
         $translated = [];
@@ -121,6 +126,16 @@ final class ilLearningPageAssistantPromptBundle
         foreach ($data['levels'] as $index => $level) {
             $target['levels'][$index] = ['name' => $translated['levels.' . $index . '.name'],
                 'description' => $translated['levels.' . $index . '.description']];
+        }
+        foreach ($data['page_plans'] ?? [] as $index => $plan) {
+            foreach (['title', 'description', 'prompt'] as $key) {
+                $target['page_plans'][$index][$key] = $translated['page_plans.' . $index . '.' . $key];
+            }
+        }
+        foreach ($data['page_plans'] ?? [] as $index => $plan) {
+            foreach (['title', 'description', 'prompt'] as $key) {
+                $target['page_plans'][$index][$key] = $translated['page_plans.' . $index . '.' . $key];
+            }
         }
         $titles = [];
         foreach ($data['school_prompts'] as $index => $document) {
