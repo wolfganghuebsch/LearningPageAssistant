@@ -81,6 +81,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'word_rebuild_prompt' => ['config_prompt_word_rebuild', 8],
         'pdf_page_plan_prompt' => ['config_prompt_pdf_page_plan', 8],
         'page_plan_choice_prompt' => ['config_prompt_page_plan_choice', 6],
+        'page_check_prompt' => ['config_prompt_page_check', 10],
         'draft_review_prompt' => ['config_prompt_draft_review', 8],
         'source_fidelity_review_prompt' => ['config_prompt_source_fidelity_review', 6],
         'pdf_fidelity_review_prompt' => ['config_prompt_pdf_fidelity_review', 8],
@@ -164,6 +165,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'feedback' => 'config_tab_feedback',
         'pattern' => 'config_tab_pattern',
         'page_plans' => 'config_tab_page_plans',
+        'checks' => 'config_tab_checks',
         'help' => 'config_tab_help',
         'trace' => 'config_tab_trace',
         'info' => 'config_tab_info',
@@ -174,7 +176,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts',
         'savePromptGroup', 'saveDocumentButtons', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument',
         'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'importPrompts', 'importBundledPrompts', 'writePromptBundle',
-        'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant'];
+        'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck'];
 
     public function performCommand(string $cmd): void
     {
@@ -215,7 +217,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -250,6 +252,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'clearTraces' => $this->clearTraces(),
                 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern' => $this->changePattern($cmd, $settings, $body),
                 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant' => $this->changePagePlans($cmd, $body),
+                'saveCheck', 'createCheck', 'deleteCheck' => $this->changeChecks($cmd, $body),
             };
             // A changed prompt set is written as the prompt files that are bundled with the plugin (see PromptBundle).
             // The settings are saved in any case; a failure of the prompt files is shown next to the success message.
@@ -314,6 +317,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         return ['version' => 1, 'prompts' => $prompts, 'school_prompts' => $schoolPrompts, 'levels' => ilLearningPageAssistantPlugin::levels(),
             'level_prompt' => ilLearningPageAssistantPlugin::prompt('level_prompt'), 'assignments' => $assignments,
             'page_plans' => ilLearningPageAssistantPagePlans::exportData(), 'page_plan_active' => ilLearningPageAssistantPagePlans::active(),
+            'page_checks' => ilLearningPageAssistantChecks::exportData(),
             'general' => [
                 'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                 'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
@@ -461,7 +465,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         // Page plans came with later prompt files; a file without them leaves the page plans as they are.
         if ((array_key_exists('page_plans', $data) && !ilLearningPageAssistantPagePlans::validData($data['page_plans'], self::PROMPT_LIMIT))
-            || (array_key_exists('page_plan_active', $data) && !is_string($data['page_plan_active']))) {
+            || (array_key_exists('page_plan_active', $data) && !is_string($data['page_plan_active']))
+            // Checks came with later prompt files too; a file without them leaves the checks as they are.
+            || (array_key_exists('page_checks', $data) && !ilLearningPageAssistantChecks::validData($data['page_checks'], self::PROMPT_LIMIT))) {
             return $invalid;
         }
         foreach ($assignments as $fields) {
@@ -515,6 +521,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         if (array_key_exists('page_plan_active', $data)) {
             ilLearningPageAssistantPagePlans::setActive($data['page_plan_active']);
+        }
+        if (array_key_exists('page_checks', $data)) {
+            ilLearningPageAssistantChecks::importData($data['page_checks']);
         }
         return true;
     }
@@ -633,6 +642,47 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
     }
 
+    /** The commands of the tab "Checks": name, category, switch and prompt of each check of the button "Check" in the chat. */
+    private function changeChecks(string $cmd, array $body): array
+    {
+        global $DIC;
+        $key = ilLearningPageAssistantChecks::key($body['check_key'] ?? null);
+        $title = is_string($body['check_title'] ?? null) ? trim($body['check_title']) : '';
+        $category = is_string($body['check_category'] ?? null) ? trim($body['check_category']) : '';
+        $prompt = is_string($body['check_prompt'] ?? null) ? trim($body['check_prompt']) : '';
+        $active = ($body['check_active'] ?? '') === '1';
+        try {
+            if ($cmd === 'deleteCheck') {
+                return ilLearningPageAssistantChecks::delete($key)
+                    ? ['success', $this->txt('config_checks_deleted')] : ['failure', $this->txt('config_checks_failed')];
+            }
+            // A check needs a name and a prompt; without a category it belongs to "General".
+            if ($title === '' || $prompt === '') {
+                return ['failure', $this->txt('config_checks_required')];
+            }
+            if (mb_strlen($prompt) > self::PROMPT_LIMIT) {
+                return ['failure', sprintf($this->txt('config_prompt_too_long'), self::PROMPT_LIMIT)];
+            }
+            if ($cmd === 'createCheck') {
+                if (count(ilLearningPageAssistantChecks::all()) >= ilLearningPageAssistantChecks::MAX) {
+                    return ['failure', sprintf($this->txt('config_checks_max'), ilLearningPageAssistantChecks::MAX)];
+                }
+                $key = ilLearningPageAssistantChecks::save('', $title, $category, $prompt, true);
+                $DIC->ctrl()->setParameter($this, 'xlpa_check', $key);
+                return ['success', $this->txt('config_checks_created')];
+            }
+            if ($key === '') {
+                return ['failure', $this->txt('config_checks_failed')];
+            }
+            ilLearningPageAssistantChecks::save($key, $title, $category, $prompt, $active);
+            $DIC->ctrl()->setParameter($this, 'xlpa_check', $key);
+            return ['success', $this->txt('config_checks_saved')];
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant checks: ' . $error->getMessage());
+            return ['failure', $this->txt('config_checks_failed') . ' (' . $error->getMessage() . ')'];
+        }
+    }
+
     private function saveTrace(ilSetting $settings, array $body): array
     {
         $days = filter_var($body['trace_retention_days'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 3650]]);
@@ -670,6 +720,13 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if (isset(self::PROMPTS[$name])) {
             return $this->txt(self::PROMPTS[$name][0]);
         }
+        // The prompt of a check is named by the check.
+        if (str_starts_with($name, 'page_check_prompt_')) {
+            $check = ilLearningPageAssistantChecks::get(ilLearningPageAssistantChecks::key(substr($name, strlen('page_check_prompt_'))));
+            if ($check !== null) {
+                return sprintf($this->txt('config_check_prompt_name'), $check['title']);
+            }
+        }
         // The prompt of a further page plan is named by the page plan.
         if (str_starts_with($name, 'page_plan_prompt_')) {
             $plan = ilLearningPageAssistantPagePlans::get(ilLearningPageAssistantPagePlans::key(substr($name, strlen('page_plan_prompt_'))));
@@ -683,7 +740,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     /** Steps of a run that the history names (see the "_phase" of the AI requests in ilLearningPageAssistantChatGUI). */
     private const PHASES = ['page_plan_choice', 'page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
         'level', 'review', 'review_revision', 'block_split', 'block_conversion', 'block_fix', 'logic_review', 'image_question',
-        'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification'];
+        'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification', 'page_check'];
 
     /** The readable name of a step of a run; an unknown one keeps its technical name. */
     private function phaseName(string $phase): string
@@ -1207,6 +1264,103 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             <script>
                 // After a command the page shows the page plan it was about.
                 document.getElementById('xlpa-page-plan-' + new URLSearchParams(location.search).get('xlpa_page_plan'))?.scrollIntoView();
+            </script>
+            HTML;
+    }
+
+    /**
+     * The tab "Checks": the general rules of every check (prompt "page_check_prompt"), then every check in its own box
+     * with name, category, switch and prompt, and a form for a new check.
+     */
+    private function renderChecks(Closure $e, Closure $t, string $box, string $action, string $token): string
+    {
+        $checks = ilLearningPageAssistantChecks::all();
+        $limit = self::PROMPT_LIMIT;
+        $hidden = static fn(string $key): string => '<input type="hidden" name="csrf" value="' . $token . '">'
+            . '<input type="hidden" name="check_key" value="' . $e($key) . '">';
+        // Name, category and prompt of a check, with ids of their own for each box.
+        $fields = static function (string $id, array $check) use ($e, $t, $limit): string {
+            $title = $e($check['title']);
+            $category = $e($check['category']);
+            $prompt = $e($check['prompt']);
+            $titleLimit = ilLearningPageAssistantChecks::TITLE_LIMIT;
+            $categoryLimit = ilLearningPageAssistantChecks::CATEGORY_LIMIT;
+            return <<<HTML
+                <div class="form-group">
+                    <label for="xlpa_check_title_{$id}">{$t('config_checks_title')}</label>
+                    <input class="form-control" id="xlpa_check_title_{$id}" name="check_title" maxlength="{$titleLimit}" value="{$title}" required>
+                </div>
+                <div class="form-group">
+                    <label for="xlpa_check_category_{$id}">{$t('config_checks_category')}</label>
+                    <input class="form-control" id="xlpa_check_category_{$id}" name="check_category" maxlength="{$categoryLimit}" value="{$category}" style="max-width:30rem">
+                    <p class="help-block">{$t('config_checks_category_info')}</p>
+                </div>
+                <div class="form-group">
+                    <label for="xlpa_check_prompt_{$id}">{$t('config_checks_prompt')}</label>
+                    <textarea class="form-control" id="xlpa_check_prompt_{$id}" name="check_prompt" rows="6" maxlength="{$limit}" required>{$prompt}</textarea>
+                </div>
+                HTML;
+        };
+        $deleteConfirm = $e(json_encode($this->txt('config_checks_delete_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
+        $colours = ['#2e6da4', '#5b8a3c', '#b35c1e', '#7a4f9a', '#1f8a8a', '#a8323e'];
+        $boxes = '';
+        foreach ($checks as $index => $check) {
+            $key = $check['key'];
+            $id = $e($key);
+            // Switched off checks are grey: the chat does not offer them.
+            $colour = $check['active'] ? $colours[$index % count($colours)] : '#888';
+            $number = $index + 1;
+            $title = $e($check['title']);
+            $category = $e($check['category']);
+            $checked = $check['active'] ? ' checked' : '';
+            $boxes .= <<<HTML
+                <section id="xlpa-check-{$id}"
+                    style="border:2px solid {$colour};border-radius:6px;margin:0 0 2rem;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.08);overflow:hidden">
+                    <div style="background:{$colour};color:#fff;padding:.6rem 1rem;display:flex;gap:.75rem;align-items:baseline">
+                        <span style="font-size:1.6rem;font-weight:700;line-height:1">{$number}</span>
+                        <div>
+                            <h3 style="margin:0;color:#fff">{$title}</h3>
+                            <div style="font-size:.9em;opacity:.9">{$category}</div>
+                        </div>
+                    </div>
+                    <form method="post" action="{$action}" style="padding:.75rem 1rem">
+                        {$hidden($key)}
+                        <div class="checkbox"><label><input type="checkbox" name="check_active" value="1"{$checked}> {$t('config_checks_active')}</label></div>
+                        {$fields($id, $check)}
+                        <button class="btn btn-primary" name="cmd[saveCheck]" type="submit">{$t('config_save')}</button>
+                        <button class="btn btn-link" name="cmd[deleteCheck]" type="submit" formnovalidate onclick="return confirm({$deleteConfirm});">{$t('config_checks_delete')}</button>
+                    </form>
+                </section>
+                HTML;
+        }
+        $newCheck = count($checks) < ilLearningPageAssistantChecks::MAX ? <<<HTML
+            <form method="post" action="{$action}" style="{$box}">
+                {$hidden('')}
+                <h3 style="margin-top:0">{$t('config_checks_new')}</h3>
+                {$fields('new', ['title' => '', 'category' => '', 'prompt' => ''])}
+                <button class="btn btn-primary" name="cmd[createCheck]" type="submit">{$t('config_checks_create')}</button>
+            </form>
+            HTML : '<p class="help-block">' . $e(sprintf($this->txt('config_checks_max'), ilLearningPageAssistantChecks::MAX)) . '</p>';
+        // The general rules that apply to every check (what a replacement may be, the answer format).
+        $rules = trim(ilLearningPageAssistantPlugin::storedPrompt('page_check_prompt'));
+        $rules = $e($rules !== '' ? $rules : ilLearningPageAssistantPlugin::defaultPrompt('page_check_prompt'));
+        return <<<HTML
+            <h2>{$t('config_tab_checks')}</h2>
+            <p class="help-block">{$t('config_checks_info')}</p>
+            <details style="{$box}">
+                <summary>{$t('config_prompt_page_check')}</summary>
+                <form method="post" action="{$action}">
+                    <input type="hidden" name="csrf" value="{$token}">
+                    <p class="help-block">{$t('config_prompt_page_check_info')}</p>
+                    <textarea class="form-control" name="page_check_prompt" rows="14" maxlength="{$limit}">{$rules}</textarea>
+                    <button class="btn btn-primary" name="cmd[savePrompts]" type="submit" style="margin-top:.5rem">{$t('config_save')}</button>
+                </form>
+            </details>
+            {$boxes}
+            {$newCheck}
+            <script>
+                // After a command the page shows the check it was about.
+                document.getElementById('xlpa-check-' + new URLSearchParams(location.search).get('xlpa_check'))?.scrollIntoView();
             </script>
             HTML;
     }
@@ -2185,6 +2339,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             HTML;
         $sections['pattern'] = $section === 'pattern' ? $this->renderPattern($e, $t, $box, $action, $token, $settings) : '';
         $sections['page_plans'] = $section === 'page_plans' ? $this->renderPagePlans($e, $t, $box, $action, $token) : '';
+        $sections['checks'] = $section === 'checks' ? $this->renderChecks($e, $t, $box, $action, $token) : '';
         $sections['help'] = <<<HTML
             <h2>{$t('editor_help_button')}</h2>
             <form method="post" action="{$action}" style="{$box}">

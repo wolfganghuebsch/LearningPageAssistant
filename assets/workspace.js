@@ -708,6 +708,13 @@
             }
             group.append(cell);
         }
+        // "Check": small errors that are plain to see (spelling, print remnants …), with the checks the teacher ticks.
+        if (config.checks?.length) {
+            const cell = document.createElement("div");
+            cell.className = "lpa-perspective-cell";
+            cell.append(button(t("ws_check_button"), "btn-default lpa-perspective", () => chooseChecks()));
+            group.append(cell);
+        }
         fillDocumentSelects();
         group.append(levelInfo);
         updateLevelInfo();
@@ -856,6 +863,72 @@
         }
         actions.prepend(choices);
         log.scrollTop = log.scrollHeight;
+    }
+
+    /*
+     * The list of the checks, grouped by category ("General" first, as the server sends them); the checks of "General"
+     * are ticked from the start because every page needs them. The AI only proposes small replacements, which the
+     * teacher sees as a draft (see ilLearningPageAssistantChatGUI::checkPage()).
+     */
+    function chooseChecks() {
+        if (busy) return;
+        message("user", t("ws_check_button"));
+        const checks = config.checks ?? [];
+        const selected = new Set();
+        const item = message("assistant", t("ws_check_choose"), [
+            [t("ws_check_run"), () => runChecks([...selected]), true]
+        ]);
+        const actions = item.querySelector(".lpa-message-buttons");
+        const apply = actions.querySelector("button");
+        const choices = document.createElement("div");
+        choices.className = "lpa-block-choices";
+        let category = null;
+        for (const check of checks) {
+            if (check.category !== category) {
+                category = check.category;
+                const heading = document.createElement("strong");
+                heading.className = "lpa-check-category";
+                heading.textContent = category;
+                choices.append(heading);
+            }
+            const label = document.createElement("label");
+            label.className = "lpa-block-choice";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            // The first group is "General" (the server sorts it first).
+            checkbox.checked = check.category === checks[0].category;
+            if (checkbox.checked) selected.add(check.key);
+            checkbox.addEventListener("change", () => {
+                if (checkbox.checked) selected.add(check.key);
+                else selected.delete(check.key);
+                apply.disabled = !selected.size;
+            });
+            label.append(checkbox, document.createTextNode(check.title));
+            choices.append(label);
+        }
+        apply.disabled = !selected.size;
+        actions.prepend(choices);
+        log.scrollTop = log.scrollHeight;
+    }
+
+    function runChecks(keys) {
+        if (!keys.length) {
+            message("assistant", t("ws_check_none_chosen"));
+            return;
+        }
+        const titles = (config.checks ?? []).filter(check => keys.includes(check.key)).map(check => "• " + check.title);
+        message("user", [t("ws_check_run"), ...titles].join("\n"));
+        run(t("ws_check_working"), async () => {
+            const result = await request({ action: "check_page", checks: keys, target: config.refId, pageId: config.pageId,
+                version: page.version, token: draftToken || undefined });
+            if (!result.changed) {
+                // Nothing replaced: what the AI could not replace itself is still shown, for correcting by hand.
+                message("assistant", [result.note || t("ws_no_changes"),
+                    ...(result.notes?.length ? ["", t("ws_opt_notes"), ...result.notes.map(point => "• " + point)] : [])].join("\n"));
+                return;
+            }
+            showDraft(result);
+        });
     }
 
     function optimizeSelected(selection) {

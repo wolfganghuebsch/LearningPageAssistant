@@ -1508,3 +1508,40 @@ page_plan_solution_heading#:#Lösungen
 page_plan_standard_title#:#Arbeitsblatt (Standard)
 page_plan_standard_description#:#Arbeitsblätter und Aufgabenblätter, auch mit Lösungen, Tabellen und Bildern
 ai_label_page_plan#:#Seitenplan %s: „%s“ – verwenden für: %s
+config_tab_checks#:#Prüfungen
+config_checks_info#:#Mit dem Knopf „Prüfen“ im Chat sucht die KI auf einer Seite nach kleinen Fehlern, die sofort ins Auge fallen. Jede Prüfung hat einen Namen, eine Kategorie und einen Prompt; im Chat hakt die Lehrkraft an, welche Prüfungen laufen. Die Prüfungen der Kategorie „Allgemein“ stehen immer oben und sind schon angehakt. Die KI darf nur kleine Ersetzungen vorschlagen; das Ergebnis ist ein Entwurf, den die Lehrkraft ansieht und speichert.
+config_checks_title#:#Name
+config_checks_category#:#Kategorie
+config_checks_category_info#:#Leer lassen für „Allgemein“. Im Chat werden die Prüfungen nach Kategorie gruppiert.
+config_checks_prompt#:#Prompt
+config_checks_active#:#Im Chat anbieten
+config_checks_delete#:#Prüfung löschen
+config_checks_delete_confirm#:#Diese Prüfung wirklich löschen?
+config_checks_new#:#Neue Prüfung
+config_checks_create#:#Prüfung anlegen
+config_checks_saved#:#Die Prüfung wurde gespeichert.
+config_checks_created#:#Die Prüfung wurde angelegt.
+config_checks_deleted#:#Die Prüfung wurde gelöscht.
+config_checks_failed#:#Die Prüfung konnte nicht gespeichert werden.
+config_checks_required#:#Bitte Name und Prompt angeben.
+config_checks_max#:#Es sind höchstens %s Prüfungen möglich.
+config_check_prompt_name#:#Prüfung „%s“
+config_prompt_page_check#:#Regeln für alle Prüfungen
+config_prompt_page_check_info#:#Diese Regeln gelten für jede Prüfung: was eine Ersetzung sein darf und in welcher Form die KI antwortet. Die Prompts der einzelnen Prüfungen werden darunter angehängt.
+config_trace_phase_page_check#:#Seite prüfen
+page_check_category_general#:#Allgemein
+ai_label_page_check#:#Prüfung %s: „%s“
+default_page_check_prompt#:#Du prüfst eine Lernseite auf kleine Fehler, die beim Lesen sofort auffallen. Du bekommst die Elemente der Seite mit ihrer id und ihrem Text und darunter die gewählten Prüfungen. Du überarbeitest die Seite nicht: Du formulierst nichts um, kürzt nichts, ergänzt nichts und änderst keine Bedeutung, keinen Stil und keine Fachbegriffe.\nFür jeden Fehler lieferst du eine Ersetzung: id des Elements, den fehlerhaften Text genau so, wie er im Element steht (old), und den korrigierten Text (new). Nimm in old so viele Nachbarwörter mit, dass der Text im Element nur einmal vorkommt, aber nicht mehr als nötig (höchstens etwa 60 Zeichen). Ein Fehler, der sich so nicht beheben lässt oder bei dem du unsicher bist, kommt als Hinweis in notes.\nLass unverändert: Lücken aus Unterstrichen (______), Eigennamen, Namen von Personen, Links und Adressen, Formeln, Zitate, absichtlich falsche Beispiele (z. B. in Aufgaben zur Fehlersuche) sowie Abkürzungen, die im Fach üblich sind.\nAntworte nur mit JSON: {"fixes":[{"id":"p:3","old":"…","new":"…","check":"<Schlüssel der Prüfung>"}],"notes":[{"id":"p:5","text":"…"}]}. Gibt es nichts zu verbessern, antworte {"fixes":[],"notes":[]}.
+default_page_check_spelling_title#:#Rechtschreibung und Tippfehler
+default_page_check_spelling_prompt#:#Finde Rechtschreibfehler, Tippfehler, vertauschte oder doppelte Buchstaben, doppelte Wörter („die die“) und falsche Groß- und Kleinschreibung nach der amtlichen Rechtschreibung. Schreibe in der Schreibweise, die der Text sonst verwendet (z. B. bleibt eine Seite in alter Rechtschreibung oder Schweizer Schreibweise so). Grammatik und Stil sind nicht Teil dieser Prüfung.
+default_page_check_punctuation_title#:#Zeichensetzung und Druckreste
+default_page_check_punctuation_prompt#:#Finde Satzzeichen und Zeichen, die offensichtlich falsch oder Reste aus dem Druck oder der Umwandlung sind: „(.)“ oder „( . )“ statt „.“, doppelte Satzzeichen („..“, „,,“), Leerzeichen vor Satzzeichen, fehlende Leerzeichen nach Satzzeichen, doppelte Leerzeichen, Trennstriche mitten im Wort aus dem Zeilenumbruch („Unter- richt“), einzelne Steuer- oder Ersatzzeichen (□, �) und falsche Anführungszeichen. Auslassungspunkte („…“) und Lücken bleiben.
+default_page_check_pairs_title#:#Klammern und Anführungszeichen
+default_page_check_pairs_prompt#:#Finde Klammern und Anführungszeichen ohne Gegenstück: eine öffnende Klammer ohne schließende, ein Anführungszeichen ohne das zweite. Ergänze das fehlende Zeichen nur, wenn eindeutig ist, wohin es gehört; sonst als Hinweis.
+ws_check_button#:#Prüfen
+ws_check_choose#:#Was soll ich prüfen? Ich schlage nur kleine Korrekturen vor; du siehst sie als Entwurf, bevor etwas gespeichert wird.
+ws_check_run#:#Prüfung starten
+ws_check_none_chosen#:#Bitte mindestens eine Prüfung anhaken.
+ws_check_working#:#Ich prüfe die Seite …
+ws_check_clean#:#Ich habe nichts gefunden, das ich ändern müsste.
+ws_check_change#:#„%s“ → „%s“

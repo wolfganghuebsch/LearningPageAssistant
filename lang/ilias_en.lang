@@ -1508,3 +1508,40 @@ page_plan_solution_heading#:#Solutions
 page_plan_standard_title#:#Worksheet (standard)
 page_plan_standard_description#:#Worksheets and task sheets, also with solutions, tables and pictures
 ai_label_page_plan#:#Page plan %s: "%s" – use for: %s
+config_tab_checks#:#Checks
+config_checks_info#:#With the button "Check" in the chat the AI looks through a page for small errors that are plain to see. Every check has a name, a category and a prompt; in the chat the teacher ticks which checks run. The checks of the category "General" always come first and are ticked already. The AI may only propose small replacements; the result is a draft that the teacher looks at and saves.
+config_checks_title#:#Name
+config_checks_category#:#Category
+config_checks_category_info#:#Leave empty for "General". In the chat the checks are grouped by category.
+config_checks_prompt#:#Prompt
+config_checks_active#:#Offer in the chat
+config_checks_delete#:#Delete check
+config_checks_delete_confirm#:#Really delete this check?
+config_checks_new#:#New check
+config_checks_create#:#Create check
+config_checks_saved#:#The check has been saved.
+config_checks_created#:#The check has been created.
+config_checks_deleted#:#The check has been deleted.
+config_checks_failed#:#The check could not be saved.
+config_checks_required#:#Please enter a name and a prompt.
+config_checks_max#:#At most %s checks are possible.
+config_check_prompt_name#:#Check "%s"
+config_prompt_page_check#:#Rules for all checks
+config_prompt_page_check_info#:#These rules apply to every check: what a replacement may be and in which form the AI answers. The prompts of the chosen checks are appended below them.
+config_trace_phase_page_check#:#Check page
+page_check_category_general#:#General
+ai_label_page_check#:#Check %s: "%s"
+default_page_check_prompt#:#You check a learning page for small errors that are plain to see when reading. You get the elements of the page with their id and text, and below them the chosen checks. You do not revise the page: you do not reword, shorten or add anything and change no meaning, style or technical terms.\nFor every error you give a replacement: the id of the element, the wrong text exactly as it stands in the element (old), and the corrected text (new). Include as many neighbouring words in old as needed for the text to occur only once in the element, but no more (at most about 60 characters). An error that cannot be fixed like this, or where you are unsure, goes into notes as a hint.\nLeave unchanged: gaps of underscores (______), proper names, names of people, links and addresses, formulas, quotations, deliberately wrong examples (e.g. in tasks about finding errors) and abbreviations usual in the subject.\nAnswer only with JSON: {"fixes":[{"id":"p:3","old":"…","new":"…","check":"<key of the check>"}],"notes":[{"id":"p:5","text":"…"}]}. If there is nothing to improve, answer {"fixes":[],"notes":[]}.
+default_page_check_spelling_title#:#Spelling and typos
+default_page_check_spelling_prompt#:#Find spelling mistakes, typos, swapped or doubled letters, doubled words ("the the") and wrong capitalisation. Keep the spelling convention the text otherwise uses (e.g. British or American English). Grammar and style are not part of this check.
+default_page_check_punctuation_title#:#Punctuation and print remnants
+default_page_check_punctuation_prompt#:#Find punctuation and characters that are plainly wrong or remnants of printing or conversion: "(.)" or "( . )" instead of ".", doubled punctuation ("..", ",,"), spaces before punctuation, missing spaces after punctuation, double spaces, hyphens from line breaks in the middle of a word ("class- room"), stray control or replacement characters (□, �) and wrong quotation marks. Ellipses ("…") and gaps stay.
+default_page_check_pairs_title#:#Brackets and quotation marks
+default_page_check_pairs_prompt#:#Find brackets and quotation marks without a partner: an opening bracket without a closing one, a quotation mark without the second. Add the missing character only if it is clear where it belongs; otherwise as a hint.
+ws_check_button#:#Check
+ws_check_choose#:#What shall I check? I only propose small corrections; you see them as a draft before anything is saved.
+ws_check_run#:#Start check
+ws_check_none_chosen#:#Please tick at least one check.
+ws_check_working#:#Checking the page …
+ws_check_clean#:#I found nothing that needs changing.
+ws_check_change#:#"%s" → "%s"

@@ -92,6 +92,12 @@ final class ilLearningPageAssistantPromptBundle
                 $texts['page_plans.' . $index . '.' . $key] = $plan[$key];
             }
         }
+        // The checks of the button "Check" in the chat: name, category and prompt.
+        foreach ($data['page_checks'] ?? [] as $index => $check) {
+            foreach (['title', 'category', 'prompt'] as $key) {
+                $texts['page_checks.' . $index . '.' . $key] = $check[$key];
+            }
+        }
 
         // Only new or changed texts go to the AI service; a translation is kept by the hash of its source text.
         $translated = [];
@@ -132,9 +138,9 @@ final class ilLearningPageAssistantPromptBundle
                 $target['page_plans'][$index][$key] = $translated['page_plans.' . $index . '.' . $key];
             }
         }
-        foreach ($data['page_plans'] ?? [] as $index => $plan) {
-            foreach (['title', 'description', 'prompt'] as $key) {
-                $target['page_plans'][$index][$key] = $translated['page_plans.' . $index . '.' . $key];
+        foreach ($data['page_checks'] ?? [] as $index => $check) {
+            foreach (['title', 'category', 'prompt'] as $key) {
+                $target['page_checks'][$index][$key] = $translated['page_checks.' . $index . '.' . $key];
             }
         }
         $titles = [];

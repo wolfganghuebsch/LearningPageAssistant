@@ -889,3 +889,8 @@ body.lpa-prefs-active .lpa-preview {
 .lpa-rating .btn { margin-left: .25rem; }
 .lpa-rating textarea { margin: .5rem 0 .25rem; }
 .lpa-rating .lpa-rating-note { font-size: .9em; opacity: .8; margin-top: .25rem; }
+
+/* The category above a group of checks in the list of the button "Check". */
+.lpa-check-category {
+    margin-top: 0.35rem;
+}

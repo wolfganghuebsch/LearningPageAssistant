@@ -113,6 +113,9 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'solutions_toggle') {
             $this->toggleSolutions($body);
         }
+        if ($action === 'check_page') {
+            $this->checkPage($body);
+        }
         if ($action === 'page_level_save') {
             // The teacher sets the target level of the page in the chat; an empty level lets the AI assess it again.
             $target = $body['target'] ?? null;
@@ -1952,6 +1955,132 @@ class ilLearningPageAssistantChatGUI
             'summary' => [ilLearningPageAssistantPlugin::text($enable ? 'solutions_shown' : 'solutions_hidden', $changed)]]);
     }
 
+    /**
+     * The button "Check": the AI looks through the page for the small errors of the checks the teacher ticked
+     * (ilLearningPageAssistantChecks) and may only name exact text and its replacement. The plugin applies a
+     * replacement only where the text stands once in one piece of text of that element, outside links and code, and
+     * where it is short and leaves gaps (______) alone; everything else is shown as a note. The result is a draft
+     * that the teacher sees and saves, like every other change in the chat; nothing is restructured.
+     */
+    private function checkPage(array $body): never
+    {
+        $snapshot = $this->savedPageSnapshot($body, true);
+        // A check continues a draft that is open (e.g. after an optimization), otherwise the saved page.
+        $document = $snapshot['document'];
+        if (is_string($body['token'] ?? null) && $body['token'] !== '') {
+            $document = new DOMDocument();
+            $document->loadXML($this->storedDraft($body, $snapshot)['xml'], LIBXML_NONET);
+        } else {
+            $document = clone $document;
+        }
+        $keys = array_values(array_filter(is_array($body['checks'] ?? null) ? $body['checks'] : [], 'is_string'));
+        $instructions = ilLearningPageAssistantChecks::instructions($keys);
+        if ($instructions === '') {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_check_none_chosen')]);
+        }
+        // Only elements with text of the page itself: questions, pictures and the like are not text of the page.
+        $elements = array_filter(ilLearningPageAssistantOptimizer::elements($document),
+            static fn(array $element): bool => in_array($element['kind'], ['text', 'table', 'accordion'], true) && trim($element['text']) !== '');
+        if (!$elements || count($elements) > 300) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_no_editable_text')]);
+        }
+        $page = array_map(static function (array $entry): array {
+            unset($entry['verdacht']);
+            return $entry;
+        }, ilLearningPageAssistantOptimizer::describe($elements));
+        $payload = [
+            '_phase' => 'page_check', 'store' => false, 'max_output_tokens' => 6000,
+            'reasoning' => ['effort' => 'low'],
+            'text' => ['format' => ['type' => 'json_object']],
+            'instructions' => $instructions,
+            'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'seite' => array_values($page)],
+                JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        ];
+        $result = json_decode($this->requestModel($payload, 170, false), true);
+
+        $summary = [];
+        $notes = [];
+        $applied = 0;
+        $known = array_flip($keys);
+        foreach (is_array($result['fixes'] ?? null) ? array_slice($result['fixes'], 0, 100) : [] as $fix) {
+            if (!is_array($fix)) {
+                continue;
+            }
+            $id = is_string($fix['id'] ?? null) ? $fix['id'] : '';
+            $old = is_string($fix['old'] ?? null) ? $fix['old'] : '';
+            $new = is_string($fix['new'] ?? null) ? $fix['new'] : '';
+            $check = is_string($fix['check'] ?? null) && isset($known[$fix['check']]) ? $fix['check'] : '';
+            if ($old === '' || $old === $new || $check === '') {
+                continue;
+            }
+            $line = ilLearningPageAssistantPlugin::text('ws_check_change', $old, $new);
+            if (!isset($elements[$id]) || !self::applyCheckFix($elements[$id]['node'], $old, $new)) {
+                // Not applied: the teacher still learns about it and can correct it by hand.
+                $notes[] = $line;
+                continue;
+            }
+            $summary[] = $line;
+            $applied++;
+        }
+        foreach (is_array($result['notes'] ?? null) ? array_slice($result['notes'], 0, 20) : [] as $note) {
+            $text = is_array($note) && is_string($note['text'] ?? null) ? trim($note['text']) : (is_string($note) ? trim($note) : '');
+            if ($text !== '') {
+                $notes[] = mb_substr($text, 0, 300);
+            }
+        }
+        if ($applied === 0) {
+            $this->respond(200, ['changed' => false, 'proposed' => true, 'notes' => array_slice($notes, 0, 30),
+                'note' => ilLearningPageAssistantPlugin::text('ws_check_clean')]);
+        }
+        $xml = $document->saveXML($document->documentElement) ?: '';
+        try {
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant check_page: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
+        }
+        $token = bin2hex(random_bytes(16));
+        ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
+            'version' => $snapshot['version'], 'xml' => $xml]);
+        $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'losses' => [],
+            'summary' => $summary, 'openPoints' => array_slice($notes, 0, 30)]);
+    }
+
+    /**
+     * Replaces $old by $new in one element of the page, only if the replacement is small: $old must stand exactly once
+     * in the text of the element, inside one piece of text (not across formatting), not inside a link or code, it must
+     * not touch gaps (underscores), and the replacement may change only a few characters. Returns whether it was applied.
+     */
+    private static function applyCheckFix(DOMElement $node, string $old, string $new): bool
+    {
+        $oldLength = mb_strlen($old);
+        // Whole words only: "ein" must not change the middle of "keine" (a border is only needed where old starts or
+        // ends with a letter or digit).
+        $pattern = '/' . (preg_match('/^[\p{L}\p{N}]/u', $old) === 1 ? '(?<![\p{L}\p{N}])' : '') . preg_quote($old, '/')
+            . (preg_match('/[\p{L}\p{N}]$/u', $old) === 1 ? '(?![\p{L}\p{N}])' : '') . '/u';
+        // A gap (______) may stand in old as context, e.g. for "_____ (.)", but must come back unchanged in new.
+        preg_match_all('/_+/', $old, $oldGaps);
+        preg_match_all('/_+/', $new, $newGaps);
+        if ($oldLength > 120 || $oldGaps[0] !== $newGaps[0]
+            || abs(mb_strlen($new) - $oldLength) > max(6, (int) ceil($oldLength * 0.3))
+            || preg_match_all($pattern, $node->textContent) !== 1) {
+            return false;
+        }
+        foreach ((new DOMXPath($node->ownerDocument))->query('.//text()', $node) ?: [] as $text) {
+            if (!$text instanceof DOMText || preg_match($pattern, $text->data) !== 1) {
+                continue;
+            }
+            for ($parent = $text->parentNode; $parent instanceof DOMElement && $parent !== $node; $parent = $parent->parentNode) {
+                if (in_array($parent->tagName, ['IntLink', 'ExtLink', 'Code', 'Footnote'], true)) {
+                    return false;
+                }
+            }
+            $text->data = preg_replace($pattern, addcslashes($new, '\\$'), $text->data, 1) ?? $text->data;
+            return true;
+        }
+        return false;
+    }
+
     /** The draft of this page that the session holds for the given token, or a conflict answer. */
     private function storedDraft(array $body, array $snapshot): array
     {
@@ -3233,6 +3362,8 @@ class ilLearningPageAssistantChatGUI
             'levels' => array_map(static fn(array $level): array => ['name' => $level['name']], ilLearningPageAssistantPlugin::levels()),
             'editorId' => bin2hex(random_bytes(8)),
             'documents' => self::documentChoicesSafe($DIC->user()->getId()),
+            // The checks of the button "Check", grouped by category (see ilLearningPageAssistantChecks::offered()).
+            'checks' => ilLearningPageAssistantChecks::offered(),
             'empty' => $empty, 'pageTitle' => $pageTitle, 'moduleTitle' => ilObject::_lookupTitle(ilObject::_lookupObjId($refId)),
             'editUrl' => $editUrl, 'styles' => $styles, 'labels' => $labels,
             'links' => self::moduleLinks($root, $refId, $pageId),
