@@ -691,7 +691,7 @@ guide_8_text#:#“Attach material (PDF/Word)” adds a file as new content at th
 guide_9_title#:#My prompts
 guide_9_text#:#Create your own prompts here and see the school's prompts, the levels and the design rules. The school's design rules always apply.
 ws_menu_module#:#Learning module
-ws_menu_presentation#:#Presentation of this page
+ws_menu_presentation#:#Presentation mode
 ws_menu_pages#:#Pages of this chapter (add a page)
 ws_menu_chapters#:#Chapter overview (add a chapter)
 ws_logic_working#:#Checking the draft for logical errors
@@ -1779,3 +1779,4 @@ ws_plan_source_ai#:#Chosen by the AI on import.
 ws_plan_source_none#:#The page was not imported with the plugin.
 ws_plan_source_setting#:#Set in the administration for all imports.
 ws_plan_source_teacher#:#Chosen by you.
+ws_menu_new_page#:#New page

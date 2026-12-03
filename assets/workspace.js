@@ -39,26 +39,23 @@
     editorLink.href = config.editUrl;
     editorLink.textContent = t("ws_back");
 
-    /* The places in the learning module where the teacher continues by hand. */
-    const moduleMenu = document.createElement("details");
-    moduleMenu.className = "lpa-menu";
-    const moduleSummary = document.createElement("summary");
-    moduleSummary.className = "btn btn-default";
-    moduleSummary.textContent = t("ws_menu_module");
-    const moduleList = document.createElement("div");
-    moduleList.className = "lpa-menu-list";
-    for (const [key, label] of [["presentation", "ws_menu_presentation"], ["pages", "ws_menu_pages"], ["chapters", "ws_menu_chapters"]]) {
-        if (!config.links?.[key]) continue;
+    /*
+     * Two places in the learning module where the teacher continues by hand, as buttons of the top bar:
+     * "Präsentationsmodus" (the page as learners see it in ILIAS) and "Neue Seite" (the pages of the page's chapter,
+     * where ILIAS adds new pages; without a chapter the chapter overview of the module).
+     */
+    const moduleLinks = document.createElement("span");
+    moduleLinks.className = "lpa-module-links";
+    for (const [keys, label] of [[["presentation"], "ws_menu_presentation"], [["pages", "chapters"], "ws_menu_new_page"]]) {
+        const href = keys.map(key => config.links?.[key]).find(Boolean);
+        if (!href) continue;
         const link = document.createElement("a");
-        link.href = config.links[key];
+        link.className = "btn btn-default";
+        link.href = href;
         link.textContent = t(label);
-        moduleList.append(link);
+        moduleLinks.append(link);
     }
-    moduleMenu.append(moduleSummary, moduleList);
-    editorLink.before(moduleMenu);
-    document.addEventListener("click", event => {
-        if (!moduleMenu.contains(event.target)) moduleMenu.open = false;
-    });
+    editorLink.before(moduleLinks);
 
     const chatKey = "lpa.chat." + config.pageId;
     /* The target level of this page, stored by the plugin (suggested at the import or confirmed in the chat). */
@@ -2470,7 +2467,7 @@
     prefsButton.type = "button";
     prefsButton.className = "btn btn-default lpa-prefs-open";
     prefsButton.textContent = t("prefs_title");
-    moduleMenu.before(prefsButton);
+    moduleLinks.before(prefsButton);
     /* "My prompts" replaces chat and preview while it is open, so that it has the whole width. */
     const prefsPanel = document.createElement("section");
     prefsPanel.className = "lpa-prefs";

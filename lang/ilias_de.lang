@@ -691,7 +691,7 @@ guide_8_text#:#„Material anhängen (PDF/Word)“ fügt eine Datei als neuen In
 guide_9_title#:#Meine Prompts
 guide_9_text#:#Hier legst du eigene Prompts an und siehst die Prompts der Schule, die Niveaustufen und die Gestaltungsregeln. Die Gestaltungsregeln der Schule gelten immer.
 ws_menu_module#:#Lernmodul
-ws_menu_presentation#:#Präsentationsansicht dieser Seite
+ws_menu_presentation#:#Präsentationsmodus
 ws_menu_pages#:#Seiten dieses Kapitels (Seite hinzufügen)
 ws_menu_chapters#:#Kapitelübersicht (Kapitel hinzufügen)
 ws_logic_working#:#Ich prüfe den Entwurf auf logische Fehler
@@ -1779,3 +1779,4 @@ ws_plan_source_ai#:#Von der KI beim Import gewählt.
 ws_plan_source_none#:#Die Seite wurde nicht mit dem Plugin importiert.
 ws_plan_source_setting#:#In der Administration für alle Importe festgelegt.
 ws_plan_source_teacher#:#Von dir gewählt.
+ws_menu_new_page#:#Neue Seite

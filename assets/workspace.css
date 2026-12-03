@@ -1109,3 +1109,12 @@ body.lpa-prefs-active .lpa-preview {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* "Präsentationsmodus" and "Neue Seite" sit in the top bar like its other buttons. */
+.lpa-module-links {
+    display: contents;
+}
+.lpa-module-links .btn {
+    white-space: normal;
+    flex-shrink: 0;
+}
