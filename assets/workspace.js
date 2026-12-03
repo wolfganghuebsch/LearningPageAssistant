@@ -61,7 +61,8 @@
     });
 
     const chatKey = "lpa.chat." + config.pageId;
-    const levelKey = "lpa.level." + config.pageId;
+    /* The target level of this page, stored by the plugin (suggested at the import or confirmed in the chat). */
+    let pageLevel = config.pageLevel?.level ?? "";
     let busy = false;
 
     /* ---------- chat ---------- */
@@ -418,7 +419,7 @@
 
     /* ---------- import into an empty page ---------- */
 
-    const importState = { token: "", draft: null, append: false };
+    const importState = { token: "", draft: null, append: false, level: "" };
 
     /* A page with content gets the material after its existing content; "back" returns to the page. */
     function showDropZone(append = false) {
@@ -513,6 +514,8 @@
                     suggestions = result.suggestions ?? [];
                     openPoints = result.openPoints ?? [];
                     restored = result.restored ?? [];
+                    importState.level = result.level?.level ?? "";
+                    if (result.level) showImportLevel(result.level);
                     showFrame(draftHtml(result.preview.single[0], result.preview.media));
                     ready = true;
                 } catch (error) {
@@ -528,11 +531,21 @@
         });
     }
 
+    /* The level the AI suggests for the imported page, with the other levels to choose from; saved with the page. */
+    function showImportLevel(suggestion) {
+        message("assistant", t("ws_import_level", suggestion.level) + (suggestion.reason ? "\n" + suggestion.reason : ""),
+            (config.levels ?? []).filter(({ name }) => name !== suggestion.level).map(({ name }) => [name, () => {
+                importState.level = name;
+                message("user", name);
+                message("assistant", t("ws_import_level_chosen", name));
+            }, false]));
+    }
+
     function showImportActions() {
         actions.replaceChildren();
         const save = button(t("ws_import_save"), "btn-primary", () => run(t("ws_working"), async () => {
             const saved = await request({ action: "import_into_page", token: importState.token, pageId: config.pageId,
-                append: importState.append, editorId: config.editorId });
+                append: importState.append, editorId: config.editorId, level: importState.level || undefined });
             importState.token = "";
             message("assistant", (importState.append ? t("ws_append_saved") : t("ws_import_saved")) + visibleNote(saved.visible));
             if (importState.append) {
@@ -723,13 +736,17 @@
         const text = document.createElement("span");
         text.textContent = t("ws_level_current", level) + " · ";
         levelInfo.append(text, button(t("ws_level_change"), "btn-link btn-sm", () => {
-            try {
-                sessionStorage.removeItem(levelKey);
-            } catch {
-                // Nothing stored.
-            }
-            updateLevelInfo();
-            message("assistant", t("ws_level_reset"));
+            message("assistant", t("ws_level_choose"), [
+                ...(config.levels ?? []).filter(({ name }) => name !== pageLevel).map(({ name }) => [name, () => {
+                    message("user", name);
+                    rememberLevel(name);
+                    message("assistant", t("ws_level_saved", name));
+                }, false]),
+                [t("ws_level_reassess"), () => {
+                    rememberLevel("");
+                    message("assistant", t("ws_level_reset"));
+                }, false]
+            ]);
         }));
     }
 
@@ -779,11 +796,15 @@
     }
 
     function storedLevel() {
-        try {
-            return sessionStorage.getItem(levelKey) || "";
-        } catch {
-            return "";
-        }
+        return pageLevel;
+    }
+
+    /* Stores the target level of the page; an empty level lets the next optimization assess it again. */
+    function rememberLevel(level) {
+        pageLevel = level;
+        updateLevelInfo();
+        request({ action: "page_level_save", target: config.refId, pageId: config.pageId, level })
+            .catch(error => message("assistant", error.message));
     }
 
     /* "Make interactive" offers the building blocks; each has its own base prompt and named prompts. */
@@ -991,23 +1012,13 @@
         pendingLevel = null;
         if (!pending) return;
         if (pending.chain) {
-            try {
-                sessionStorage.setItem(levelKey, level);
-            } catch {
-                // The level is asked again next time.
-            }
             message("user", level);
-            updateLevelInfo();
+            rememberLevel(level);
             improveChain(level);
             return;
         }
-        try {
-            sessionStorage.setItem(levelKey, level);
-        } catch {
-            // The level is asked again next time.
-        }
         message("user", level);
-        updateLevelInfo();
+        rememberLevel(level);
         if (pending.selection) {
             improveSelected(pending.selection, level);
         } else {

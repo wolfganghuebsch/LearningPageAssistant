@@ -3,18 +3,35 @@
 declare(strict_types=1);
 
 /**
- * The school's pattern page: shows how a well designed learning page looks. The plugin keeps it itself (as page XML);
+ * The school's pattern pages: they show how a well designed learning page looks. There are two kinds: the pattern of
+ * a worksheet of the school and a general pattern for every other page, such as instructions or information texts,
+ * so that not every page is pressed into the form of a worksheet. The plugin keeps them itself (as page XML);
  * for editing it opens a temporary learning module with the ILIAS editor and takes the page back afterwards.
- * Its outline goes along with every optimisation as a template for the design, never for the content.
+ * Their outlines go along with every import and optimisation as templates for the design, never for the content;
+ * the prompts of the administration tell the AI which one fits.
  */
 final class ilLearningPageAssistantPattern
 {
+    /** The kinds of pattern pages; the first one is the pattern of earlier versions. */
+    public const WORKSHEET = 'worksheet';
+    public const GENERAL = 'general';
+    public const KINDS = [self::WORKSHEET, self::GENERAL];
+
+    /** A known kind of pattern page; anything else is the worksheet. */
+    public static function kind(mixed $kind): string
+    {
+        return in_array($kind, self::KINDS, true) ? $kind : self::WORKSHEET;
+    }
+
     /**
-     * The basic pattern: a neutral topic, one example of every element the design principles name.
+     * The basic pattern of a kind: a neutral topic, one example of every element the design principles name.
      * Blocks in the format of the import (text, heading, callout, rows, headerRows, solution).
      */
-    private static function basicBlocks(): array
+    private static function basicBlocks(string $kind): array
     {
+        if ($kind === self::GENERAL) {
+            return self::generalBlocks();
+        }
         return [
             ['text' => ilLearningPageAssistantPlugin::text('pattern_example_title'), 'heading' => 1],
             ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::text('pattern_example_overview')), 'callout' => 'Information'],
@@ -41,10 +58,37 @@ final class ilLearningPageAssistantPattern
         ];
     }
 
-    /** The pattern page as page XML, kept by the plugin itself. */
-    public static function xml(): string
+    /**
+     * The basic general pattern: instructions on a neutral topic, without tasks and solutions, with headings,
+     * numbered steps, boxes and a table.
+     */
+    private static function generalBlocks(): array
     {
-        $xml = self::bare(self::load());
+        $text = static fn(string $key): string => str_replace('\n', "\n", ilLearningPageAssistantPlugin::text('pattern_general_' . $key));
+        return [
+            ['text' => $text('title'), 'heading' => 1],
+            ['text' => $text('intro')],
+            ['text' => $text('why_heading'), 'heading' => 2],
+            ['text' => $text('why')],
+            ['text' => $text('key_point'), 'callout' => 'Mnemonic'],
+            ['text' => $text('steps_heading'), 'heading' => 2],
+            ['text' => $text('step_1')],
+            ['text' => $text('step_2')],
+            ['text' => $text('step_3')],
+            ['text' => $text('example'), 'callout' => 'Example'],
+            ['text' => $text('warning'), 'callout' => 'Attention'],
+            ['text' => $text('overview_heading'), 'heading' => 2],
+            ['text' => '', 'rows' => [[$text('table_feature'), $text('table_good'), $text('table_bad')],
+                [$text('table_length'), $text('table_length_good'), $text('table_length_bad')],
+                [$text('table_reuse'), $text('table_reuse_good'), $text('table_reuse_bad')]], 'headerRows' => 1],
+            ['text' => $text('more'), 'callout' => 'Information'],
+        ];
+    }
+
+    /** A pattern page as page XML, kept by the plugin itself. */
+    public static function xml(string $kind = self::WORKSHEET): string
+    {
+        $xml = self::bare(self::load(self::kind($kind)));
         // Only a complete page counts; anything else is treated as no pattern page.
         $document = new DOMDocument('1.0', 'UTF-8');
         return $xml !== '' && @$document->loadXML($xml, LIBXML_NONET) ? $xml : '';
@@ -62,14 +106,15 @@ final class ilLearningPageAssistantPattern
             ? (string) $document->saveXML($document->documentElement) : trim($xml);
     }
 
-    public static function exists(): bool
+    public static function exists(string $kind = self::WORKSHEET): bool
     {
-        return trim(self::xml()) !== '';
+        return trim(self::xml($kind)) !== '';
     }
 
+    /** Whether the pattern pages go along to the AI (one switch for both). */
     public static function enabled(): bool
     {
-        return ilLearningPageAssistantPlugin::settings()->get('pattern_enabled', '1') === '1' && self::exists();
+        return ilLearningPageAssistantPlugin::settings()->get('pattern_enabled', '1') === '1';
     }
 
     private const TABLE = 'xlpa_pattern';
@@ -87,6 +132,7 @@ final class ilLearningPageAssistantPattern
                 'id' => ['type' => 'integer', 'length' => 4, 'notnull' => true],
                 'body' => ['type' => 'clob', 'notnull' => false],
                 'created' => ['type' => 'integer', 'length' => 4, 'notnull' => true, 'default' => 0],
+                'kind' => ['type' => 'text', 'length' => 20, 'notnull' => true, 'default' => self::WORKSHEET],
             ]);
             $db->addPrimaryKey(self::TABLE, ['id']);
             $db->createSequence(self::TABLE);
@@ -105,7 +151,15 @@ final class ilLearningPageAssistantPattern
         return $db->tableExists(self::TABLE);
     }
 
-    private static function load(): string
+    /** Adds the column of the kind to a table of earlier versions; the page stored there is the worksheet pattern. */
+    public static function addKindColumn(ilDBInterface $db): void
+    {
+        if ($db->tableExists(self::TABLE) && !$db->tableColumnExists(self::TABLE, 'kind')) {
+            $db->addTableColumn(self::TABLE, 'kind', ['type' => 'text', 'length' => 20, 'notnull' => true, 'default' => self::WORKSHEET]);
+        }
+    }
+
+    private static function load(string $kind): string
     {
         global $DIC;
         try {
@@ -114,22 +168,23 @@ final class ilLearningPageAssistantPattern
             }
             $db = $DIC->database();
             $db->setLimit(1, 0);
-            $result = $db->query('SELECT body FROM ' . self::TABLE . ' ORDER BY id DESC');
+            $result = $db->queryF('SELECT body FROM ' . self::TABLE . ' WHERE kind = %s ORDER BY id DESC', ['text'], [$kind]);
             return (string) ($db->fetchAssoc($result)['body'] ?? '');
         } catch (Throwable) {
             return '';
         }
     }
 
-    private static function store(string $xml): void
+    private static function store(string $kind, string $xml): void
     {
         global $DIC;
         if (!self::available()) {
             throw new RuntimeException('The database table of the plugin is missing: ' . self::TABLE);
         }
         $db = $DIC->database();
-        $db->manipulate('DELETE FROM ' . self::TABLE);
-        $db->insert(self::TABLE, ['id' => ['integer', $db->nextId(self::TABLE)], 'body' => ['clob', $xml], 'created' => ['integer', time()]]);
+        $db->manipulateF('DELETE FROM ' . self::TABLE . ' WHERE kind = %s', ['text'], [$kind]);
+        $db->insert(self::TABLE, ['id' => ['integer', $db->nextId(self::TABLE)], 'body' => ['clob', $xml],
+            'created' => ['integer', time()], 'kind' => ['text', $kind]]);
     }
 
     /** The temporary learning module for editing: [ref id, page id], or null when none is open. */
@@ -148,6 +203,12 @@ final class ilLearningPageAssistantPattern
         return null;
     }
 
+    /** The kind of the pattern page that is open for editing (one at a time). */
+    public static function editingKind(): string
+    {
+        return self::kind(ilLearningPageAssistantPlugin::settings()->get('pattern_temp_kind', self::WORKSHEET));
+    }
+
     public static function editorUrl(): string
     {
         $editing = self::editing();
@@ -158,13 +219,15 @@ final class ilLearningPageAssistantPattern
 
     /**
      * Opens the pattern page for editing: a temporary, offline learning module in the repository root with one page
-     * holding the pattern (or the basic pattern). Returns the editor address.
+     * holding the pattern of the kind (or its basic pattern). Returns the editor address. While one pattern page is
+     * open, that one is continued, whatever kind is asked for.
      */
-    public static function startEditing(bool $basic = false): string
+    public static function startEditing(string $kind, bool $basic = false): string
     {
         if (self::editing() !== null) {
             return self::editorUrl();
         }
+        $kind = self::kind($kind);
         $module = new ilObjLearningModule();
         $module->setTitle(ilLearningPageAssistantPlugin::text('pattern_editor_module_title'));
         $module->setDescription(ilLearningPageAssistantPlugin::text('pattern_editor_module_description'));
@@ -190,13 +253,14 @@ final class ilLearningPageAssistantPattern
         $settings = ilLearningPageAssistantPlugin::settings();
         $settings->set('pattern_temp_ref', (string) $module->getRefId());
         $settings->set('pattern_temp_page', (string) $page->getId());
-        if ($basic || !self::exists()) {
-            self::fill($page);
+        $settings->set('pattern_temp_kind', $kind);
+        if ($basic || !self::exists($kind)) {
+            self::fill($page, $kind);
         } else {
             $content = new ilLMPage($page->getId());
-            $content->setXMLContent(self::xml());
+            $content->setXMLContent(self::xml($kind));
             if ($content->update() !== true) {
-                self::fill($page);
+                self::fill($page, $kind);
             }
         }
         return self::editorUrl();
@@ -213,7 +277,7 @@ final class ilLearningPageAssistantPattern
         if (trim($xml) === '') {
             return false;
         }
-        self::store($xml);
+        self::store(self::editingKind(), $xml);
         self::discardEditing();
         return true;
     }
@@ -244,23 +308,24 @@ final class ilLearningPageAssistantPattern
     }
 
     /** Creates the basic pattern without leaving anything behind. */
-    public static function createBasic(): void
+    public static function createBasic(string $kind): void
     {
         self::discardEditing();
-        self::startEditing(true);
+        self::startEditing($kind, true);
         self::commitEditing();
     }
 
-    private static function fill(ilLMPageObject $page): void
+    private static function fill(ilLMPageObject $page, string $kind): void
     {
-        $blocks = array_map(static fn(array $block): array => $block + ['heading' => 0, 'callout' => '', 'imageIds' => []], self::basicBlocks());
+        $blocks = array_map(static fn(array $block): array => $block + ['heading' => 0, 'callout' => '', 'imageIds' => []],
+            self::basicBlocks($kind));
         ilLearningPageAssistantLearningModule::writeBlocks($page, $blocks);
     }
 
-    /** The pattern page as one line per element, complete enough to see every block and its text. */
-    public static function outline(): array
+    /** A pattern page as one line per element, complete enough to see every block and its text. */
+    public static function outline(string $kind = self::WORKSHEET): array
     {
-        return self::exists() ? self::outlineOf(self::xml()) : [];
+        return self::exists($kind) ? self::outlineOf(self::xml($kind)) : [];
     }
 
     /** One line per element of a page: its kind, its style and its text. */
@@ -316,7 +381,7 @@ final class ilLearningPageAssistantPattern
     }
 
     /** The pattern page as learners see it, rendered by ILIAS from the stored XML with the default content style. */
-    public static function render(): string
+    public static function render(string $kind = self::WORKSHEET): string
     {
         $page = new class (0) extends ilLMPage {
             public function getRenderedTime(): string
@@ -328,7 +393,7 @@ final class ilLearningPageAssistantPattern
             {
             }
         };
-        $page->setXMLContent(self::xml());
+        $page->setXMLContent(self::xml($kind));
         $gui = new class (0) extends ilLMPageGUI {
             protected function addResourcesToTemplate(ilGlobalTemplateInterface $tpl): void
             {
@@ -347,16 +412,30 @@ final class ilLearningPageAssistantPattern
         return $gui->showPage();
     }
 
+    /**
+     * The pattern pages for the AI: the prompt on how to use them, then each existing pattern page under its label.
+     * With both kinds present the prompt of the choice follows, which says when each of them applies.
+     */
     public static function promptBlock(): string
     {
         if (!self::enabled()) {
             return '';
         }
-        $lines = self::outline();
-        if (!$lines) {
+        $outlines = [];
+        foreach (self::KINDS as $kind) {
+            $lines = self::outline($kind);
+            if ($lines) {
+                // The labels are language variables (ai_label_sample_page_<kind>).
+                $outlines[] = ilLearningPageAssistantPlugin::text('ai_label_sample_page_' . $kind) . "\n" . implode("\n", $lines);
+            }
+        }
+        if (!$outlines) {
             return '';
         }
         $instructions = ilLearningPageAssistantPlugin::prompt('sample_page_application_prompt');
-        return "\n" . $instructions . "\n" . implode("\n", $lines);
+        if (count($outlines) > 1) {
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('sample_page_choice_prompt');
+        }
+        return "\n" . $instructions . "\n" . implode("\n\n", $outlines);
     }
 }

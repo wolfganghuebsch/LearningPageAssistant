@@ -113,6 +113,21 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'solutions_toggle') {
             $this->toggleSolutions($body);
         }
+        if ($action === 'page_level_save') {
+            // The teacher sets the target level of the page in the chat; an empty level lets the AI assess it again.
+            $target = $body['target'] ?? null;
+            $pageId = $body['pageId'] ?? null;
+            $level = is_string($body['level'] ?? null) ? trim($body['level']) : null;
+            if (!is_int($target) || !is_int($pageId) || !ilLearningPageAssistantLearningModule::canAppendPages($target)
+                || ilLMObject::_lookupContObjID($pageId) !== ilObject::_lookupObjId($target)) {
+                $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('saved_page_unavailable')]);
+            }
+            if ($level === null || ($level !== '' && !ilLearningPageAssistantPageLevel::known($level))) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_level_invalid')]);
+            }
+            ilLearningPageAssistantPageLevel::set($pageId, $level, '', ilLearningPageAssistantPageLevel::SOURCE_TEACHER, $DIC->user()->getId());
+            $this->respond(200, ['level' => ilLearningPageAssistantPageLevel::get($pageId)]);
+        }
         if ($action === 'logic_check') {
             $this->logicCheck($body);
         }
@@ -597,6 +612,8 @@ class ilLearningPageAssistantChatGUI
             $pending['originalText'] ??= $pending['draft']['single'][0]['text'];
             $pending['originalNestedTables'] ??= array_values(array_filter(array_column($pending['draft']['single'][0]['blocks'], 'nestedTables')));
             $pending['draft']['single'] = [$draft];
+            // The target level of the page is suggested right away; the teacher can change it in the chat.
+            $pending['draft']['level'] = $this->assessImportLevel($draft);
             if ($pdfRebuild) {
                 $pending['draft']['pdfCleanupComplete'] = true;
             }
@@ -607,7 +624,7 @@ class ilLearningPageAssistantChatGUI
                     $hints[] = mb_substr(trim($hint), 0, 300);
                 }
             }
-            $this->respond(200, ['preview' => $pending['draft'], 'suggestions' => $hints,
+            $this->respond(200, ['preview' => $pending['draft'], 'suggestions' => $hints, 'level' => $pending['draft']['level'],
                 'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'] ?? [], 0, 12)),
                 'openPoints' => array_slice(array_merge($pdfRebuild ? [] : ilLearningPageAssistantOptimizer::overviewNotes($draft['blocks']),
                     $this->openReviewPoints), 0, 3)]);
@@ -1128,6 +1145,59 @@ class ilLearningPageAssistantChatGUI
             . "\n" . ilLearningPageAssistantPlugin::customPrompt('import_design_prompt', ilLearningPageAssistantPlugin::settings());
     }
 
+    /**
+     * Suggests the target level of an imported page: a short request of its own (phase "level") with the level prompt
+     * and the levels of the administration. Returns the level and its reason, or null when the AI gave none; the
+     * import goes on without a level then.
+     *
+     * @return array{level: string, reason: string}|null
+     */
+    private function assessImportLevel(array $draft): ?array
+    {
+        $levels = ilLearningPageAssistantPlugin::levels();
+        if (!$levels) {
+            return null;
+        }
+        $blocks = array_values(array_filter(array_map(static fn(array $block): string => trim((string) ($block['text'] ?? '')),
+            $draft['blocks'] ?? []), static fn(string $text): bool => $text !== ''));
+        try {
+            $answer = json_decode($this->requestModel([
+                '_phase' => 'level',
+                'store' => false,
+                'max_output_tokens' => 1200,
+                'instructions' => ilLearningPageAssistantPlugin::prompt('level_prompt')
+                    . "\n" . ilLearningPageAssistantPlugin::prompt('target_level_response_prompt'),
+                'input' => json_encode([
+                    'seitentitel' => (string) ($draft['title'] ?? ''),
+                    'abschnitte' => array_slice($blocks, 0, 200),
+                    'niveaustufen' => $levels,
+                    'sprache_der_oberflaeche' => ilLearningPageAssistantPlugin::text('saved_page_level_language'),
+                ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+                'text' => ['format' => [
+                    'type' => 'json_schema', 'name' => 'learning_page_level', 'strict' => true,
+                    'schema' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'level' => ['type' => 'string', 'enum' => array_column($levels, 'name')],
+                            'reason' => ['type' => 'string'],
+                        ],
+                        'required' => ['level', 'reason'],
+                        'additionalProperties' => false,
+                    ],
+                ]],
+            ], 40, false, true), true);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::warning('Level of the imported page not assessed: ' . $error->getMessage());
+            return null;
+        }
+        $level = is_string($answer['level'] ?? null) ? trim($answer['level']) : '';
+        if (!ilLearningPageAssistantPageLevel::known($level)) {
+            ilLearningPageAssistantLog::warning('Level of the imported page not assessed: unknown level in the answer');
+            return null;
+        }
+        return ['level' => $level, 'reason' => mb_substr(trim((string) ($answer['reason'] ?? '')), 0, 400)];
+    }
+
     private function respondWithPagePlan(array $pending, string $token): never
     {
         $plan = $pending['draft']['plan'];
@@ -1169,11 +1239,13 @@ class ilLearningPageAssistantChatGUI
         }
         $current['originalText'] ??= $single['text'] ?? '';
         $current['draft']['single'] = [$draft];
+        // The target level of the page is suggested right away; the teacher can change it in the chat.
+        $current['draft']['level'] = $this->assessImportLevel($draft);
         $current['draft']['pdfCleanupComplete'] = true;
         $current['draft']['importNotice'] = ilLearningPageAssistantPlugin::text('pdf_plan_used');
         unset($current['draft']['plan']);
         ilSession::set('xlpa_word_draft', $current);
-        $this->respond(200, ['preview' => $current['draft'], 'suggestions' => [],
+        $this->respond(200, ['preview' => $current['draft'], 'suggestions' => [], 'level' => $current['draft']['level'],
             'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'], 0, 12)),
             'openPoints' => array_values(array_filter([
                 $draft['restored'] ? ilLearningPageAssistantPlugin::text('pdf_plan_restored') : '',
@@ -3062,6 +3134,10 @@ class ilLearningPageAssistantChatGUI
         $editUrl = $root . '/ilias.php?' . http_build_query(['baseClass' => 'ilLMEditorGUI', 'ref_id' => $refId, 'obj_id' => $pageId, 'to_page' => 1]);
         $config = [
             'endpoint' => $endpoint, 'csrf' => self::csrfToken(), 'refId' => $refId, 'pageId' => $pageId,
+            // The stored target level of the page (see ilLearningPageAssistantPageLevel).
+            'pageLevel' => $pageId > 0 ? ilLearningPageAssistantPageLevel::get((int) $pageId) : null,
+            // The names of the levels the chat offers for choosing (the descriptions stay on the server).
+            'levels' => array_map(static fn(array $level): array => ['name' => $level['name']], ilLearningPageAssistantPlugin::levels()),
             'editorId' => bin2hex(random_bytes(8)),
             'documents' => self::documentChoicesSafe($DIC->user()->getId()),
             'empty' => $empty, 'pageTitle' => $pageTitle, 'moduleTitle' => ilObject::_lookupTitle(ilObject::_lookupObjId($refId)),
@@ -3183,6 +3259,16 @@ class ilLearningPageAssistantChatGUI
             ilLearningPageAssistantLog::error('Learning Page Assistant: filling page failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
+        }
+        // The target level: the one the teacher chose in the chat, else the suggestion of the AI. Material appended to
+        // a page keeps the level the page already has.
+        $suggested = is_array($pending['draft']['level'] ?? null) ? $pending['draft']['level'] : null;
+        $chosen = is_string($body['level'] ?? null) ? trim($body['level']) : '';
+        if ($chosen !== '' && ilLearningPageAssistantPageLevel::known($chosen) && $chosen !== ($suggested['level'] ?? null)) {
+            ilLearningPageAssistantPageLevel::set($pageId, $chosen, '', ilLearningPageAssistantPageLevel::SOURCE_TEACHER, $DIC->user()->getId());
+        } elseif ($suggested !== null && !($append && ilLearningPageAssistantPageLevel::get($pageId) !== null)) {
+            ilLearningPageAssistantPageLevel::set($pageId, $suggested['level'], $suggested['reason'],
+                ilLearningPageAssistantPageLevel::SOURCE_AI, $DIC->user()->getId());
         }
         ilSession::set('xlpa_word_draft', null);
         // Appending to a page can be taken back like every other save in the workspace.

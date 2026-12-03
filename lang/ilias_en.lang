@@ -410,6 +410,11 @@ ws_level_yes_named#:#Yes, fits: %s
 ws_level_current#:#Target level: %s
 ws_level_change#:#change
 ws_level_reset#:#Before the next optimization I will estimate the target level again and ask you.
+ws_level_choose#:#Which target level should apply to this page?
+ws_level_saved#:#The target level of this page is now %s.
+ws_level_reassess#:#Let the AI assess it again
+ws_import_level#:#Suggested target level of this page: %s
+ws_import_level_chosen#:#When saving, I will store the target level %s for this page.
 prefs_tab_prompts#:#Prompts
 prefs_tab_levels#:#Levels
 levels_info#:#Before the first optimization of a page the assistant suggests one of these levels. In the chat you can click any of them or write your own. The prompt of the chosen level is sent with every optimization.
@@ -683,10 +688,10 @@ ws_page_renamed#:#The page was only named like a page number – it is now calle
 ws_import_prompt_info#:#I use the same design guidelines and the enabled sample page for Word and PDF imports.
 config_tab_pattern#:#Pattern page
 config_pattern_outline#:#How the AI sees the pattern page
-config_pattern_enabled#:#Give the pattern page to the AI with every optimisation
+config_pattern_enabled#:#Give the pattern pages to the AI with every import and optimisation
 config_pattern_view_presentation#:#Presentation view
 config_pattern_view_ai#:#AI view
-config_pattern_info#:#The pattern page shows with a neutral example what a well designed learning page looks like. The plugin keeps it itself; its outline goes to the AI with every optimisation as a template – the design is taken over, never the content. It applies to all teachers.
+config_pattern_info#:#Pattern pages show with a neutral example how a well designed learning page looks. The plugin keeps them itself; their outline goes along with every import and every optimisation as a template for the AI. The design is taken over, never the content. They apply to all teachers.
 config_pattern_create_info#:#No pattern page yet. The plugin creates it from its basic pattern; afterwards you can design it with the ILIAS editor.
 config_pattern_create#:#Create pattern page
 config_pattern_created#:#The pattern page has been created.
@@ -705,6 +710,11 @@ config_pattern_missing#:#No pattern page is open to take over.
 config_pattern_failed#:#The pattern page could not be edited.
 config_pattern_render_failed#:#The presentation view could not be created here; the AI view shows the content.
 config_pattern_saved#:#Saved.
+config_pattern_kind_worksheet#:#Worksheet
+config_pattern_kind_general#:#General
+config_pattern_none#:#not created yet
+config_pattern_info_worksheet#:#The pattern page "Worksheet" shows the structure of a worksheet of the school. It applies only to sources that are worksheets.
+config_pattern_info_general#:#The pattern page "General" applies to every other page, such as instructions, information texts or fact sheets, so that not every page is pressed into the form of a worksheet. When both pattern pages exist, the AI decides with the prompt "Choose the fitting pattern page" which one fits.
 config_prompt_block_challenge#:#Building block prompt: additional task for fast learners
 config_prompt_block_challenge_info#:#Applies to the building block "Additional task for fast learners": how demanding the task at the end of the page is and what the expected answer contains.
 ws_perspective_block_challenge#:#Building block additional task for fast learners
@@ -979,6 +989,28 @@ pattern_table_amount#:#Amount per week
 pattern_table_cardboard#:#Cardboard
 pattern_table_yoghurt#:#Yoghurt cups
 pattern_table_coffee#:#Coffee grounds
+pattern_general_title#:#Creating a secure password
+pattern_general_intro#:#These instructions show how to create, in a few steps, a password that is hard to guess and that you can still remember.
+pattern_general_why_heading#:#What it is about
+pattern_general_why#:#Many accounts are taken over because the password is too short or is used in several places. A good password protects your data and that of your company.
+pattern_general_key_point#:#A long password is more secure than a short, complicated one.
+pattern_general_steps_heading#:#Step by step
+pattern_general_step_1#:#1. Think of a sentence that only you know.
+pattern_general_step_2#:#2. Take the first letter of every word and keep numbers and punctuation.
+pattern_general_step_3#:#3. Use the password for one single account only.
+pattern_general_example#:#"On 3 May I am going to Cologne with Lea!" becomes "O3MIagtCwL!".
+pattern_general_warning#:#Never pass on your password, not even to people who claim to be colleagues or support staff.
+pattern_general_overview_heading#:#Overview
+pattern_general_table_feature#:#Feature
+pattern_general_table_good#:#Good
+pattern_general_table_bad#:#Bad
+pattern_general_table_length#:#Length
+pattern_general_table_length_good#:#12 characters or more
+pattern_general_table_length_bad#:#Fewer than 8 characters
+pattern_general_table_reuse#:#Use
+pattern_general_table_reuse_good#:#One password per account
+pattern_general_table_reuse_bad#:#The same password everywhere
+pattern_general_more#:#For further advice, contact the IT support of your school.
 pattern_editor_module_title#:#Edit sample page (Learning Page Assistant, temporary)
 pattern_editor_module_description#:#Automatically removed when changes are applied or discarded in plugin administration.
 pattern_page_title#:#Sample page
@@ -1035,6 +1067,11 @@ introductory_chapter_title#:#Introduction
 default_sample_page_application_prompt#:#Use the following sample page as a layout example. Each line describes one element; brackets specify the block type or form. Choose suitable elements for the existing content of the current page. Test questions, flashcards, accordions, code blocks, and self-assessment checklists are optional examples. If the current page does not contain them, add them only when explicitly requested. Do not copy the sample content or impose its section order.
 config_prompt_sample_page_application#:#Apply the sample page
 config_prompt_sample_page_application_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
+default_sample_page_choice_prompt#:#There are two sample pages. First decide from the content and structure of the source which kind of page it is. The sample page "Worksheet" applies only to worksheets with a work situation, assignments or tasks for learners. For every other page, for example instructions, information texts, fact sheets or overviews, the general sample page applies. Apply only the fitting sample page. Do not carry sections of the worksheet such as learning objective, form of work, work situation or assignment over to a page that is not a worksheet.
+config_prompt_sample_page_choice#:#Choose the fitting pattern page
+config_prompt_sample_page_choice_info#:#Applies when both pattern pages exist: with it the AI decides whether the source is a worksheet or another page. An empty field uses the default prompt.
+ai_label_sample_page_worksheet#:#Sample page "Worksheet":
+ai_label_sample_page_general#:#Sample page "General":
 default_personal_preferences_scope_prompt#:#Apply the teacher’s saved preferences after the school guidelines and the specific request.
 config_prompt_personal_preferences_scope#:#Apply personal preferences
 config_prompt_personal_preferences_scope_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.

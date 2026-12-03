@@ -106,3 +106,9 @@ if (!$ilDB->tableExists('xlpa_log')) {
 // The run history of the plugin, shown in the administration (see ilLearningPageAssistantTrace).
 ilLearningPageAssistantTrace::createTables($ilDB);
 ?>
+<#9>
+<?php
+// Two kinds of pattern pages (worksheet and general) and the target level of each page.
+ilLearningPageAssistantPattern::addKindColumn($ilDB);
+ilLearningPageAssistantPageLevel::createTable($ilDB);
+?>

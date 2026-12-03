@@ -15,6 +15,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     /** Editable prompts, in the order of the workflow. */
     private const PROMPTS = [
         'sample_page_application_prompt' => ['config_prompt_sample_page_application', 7],
+        'sample_page_choice_prompt' => ['config_prompt_sample_page_choice', 7],
         'personal_preferences_scope_prompt' => ['config_prompt_personal_preferences_scope', 7],
         'school_guidelines_scope_prompt' => ['config_prompt_school_guidelines_scope', 7],
         'task_conversion_scope_prompt' => ['config_prompt_task_conversion_scope', 7],
@@ -505,14 +506,17 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private function changePattern(string $cmd, ilSetting $settings, array $body): array
     {
         global $DIC;
+        // The kind of pattern page the form belongs to; the page that follows shows the same kind.
+        $kind = ilLearningPageAssistantPattern::kind($body['pattern_kind'] ?? null);
+        $DIC->ctrl()->setParameter($this, 'xlpa_pattern', $kind);
         try {
             if ($cmd === 'createPattern') {
-                ilLearningPageAssistantPattern::createBasic();
+                ilLearningPageAssistantPattern::createBasic($kind);
                 return ['success', $this->txt('config_pattern_created')];
             }
             if ($cmd === 'editPattern' || $cmd === 'resetPattern') {
                 // The ILIAS editor opens on the temporary page; the administration stays where it is.
-                $DIC->ctrl()->redirectToURL(ilLearningPageAssistantPattern::startEditing($cmd === 'resetPattern'));
+                $DIC->ctrl()->redirectToURL(ilLearningPageAssistantPattern::startEditing($kind, $cmd === 'resetPattern'));
             }
             if ($cmd === 'commitPattern') {
                 return ilLearningPageAssistantPattern::commitEditing()
@@ -973,6 +977,150 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
      * The connection tab: the list of connections with the active one marked, the form of the chosen connection with
      * the models its service offers (with their capabilities) and the AI page plan of the PDF import.
      */
+    /** The kind of pattern page chosen on the pattern tab (query parameter xlpa_pattern). */
+    private function chosenPattern(): string
+    {
+        global $DIC;
+        $query = $DIC->http()->wrapper()->query();
+        return ilLearningPageAssistantPattern::kind($query->has('xlpa_pattern')
+            ? $query->retrieve('xlpa_pattern', $DIC->refinery()->kindlyTo()->string()) : '');
+    }
+
+    /**
+     * The pattern tab: a choice between the worksheet pattern and the general pattern, and for the chosen one its
+     * presentation, the outline the AI sees and the buttons for editing it.
+     */
+    private function renderPattern(Closure $e, Closure $t, string $box, string $action, string $token, ilSetting $settings,
+        string $kind): string
+    {
+        global $DIC;
+        $ctrl = $DIC->ctrl();
+        // One link per kind; the chosen one is marked, a missing one says so.
+        $kindLinks = '';
+        foreach (ilLearningPageAssistantPattern::KINDS as $option) {
+            $ctrl->setParameter($this, 'xlpa_pattern', $option);
+            $url = $e($ctrl->getLinkTarget($this, 'configure'));
+            $ctrl->setParameter($this, 'xlpa_pattern', null);
+            $missing = ilLearningPageAssistantPattern::exists($option) ? '' : ' <small>(' . $t('config_pattern_none') . ')</small>';
+            $kindLinks .= '<a class="btn ' . ($option === $kind ? 'btn-primary' : 'btn-default') . '" href="' . $url . '">'
+                . $t('config_pattern_kind_' . $option) . $missing . '</a>';
+        }
+        $kindLinks = '<div class="btn-group" role="group" style="margin-bottom:12px">' . $kindLinks . '</div>';
+        $editingName = $t('config_pattern_kind_' . ilLearningPageAssistantPattern::editingKind());
+        $editing = ilLearningPageAssistantPattern::editing();
+        $editingBox = '';
+        if ($editing !== null) {
+            $editorUrl = $e(ilLearningPageAssistantPattern::editorUrl());
+            $editingBox = <<<HTML
+                <form method="post" action="{$action}" style="{$box};border-color:#c9a227;background:#fffbea">
+                    <input type="hidden" name="csrf" value="{$token}"><input type="hidden" name="pattern_kind" value="{$kind}">
+                    <p><strong>{$t('config_pattern_editing')} ({$editingName})</strong></p>
+                    <p class="help-block">{$t('config_pattern_editing_info')}</p>
+                    <a class="btn btn-default" href="{$editorUrl}" target="_blank" rel="noopener">{$t('config_pattern_continue')}</a>
+                    <button class="btn btn-primary" name="cmd[commitPattern]" type="submit">{$t('config_pattern_commit')}</button>
+                    <button class="btn btn-link" name="cmd[discardPattern]" type="submit">{$t('config_pattern_discard')}</button>
+                </form>
+                HTML;
+        }
+        // Editing opens in a new tab; this page reloads to show the buttons for taking the page back.
+        $openEditor = 'target="_blank" onsubmit="setTimeout(function(){location.reload();},2500);"';
+        if (ilLearningPageAssistantPattern::exists($kind)) {
+            $outline = $e(implode("\n", ilLearningPageAssistantPattern::outline($kind)));
+            try {
+                $presentation = ilLearningPageAssistantPattern::render($kind);
+            } catch (Throwable $error) {
+                $presentation = '<p>' . $t('config_pattern_render_failed') . '</p><p class="help-block">'
+                    . $e($error::class . ': ' . mb_substr($error->getMessage(), 0, 300) . ' (' . basename($error->getFile()) . ':' . $error->getLine() . ')') . '</p>';
+                ilLearningPageAssistantLog::error('LearningPageAssistant pattern render: ' . $error->getMessage());
+            }
+            $styleLinks = '';
+            try {
+                foreach ([ilObjStyleSheet::getContentStylePath(0), ilObjStyleSheet::getSyntaxStylePath()] as $path) {
+                    if ($path !== '') {
+                        $styleLinks .= '<link rel="stylesheet" href="' . $e($path) . '">';
+                    }
+                }
+            } catch (Throwable) {
+            }
+            $patternChecked = $settings->get('pattern_enabled', '1') === '1' ? ' checked' : '';
+            $resetConfirm = $e(json_encode($this->txt('config_pattern_reset_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
+            $editButton = $editing === null
+                ? '<button class="btn btn-default" name="cmd[editPattern]" type="submit">' . $t('config_pattern_view_edit') . '</button>' : '';
+            $patternBody = <<<HTML
+                {$editingBox}
+                <div style="{$box}">
+                    <form method="post" action="{$action}" {$openEditor} style="display:inline">
+                        <input type="hidden" name="csrf" value="{$token}"><input type="hidden" name="pattern_kind" value="{$kind}">
+                        <div class="btn-group" role="group" style="margin-bottom:8px">
+                            <button type="button" class="btn btn-primary" data-xlpa-view="presentation">{$t('config_pattern_view_presentation')}</button>
+                            <button type="button" class="btn btn-default" data-xlpa-view="ai">{$t('config_pattern_view_ai')}</button>
+                            {$editButton}
+                        </div>
+                    </form>
+                    {$styleLinks}
+                    <div data-xlpa-panel="presentation" style="border:1px solid #d5dde6;border-radius:4px;padding:1rem;background:#fff;max-height:70vh;overflow:auto">{$presentation}</div>
+                    <div data-xlpa-panel="ai" hidden>
+                        <p class="help-block">{$t('config_pattern_outline')}</p>
+                        <textarea class="form-control" rows="18" readonly style="font-family:monospace;font-size:12px">{$outline}</textarea>
+                    </div>
+                    <script>
+                        (function () {
+                            const buttons = document.querySelectorAll('[data-xlpa-view]');
+                            const preview = document.querySelector('[data-xlpa-panel="presentation"]');
+                            preview.querySelectorAll('.il_VAccordionToggleDef').forEach(toggle => {
+                                const header = toggle.querySelector('[role="button"]');
+                                const content = toggle.nextElementSibling;
+                                if (!header || !content?.classList.contains('il_VAccordionContentDef')) return;
+                                const change = () => {
+                                    const open = content.classList.toggle('ilAccHideContent') === false;
+                                    header.setAttribute('aria-expanded', String(open));
+                                    toggle.classList.toggle('il_VAccordionToggleActiveDef', open);
+                                };
+                                toggle.addEventListener('click', change);
+                                header.addEventListener('keydown', event => {
+                                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                                    event.preventDefault();
+                                    if (!event.repeat) change();
+                                });
+                            });
+                            buttons.forEach(button => button.addEventListener('click', () => {
+                                buttons.forEach(other => other.className = 'btn ' + (other === button ? 'btn-primary' : 'btn-default'));
+                                document.querySelectorAll('[data-xlpa-panel]').forEach(panel => panel.hidden = panel.dataset.xlpaPanel !== button.dataset.xlpaView);
+                            }));
+                        })();
+                    </script>
+                </div>
+                <form method="post" action="{$action}" style="{$box}">
+                    <input type="hidden" name="csrf" value="{$token}"><input type="hidden" name="pattern_kind" value="{$kind}">
+                    <div class="checkbox">
+                        <label><input type="checkbox" name="pattern_enabled" value="1"{$patternChecked}> {$t('config_pattern_enabled')}</label>
+                    </div>
+                    <button class="btn btn-primary" name="cmd[savePattern]" type="submit">{$t('config_save')}</button>
+                </form>
+                <form method="post" action="{$action}" target="_blank" style="{$box}" onsubmit="if (!confirm({$resetConfirm})) return false; setTimeout(function(){location.reload();},2500);">
+                    <input type="hidden" name="csrf" value="{$token}"><input type="hidden" name="pattern_kind" value="{$kind}">
+                    <p class="help-block">{$t('config_pattern_reset_info')}</p>
+                    <button class="btn btn-default" name="cmd[resetPattern]" type="submit">{$t('config_pattern_reset')}</button>
+                </form>
+                HTML;
+        } else {
+            $patternBody = <<<HTML
+                {$editingBox}
+                <form method="post" action="{$action}" style="{$box}">
+                    <input type="hidden" name="csrf" value="{$token}"><input type="hidden" name="pattern_kind" value="{$kind}">
+                    <p class="help-block">{$t('config_pattern_create_info')}</p>
+                    <button class="btn btn-primary" name="cmd[createPattern]" type="submit">{$t('config_pattern_create')}</button>
+                </form>
+                HTML;
+        }
+        return <<<HTML
+            <h2>{$t('config_tab_pattern')}</h2>
+            {$kindLinks}
+            <p class="help-block">{$t('config_pattern_info')} {$t('config_pattern_info_' . $kind)}</p>
+            {$patternBody}
+            HTML;
+    }
+
     private function renderConnections(Closure $e, Closure $t, string $box, string $action, string $token, ilSetting $settings): string
     {
         global $DIC;
@@ -1736,117 +1884,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-default" name="cmd[clearFeedback]" type="submit">{$t('config_feedback_clear')}</button>
             </form>
             HTML;
-        $editing = ilLearningPageAssistantPattern::editing();
-        $editingBox = '';
-        if ($editing !== null) {
-            $editorUrl = $e(ilLearningPageAssistantPattern::editorUrl());
-            $editingBox = <<<HTML
-                <form method="post" action="{$action}" style="{$box};border-color:#c9a227;background:#fffbea">
-                    <input type="hidden" name="csrf" value="{$token}">
-                    <p><strong>{$t('config_pattern_editing')}</strong></p>
-                    <p class="help-block">{$t('config_pattern_editing_info')}</p>
-                    <a class="btn btn-default" href="{$editorUrl}" target="_blank" rel="noopener">{$t('config_pattern_continue')}</a>
-                    <button class="btn btn-primary" name="cmd[commitPattern]" type="submit">{$t('config_pattern_commit')}</button>
-                    <button class="btn btn-link" name="cmd[discardPattern]" type="submit">{$t('config_pattern_discard')}</button>
-                </form>
-                HTML;
-        }
-        // Editing opens in a new tab; this page reloads to show the buttons for taking the page back.
-        $openEditor = 'target="_blank" onsubmit="setTimeout(function(){location.reload();},2500);"';
-        if (ilLearningPageAssistantPattern::exists()) {
-            $outline = $e(implode("\n", ilLearningPageAssistantPattern::outline()));
-            try {
-                $presentation = ilLearningPageAssistantPattern::render();
-            } catch (Throwable $error) {
-                $presentation = '<p>' . $t('config_pattern_render_failed') . '</p><p class="help-block">'
-                    . $e($error::class . ': ' . mb_substr($error->getMessage(), 0, 300) . ' (' . basename($error->getFile()) . ':' . $error->getLine() . ')') . '</p>';
-                ilLearningPageAssistantLog::error('LearningPageAssistant pattern render: ' . $error->getMessage());
-            }
-            $styleLinks = '';
-            try {
-                foreach ([ilObjStyleSheet::getContentStylePath(0), ilObjStyleSheet::getSyntaxStylePath()] as $path) {
-                    if ($path !== '') {
-                        $styleLinks .= '<link rel="stylesheet" href="' . $e($path) . '">';
-                    }
-                }
-            } catch (Throwable) {
-            }
-            $patternChecked = $settings->get('pattern_enabled', '1') === '1' ? ' checked' : '';
-            $resetConfirm = $e(json_encode($this->txt('config_pattern_reset_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
-            $editButton = $editing === null
-                ? '<button class="btn btn-default" name="cmd[editPattern]" type="submit">' . $t('config_pattern_view_edit') . '</button>' : '';
-            $patternBody = <<<HTML
-                {$editingBox}
-                <div style="{$box}">
-                    <form method="post" action="{$action}" {$openEditor} style="display:inline">
-                        <input type="hidden" name="csrf" value="{$token}">
-                        <div class="btn-group" role="group" style="margin-bottom:8px">
-                            <button type="button" class="btn btn-primary" data-xlpa-view="presentation">{$t('config_pattern_view_presentation')}</button>
-                            <button type="button" class="btn btn-default" data-xlpa-view="ai">{$t('config_pattern_view_ai')}</button>
-                            {$editButton}
-                        </div>
-                    </form>
-                    {$styleLinks}
-                    <div data-xlpa-panel="presentation" style="border:1px solid #d5dde6;border-radius:4px;padding:1rem;background:#fff;max-height:70vh;overflow:auto">{$presentation}</div>
-                    <div data-xlpa-panel="ai" hidden>
-                        <p class="help-block">{$t('config_pattern_outline')}</p>
-                        <textarea class="form-control" rows="18" readonly style="font-family:monospace;font-size:12px">{$outline}</textarea>
-                    </div>
-                    <script>
-                        (function () {
-                            const buttons = document.querySelectorAll('[data-xlpa-view]');
-                            const preview = document.querySelector('[data-xlpa-panel="presentation"]');
-                            preview.querySelectorAll('.il_VAccordionToggleDef').forEach(toggle => {
-                                const header = toggle.querySelector('[role="button"]');
-                                const content = toggle.nextElementSibling;
-                                if (!header || !content?.classList.contains('il_VAccordionContentDef')) return;
-                                const change = () => {
-                                    const open = content.classList.toggle('ilAccHideContent') === false;
-                                    header.setAttribute('aria-expanded', String(open));
-                                    toggle.classList.toggle('il_VAccordionToggleActiveDef', open);
-                                };
-                                toggle.addEventListener('click', change);
-                                header.addEventListener('keydown', event => {
-                                    if (event.key !== 'Enter' && event.key !== ' ') return;
-                                    event.preventDefault();
-                                    if (!event.repeat) change();
-                                });
-                            });
-                            buttons.forEach(button => button.addEventListener('click', () => {
-                                buttons.forEach(other => other.className = 'btn ' + (other === button ? 'btn-primary' : 'btn-default'));
-                                document.querySelectorAll('[data-xlpa-panel]').forEach(panel => panel.hidden = panel.dataset.xlpaPanel !== button.dataset.xlpaView);
-                            }));
-                        })();
-                    </script>
-                </div>
-                <form method="post" action="{$action}" style="{$box}">
-                    <input type="hidden" name="csrf" value="{$token}">
-                    <div class="checkbox">
-                        <label><input type="checkbox" name="pattern_enabled" value="1"{$patternChecked}> {$t('config_pattern_enabled')}</label>
-                    </div>
-                    <button class="btn btn-primary" name="cmd[savePattern]" type="submit">{$t('config_save')}</button>
-                </form>
-                <form method="post" action="{$action}" target="_blank" style="{$box}" onsubmit="if (!confirm({$resetConfirm})) return false; setTimeout(function(){location.reload();},2500);">
-                    <input type="hidden" name="csrf" value="{$token}">
-                    <p class="help-block">{$t('config_pattern_reset_info')}</p>
-                    <button class="btn btn-default" name="cmd[resetPattern]" type="submit">{$t('config_pattern_reset')}</button>
-                </form>
-                HTML;
-        } else {
-            $patternBody = <<<HTML
-                {$editingBox}
-                <form method="post" action="{$action}" style="{$box}">
-                    <input type="hidden" name="csrf" value="{$token}">
-                    <p class="help-block">{$t('config_pattern_create_info')}</p>
-                    <button class="btn btn-primary" name="cmd[createPattern]" type="submit">{$t('config_pattern_create')}</button>
-                </form>
-                HTML;
-        }
-        $sections['pattern'] = <<<HTML
-            <h2>{$t('config_tab_pattern')}</h2>
-            <p class="help-block">{$t('config_pattern_info')}</p>
-            {$patternBody}
-            HTML;
+        $sections['pattern'] = $section === 'pattern' ? $this->renderPattern($e, $t, $box, $action, $token, $settings, $this->chosenPattern()) : '';
         $sections['help'] = <<<HTML
             <h2>{$t('editor_help_button')}</h2>
             <form method="post" action="{$action}" style="{$box}">
