@@ -1159,7 +1159,7 @@ config_prompt_workflow_word_import#:#Word import
 config_prompt_workflow_pdf_text_import#:#PDF text import
 config_prompt_workflow_pdf_page_plan#:#PDF page plan
 config_prompt_workflow_teaching_draft_review#:#Draft review
-config_prompt_workflow_pdf_fidelity_review#:#PDF fidelity review
+config_prompt_workflow_pdf_fidelity_review#:#Source fidelity of the import
 config_prompt_workflow_page_optimization#:#Page optimisation
 config_tab_buttons#:#Buttons
 config_workflow_selection_invalid#:#The prompt selection is invalid.

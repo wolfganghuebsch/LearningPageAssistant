@@ -1159,7 +1159,7 @@ config_prompt_workflow_word_import#:#Word-Import
 config_prompt_workflow_pdf_text_import#:#PDF-Textimport
 config_prompt_workflow_pdf_page_plan#:#PDF-Seitenplan
 config_prompt_workflow_teaching_draft_review#:#Entwurfsprüfung
-config_prompt_workflow_pdf_fidelity_review#:#PDF-Quellentreue
+config_prompt_workflow_pdf_fidelity_review#:#Quellentreue beim Import
 config_prompt_workflow_page_optimization#:#Seitenoptimierung
 config_tab_buttons#:#Schaltflächen
 config_workflow_selection_invalid#:#Die Prompt-Auswahl ist ungültig.

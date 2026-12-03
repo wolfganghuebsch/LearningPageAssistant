@@ -382,9 +382,9 @@ class ilLearningPageAssistantChatGUI
                         $this->respondWithPagePlan($pendingImport, (string) $body['token']);
                     }
                 }
+                // The import follows the administration only; the teacher's own preferences come in after it.
                 $instructions = ilLearningPageAssistantPlugin::workflowPrompt($pdfRebuild ? 'pdf_text_import' : 'word_import')
-                    . self::importDesignPrompt()
-                    . ilLearningPageAssistantPreferences::promptBlock($DIC->user()->getId());
+                    . self::importDesignPrompt();
             }
             if ($reviseMode) {
                 $revision = $body['revision'] ?? null;
@@ -550,8 +550,15 @@ class ilLearningPageAssistantChatGUI
         $timeout = !empty($assessLevel) ? 20 : ($rebuildMode && !$pdfRebuild ? 110 : ($wordReview ? 75 : 35));
         $text = $this->requestModel($payload, $timeout);
         $proposal = json_decode($text, true);
-        // The import only builds the general page layout from the document; it is not reviewed here. Checking and
-        // fine-tuning follow on the saved page.
+        // The import only builds the general page layout from the document. Its one check is source fidelity: the
+        // AI must not change the content. One review round, no revision; what the check still sees is shown as open
+        // points. Pedagogical checking and fine-tuning follow on the saved page.
+        if ($rebuildMode && !empty($proposal['blocks'])) {
+            $expected = array_merge([], ...array_column($drafts[0]['blocks'], 'imageIds'));
+            $text = $this->reviewDraftProposal($payload, $proposal, true,
+                static fn(array $value): ?array => self::rebuiltWordDraft($value, $expected, $pdfRebuild, $pdfRebuild ? $drafts[0]['blocks'] : []),
+                0, true, true);
+        }
         if ($reviseMode && (!empty($proposal['edits']) || !empty($proposal['media_moves']) || !empty($proposal['inserts']))) {
             $buildReviewDocument = static function (array $value) use ($sections, $savedRevision, $candidates, $removable, $restylable, $editorTypes, $drafts, $pageLayout, $saved, $body): array {
                     if ($savedRevision) {
@@ -621,7 +628,7 @@ class ilLearningPageAssistantChatGUI
             }
             $this->respond(200, ['preview' => $pending['draft'], 'suggestions' => $hints, 'level' => $pending['draft']['level'],
                 'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'] ?? [], 0, 12)),
-                'openPoints' => []]);
+                'openPoints' => array_slice($this->openReviewPoints, 0, 3)]);
         }
         if ($reviseMode) {
             $result = json_decode($text, true);
