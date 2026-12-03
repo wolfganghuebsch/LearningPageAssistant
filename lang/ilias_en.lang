@@ -676,10 +676,10 @@ config_feedback_clear#:#Delete all messages
 config_feedback_clear_info#:#Deletes all messages permanently, e.g. after you have taken them over.
 config_feedback_clear_confirm#:#Really delete all messages permanently?
 config_feedback_cleared#:#All messages have been deleted.
-solutions_hidden#:#%d solutions are hidden from learners (deactivated). Write “show solutions” in the chat to bring them back.
+solutions_hidden#:#%d solution parts are hidden from learners. Learners see a notice that there are solutions instead. "Show solutions" under "Teaching tools" brings them back.
 solutions_shown#:#%d solutions are visible to learners again (activated).
-solutions_none_off#:#All solutions are already visible – or the page has no solution accordions.
-solutions_none_on#:#All solutions are already hidden – or the page has no solution accordions.
+solutions_none_off#:#All solutions are already visible – or the page has no solutions (solution accordions or a solution part under "Solutions").
+solutions_none_on#:#All solutions are already hidden – or the page has no solutions (solution accordions or a solution part under "Solutions").
 ws_solutions_group#:#Solutions
 ws_solutions_hide#:#Hide all solutions
 ws_solutions_show#:#Show all solutions
@@ -1610,3 +1610,4 @@ config_trace_phase_page_kind#:#Tell the kind of page
 default_page_kind_prompt#:#You tell the kind of a learning page. You get the beginning of every element of the page.\n"worksheet" is a worksheet: the page consists mainly of tasks or work orders that learners are to work on (also with material, tables to fill in or gaps).\n"guide" is a general page: it informs, explains or guides step by step (information text, instructions, overview); tasks occur at most on the side.\nAnswer only with JSON: {"kind":"worksheet"} or {"kind":"guide"}.
 ws_tools_button#:#Teaching tools
 ws_package_item_toggle#:#Click to switch this entry off or on again for this run
+solutions_hidden_notice#:#There are solutions to this page. They are hidden for now.

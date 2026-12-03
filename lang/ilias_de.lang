@@ -676,10 +676,10 @@ config_feedback_clear#:#Alle Nachrichten löschen
 config_feedback_clear_info#:#Löscht alle Nachrichten endgültig, z. B. nachdem du sie übernommen hast.
 config_feedback_clear_confirm#:#Wirklich alle Nachrichten endgültig löschen?
 config_feedback_cleared#:#Alle Nachrichten wurden gelöscht.
-solutions_hidden#:#%d Lösungen sind für Lernende ausgeblendet (deaktiviert). Mit „Lösungen einblenden“ im Chat kommen sie wieder.
+solutions_hidden#:#%d Lösungsteile sind für Lernende ausgeblendet. Lernende sehen stattdessen den Hinweis, dass es Lösungen gibt. Mit „Lösungen einblenden“ unter „Didaktische Tools“ kommen sie wieder.
 solutions_shown#:#%d Lösungen sind für Lernende wieder sichtbar (aktiviert).
-solutions_none_off#:#Alle Lösungen sind schon sichtbar – oder die Seite hat keine Lösungs-Akkordeons.
-solutions_none_on#:#Alle Lösungen sind schon ausgeblendet – oder die Seite hat keine Lösungs-Akkordeons.
+solutions_none_off#:#Alle Lösungen sind schon sichtbar – oder die Seite hat keine Lösungen (Lösungs-Akkordeons oder einen Lösungsteil unter „Lösungen“).
+solutions_none_on#:#Alle Lösungen sind schon ausgeblendet – oder die Seite hat keine Lösungen (Lösungs-Akkordeons oder einen Lösungsteil unter „Lösungen“).
 ws_solutions_group#:#Lösungen
 ws_solutions_hide#:#Alle Lösungen ausblenden
 ws_solutions_show#:#Alle Lösungen einblenden
@@ -1610,3 +1610,4 @@ config_trace_phase_page_kind#:#Seitenart erkennen
 default_page_kind_prompt#:#Du bestimmst die Art einer Lernseite. Du bekommst den Anfang jedes Elements der Seite.\n„worksheet“ ist ein Arbeitsblatt: Die Seite besteht vor allem aus Aufgaben oder Arbeitsaufträgen, die Lernende bearbeiten sollen (auch mit Material, Tabellen zum Ausfüllen oder Lücken).\n„guide“ ist eine allgemeine Seite: Sie informiert, erklärt oder leitet Schritt für Schritt an (Infotext, Anleitung, Übersicht); Aufgaben kommen höchstens am Rand vor.\nAntworte nur mit JSON: {"kind":"worksheet"} oder {"kind":"guide"}.
 ws_tools_button#:#Didaktische Tools
 ws_package_item_toggle#:#Klicken, um diesen Punkt für diesen Durchgang ab- oder wieder anzuwählen
+solutions_hidden_notice#:#Zu dieser Seite gibt es Lösungen. Sie sind zurzeit ausgeblendet.

@@ -1936,6 +1936,29 @@ class ilLearningPageAssistantChatGUI
         }
         $enable = ($body['mode'] ?? '') === 'on';
         $changed = 0;
+        // What counts as a solution: accordions whose sections are solutions or answers (below), and the solution part
+        // at the end of the page (from its heading "Lösungen" on, see pageSolutions), wherever it stands as plain text.
+        $targets = [];
+        $root = $document->documentElement;
+        $notices = [];
+        $partStart = null;
+        foreach (iterator_to_array($root->childNodes) as $node) {
+            if (!$node instanceof DOMElement) {
+                continue;
+            }
+            if (self::isHiddenSolutionsNotice($node)) {
+                $notices[] = $node;
+                continue;
+            }
+            $paragraph = $node->tagName === 'PageContent' ? $node->firstElementChild : null;
+            if ($partStart === null && $paragraph instanceof DOMElement && $paragraph->tagName === 'Paragraph'
+                && $paragraph->getAttribute('Characteristic') === 'Headline1' && self::isSolutionHeading($paragraph->textContent)) {
+                $partStart = $node;
+            }
+            if ($partStart !== null && $node->tagName === 'PageContent') {
+                $targets[spl_object_id($node)] = $node;
+            }
+        }
         foreach ((new DOMXPath($document))->query('//PageContent[Tabs]') ?: [] as $content) {
             $captions = [];
             foreach ($content->getElementsByTagName('TabCaption') as $caption) {
@@ -1947,11 +1970,29 @@ class ilLearningPageAssistantChatGUI
                     . ilLearningPageAssistantVocabulary::pattern('answer_labels') . ')\b/iu', $caption))) {
                 continue;
             }
+            $targets[spl_object_id($content)] = $content;
+        }
+        foreach ($targets as $content) {
             $active = $content->getAttribute('Enabled') !== 'False';
             if ($active !== $enable) {
                 $content->setAttribute('Enabled', $enable ? 'True' : 'False');
                 $changed++;
             }
+        }
+        // Learners see a short notice that the page has solutions which are hidden for now (language variable
+        // solutions_hidden_notice); it stands where the solutions begin and goes again when they are shown.
+        if ($enable) {
+            foreach ($notices as $notice) {
+                $root->removeChild($notice);
+                $changed++;
+            }
+        } elseif ($targets && !$notices) {
+            $notice = $document->createElement('PageContent');
+            $section = $notice->appendChild($document->createElement('Section'));
+            $section->setAttribute('Characteristic', 'Information');
+            $section->appendChild(self::solutionParagraph($document, ilLearningPageAssistantPlugin::text('solutions_hidden_notice'), 'Standard'));
+            $partStart !== null ? $root->insertBefore($notice, $partStart) : $root->appendChild($notice);
+            $changed = max(1, $changed);
         }
         if ($changed === 0) {
             $this->respond(200, ['changed' => false, 'proposed' => true, 'note' => ilLearningPageAssistantPlugin::text($enable ? 'solutions_none_off' : 'solutions_none_on')]);
@@ -2292,6 +2333,13 @@ class ilLearningPageAssistantChatGUI
             $content->parentNode?->removeChild($content);
         }
         return $taken;
+    }
+
+    /** Whether a page element is the notice for learners that the solutions are hidden (see toggleSolutions). */
+    private static function isHiddenSolutionsNotice(DOMElement $node): bool
+    {
+        return $node->tagName === 'PageContent' && $node->getAttribute('Enabled') !== 'False'
+            && self::solutionKey($node->textContent) === self::solutionKey(ilLearningPageAssistantPlugin::text('solutions_hidden_notice'));
     }
 
     /** Whether a heading opens the solution part: "Lösungen" or another word of page_plan_solution_words alone. */
