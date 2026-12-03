@@ -1113,6 +1113,164 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
+     * The section headings of a pattern page by the role of what follows them, read from the pattern page itself:
+     * the heading of level 2 right above its situation (an information box), its task box (an interaction box) and
+     * its material (a table, a quotation box, a picture or a heading of level 3 such as "M1 – …"). On the worksheet
+     * pattern page these are "Handlungssituation", "Ihr Arbeitsauftrag" and "Materialien". Roles the pattern page
+     * does not head are left out. A pattern page that heads fewer than two roles has no such section form (its
+     * headings of level 2 are headings of its content, e.g. "Worum es geht"), so it gives none.
+     *
+     * @return array<string, string> role ("situation", "task", "material") => heading text
+     */
+    public static function patternSections(string $patternXml): array
+    {
+        $pattern = new DOMDocument();
+        if (trim($patternXml) === '' || !@$pattern->loadXML($patternXml, LIBXML_NONET)) {
+            return [];
+        }
+        $sections = [];
+        $heading = null; // the heading of level 2 whose first element is still to come
+        foreach ($pattern->documentElement->childNodes as $node) {
+            if (!$node instanceof DOMElement || $node->tagName !== 'PageContent' || $node->firstElementChild === null) {
+                continue;
+            }
+            $child = $node->firstElementChild;
+            if ($child->tagName === 'Paragraph' && $child->getAttribute('Characteristic') === 'Headline2') {
+                $heading = trim((string) preg_replace('/\s+/u', ' ', $child->textContent));
+                continue;
+            }
+            $role = $child->tagName === 'Paragraph' && $child->getAttribute('Characteristic') === 'Headline3'
+                ? 'material' : self::sectionRole($child);
+            if ($heading !== null && $heading !== '' && $role !== null && !isset($sections[$role])) {
+                $sections[$role] = $heading;
+            }
+            $heading = null;
+        }
+        return count($sections) >= 2 ? $sections : [];
+    }
+
+    /** The role of an element of a page for the pattern sections: situation, task, material or null. */
+    private static function sectionRole(DOMElement $child): ?string
+    {
+        $style = $child->getAttribute('Characteristic');
+        return match (true) {
+            $child->tagName === 'Section' && $style === 'Information' => 'situation',
+            $child->tagName === 'Section' && $style === 'Interaction' => 'task',
+            $child->tagName === 'Table', $child->tagName === 'DataTable', $child->tagName === 'MediaObject',
+            $child->tagName === 'Section' && $style === 'Citation' => 'material',
+            default => null,
+        };
+    }
+
+    /**
+     * Gives a page the section headings of its pattern page, without AI, so that the form of the pattern page is
+     * binding and does not depend on the AI taking it over (see patternSections()):
+     * - Task headings ("Aufgabe 1: …") all get level 2, like the sections of the pattern page; level 1 belongs to the
+     *   title of a page and to the solution part.
+     * - Within each task (or on the whole page, if it has no task headings) the first situation, the first material
+     *   and the first task box get the heading of the pattern page for their role, one level below the task heading.
+     *   A situation counts only before the task box; a role that already has its heading keeps it.
+     * Nothing is moved or reworded, and the solution part stays as it is. Returns how many headings were set or changed.
+     *
+     * @param array<string, string> $sections role => heading text, from patternSections()
+     */
+    public static function applyPatternSections(DOMDocument $document, array $sections): int
+    {
+        if ($sections === []) {
+            return 0;
+        }
+        $root = $document->documentElement;
+        $text = static fn(DOMElement $element): string => trim(preg_replace('/\s+/u', ' ', $element->textContent) ?? '');
+        $taskHeading = '/^' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\b/iu';
+        $solutions = '/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu';
+        $isHeading = static fn(?DOMElement $child): bool
+            => $child?->tagName === 'Paragraph' && str_starts_with($child->getAttribute('Characteristic'), 'Headline');
+        $language = 'de';
+        foreach ($root->getElementsByTagName('Paragraph') as $paragraph) {
+            if ($paragraph->getAttribute('Language') !== '') {
+                $language = $paragraph->getAttribute('Language');
+                break;
+            }
+        }
+
+        // The top-level elements up to the solution part, and the task headings among them.
+        $nodes = [];
+        $tasks = [];
+        foreach (iterator_to_array($root->childNodes) as $node) {
+            if (!$node instanceof DOMElement || $node->tagName !== 'PageContent') {
+                continue;
+            }
+            $child = $node->firstElementChild;
+            if ($isHeading($child) && $child->getAttribute('Characteristic') === 'Headline1' && preg_match($solutions, $text($child))) {
+                break;
+            }
+            if ($isHeading($child) && preg_match($taskHeading, $text($child))) {
+                $tasks[] = $child;
+            }
+            $nodes[] = $node;
+        }
+        $changed = 0;
+        foreach ($tasks as $heading) {
+            if ($heading->getAttribute('Characteristic') !== 'Headline2') {
+                $heading->setAttribute('Characteristic', 'Headline2');
+                $changed++;
+            }
+        }
+        $level = $tasks ? 'Headline3' : 'Headline2';
+
+        // One segment per task (or the whole page): the role headings it has, and the first element of each role.
+        $segments = [];
+        $current = ['headings' => [], 'first' => [], 'taskSeen' => false];
+        foreach ($nodes as $node) {
+            $child = $node->firstElementChild;
+            if ($child !== null && in_array($child, $tasks, true)) {
+                $segments[] = $current;
+                $current = ['headings' => [], 'first' => [], 'taskSeen' => false];
+                continue;
+            }
+            if ($isHeading($child)) {
+                $current['headings'][] = mb_strtolower($text($child));
+                continue;
+            }
+            $role = $child !== null ? self::sectionRole($child) : null;
+            if ($role === 'situation' && $current['taskSeen']) {
+                $role = null;
+            }
+            if ($role === 'task') {
+                $current['taskSeen'] = true;
+            }
+            if ($role !== null && !array_key_exists($role, $current['first'])) {
+                $previous = $node->previousSibling;
+                while ($previous !== null && !$previous instanceof DOMElement) {
+                    $previous = $previous->previousSibling;
+                }
+                // Right below a heading of the page that is not a task heading: that heading already names it.
+                $headed = $previous instanceof DOMElement && $isHeading($previous->firstElementChild)
+                    && !in_array($previous->firstElementChild, $tasks, true);
+                $current['first'][$role] = $headed ? null : $node;
+            }
+        }
+        $segments[] = $current;
+
+        foreach ($segments as $segment) {
+            foreach ($sections as $role => $title) {
+                $node = $segment['first'][$role] ?? null;
+                if ($node === null || in_array(mb_strtolower($title), $segment['headings'], true)) {
+                    continue;
+                }
+                $content = $document->createElement('PageContent');
+                $paragraph = $content->appendChild($document->createElement('Paragraph'));
+                $paragraph->setAttribute('Characteristic', $level);
+                $paragraph->setAttribute('Language', $language);
+                $paragraph->appendChild($document->createTextNode($title));
+                $root->insertBefore($content, $node);
+                $changed++;
+            }
+        }
+        return $changed;
+    }
+
+    /**
      * Puts paragraphs that start with a label into the standard box of their function, without AI (see LABEL_BOXES):
      * the box has its own colour or symbol in the content style, so the page shows at a glance what is a rule, a
      * warning or an extra. A label alone on its line ("Merke:") takes the next paragraph along. Paragraphs with the

@@ -1726,3 +1726,4 @@ ws_polish_tasks#:#Aufgaben in einheitliche Kästen
 opt_tasks_grouped#:#%d Teile von Aufgaben (Teilaufgaben, Material, Tipps) in den Aufgabenkasten ihrer Aufgabe gesetzt
 opt_boxes_labelled#:#%d Absätze oder Kästen mit Kennwort (z. B. „Merke:“, „Achtung:“, „Beispiel:“, „Zusatzaufgabe“) in den passenden Standardkasten gesetzt
 opt_situations_boxed#:#%d Absätze mit der Situation einer Aufgabe in einen Hinweiskasten gesetzt, wie die Handlungssituation auf der Musterseite für Arbeitsblätter
+opt_pattern_sections#:#Gliederung der Musterseite übernommen (Abschnittsüberschriften wie „Handlungssituation“ und „Ihr Arbeitsauftrag“, Aufgaben einheitlich auf Ebene 2): %s Stellen.

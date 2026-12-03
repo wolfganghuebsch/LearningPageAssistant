@@ -1911,8 +1911,13 @@ class ilLearningPageAssistantChatGUI
                 $grouped = ilLearningPageAssistantOptimizer::groupTaskBoxes($grouping);
                 // The situation of each task in its information box, as on the worksheet pattern page.
                 $situations = ilLearningPageAssistantOptimizer::boxTaskSituations($grouping);
-                if ($grouped > 0 || $situations > 0) {
+                // The section headings of the pattern page ("Handlungssituation", "Ihr Arbeitsauftrag", …).
+                $sections = self::patternSections($grouping, $pageId);
+                if ($grouped > 0 || $situations > 0 || $sections > 0) {
                     $xml = (string) $grouping->saveXML($grouping->documentElement);
+                }
+                if ($sections > 0) {
+                    $summary[] = ilLearningPageAssistantPlugin::text('opt_pattern_sections', $sections);
                 }
                 if ($grouped > 0) {
                     $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $grouped);
@@ -1947,6 +1952,24 @@ class ilLearningPageAssistantChatGUI
             'openPoints' => array_slice($notes, 0, 6), 'losses' => self::draftLosses($snapshot['document'], $xml)['lines'],
             'pattern' => self::patternState($pageId),
         ]);
+    }
+
+    /**
+     * Gives a page the section form of the pattern page that applies to it (see
+     * ilLearningPageAssistantOptimizer::applyPatternSections()), without AI. Nothing happens when the AI picks the
+     * pattern page or the pattern page has no section form. Returns how many headings were set or changed.
+     */
+    private static function patternSections(DOMDocument $document, int $pageId): int
+    {
+        if (!ilLearningPageAssistantPattern::enabled()) {
+            return 0;
+        }
+        $key = ilLearningPageAssistantPattern::forPage($pageId)['key'];
+        if ($key === ilLearningPageAssistantPattern::AUTO) {
+            return 0;
+        }
+        return ilLearningPageAssistantOptimizer::applyPatternSections($document,
+            ilLearningPageAssistantOptimizer::patternSections(ilLearningPageAssistantPattern::xml($key)));
     }
 
     /**
@@ -2758,7 +2781,11 @@ class ilLearningPageAssistantChatGUI
         $moved = ilLearningPageAssistantOptimizer::groupTaskBoxes($document);
         $labelled = ilLearningPageAssistantOptimizer::labelBoxes($document);
         $situations = ilLearningPageAssistantOptimizer::boxTaskSituations($document);
+        $sections = self::patternSections($document, is_int($body['pageId'] ?? null) ? $body['pageId'] : 0);
         $summary = [];
+        if ($sections > 0) {
+            $summary[] = ilLearningPageAssistantPlugin::text('opt_pattern_sections', $sections);
+        }
         if ($moved > 0) {
             $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $moved);
         }
