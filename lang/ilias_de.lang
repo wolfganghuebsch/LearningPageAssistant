@@ -1505,6 +1505,8 @@ config_prompt_page_plan_choice_info#:#Mit diesem Prompt wählt die KI bei „Aut
 config_trace_phase_page_plan_choice#:#Wahl des Seitenplans
 default_page_plan_choice_prompt#:#Du siehst die ersten Seiten eines Dokuments als Bilder und dazu ihren Text. Bestimme, um welche Art von Dokument es sich handelt, und wähle aus der folgenden Liste den Seitenplan, dessen Beschreibung („verwenden für“) am besten passt. Passt keiner deutlich besser, nimm den Standard-Seitenplan. Antworte mit dem Schlüssel des Seitenplans und einer kurzen Begründung auf Deutsch (ein Satz).
 page_plan_solution_heading#:#Lösungen
+page_plan_solution_for#:#Zu: %s
+page_plan_solution_words#:#Lösungen|Lösung|Musterlösungen|Musterlösung|Lösungsvorschlag|Lösungsvorschläge|Lösungsblatt|Lösungsschlüssel|Lösungshinweise|Erwartungshorizont
 page_plan_standard_title#:#Arbeitsblatt (Standard)
 page_plan_standard_description#:#Arbeitsblätter und Aufgabenblätter, auch mit Lösungen, Tabellen und Bildern
 ai_label_page_plan#:#Seitenplan %s: „%s“ – verwenden für: %s

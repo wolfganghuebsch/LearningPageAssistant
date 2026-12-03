@@ -365,6 +365,11 @@ final class ilLearningPageAssistantPdf
         } catch (RuntimeException) {
             $positions = null;
         }
+        // The fonts of the PDF (family and colour): pdftohtml names each once and numbers it; the ids hold for all pages.
+        $fonts = [];
+        foreach ($positions?->getElementsByTagName('fontspec') ?? [] as $fontNode) {
+            $fonts[$fontNode->getAttribute('id')] = self::fontSignature($fontNode->getAttribute('family'), $fontNode->getAttribute('color'));
+        }
         foreach ($positions?->getElementsByTagName('page') ?? [] as $pageNode) {
             $number = (int) $pageNode->getAttribute('number');
             if (!isset($pages[$number])) {
@@ -382,9 +387,53 @@ final class ilLearningPageAssistantPdf
                 ];
             }
             $pages[$number]['images'] = $boxes;
+            self::markWordFonts($pages[$number], $pageNode, $fonts);
             self::markBoldWords($pages[$number], $pageNode);
         }
         return $pages;
+    }
+
+    /**
+     * A font as the answer detector compares it: the family without the subset prefix ("AAAAAC+") and without its
+     * cut (bold, italic: "Aptos-Bold", "Arial,Italic", "TimesNewRomanPS-BoldMT"), then the colour. A heading in the
+     * bold cut of the body font is the same family; text that a learner typed into the sheet usually is not.
+     */
+    public static function fontSignature(string $family, string $colour): string
+    {
+        $family = (string) preg_replace('/^[A-Z]{6}\+/', '', trim($family));
+        $family = (string) preg_replace('/[-,].*$/', '', $family);
+        $family = (string) preg_replace('/(?:PSMT|PS|MT)$/', '', $family);
+        return mb_strtolower($family) . '|' . mb_strtolower(trim($colour));
+    }
+
+    /**
+     * Gives every word of a page the fonts it is set in ("fonts": signatures, see fontSignature), from the runs of
+     * pdftohtml whose box holds the middle of the word. The answer detector of the page plan uses them to tell the
+     * printed sheet from what was filled in later (ilLearningPageAssistantPagePlan::moveFilledAnswers).
+     */
+    private static function markWordFonts(array &$page, DOMElement $pageNode, array $fonts): void
+    {
+        foreach ($pageNode->getElementsByTagName('text') as $run) {
+            $font = $fonts[$run->getAttribute('font')] ?? null;
+            // A run without letters (a bullet, a blank) says nothing about the words around it.
+            if ($font === null || !preg_match('/[\p{L}\p{N}]/u', $run->textContent)) {
+                continue;
+            }
+            // pdftohtml was called with zoom 2: its positions are twice the PDF points of the word boxes.
+            $left = (float) $run->getAttribute('left') / 2;
+            $top = (float) $run->getAttribute('top') / 2;
+            $right = $left + (float) $run->getAttribute('width') / 2;
+            $bottom = $top + (float) $run->getAttribute('height') / 2;
+            foreach ($page['lines'] as $lineIndex => $line) {
+                foreach ($line['words'] as $wordIndex => $word) {
+                    $x = ($word['x0'] + $word['x1']) / 2;
+                    $y = ($word['y0'] + $word['y1']) / 2;
+                    if ($x >= $left && $x <= $right && $y >= $top && $y <= $bottom) {
+                        $page['lines'][$lineIndex]['words'][$wordIndex]['fonts'][$font] = true;
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -1055,9 +1104,22 @@ final class ilLearningPageAssistantPdf
                     if ($text === '') {
                         continue;
                     }
+                    // The fonts of the piece for the answer detector: null when a word with letters has none known
+                    // (recognised text, a word pdftohtml placed elsewhere), so that nothing is judged by guess.
+                    $fonts = [];
+                    foreach ($words as $word) {
+                        if (!preg_match('/[\p{L}\p{N}]/u', $word['text'])) {
+                            continue;
+                        }
+                        if (empty($word['fonts']) || $fonts === null) {
+                            $fonts = null;
+                            continue;
+                        }
+                        $fonts += $word['fonts'];
+                    }
                     $count++;
                     $result['fragments']['s' . $number . '.' . $count] = ['page' => $number, 'text' => $text,
-                        'ocr' => !empty($line['ocr']),
+                        'ocr' => !empty($line['ocr']), 'fonts' => $fonts === null || !empty($line['ocr']) ? null : array_keys($fonts),
                         'x0' => min(array_column($words, 'x0')), 'y0' => min(array_column($words, 'y0')),
                         'x1' => max(array_column($words, 'x1')), 'y1' => max(array_column($words, 'y1'))];
                 }

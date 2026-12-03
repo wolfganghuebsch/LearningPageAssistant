@@ -1505,6 +1505,8 @@ config_prompt_page_plan_choice_info#:#With this prompt the AI picks the page pla
 config_trace_phase_page_plan_choice#:#Choice of the page plan
 default_page_plan_choice_prompt#:#You see the first pages of a document as pictures together with their text. Determine what kind of document it is and pick from the following list the page plan whose description ("use for") fits best. If none fits clearly better, take the standard page plan. Answer with the key of the page plan and a short reason (one sentence).
 page_plan_solution_heading#:#Solutions
+page_plan_solution_for#:#For: %s
+page_plan_solution_words#:#Solutions|Solution|Model answers|Model answer|Answer key|Answers|Suggested solutions|Expected answers
 page_plan_standard_title#:#Worksheet (standard)
 page_plan_standard_description#:#Worksheets and task sheets, also with solutions, tables and pictures
 ai_label_page_plan#:#Page plan %s: "%s" – use for: %s

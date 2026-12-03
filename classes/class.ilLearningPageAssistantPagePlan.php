@@ -161,11 +161,156 @@ final class ilLearningPageAssistantPagePlan
             if (!array_filter($rest, static fn(array $later): bool => !empty($later['solution']))) {
                 return $blocks;
             }
-            $heading = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_heading'), 'heading' => 1,
+            $heading = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_heading'), 'heading' => 1, 'solutionPart' => true,
                 'callout' => '', 'imageIds' => []];
             return [...array_slice($blocks, 0, $index), $heading, ...$rest];
         }
         return $blocks;
+    }
+
+    /**
+     * Model solutions almost always stand at the end of the document, often under a heading of their own ("Lösungen",
+     * "Musterlösung", "Erwartungshorizont"; the words are the language variable page_plan_solution_words). Such a
+     * heading after the tasks starts the solution part: it becomes the heading of level 1 that closes the page, and
+     * what follows it stays where it is, as plain text under it (no task box, no accordion of its own).
+     */
+    private static function markSolutionHeading(array $blocks): array
+    {
+        $words = array_filter(array_map('trim', explode('|', ilLearningPageAssistantPlugin::text('page_plan_solution_words'))));
+        if ($words === []) {
+            return $blocks;
+        }
+        // The word stands alone or leads a reference ("Lösungen:", "Lösung zu Aufgabe 2", "Lösungen 1–3"), so that a
+        // task heading such as "Lösung einer Gleichung" never counts.
+        $pattern = '/^(?:\d{1,2}[.)]?\h*)?(?:' . implode('|', array_map(static fn(string $word): string => preg_quote($word, '/'), $words)) . ')'
+            . '(?:\h*[:–-].*|\h+(?:zu|zur|zum|für|for|to)\b.*|\h+\d.*)?$/iu';
+        $blocks = array_values($blocks);
+        $before = false;
+        foreach ($blocks as $index => $block) {
+            $plain = trim((string) preg_replace('/\[\/?str\]/', '', (string) ($block['text'] ?? '')));
+            // A heading at the very top (the title of a solution sheet) opens no solution part: tasks must come first.
+            if ($before && (int) ($block['heading'] ?? 0) > 0 && preg_match_all('/\S+/u', $plain) <= 6 && preg_match($pattern, $plain)) {
+                $blocks[$index] = ['text' => $plain, 'heading' => 1, 'solutionPart' => true, 'callout' => '', 'imageIds' => []];
+                foreach (array_slice(array_keys($blocks), $index + 1) as $later) {
+                    unset($blocks[$later]['task'], $blocks[$later]['solution']);
+                }
+                return $blocks;
+            }
+            $before = $before || ((int) ($block['heading'] ?? 0) === 0 && empty($block['head']) && $plain !== '');
+        }
+        return $blocks;
+    }
+
+    /**
+     * Answer detector ("Musterlösungsdetektor"): a sheet that was filled in (by a learner, or by the teacher as the
+     * model answer) holds the answers right under the tasks. On the learning page they move to the end, under the
+     * heading "Lösungen" (page_plan_solution_heading), each group led by the task it answers
+     * (page_plan_solution_for), so that the tasks stay open to work on.
+     *
+     * An answer is recognised by its font, not by its colour alone (the display colour of the page says nothing):
+     * the printed sheet uses the fonts of its headings and work orders; text set wholly in another font family or
+     * another colour was filled in later. Text the plan itself marks as a solution counts as well. In a table only the
+     * filled cells are answers: the table stays with these cells empty, and its filled copy goes to the solutions.
+     * Nothing moves when the sheet shows no work order with a known font to compare with.
+     */
+    private static function moveFilledAnswers(array $blocks): array
+    {
+        $templateRoles = ['head', 'intro', 'material', 'instruction', 'subtask'];
+        // The fonts of the printed sheet: those of the headings and of the text the plan calls work order or material.
+        $families = [];
+        $colours = [];
+        $compared = false;
+        foreach ($blocks as $block) {
+            $printed = (int) ($block['heading'] ?? 0) > 0 || (!isset($block['rows']) && in_array($block['_role'] ?? '', $templateRoles, true));
+            if (!$printed || !is_array($block['_fonts'] ?? null)) {
+                continue;
+            }
+            foreach ($block['_fonts'] as $font) {
+                [$family, $colour] = explode('|', $font, 2) + [1 => ''];
+                $families[$family] = true;
+                $colours[$colour] = true;
+            }
+            $compared = $compared || ((int) ($block['heading'] ?? 0) === 0 && $block['_fonts'] !== []);
+        }
+        // Fonts that were filled in: all of them differ from the printed sheet in family or colour. White text stands
+        // on coloured bars (table heads) and is always part of the print.
+        $filled = static function (?array $fonts) use ($families, $colours, $compared): bool {
+            if (!$compared || !is_array($fonts) || $fonts === []) {
+                return false;
+            }
+            foreach ($fonts as $font) {
+                [$family, $colour] = explode('|', $font, 2) + [1 => ''];
+                if ($colour === '#ffffff' || (isset($families[$family]) && isset($colours[$colour]))) {
+                    return false;
+                }
+            }
+            return true;
+        };
+        $kept = [];
+        $answers = [];
+        // The block that an answer belongs to: the last kept block with text before it (the task or its heading).
+        $reference = null;
+        foreach ($blocks as $block) {
+            $plain = trim((string) preg_replace('/\[\/?str\]/', '', (string) ($block['text'] ?? '')));
+            if (isset($block['rows'])) {
+                $rows = $block['rows'];
+                $copy = false;
+                foreach ($block['_cells'] ?? [] as $row => $cells) {
+                    if ($row < (int) ($block['headerRows'] ?? 0)) {
+                        continue;
+                    }
+                    foreach ($cells as $column => $fonts) {
+                        if (trim((string) ($rows[$row][$column] ?? '')) !== '' && $filled($fonts)) {
+                            $rows[$row][$column] = '';
+                            $copy = true;
+                        }
+                    }
+                }
+                if ($copy) {
+                    // The table stays on the sheet with its filled cells empty; the filled table is the solution.
+                    $answers[] = [$reference, $block];
+                    $block['rows'] = $rows;
+                    $block['text'] = implode("\n", array_map(static fn(array $row): string => implode(' | ', $row), $rows));
+                }
+                $kept[] = $block;
+                $reference = count($kept) - 1;
+                continue;
+            }
+            $isAnswer = (int) ($block['heading'] ?? 0) === 0 && empty($block['head']) && ($block['imageIds'] ?? []) === [] && $plain !== ''
+                && (!empty($block['solution'])
+                    || (($block['callout'] ?? '') === '' && !in_array($block['_role'] ?? '', $templateRoles, true) && $filled($block['_fonts'] ?? null)));
+            if ($isAnswer) {
+                $answers[] = [$reference, $block];
+                continue;
+            }
+            $kept[] = $block;
+            if ($plain !== '') {
+                $reference = count($kept) - 1;
+            }
+        }
+        if ($answers === []) {
+            return $blocks;
+        }
+        $kept[] = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_heading'), 'heading' => 1, 'solutionPart' => true,
+            'callout' => '', 'imageIds' => []];
+        $last = false;
+        foreach ($answers as [$at, $answer]) {
+            // Each group of answers is led by the task it answers, as a heading of level 3, shortened if long.
+            if ($at !== $last && $at !== null) {
+                $task = trim((string) preg_replace(['/\[\/?str\]/', '/\s+/u'], ['', ' '], (string) $kept[$at]['text']));
+                if (isset($kept[$at]['rows'])) {
+                    $task = trim((string) preg_replace('/\s+/u', ' ', implode(' ', $kept[$at]['rows'][0] ?? [])));
+                }
+                $kept[] = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_for', mb_strimwidth($task, 0, 90, '…')),
+                    'heading' => 3, 'callout' => '', 'imageIds' => []];
+            }
+            $last = $at;
+            // Under "Lösungen" the answer is plain text: no task box, no solution accordion of its own.
+            unset($answer['task'], $answer['solution']);
+            $answer['callout'] = '';
+            $kept[] = $answer;
+        }
+        return $kept;
     }
 
     /**
@@ -280,6 +425,22 @@ final class ilLearningPageAssistantPagePlan
             }
             return trim(ilLearningPageAssistantPdf::degreeSigns($text));
         };
+        // The fonts of some pieces (see ilLearningPageAssistantPdf::markWordFonts), for the answer detector: null when
+        // a piece with letters has no known font, so that such a block is never taken for a filled-in answer.
+        $fontsOf = static function (array $ids) use ($fragments): ?array {
+            $fonts = [];
+            foreach ($ids as $id) {
+                $piece = $fragments[$id] ?? null;
+                if ($piece === null || !preg_match('/[\p{L}\p{N}]/u', str_replace(['[str]', '[/str]'], '', $piece['text']))) {
+                    continue;
+                }
+                if (!is_array($piece['fonts'] ?? null) || $piece['fonts'] === []) {
+                    return null;
+                }
+                $fonts = array_merge($fonts, $piece['fonts']);
+            }
+            return array_values(array_unique($fonts));
+        };
         $blocks = [];
         $origin = [];
         $regionBlock = [];
@@ -330,7 +491,9 @@ final class ilLearningPageAssistantPagePlan
             $box = in_array($region['box'] ?? '', self::BOXES, true) ? (string) $region['box'] : '';
             $base = ['heading' => 0, 'callout' => $task === null ? $box : '', 'imageIds' => []]
                 + ($task !== null ? ['task' => $task] : []);
-            $add = static function (array $block, array $ids) use (&$blocks, &$origin, &$regionBlock, $index): void {
+            $add = static function (array $block, array $ids) use (&$blocks, &$origin, &$regionBlock, $index, $role): void {
+                // The role of the region stays with the block until the answer detector has run (see moveFilledAnswers).
+                $block['_role'] = $role;
                 $blocks[] = $block;
                 $origin[] = $ids;
                 $regionBlock[$index] = count($blocks) - 1;
@@ -361,15 +524,20 @@ final class ilLearningPageAssistantPagePlan
             if ($type === 'table') {
                 $rows = [];
                 $all = [];
+                // The fonts of every cell, row by row, for the answer detector (see moveFilledAnswers).
+                $cellFonts = [];
                 foreach (is_array($region['rows'] ?? null) ? $region['rows'] : [] as $row) {
                     $cells = [];
+                    $fontRow = [];
                     foreach (is_array($row) ? $row : [] as $cell) {
                         $ids = $take(is_array($cell) ? $cell : []);
                         $all = array_merge($all, $ids);
                         $cells[] = $join($ids);
+                        $fontRow[] = $fontsOf($ids);
                     }
                     if ($cells) {
                         $rows[] = $cells;
+                        $cellFonts[] = $fontRow;
                     }
                 }
                 if (!$rows || !$all) {
@@ -378,7 +546,7 @@ final class ilLearningPageAssistantPagePlan
                 $width = max(array_map('count', $rows));
                 $rows = array_map(static fn(array $row): array => array_pad($row, $width, ''), $rows);
                 $add(['text' => implode("\n", array_map(static fn(array $row): string => implode(' | ', $row), $rows)), 'rows' => $rows,
-                    'headerRows' => ilLearningPageAssistantLearningModule::looksLikeHeaderRow($rows) ? 1 : 0] + $base, $all);
+                    'headerRows' => ilLearningPageAssistantLearningModule::looksLikeHeaderRow($rows) ? 1 : 0, '_cells' => $cellFonts] + $base, $all);
                 continue;
             }
             if ($type === 'note') {
@@ -487,11 +655,15 @@ final class ilLearningPageAssistantPagePlan
             // Only a short reference is a margin note; a longer text (an info box beside the text) stays a box of its own.
             if ($at === null || isset($blocks[$at]['rows']) || $blocks[$at]['text'] === '' || preg_match_all('/\S+/u', $text) > 6) {
                 $noteBlocks[$at ?? -1][] = ['text' => $text, 'heading' => 0, 'callout' => preg_match_all('/\S+/u', $text) > 6 ? 'Information' : '',
-                    'imageIds' => [], 'origin' => $ids];
+                    'imageIds' => [], 'origin' => $ids, '_role' => 'other', '_fonts' => $fontsOf($ids)];
                 continue;
             }
             $blocks[$at]['text'] .= ' (' . $text . ')';
             $origin[$at] = array_merge($origin[$at], $ids);
+        }
+        // Every block now holds all its pieces: their fonts go with it to the answer detector.
+        foreach ($blocks as $blockIndex => $block) {
+            $blocks[$blockIndex]['_fonts'] = $fontsOf($origin[$blockIndex] ?? []);
         }
         // Text the plan did not place comes back after the block that holds the piece just before it.
         $restored = [];
@@ -518,7 +690,7 @@ final class ilLearningPageAssistantPagePlan
             }
         }
         $run = [];
-        $flush = static function () use (&$run, &$insertions, &$restored, $order, $position, $holder, $join): void {
+        $flush = static function () use (&$run, &$insertions, &$restored, $order, $position, $holder, $join, $fontsOf): void {
             if (!$run) {
                 return;
             }
@@ -530,7 +702,7 @@ final class ilLearningPageAssistantPagePlan
                 }
             }
             $text = $join($run);
-            $insertions[$after][] = ['text' => $text, 'heading' => 0, 'callout' => '', 'imageIds' => []];
+            $insertions[$after][] = ['text' => $text, 'heading' => 0, 'callout' => '', 'imageIds' => [], '_role' => 'other', '_fonts' => $fontsOf($run)];
             $restored[] = $text;
             $run = [];
         };
@@ -579,15 +751,36 @@ final class ilLearningPageAssistantPagePlan
             return null;
         }
         $result = self::pictureRows($result, $plan['images']);
-        $result = self::markSolutionPart($result);
+        // Solutions get a part of their own under the heading "Lösungen": a second copy of the sheet with its answers,
+        // a solution part that the sheet already has at its end, or else the answers filled in on the sheet itself
+        // (see moveFilledAnswers).
+        $parted = self::markSolutionPart($result);
+        if (count($parted) === count($result)) {
+            $parted = self::markSolutionHeading($result);
+            if (!array_filter($parted, static fn(array $block): bool => !empty($block['solutionPart']))) {
+                $parted = self::moveFilledAnswers($result);
+            }
+        }
+        $result = $parted;
+        // The notes of the answer detector are not part of the draft.
+        $result = array_map(static function (array $block): array {
+            unset($block['_fonts'], $block['_role'], $block['_cells']);
+            return $block;
+        }, $result);
         $result = self::arrangeHead($result);
         $sheetTitle = is_string($answer['title'] ?? null) && preg_match_all('/\p{L}/u', $answer['title']) >= 3
             ? mb_substr(trim($answer['title']), 0, 120) : '';
         $title = $sheetTitle !== '' ? $sheetTitle : $fallbackTitle;
-        // The title of the sheet heads the page, as on the original and on the pattern pages.
-        if ($sheetTitle !== '' && !array_filter($result, static fn(array $block): bool => (int) ($block['heading'] ?? 0) === 1)) {
+        // The title of the sheet heads the page, as on the original and on the pattern pages. The heading of the
+        // solution part does not count: it closes the page and is no title.
+        if ($sheetTitle !== '' && !array_filter($result, static fn(array $block): bool
+            => (int) ($block['heading'] ?? 0) === 1 && empty($block['solutionPart']))) {
             array_unshift($result, ['text' => $sheetTitle, 'heading' => 1, 'callout' => '', 'imageIds' => []]);
         }
+        $result = array_map(static function (array $block): array {
+            unset($block['solutionPart']);
+            return $block;
+        }, $result);
         return ['title' => $title, 'text' => implode("\n", array_column($result, 'text')), 'blocks' => $result,
             'restored' => $restored, 'planned' => true, 'spelling' => $corrected];
     }
