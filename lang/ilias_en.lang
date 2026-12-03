@@ -411,6 +411,26 @@ config_level_list_info#:#Each level has a name, which can be clicked in the chat
 ws_level_yes_named#:#Yes, fits: %s
 ws_level_current#:#Target level: %s
 ws_level_change#:#change
+ws_template_apply#:#Apply template
+ws_template_fill#:#Complete template
+ws_template_missing#:#"Apply template" needs the school prompt "Structure worksheet by pattern page". It can be created again in the administration under "Prompts".
+ws_auto_button#:#Optimise automatically
+ws_individual_button#:#Optimise individually
+ws_plan_working#:#Checking what can be improved on the page now …
+ws_plan_nothing#:#I found nothing on the page right now that is worth optimising.
+ws_auto_plan#:#This is what I do now, in one go:
+ws_individual_intro#:#My suggestions for this page are ticked, each with its reason. Below them are all single points. "strengthen" means: the AI goes about this point more thoroughly.
+ws_individual_intro_none#:#I found no suggestions right now. Choose from the single points. "strengthen" means: the AI goes about this point more thoroughly.
+ws_individual_suggested#:#Suggestions for this page
+ws_strengthen#:#strengthen
+config_optimize_plan_heading#:#Optimise automatically and individually
+config_optimize_plan_info#:#With "Optimise automatically" and "Optimise individually" the AI checks the page anew on every click and picks from the entries of this tab and the model solutions what fits now. "Automatically" runs the choice at once, "individually" shows it to tick. Only "Apply template" shapes the page by the pattern page.
+config_prompt_optimize_plan#:#Choice for the optimisation
+config_prompt_optimize_plan_info#:#The AI gets the page without its solution part, the target level and the list of entries (key, area, name, task) and answers with the fitting keys and a reason for each.
+config_prompt_aspect_emphasis#:#Strengthen a point
+config_prompt_aspect_emphasis_info#:#Added when the teacher strengthens a point under "Optimise individually"; the names of the strengthened points follow it.
+default_optimize_plan_prompt#:#You plan the optimisation of a learning page. You get the page (seite, without its solution part), the target level and a list of entries (eintraege), each with key, bereich, name and auftrag. Choose the entries that bring a noticeable improvement to this page now, and only these; an entry whose aim the page already meets does not belong. Choose checks for small errors only if you see such errors on the page. Choose "solution_detect" if filled-in answers or solutions stand between the tasks; "solution_create" only if the page has tasks without solutions yet (hat_loesungsteil is false or tasks are missing there). Write a reason of one short sentence for every chosen entry that names a concrete place on the page, by its heading or its first words, never by its id such as "p:6".\nAnswer only with JSON: {"chosen":[{"key":"…","reason":"…"}]}. If there is nothing to do, chosen stays empty.
+default_aspect_emphasis_prompt#:#Go about the following points especially thoroughly: check every place of the page for them and make every needed improvement, also smaller ones, instead of only the most obvious. The points:
 ws_pattern_current_page#:#Pattern page: %s (chosen for this page)
 ws_pattern_current_plan#:#Pattern page: %s (from the page plan "%s")
 ws_pattern_current_setting#:#Pattern page: %s (set for all pages)
@@ -1144,7 +1164,8 @@ native_block_confirmation#:#Confirmation
 native_block_block#:#Neutral block
 native_block_special#:#Special
 introductory_chapter_title#:#Introduction
-default_sample_page_application_prompt#:#The following sample page is binding for the layout, not a loose suggestion. Each line describes one element; brackets specify the block type or form. Determine the function of each part of the current page (for example header details, work situation or opening scenario, assignment with sub-tasks, material, hint, key rule, submission) and give it exactly the form that the element with the same function has on the sample page: the same box, the same heading level, the same list or table form. If the sample page has its own section heading for a function (for example "Work situation", "Your assignment", "Materials") and the current page lacks it, add it before that part. A situation that introduces a task stands in its box as on the sample page; all sub-tasks of one task stand together in one task box, with their tips. Parts of the same kind look the same across the whole page. Only the form is binding: copy no content of the sample page, keep all content of the current page and its order, and add no element for which the current page has no content. Add test questions, flashcards, accordions, code blocks and self-assessment checklists only when explicitly requested.
+default_sample_page_application_prompt#:#Use the following sample page as a layout example. Each line describes one element; brackets specify the block type or form. Choose suitable elements for the existing content of the current page. Test questions, flashcards, accordions, code blocks, and self-assessment checklists are optional examples. If the current page does not contain them, add them only when explicitly requested. Do not copy the sample content or impose its section order.
+
 config_prompt_sample_page_application#:#Apply the sample page
 config_prompt_sample_page_application_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 config_prompt_sample_page_choice#:#Choose the fitting pattern page
@@ -1725,5 +1746,3 @@ ws_polish_general#:#Polish of the whole page
 ws_polish_tasks#:#Tasks into uniform boxes
 opt_tasks_grouped#:#%d parts of tasks (sub-tasks, material, tips) put into the task box of their task
 opt_boxes_labelled#:#%d paragraphs or boxes with a label (e.g. "Remember:", "Warning:", "Example:", "Extension task") put into the matching standard box
-opt_situations_boxed#:#%d paragraphs with the situation of a task put into an information box, like the work situation on the worksheet sample page
-opt_pattern_sections#:#Took over the outline of the pattern page (section headings such as "Handlungssituation" and "Ihr Arbeitsauftrag", tasks all on level 2): %s places.

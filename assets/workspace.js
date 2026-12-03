@@ -728,26 +728,39 @@
             }
             group.append(cell);
         }
-        // "Check": the list of all functions to tick (checks for small errors, perspectives, interactive exercises).
+        // "Vorlage anwenden" (later "Vorlage ergänzen"): the form of the pattern page chosen above, see applyTemplate().
+        if (config.templateEntries?.apply && config.pagePattern) {
+            const cell = document.createElement("div");
+            cell.className = "lpa-perspective-cell lpa-template-cell lpa-cell-wide";
+            updateTemplateButton();
+            cell.append(templateButton);
+            group.append(cell);
+        }
+        // "Automatisch optimieren": the AI checks the page anew and runs what fits now (autoOptimize()).
         {
             const cell = document.createElement("div");
             cell.className = "lpa-perspective-cell";
-            cell.append(button(t("ws_check_button"), "btn-default lpa-perspective", () => chooseChecks()));
-            // "Feinschliff" shows below "Optimieren" when the pointer is on it (or the keyboard focus is in it).
-            cell.append(button(t("ws_polish_button"), "btn-link btn-sm lpa-polish", () => polishPage()));
-            cell.classList.add("lpa-has-polish");
+            cell.append(button(t("ws_auto_button"), "btn-default lpa-perspective", () => autoOptimize()));
+            group.append(cell);
+        }
+        // "Individuell optimieren": the suggestions of the AI and every single entry to tick (chooseIndividual()).
+        {
+            const cell = document.createElement("div");
+            cell.className = "lpa-perspective-cell";
+            cell.append(button(t("ws_individual_button"), "btn-default lpa-perspective", () => chooseIndividual()));
             group.append(cell);
         }
         // "Didaktische Tools": interactive exercises, removing them and showing or hiding the solutions. Not every page
         // needs them, so they have a button of their own instead of being part of "Optimieren".
         {
             const cell = document.createElement("div");
-            cell.className = "lpa-perspective-cell";
+            cell.className = "lpa-perspective-cell lpa-cell-wide";
             cell.append(button(t("ws_tools_button"), "btn-default lpa-perspective", () => chooseBlock()));
             group.append(cell);
         }
         fillDocumentSelects();
-        group.append(levelInfo, patternInfo);
+        // Target level and pattern page stand above the buttons: they say what the buttons work with.
+        title.after(levelInfo, patternInfo);
         updateLevelInfo();
         updatePatternInfo();
         const draft = document.createElement("div");
@@ -1138,75 +1151,99 @@
     }
 
     /*
-     * The button "Check" is the one place for all functions of the chat: a list to tick, in groups.
-     *  - The checks of the administration, grouped by category ("General" first and ticked, because every page needs
-     *    them). The AI only proposes small replacements (see ilLearningPageAssistantChatGUI::checkPage()).
-     *  - The perspectives "own", "colleague" and "learner", each with its base prompt and the named prompts assigned to it.
-     *  - The model solutions (detect, create), always last. Interactive exercises have a button of their own (chooseBlock).
-     * The chosen functions run one after another in this order on the same draft, which the teacher then saves.
+     * The plan of the AI for "Automatisch optimieren" and "Individuell optimieren": on every click the AI looks at the
+     * page as it is now (the open draft or the saved page) and picks from the entries of the tab "Checks" (checks for
+     * small errors, the parts of the base perspectives) and the model solutions what makes sense now, each with a
+     * reason of one sentence (prompt optimize_plan_prompt). Nothing is cached, so the plan always follows the page.
      */
-    function chooseChecks() {
+    async function optimizePlan() {
+        const result = await request({ action: "optimize_plan", target: config.refId, pageId: config.pageId,
+            version: page.version, token: draftToken || undefined, targetLevel: storedLevel() || undefined });
+        return Array.isArray(result.chosen) ? result.chosen : [];
+    }
+
+    /* The run for a set of entry keys: checks, one step per base perspective with its parts, and the model solutions. */
+    function planRun(keys, emphasis = new Set()) {
+        const entries = (config.checks ?? []).filter(entry => keys.includes(entry.key));
+        const steps = CHAIN.map(perspective => ({ block: perspective, document: "",
+            aspects: entries.filter(entry => entry.kind === perspective).map(entry => entry.key),
+            emphasis: entries.filter(entry => entry.kind === perspective && emphasis.has(entry.key)).map(entry => entry.key) }))
+            .filter(step => step.aspects.length);
+        return {
+            checks: entries.filter(entry => entry.kind === "check").map(entry => entry.key),
+            steps,
+            model: MODEL_SOLUTION_MODES.filter(mode => keys.includes("solution_" + mode))
+        };
+    }
+
+    /* The name of an entry of the plan: a check, a part of a perspective or a model solution step. */
+    const entryTitle = key => key.startsWith("solution_") ? t("ws_model_solution_" + key.slice(9))
+        : (config.checks ?? []).find(entry => entry.key === key)?.title ?? key;
+
+    /*
+     * "Automatisch optimieren": the AI checks the page anew, the chat shows briefly what it will do and why, and then
+     * everything runs in one go on the same draft, which the teacher sees before saving.
+     */
+    function autoOptimize() {
         if (busy) return;
-        message("user", t("ws_check_button"));
-        // The entries of the tab "Checks": checks for small errors, and the parts of the base perspectives.
+        message("user", t("ws_auto_button"));
+        run(t("ws_plan_working"), async () => {
+            const chosen = await optimizePlan();
+            if (!chosen.length) {
+                message("assistant", t("ws_plan_nothing"));
+                return;
+            }
+            message("assistant", [t("ws_auto_plan"), ...chosen.map(item => "• " + entryTitle(item.key)
+                + (item.reason ? " – " + item.reason : ""))].join("\n"));
+            const plan = planRun(chosen.map(item => item.key));
+            // After this run, so that "run" is free again for the steps.
+            setTimeout(() => runChecks(plan.checks, plan.steps, "", plan.model, t("ws_auto_button")), 0);
+        });
+    }
+
+    /*
+     * "Individuell optimieren": the same check by the AI, but its suggestions are a list to tick, each with its reason.
+     * Below them every single entry: the checks, the parts of Anwendersicht, Schulische Vorgaben and Schülersicht, the
+     * teacher's own text of a perspective and every named prompt (of the school and the teacher's own prompts and
+     * prompt combinations) assigned to its button, and the model solutions. Every part of a perspective can also be
+     * "strengthened": the AI then goes about it more thoroughly (prompt aspect_emphasis_prompt).
+     */
+    function chooseIndividual() {
+        if (busy) return;
+        message("user", t("ws_individual_button"));
+        run(t("ws_plan_working"), async () => {
+            let suggested = [];
+            try {
+                suggested = await optimizePlan();
+            } catch (error) {
+                // Without suggestions the single entries are still offered.
+                message("assistant", error.message);
+            }
+            setTimeout(() => showIndividual(suggested), 0);
+        });
+    }
+
+    function showIndividual(suggested) {
         const checks = (config.checks ?? []).filter(entry => entry.kind === "check");
-        // What is ticked: check keys, steps { block, document, aspects } and the solutions mode.
-        const chosenChecks = new Set();
-        const chosenSteps = new Map();
-        let solutions = "";
-        // The model solutions ("detect", "create"): always last in the list and last in the run.
-        const modelSolutions = new Set();
-        // One click: one button "Optimieren" that runs the package of the pattern page shown above the chat (the
-        // pattern page decides the kind of page, see ilLearningPageAssistantPattern::package()); no question about the
-        // kind of page. The single entries stay reachable under "Einzeln auswählen".
-        const packageName = PACKAGES.includes(config.pagePattern?.package) ? config.pagePattern.package : PACKAGES[0];
-        // The entries of the package that the teacher switched off for this run (small chips below its button).
-        const switchedOff = { [packageName]: new Set() };
-        const patternTitle = config.pagePattern?.title || t("ws_pattern_ai");
-        const item = message("assistant", t("ws_package_choose", patternTitle), [
-            [t("ws_package_run"), () => runPackage(packageName, switchedOff[packageName]), false],
-            [t("ws_check_run"), () => runChecks([...chosenChecks], [...chosenSteps.values()], solutions,
-                MODEL_SOLUTION_MODES.filter(mode => modelSolutions.has(mode))), true]
+        // What is ticked: entry keys (checks, parts, solutions), strengthened parts, and whole prompts as steps.
+        const chosenKeys = new Set();
+        const emphasis = new Set();
+        const promptSteps = new Map();
+        const reasons = new Map(suggested.map(item => [item.key, item.reason || ""]));
+        const item = message("assistant", suggested.length ? t("ws_individual_intro") : t("ws_individual_intro_none"), [
+            [t("ws_check_run"), () => {
+                const plan = planRun([...chosenKeys], emphasis);
+                runChecks(plan.checks, [...plan.steps, ...promptSteps.values()], "", plan.model, t("ws_individual_button"));
+            }, true],
+            // "Feinschliff": one pass of the AI over language and form only, without any of the points below.
+            [t("ws_polish_button"), () => polishPage(), false]
         ]);
         const actions = item.querySelector(".lpa-message-buttons");
-        const [apply, ...rest] = [...actions.querySelectorAll("button")].reverse();
-        const packageButtons = rest.reverse();
-        for (const [index, button] of packageButtons.entries()) {
-            button.classList.add("lpa-package-button");
-            // Below the button in small print: what the package does. A click on an entry switches it off for this
-            // run (struck through) and on again; the button runs the rest.
-            const name = packageName;
-            const items = document.createElement("div");
-            items.className = "lpa-package-items";
-            for (const key of config.packages?.[name] ?? []) {
-                // A whole perspective is named like its button (Anwendersicht, Schulische Vorgaben, Schülersicht).
-                const title = key.startsWith("solution_") ? t("ws_model_solution_" + key.slice(9))
-                    : key.startsWith("perspective_") ? t("ws_perspective_" + key.slice(12))
-                    : (config.checks ?? []).find(entry => entry.key === key)?.title;
-                if (!title) continue;
-                const chip = document.createElement("button");
-                chip.type = "button";
-                chip.className = "lpa-package-item";
-                chip.textContent = title;
-                chip.title = t("ws_package_item_toggle");
-                chip.setAttribute("aria-pressed", "true");
-                chip.addEventListener("click", () => {
-                    const off = !switchedOff[name].has(key);
-                    if (off) switchedOff[name].add(key);
-                    else switchedOff[name].delete(key);
-                    chip.classList.toggle("lpa-package-item-off", off);
-                    chip.setAttribute("aria-pressed", off ? "false" : "true");
-                });
-                items.append(chip);
-            }
-            button.after(items);
-        }
-        for (const button of packageButtons) button.classList.replace("btn-default", "btn-primary");
-        const update = () => { apply.disabled = !chosenChecks.size && !chosenSteps.size && !solutions && !modelSolutions.size; };
+        const apply = actions.querySelector("button");
+        const update = () => { apply.disabled = !chosenKeys.size && !promptSteps.size; };
         const choices = document.createElement("div");
         choices.className = "lpa-block-choices";
-        // Every category is a box of its own with a coloured head, so that the areas stand out; kind gives the colour
-        // (check, own, colleague, learner, interactive). The following choices go into the box last opened.
+        // Every area is a box of its own with a coloured head; kind gives the colour.
         let target = choices;
         const heading = (text, kind) => {
             target = document.createElement("div");
@@ -1217,86 +1254,132 @@
             target.append(element);
             choices.append(target);
         };
-        const choice = (text, checked, onChange) => {
+        // One entry to tick; the suggestions of the AI come ticked and with their reason. A part of a perspective
+        // has a second box "verstärken".
+        const choice = (text, key, strengthen = false) => {
+            const row = document.createElement("div");
+            row.className = "lpa-block-choice-row";
             const label = document.createElement("label");
             label.className = "lpa-block-choice";
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
-            checkbox.checked = checked;
-            checkbox.addEventListener("change", () => { onChange(checkbox.checked, checkbox); update(); });
+            checkbox.checked = reasons.has(key);
+            if (checkbox.checked) chosenKeys.add(key);
+            checkbox.addEventListener("change", () => {
+                checkbox.checked ? chosenKeys.add(key) : chosenKeys.delete(key);
+                update();
+            });
             label.append(checkbox, document.createTextNode(text));
-            target.append(label);
-            return checkbox;
+            row.append(label);
+            if (strengthen) {
+                const strong = document.createElement("label");
+                strong.className = "lpa-block-strengthen";
+                const box = document.createElement("input");
+                box.type = "checkbox";
+                box.addEventListener("change", () => {
+                    box.checked ? emphasis.add(key) : emphasis.delete(key);
+                    // Strengthening a part also chooses it.
+                    if (box.checked && !checkbox.checked) {
+                        checkbox.checked = true;
+                        chosenKeys.add(key);
+                    }
+                    update();
+                });
+                strong.append(box, document.createTextNode(t("ws_strengthen")));
+                row.append(strong);
+            }
+            if (reasons.get(key)) {
+                const reason = document.createElement("small");
+                reason.className = "lpa-block-reason";
+                reason.textContent = reasons.get(key);
+                row.append(reason);
+            }
+            target.append(row);
         };
-        // 1. The checks of the administration by category.
+        // 1. The suggestions of the AI, at the top.
+        if (suggested.length) {
+            heading(t("ws_individual_suggested"), "check");
+            for (const { key } of suggested) {
+                const entry = (config.checks ?? []).find(candidate => candidate.key === key);
+                choice(entryTitle(key), key, !!entry && entry.kind !== "check");
+            }
+        }
+        const offered = new Set(suggested.map(entry => entry.key));
+        // 2. The checks of the administration by category (what the AI suggested already stands above).
         let category = null;
-        for (const check of checks) {
+        for (const check of checks.filter(entry => !offered.has(entry.key))) {
             if (check.category !== category) {
                 category = check.category;
                 heading(category, "check");
             }
-            // The first group is "General" (the server sorts it first).
-            const general = check.category === checks[0].category;
-            if (general) chosenChecks.add(check.key);
-            choice(check.title, general, checked => checked ? chosenChecks.add(check.key) : chosenChecks.delete(check.key));
+            choice(check.title, check.key);
         }
-        // 2. The base perspectives, each split into its parts (tab "Checks"). The ticked parts of one perspective run
-        //    together in one step instead of its whole standard prompt. Then the teacher's own text of the perspective,
-        //    if there is one, and every named prompt assigned to the button, each as a step of its own.
+        // 3. The base perspectives with their parts, then the teacher's own text of the perspective and every named
+        //    prompt assigned to the button (school prompts, own prompts and prompt combinations), each a step of its own.
         for (const perspective of CHAIN) {
             heading(t("ws_perspective_" + perspective), perspective);
-            const parts = (config.checks ?? []).filter(entry => entry.kind === perspective);
-            const partStep = { block: perspective, document: "", aspects: [] };
-            for (const part of parts) {
-                choice(part.title, false, checked => {
-                    partStep.aspects = checked ? [...partStep.aspects, part.key] : partStep.aspects.filter(key => key !== part.key);
-                    if (partStep.aspects.length) chosenSteps.set(perspective + "|parts", partStep);
-                    else chosenSteps.delete(perspective + "|parts");
-                });
-            }
-            // Without parts (all deleted) or with an own text, the whole prompt of the perspective can be chosen.
-            const whole = !parts.length || (config.personalBase ?? []).includes(perspective) ? [""] : [];
+            const parts = (config.checks ?? []).filter(entry => entry.kind === perspective && !offered.has(entry.key));
+            for (const part of parts) choice(part.title, part.key, true);
+            const whole = (config.personalBase ?? []).includes(perspective) || !parts.length ? [""] : [];
             for (const documentId of [...whole, ...(config.documents?.[perspective] ?? []).map(entry => entry.scope + ":" + entry.id)]) {
                 const id = perspective + "|" + documentId;
-                choice(promptLabel(perspective, documentId), false, checked => checked
-                    ? chosenSteps.set(id, { block: perspective, document: documentId }) : chosenSteps.delete(id));
+                const label = document.createElement("label");
+                label.className = "lpa-block-choice";
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.addEventListener("change", () => {
+                    checkbox.checked ? promptSteps.set(id, { block: perspective, document: documentId }) : promptSteps.delete(id);
+                    update();
+                });
+                label.append(checkbox, document.createTextNode(promptLabel(perspective, documentId)));
+                target.append(label);
             }
         }
-        // 3. Model solutions, always at the bottom: they collect the solutions at the end of the page under "Lösungen".
-        heading(t("ws_model_solution_heading"), "solution");
-        for (const mode of MODEL_SOLUTION_MODES) {
-            choice(t("ws_model_solution_" + mode), false, checked => checked ? modelSolutions.add(mode) : modelSolutions.delete(mode));
+        // 4. Model solutions, always at the bottom: they collect the solutions at the end of the page under "Lösungen".
+        const solutions = MODEL_SOLUTION_MODES.filter(mode => !offered.has("solution_" + mode));
+        if (solutions.length) {
+            heading(t("ws_model_solution_heading"), "solution");
+            for (const mode of solutions) choice(t("ws_model_solution_" + mode), "solution_" + mode);
         }
         update();
-        // The single entries are folded away: the packages are the usual way.
-        const single = document.createElement("details");
-        single.className = "lpa-package-single";
-        const summary = document.createElement("summary");
-        summary.textContent = t("ws_package_single");
-        single.append(summary, choices, apply);
-        actions.append(single);
-        // The list is long: the chat shows its beginning (the question and the first choices), not its end.
+        actions.prepend(choices);
+        // The list is long: the chat shows its beginning, not its end.
         log.scrollTop += item.getBoundingClientRect().top - log.getBoundingClientRect().top - 8;
     }
 
-    /* The packages of the button "Optimieren", in the order of their buttons. */
-    const PACKAGES = ["worksheet", "guide"];
-
     /*
-     * Runs a package with one click: its checks, the base perspectives (Anwendersicht, Schulische Vorgaben,
-     * Schülersicht) one after the other, and the model solutions. A perspective of the package runs whole, with its
-     * full prompt and the named prompt chosen below its button (entry "perspective_<name>"); otherwise only the parts
-     * of it that the package ticks.
+     * "Vorlage anwenden": the page takes the form of the pattern page chosen above, its content stays as it is; this
+     * is the named school prompt "Arbeitsblatt nach Musterseite gliedern" on the button "Schulische Vorgaben". Once the
+     * template is applied to the page, the button becomes "Vorlage ergänzen": the named school prompt "Fehlende
+     * Inhalte ergänzen" on the button "Anwendersicht" fills what the template asks for and the original lacks.
      */
-    function runPackage(name, switchedOff = new Set()) {
-        const keys = (config.packages?.[name] ?? []).filter(key => !switchedOff.has(key));
-        const entries = (config.checks ?? []).filter(entry => keys.includes(entry.key));
-        const steps = CHAIN.map(perspective => keys.includes("perspective_" + perspective)
-            ? { block: perspective, document: documentChoice[perspective] ?? "", aspects: [] }
-            : { block: perspective, document: "", aspects: entries.filter(entry => entry.kind === perspective).map(entry => entry.key) })
-            .filter(step => step.aspects.length || keys.includes("perspective_" + step.block));
-        runChecks(entries.filter(entry => entry.kind === "check").map(entry => entry.key), steps, "",
-            MODEL_SOLUTION_MODES.filter(mode => keys.includes("solution_" + mode)), t("ws_package_" + name));
+    let templateApplied = !!config.templateApplied;
+
+    function templateStep() {
+        return templateApplied && config.templateEntries?.fill
+            ? { block: "own", document: "school:" + config.templateEntries.fill, label: t("ws_template_fill") }
+            : { block: "colleague", document: "school:" + config.templateEntries?.apply, label: t("ws_template_apply") };
+    }
+
+    function applyTemplate() {
+        if (busy) return;
+        const step = templateStep();
+        if (!config.templateEntries?.apply) {
+            message("assistant", t("ws_template_missing"));
+            return;
+        }
+        const applying = step.block === "colleague";
+        optimize(step.block, step.document, true);
+        if (applying) {
+            templateApplied = true;
+            updateTemplateButton();
+        }
+    }
+
+    const templateButton = button(t("ws_template_apply"), "btn-default lpa-perspective", () => applyTemplate());
+
+    function updateTemplateButton() {
+        templateButton.textContent = templateStep().label;
     }
 
     /* The name of a step of the list: a perspective or a building block. */
@@ -1337,8 +1420,8 @@
     /*
      * "Feinschliff": the last optimization once more, now with the polish rule of the administration (polish_prompt),
      * which makes the AI look again for what can still be improved instead of finding the page already done. Without
-     * an earlier selection it is one general polish pass. First the plugin itself puts the parts of each task
-     * (sub-tasks, material, tips) into one task box (page_polish, no AI).
+     * an earlier selection it is one general polish pass. The plugin changes nothing of the form by itself here; the
+     * form of the page comes only from "Vorlage anwenden".
      */
     function polishPage() {
         if (busy) return;
@@ -1351,14 +1434,11 @@
             const unchanged = [];
             const failed = [];
             const ideas = [];
-            // The task boxes first, so that the AI already sees each task as one box.
             const jobs = [
-                [t("ws_polish_tasks"), () => request({ action: "page_polish", target: config.refId, pageId: config.pageId,
-                    version: page.version, token: draftToken || undefined })],
                 ...(keys.length ? [[t("ws_check_button"), () => request({ action: "check_page", checks: keys, target: config.refId,
                     pageId: config.pageId, version: page.version, token: draftToken || undefined })]] : []),
                 ...(steps.length ? steps : [{ block: null }]).map(step => [step.block ? stepName(step.block) : t("ws_polish_general"),
-                    () => improveRequest("", step.block, level, step.document ?? "", step.aspects, true)]),
+                    () => improveRequest("", step.block, level, step.document ?? "", step.aspects, true, step.emphasis)]),
             ];
             for (const [index, [name, job]] of jobs.entries()) {
                 const indicator = working(t("ws_block_batch_step", index + 1, jobs.length, name));
@@ -1462,10 +1542,10 @@
             const unchanged = [];
             const failed = [];
             const ideas = [];
-            for (const [index, { block, document, aspects }] of selection.entries()) {
+            for (const [index, { block, document, aspects, emphasis }] of selection.entries()) {
                 const indicator = working(t("ws_block_batch_step", index + 1, selection.length, stepName(block)));
                 try {
-                    const result = await improveRequest("", block, level, document, aspects);
+                    const result = await improveRequest("", block, level, document, aspects, false, emphasis);
                     if (result.changed) showDraft({ ...result, ideas: "" }, false);
                     else unchanged.push(stepName(block));
                     if (result.ideas) ideas.push(result.ideas);
@@ -1619,7 +1699,7 @@
     }
 
     /** The AI rebuilds the whole page; the plugin checks it and lists what really changes. */
-    function improveRequest(requestText, perspective, level, documentId = "", aspects = undefined, polish = false) {
+    function improveRequest(requestText, perspective, level, documentId = "", aspects = undefined, polish = false, emphasis = undefined) {
         // Every optimization reports the pattern page it applied, so that the line above the chat stays true.
         const applied = result => {
             if (result && "pattern" in result) {
@@ -1636,6 +1716,8 @@
             documentScope: documentId ? documentId.split(":")[0] : undefined,
             // The ticked parts of a base perspective instead of its whole standard prompt (list of "Check").
             aspects: aspects?.length ? aspects : undefined,
+            // Parts of a perspective that the teacher strengthened under "Individuell optimieren".
+            emphasis: emphasis?.length ? emphasis : undefined,
             // "Feinschliff": look again for what can still be improved (polish_prompt of the administration).
             polish: polish || undefined
         }).then(applied);

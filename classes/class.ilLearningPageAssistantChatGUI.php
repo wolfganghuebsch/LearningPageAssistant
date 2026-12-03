@@ -121,8 +121,8 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'solutions_toggle') {
             $this->toggleSolutions($body);
         }
-        if ($action === 'page_kind') {
-            $this->pageKind($body);
+        if ($action === 'optimize_plan') {
+            $this->optimizePlan($body);
         }
         if ($action === 'page_solutions') {
             $this->pageSolutions($body);
@@ -169,9 +169,7 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'level_adapt') {
             $this->levelAdapt($body);
         }
-        if ($action === 'page_polish') {
-            $this->pagePolish($body);
-        }
+
         if ($action === 'import_reset') {
             $this->importReset($body);
         }
@@ -1705,6 +1703,10 @@ class ilLearningPageAssistantChatGUI
                 $base = $draft;
             }
         }
+        // The solution part ("Lösungen" and everything below it) is not optimized: it is taken off before the AI sees
+        // the page and put back unchanged afterwards, so that an optimization cannot move, wrap or double it.
+        $base = clone $base;
+        $solutionPart = self::takeSolutionPart($base);
         $elements = ilLearningPageAssistantOptimizer::elements($base);
         if (!$elements || count($elements) > 300) {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_no_editable_text')]);
@@ -1728,6 +1730,16 @@ class ilLearningPageAssistantChatGUI
                 $personal = ilLearningPageAssistantChecks::perspectiveInstructions($perspective, $aspects);
                 if ($personal === '') {
                     $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_check_none_chosen')]);
+                }
+                // Parts the teacher strengthened under "Individuell optimieren": the AI goes about them more thoroughly.
+                $emphasis = array_values(array_intersect($aspects,
+                    array_filter(is_array($body['emphasis'] ?? null) ? $body['emphasis'] : [], 'is_string')));
+                if ($emphasis) {
+                    $titles = [];
+                    foreach ($emphasis as $key) {
+                        $titles[] = (string) (ilLearningPageAssistantChecks::get($key)['title'] ?? $key);
+                    }
+                    $personal .= "\n" . ilLearningPageAssistantPlugin::prompt('aspect_emphasis_prompt') . ' ' . implode('; ', $titles);
                 }
             }
             $instructions .= "\n" . ilLearningPageAssistantPlugin::text(str_starts_with($perspective, 'block_') ? 'ai_label_building_block_prompt' : 'ai_label_perspective_prompts') . ' '
@@ -1904,28 +1916,28 @@ class ilLearningPageAssistantChatGUI
         }
         try {
             $xml = ilLearningPageAssistantOptimizer::build($base, $elements, $blocks);
-            // One task, one task box, as on the worksheet pattern page: sub-tasks, material and tips that the AI put
-            // into boxes of their own or left loose are brought together without AI, after every optimization.
-            $grouping = new DOMDocument();
-            if ($grouping->loadXML($xml, LIBXML_NONET)) {
-                $grouped = ilLearningPageAssistantOptimizer::groupTaskBoxes($grouping);
-                // The situation of each task in its information box, as on the worksheet pattern page.
-                $situations = ilLearningPageAssistantOptimizer::boxTaskSituations($grouping);
-                // The section headings of the pattern page ("Handlungssituation", "Ihr Arbeitsauftrag", …).
-                $sections = self::patternSections($grouping, $pageId);
-                if ($grouped > 0 || $situations > 0 || $sections > 0) {
-                    $xml = (string) $grouping->saveXML($grouping->documentElement);
-                }
-                if ($sections > 0) {
-                    $summary[] = ilLearningPageAssistantPlugin::text('opt_pattern_sections', $sections);
-                }
-                if ($grouped > 0) {
-                    $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $grouped);
-                }
-                if ($situations > 0) {
-                    $summary[] = ilLearningPageAssistantPlugin::text('opt_situations_boxed', $situations);
+            // Only "Vorlage anwenden" (the named school prompt "Arbeitsblatt nach Musterseite gliedern") changes the
+            // form of the page beyond what the AI proposed: the parts of each task into one task box and labelled
+            // paragraphs ("Merke: …") into the box of their function, as on the pattern page. Every other optimization
+            // keeps the form the AI gave, so the page keeps its one situation and its own outline.
+            if ($requireTask) {
+                $grouping = new DOMDocument();
+                if ($grouping->loadXML($xml, LIBXML_NONET)) {
+                    $grouped = ilLearningPageAssistantOptimizer::groupTaskBoxes($grouping);
+                    $labelled = ilLearningPageAssistantOptimizer::labelBoxes($grouping);
+                    if ($grouped > 0 || $labelled > 0) {
+                        $xml = (string) $grouping->saveXML($grouping->documentElement);
+                    }
+                    if ($grouped > 0) {
+                        $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $grouped);
+                    }
+                    if ($labelled > 0) {
+                        $summary[] = ilLearningPageAssistantPlugin::text('opt_boxes_labelled', $labelled);
+                    }
                 }
             }
+            // The solution part at the bottom of the page was not shown to the AI: it comes back unchanged.
+            $xml = self::restoreSolutionPart($xml, $solutionPart);
             if ($groupQuotations) {
                 $document = new DOMDocument();
                 if ($document->loadXML($xml, LIBXML_NONET) && ilLearningPageAssistantOptimizer::groupIntroducedQuotations(
@@ -1954,22 +1966,16 @@ class ilLearningPageAssistantChatGUI
         ]);
     }
 
-    /**
-     * Gives a page the section form of the pattern page that applies to it (see
-     * ilLearningPageAssistantOptimizer::applyPatternSections()), without AI. Nothing happens when the AI picks the
-     * pattern page or the pattern page has no section form. Returns how many headings were set or changed.
-     */
-    private static function patternSections(DOMDocument $document, int $pageId): int
+
+    /** Whether "Vorlage anwenden" was saved on a page: a remembered step with the named prompt of the template. */
+    private static function templateApplied(int $pageId): bool
     {
-        if (!ilLearningPageAssistantPattern::enabled()) {
-            return 0;
+        foreach (ilLearningPageAssistantPageLevel::steps($pageId) as $step) {
+            if (is_int($step['document'] ?? null) && ilLearningPageAssistantDocuments::isWorksheetPatternEntry($step['document'])) {
+                return true;
+            }
         }
-        $key = ilLearningPageAssistantPattern::forPage($pageId)['key'];
-        if ($key === ilLearningPageAssistantPattern::AUTO) {
-            return 0;
-        }
-        return ilLearningPageAssistantOptimizer::applyPatternSections($document,
-            ilLearningPageAssistantOptimizer::patternSections(ilLearningPageAssistantPattern::xml($key)));
+        return false;
     }
 
     /**
@@ -2131,11 +2137,12 @@ class ilLearningPageAssistantChatGUI
     }
 
     /**
-     * The kind of the page for the button "Optimieren": "worksheet" (tasks for learners to work on) or "guide" (a
-     * general page, e.g. information or instructions). The AI decides with the prompt page_kind_prompt from the
-     * beginning of every element; the chat only highlights the fitting package, the teacher still chooses.
+     * The plan for "Automatisch optimieren" and "Individuell optimieren": the AI looks at the page as it is now (the
+     * open draft or the saved page, the solution part left out) and picks from the entries of the tab "Checks" and the
+     * two model solution steps what makes sense now, each with a reason of one sentence (prompt optimize_plan_prompt).
+     * The answer is checked against the entries that exist; it is asked anew on every click.
      */
-    private function pageKind(array $body): never
+    private function optimizePlan(array $body): never
     {
         $snapshot = $this->savedPageSnapshot($body, false);
         $document = $snapshot['document'];
@@ -2146,36 +2153,47 @@ class ilLearningPageAssistantChatGUI
                 $document->loadXML($stored['xml'], LIBXML_NONET);
             }
         }
+        $document = clone $document;
+        $solutions = self::takeSolutionPart($document) !== [];
         $page = [];
         foreach (ilLearningPageAssistantOptimizer::describe(ilLearningPageAssistantOptimizer::elements($document)) as $entry) {
             unset($entry['verdacht']);
-            // The beginning of each element is enough to tell the kind of page, and keeps the request quick.
-            foreach (['text', 'inhalt'] as $key) {
-                if (isset($entry[$key])) {
-                    $entry[$key] = mb_strimwidth($entry[$key], 0, 300, '…');
-                }
-            }
             $page[] = $entry;
         }
         if (!$page) {
-            $this->respond(200, ['kind' => '']);
+            $this->respond(200, ['chosen' => []]);
         }
-        try {
-            $result = json_decode($this->requestModel([
-                '_phase' => 'page_kind', 'store' => false, 'max_output_tokens' => 800,
-                'reasoning' => ['effort' => 'low'],
-                'text' => ['format' => ['type' => 'json_object']],
-                'instructions' => ilLearningPageAssistantPlugin::prompt('page_kind_prompt'),
-                'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'seite' => array_slice($page, 0, 120)],
-                    JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
-            ], 60, false, true), true);
-        } catch (Throwable) {
-            // Without a suggestion both packages stay offered alike.
-            $this->respond(200, ['kind' => '']);
+        // The entries to choose from: key, area and name, and what each one does (its prompt).
+        $options = [];
+        foreach (ilLearningPageAssistantChecks::offered() as $check) {
+            $options[] = ['key' => $check['key'], 'bereich' => $check['kind'] === 'check' ? 'pruefung' : 'perspektive_' . $check['kind'],
+                'name' => $check['title'],
+                'auftrag' => mb_strimwidth((string) (ilLearningPageAssistantChecks::get($check['key'])['prompt'] ?? ''), 0, 600, '…')];
         }
-        $kind = is_array($result) && is_string($result['kind'] ?? null) && isset(ilLearningPageAssistantChecks::PACKAGES[$result['kind']])
-            ? $result['kind'] : '';
-        $this->respond(200, ['kind' => $kind]);
+        foreach (ilLearningPageAssistantChecks::SOLUTION_ENTRIES as $key) {
+            $options[] = ['key' => $key, 'bereich' => 'musterloesung', 'name' => ilLearningPageAssistantPlugin::text('ws_model_' . $key)];
+        }
+        $result = json_decode($this->requestModel([
+            '_phase' => 'optimize_plan', 'store' => false, 'max_output_tokens' => 2000,
+            'reasoning' => ['effort' => 'low'],
+            'text' => ['format' => ['type' => 'json_object']],
+            'instructions' => ilLearningPageAssistantPlugin::prompt('optimize_plan_prompt'),
+            'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'zielniveau' => (string) ($body['targetLevel'] ?? ''),
+                'hat_loesungsteil' => $solutions, 'seite' => array_slice($page, 0, 150), 'eintraege' => $options],
+                JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        ], 90, false), true);
+        $known = array_column($options, 'key');
+        $chosen = [];
+        foreach (is_array($result['chosen'] ?? null) ? $result['chosen'] : [] as $item) {
+            $key = is_array($item) && is_string($item['key'] ?? null) ? $item['key'] : '';
+            if (in_array($key, $known, true) && !isset($chosen[$key])) {
+                $chosen[$key] = ['key' => $key, 'reason' => mb_strimwidth(trim((string) ($item['reason'] ?? '')), 0, 240, '…')];
+            }
+        }
+        // The model solutions stay in their order and last, as in every run.
+        uksort($chosen, static fn(string $a, string $b): int
+            => [str_starts_with($a, 'solution_'), array_search($a, $known, true)] <=> [str_starts_with($b, 'solution_'), array_search($b, $known, true)]);
+        $this->respond(200, ['chosen' => array_values($chosen)]);
     }
 
     /**
@@ -2496,6 +2514,58 @@ class ilLearningPageAssistantChatGUI
             && self::solutionKey($node->textContent) === self::solutionKey(ilLearningPageAssistantPlugin::text('solutions_hidden_notice'));
     }
 
+    /**
+     * Takes the solution part off a page: the first heading of level 1 or 2 "Lösungen" (see isSolutionHeading()) and
+     * every element after it. Level 2 counts as well, so that a page that already got a second "Lösungen" heading by an
+     * earlier optimization keeps both of them out of the AI's reach. Returns these elements as XML, in their order, to
+     * put back with restoreSolutionPart().
+     *
+     * @return list<string>
+     */
+    private static function takeSolutionPart(DOMDocument $document): array
+    {
+        $root = $document->documentElement;
+        $start = null;
+        foreach ($root->childNodes as $node) {
+            $paragraph = $node instanceof DOMElement && $node->tagName === 'PageContent' ? $node->firstElementChild : null;
+            if ($paragraph instanceof DOMElement && $paragraph->tagName === 'Paragraph'
+                && in_array($paragraph->getAttribute('Characteristic'), ['Headline1', 'Headline2'], true)
+                && self::isSolutionHeading($paragraph->textContent)) {
+                $start = $node;
+                break;
+            }
+        }
+        $part = [];
+        while ($start !== null) {
+            $next = $start->nextSibling;
+            if ($start instanceof DOMElement) {
+                $part[] = (string) $document->saveXML($start);
+            }
+            $root->removeChild($start);
+            $start = $next;
+        }
+        return $part;
+    }
+
+    /** Puts the solution part taken off with takeSolutionPart() back at the end of the page XML, unchanged. */
+    private static function restoreSolutionPart(string $xml, array $part): string
+    {
+        if ($part === []) {
+            return $xml;
+        }
+        $document = new DOMDocument();
+        if (!$document->loadXML($xml, LIBXML_NONET)) {
+            return $xml;
+        }
+        foreach ($part as $node) {
+            $fragment = new DOMDocument();
+            if ($fragment->loadXML($node, LIBXML_NONET)) {
+                $document->documentElement->appendChild($document->importNode($fragment->documentElement, true));
+            }
+        }
+        return (string) $document->saveXML($document->documentElement);
+    }
+
     /** Whether a heading opens the solution part: "Lösungen" or another word of page_plan_solution_words alone. */
     private static function isSolutionHeading(string $text): bool
     {
@@ -2766,53 +2836,6 @@ class ilLearningPageAssistantChatGUI
      * Left out: paragraphs in tables (forms of worksheets), the solution part, paragraphs with links, formulas or
      * marked answers, and the notice of hidden solutions. Bold and italics travel as ** and * markers.
      */
-    /**
-     * "Feinschliff", last step: the plugin itself puts the parts of each task into one task box
-     * (ilLearningPageAssistantOptimizer::groupTaskBoxes()), on the open draft or the saved page; no AI.
-     */
-    private function pagePolish(array $body): never
-    {
-        $snapshot = $this->savedPageSnapshot($body, true);
-        $document = new DOMDocument();
-        $document->loadXML(is_string($body['token'] ?? null) && $body['token'] !== ''
-            ? $this->storedDraft($body, $snapshot)['xml'] : $snapshot['document']->saveXML($snapshot['document']->documentElement), LIBXML_NONET);
-        // Two steps without AI: the parts of each task into its task box, then labelled paragraphs ("Merke: …",
-        // "Achtung: …") into the standard box of their function.
-        $moved = ilLearningPageAssistantOptimizer::groupTaskBoxes($document);
-        $labelled = ilLearningPageAssistantOptimizer::labelBoxes($document);
-        $situations = ilLearningPageAssistantOptimizer::boxTaskSituations($document);
-        $sections = self::patternSections($document, is_int($body['pageId'] ?? null) ? $body['pageId'] : 0);
-        $summary = [];
-        if ($sections > 0) {
-            $summary[] = ilLearningPageAssistantPlugin::text('opt_pattern_sections', $sections);
-        }
-        if ($moved > 0) {
-            $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $moved);
-        }
-        if ($situations > 0) {
-            $summary[] = ilLearningPageAssistantPlugin::text('opt_situations_boxed', $situations);
-        }
-        if ($labelled > 0) {
-            $summary[] = ilLearningPageAssistantPlugin::text('opt_boxes_labelled', $labelled);
-        }
-        if ($summary === []) {
-            $this->respond(200, ['changed' => false, 'proposed' => true]);
-        }
-        $xml = (string) $document->saveXML($document->documentElement);
-        try {
-            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
-        } catch (Throwable $error) {
-            ilLearningPageAssistantLog::error('LearningPageAssistant page_polish: ' . $error::class . ' ' . $error->getMessage());
-            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
-        }
-        $token = bin2hex(random_bytes(16));
-        ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
-            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, null)]);
-        $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
-            'summary' => $summary,
-            'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
-    }
-
     private function levelAdapt(array $body): never
     {
         $snapshot = $this->savedPageSnapshot($body, true);
@@ -4707,6 +4730,11 @@ class ilLearningPageAssistantChatGUI
             'pagePattern' => $pageId > 0 ? self::patternState((int) $pageId) : null,
             'patterns' => ilLearningPageAssistantPattern::enabled() ? array_map(static fn(array $pattern): array
                 => ['key' => $pattern['key'], 'title' => $pattern['title']], ilLearningPageAssistantPattern::all()) : [],
+            // "Vorlage anwenden" and "Vorlage ergänzen": the named school prompts they run (0 if missing), and whether
+            // the template was already applied to this page (a saved step with the first of them).
+            'templateEntries' => ['apply' => ilLearningPageAssistantDocuments::worksheetPatternEntry(),
+                'fill' => ilLearningPageAssistantDocuments::worksheetFillEntry()],
+            'templateApplied' => $pageId > 0 && self::templateApplied((int) $pageId),
             // The names of the levels the chat offers for choosing (the descriptions stay on the server).
             'levels' => array_map(static fn(array $level): array => ['name' => $level['name']], ilLearningPageAssistantPlugin::levels()),
             'editorId' => bin2hex(random_bytes(8)),

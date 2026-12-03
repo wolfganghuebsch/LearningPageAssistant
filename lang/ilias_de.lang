@@ -411,6 +411,26 @@ config_level_list_info#:#Jede Stufe hat einen Namen, der im Chat zum Anklicken e
 ws_level_yes_named#:#Ja, passt: %s
 ws_level_current#:#Zielniveau: %s
 ws_level_change#:#ändern
+ws_template_apply#:#Vorlage anwenden
+ws_template_fill#:#Vorlage ergänzen
+ws_template_missing#:#Für „Vorlage anwenden“ fehlt der Schul-Prompt „Arbeitsblatt nach Musterseite gliedern“. Er lässt sich in der Administration unter „Prompts“ wieder anlegen.
+ws_auto_button#:#Automatisch optimieren
+ws_individual_button#:#Individuell optimieren
+ws_plan_working#:#Ich prüfe, was sich auf der Seite jetzt verbessern lässt …
+ws_plan_nothing#:#Ich habe auf der Seite gerade nichts gefunden, das sich sinnvoll optimieren lässt.
+ws_auto_plan#:#Das mache ich jetzt in einem Durchgang:
+ws_individual_intro#:#Meine Vorschläge für diese Seite sind angehakt, jeweils mit Begründung. Darunter stehen alle einzelnen Punkte. „verstärken“ heißt: Die KI geht bei diesem Punkt gründlicher vor.
+ws_individual_intro_none#:#Ich habe gerade keine Vorschläge gefunden. Wähle aus den einzelnen Punkten. „verstärken“ heißt: Die KI geht bei diesem Punkt gründlicher vor.
+ws_individual_suggested#:#Vorschläge für diese Seite
+ws_strengthen#:#verstärken
+config_optimize_plan_heading#:#Automatisch und individuell optimieren
+config_optimize_plan_info#:#Bei „Automatisch optimieren“ und „Individuell optimieren“ prüft die KI die Seite bei jedem Klick neu und wählt aus den Einträgen dieses Reiters und den Musterlösungen, was jetzt passt. „Automatisch“ führt die Auswahl sofort aus, „Individuell“ zeigt sie zum Anhaken. Die Gestaltung nach der Musterseite macht nur „Vorlage anwenden“.
+config_prompt_optimize_plan#:#Auswahl für die Optimierung
+config_prompt_optimize_plan_info#:#Die KI bekommt die Seite ohne Lösungsteil, das Zielniveau und die Liste der Einträge (Schlüssel, Bereich, Name, Auftrag) und antwortet mit den passenden Schlüsseln und je einer Begründung.
+config_prompt_aspect_emphasis#:#Punkt verstärken
+config_prompt_aspect_emphasis_info#:#Wird angehängt, wenn die Lehrkraft unter „Individuell optimieren“ einen Punkt verstärkt; dahinter folgen die Namen der verstärkten Punkte.
+default_optimize_plan_prompt#:#Du planst die Optimierung einer Lernseite. Du bekommst die Seite (seite, ohne Lösungsteil), das Zielniveau und eine Liste von Einträgen (eintraege), jeder mit key, bereich, name und auftrag. Wähle die Einträge, die auf dieser Seite jetzt eine spürbare Verbesserung bringen, und nur diese; ein Eintrag, dessen Ziel die Seite schon erfüllt, gehört nicht dazu. Prüfungen auf kleine Fehler wählst du nur, wenn du solche Fehler auf der Seite siehst. „solution_detect“ wählst du, wenn eingetragene Antworten oder Lösungen zwischen den Aufgaben stehen; „solution_create“ nur, wenn die Seite Aufgaben hat und es zu ihnen noch keine Lösungen gibt (hat_loesungsteil ist false oder Aufgaben fehlen dort). Schreibe zu jedem gewählten Eintrag eine Begründung in einem kurzen Satz, die eine konkrete Stelle der Seite nennt, mit ihrer Überschrift oder ihren ersten Worten, nie mit ihrer Kennung wie „p:6“.\nAntworte nur mit JSON: {"chosen":[{"key":"…","reason":"…"}]}. Ist nichts zu tun, bleibt chosen leer.
+default_aspect_emphasis_prompt#:#Gehe bei den folgenden Punkten besonders gründlich vor: Prüfe jede Stelle der Seite darauf und setze jede nötige Verbesserung um, auch kleinere, statt nur die auffälligsten. Die Punkte:
 ws_pattern_current_page#:#Musterseite: %s (für diese Seite gewählt)
 ws_pattern_current_plan#:#Musterseite: %s (aus dem Seitenplan „%s“)
 ws_pattern_current_setting#:#Musterseite: %s (für alle Seiten festgelegt)
@@ -1144,7 +1164,8 @@ native_block_confirmation#:#Bestätigung
 native_block_block#:#Neutraler Block
 native_block_special#:#Spezial
 introductory_chapter_title#:#Einführung
-default_sample_page_application_prompt#:#Die folgende Musterseite ist für die Gestaltung verbindlich, keine lose Anregung. Jede Zeile beschreibt ein Element, eckige Klammern nennen Blocktyp oder Form. Bestimme für jeden Teil der aktuellen Seite seine Funktion (z. B. Kopfangaben, Handlungssituation oder Einstiegssituation, Arbeitsauftrag mit Teilaufgaben, Material, Hinweis, Merksatz, Abgabe) und gib ihm genau die Form, die das Element mit derselben Funktion auf der Musterseite hat: denselben Kasten, dieselbe Überschriftenebene, dieselbe Listen- oder Tabellenform. Hat die Musterseite für eine Funktion eine eigene Abschnittsüberschrift (z. B. „Handlungssituation“, „Ihr Arbeitsauftrag“, „Materialien“) und fehlt sie auf der aktuellen Seite, setze sie davor. Eine Situation, die eine Aufgabe einleitet, steht wie auf der Musterseite in ihrem Kasten; alle Teilaufgaben einer Aufgabe stehen gemeinsam in einem Aufgabenkasten, mit ihren Tipps. Gleichartige Teile sehen auf der ganzen Seite gleich aus. Verbindlich ist nur die Form: Übernimm keinen Inhalt der Musterseite, erhalte allen Inhalt der aktuellen Seite und seine Reihenfolge, und füge keine Elemente hinzu, für die die aktuelle Seite keinen Inhalt hat. Testfragen, Lernkarten, Akkordeons, Codeblöcke und Kann-Listen ergänzt du nur auf ausdrücklichen Auftrag.
+default_sample_page_application_prompt#:#Nutze die folgende Musterseite als Vorbild für die Gestaltung. Jede Zeile beschreibt ein Element, eckige Klammern nennen Blocktyp oder Form. Gestalte den vorhandenen Inhalt der aktuellen Seite mit geeigneten Elementen aus der Vorlage. Testfragen, Lernkarten, Akkordeons, Codeblöcke und Kann-Listen sind optionale Beispiele, keine Pflichtabschnitte. Wenn solche Elemente in der aktuellen Seite fehlen, füge sie nur auf ausdrücklichen Auftrag hinzu. Übernimm weder den Inhalt der Musterseite noch eine feste Abfolge ihrer Abschnitte.
+
 config_prompt_sample_page_application#:#Musterseite anwenden
 config_prompt_sample_page_application_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
 config_prompt_sample_page_choice#:#Passende Musterseite wählen
@@ -1725,5 +1746,3 @@ ws_polish_general#:#Feinschliff der ganzen Seite
 ws_polish_tasks#:#Aufgaben in einheitliche Kästen
 opt_tasks_grouped#:#%d Teile von Aufgaben (Teilaufgaben, Material, Tipps) in den Aufgabenkasten ihrer Aufgabe gesetzt
 opt_boxes_labelled#:#%d Absätze oder Kästen mit Kennwort (z. B. „Merke:“, „Achtung:“, „Beispiel:“, „Zusatzaufgabe“) in den passenden Standardkasten gesetzt
-opt_situations_boxed#:#%d Absätze mit der Situation einer Aufgabe in einen Hinweiskasten gesetzt, wie die Handlungssituation auf der Musterseite für Arbeitsblätter
-opt_pattern_sections#:#Gliederung der Musterseite übernommen (Abschnittsüberschriften wie „Handlungssituation“ und „Ihr Arbeitsauftrag“, Aufgaben einheitlich auf Ebene 2): %s Stellen.

@@ -91,7 +91,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'page_check_prompt' => ['config_prompt_page_check', 10],
         'page_solution_detect_prompt' => ['config_prompt_page_solution_detect', 10],
         'page_solution_create_prompt' => ['config_prompt_page_solution_create', 10],
-        'page_kind_prompt' => ['config_prompt_page_kind', 6],
+        'optimize_plan_prompt' => ['config_prompt_optimize_plan', 8],
+        'aspect_emphasis_prompt' => ['config_prompt_aspect_emphasis', 3],
         'draft_review_prompt' => ['config_prompt_draft_review', 8],
         'source_fidelity_review_prompt' => ['config_prompt_source_fidelity_review', 6],
         'pdf_fidelity_review_prompt' => ['config_prompt_pdf_fidelity_review', 8],
@@ -762,7 +763,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const PHASES = ['page_plan_choice', 'page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
         'level', 'review', 'review_revision', 'block_split', 'block_conversion', 'block_fix', 'logic_review', 'image_question',
         'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification', 'page_check',
-        'page_solution_detect', 'page_solution_create', 'page_kind', 'level_adapt', 'graphic', 'graphic_check', 'graphic_insert'];
+        'page_solution_detect', 'page_solution_create', 'page_kind', 'optimize_plan', 'level_adapt', 'graphic', 'graphic_check', 'graphic_insert'];
 
     /** The readable name of a step of a run; an unknown one keeps its technical name. */
     private function phaseName(string $phase): string
@@ -1432,64 +1433,30 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 </div>
             </section>
             HTML;
-        // The packages of the button "Optimieren" (one click each): which entries each runs, and the prompt with which
-        // the AI tells the kind of page so that the chat can point at the fitting package.
-        // A whole base perspective (full prompt) stands first in the group of its parts.
-        $entryNames = [];
-        $entryKinds = [];
-        foreach (ilLearningPageAssistantChecks::PERSPECTIVE_ENTRIES as $entry) {
-            $kind = substr($entry, strlen('perspective_'));
-            $entryNames[$entry] = sprintf($this->txt('config_packages_whole_perspective'), $this->txt('ws_perspective_' . $kind));
-            $entryKinds[$entry] = $kind;
-        }
-        $entryNames += array_column($checks, 'title', 'key') + [
-            'solution_detect' => $this->txt('ws_model_solution_detect'), 'solution_create' => $this->txt('ws_model_solution_create')];
-        $entryKinds += array_column($checks, 'kind', 'key') + ['solution_detect' => 'solution', 'solution_create' => 'solution'];
-        $packageForms = '';
-        foreach (ilLearningPageAssistantChecks::packages() as $package => $chosen) {
-            $groups = '';
-            foreach ([...ilLearningPageAssistantChecks::KINDS, 'solution'] as $kind) {
-                $items = '';
-                foreach ($entryNames as $key => $name) {
-                    if (($entryKinds[$key] ?? '') !== $kind) {
-                        continue;
-                    }
-                    $checked = in_array($key, $chosen, true) ? ' checked' : '';
-                    $items .= '<div class="checkbox" style="margin:.15rem 0"><label><input type="checkbox" name="package_keys[]" value="'
-                        . $e($key) . '"' . $checked . '> ' . $e($name) . '</label></div>';
-                }
-                if ($items !== '') {
-                    $groups .= '<div style="min-width:14rem;flex:1"><strong>' . $t($kind === 'solution' ? 'ws_model_solution_heading' : 'config_checks_kind_' . $kind)
-                        . '</strong>' . $items . '</div>';
-                }
-            }
-            $packageForms .= <<<HTML
-                <form method="post" action="{$action}" style="border-top:1px solid #d5dde6;padding-top:.5rem;margin-top:.5rem">
-                    <input type="hidden" name="csrf" value="{$token}">
-                    <input type="hidden" name="package" value="{$package}">
-                    <h4 style="margin:.25rem 0 .5rem">{$t('ws_package_' . $package)}</h4>
-                    <div style="display:flex;flex-wrap:wrap;gap:1rem">{$groups}</div>
-                    <button class="btn btn-primary" name="cmd[savePackage]" type="submit" style="margin-top:.5rem">{$t('config_save')}</button>
-                </form>
+        // "Automatisch optimieren" and "Individuell optimieren" in the chat: the prompt with which the AI picks the
+        // entries of this tab that fit the page now, and the prompt for an entry the teacher strengthens.
+        $planPrompts = '';
+        foreach (['optimize_plan_prompt' => 'config_prompt_optimize_plan', 'aspect_emphasis_prompt' => 'config_prompt_aspect_emphasis'] as $field => $label) {
+            $value = trim(ilLearningPageAssistantPlugin::storedPrompt($field));
+            $value = $e($value !== '' ? $value : ilLearningPageAssistantPlugin::defaultPrompt($field));
+            $planPrompts .= <<<HTML
+                <details style="margin-top:.5rem">
+                    <summary>{$t($label)}</summary>
+                    <form method="post" action="{$action}">
+                        <input type="hidden" name="csrf" value="{$token}">
+                        <p class="help-block">{$t($label . '_info')}</p>
+                        <textarea class="form-control" name="{$field}" rows="8" maxlength="{$limit}">{$value}</textarea>
+                        <button class="btn btn-primary" name="cmd[savePrompts]" type="submit" style="margin-top:.5rem">{$t('config_save')}</button>
+                    </form>
+                </details>
                 HTML;
         }
-        $kindPrompt = trim(ilLearningPageAssistantPlugin::storedPrompt('page_kind_prompt'));
-        $kindPrompt = $e($kindPrompt !== '' ? $kindPrompt : ilLearningPageAssistantPlugin::defaultPrompt('page_kind_prompt'));
         $packages = <<<HTML
             <section style="border:2px solid #2f4b6e;border-radius:6px;margin:0 0 2rem;background:#fff;overflow:hidden">
-                <div style="background:#2f4b6e;color:#fff;padding:.6rem 1rem"><h3 style="margin:0;color:#fff">{$t('config_packages_heading')}</h3></div>
+                <div style="background:#2f4b6e;color:#fff;padding:.6rem 1rem"><h3 style="margin:0;color:#fff">{$t('config_optimize_plan_heading')}</h3></div>
                 <div style="padding:.75rem 1rem">
-                    <p class="help-block">{$t('config_packages_info')}</p>
-                    {$packageForms}
-                    <details style="margin-top:1rem">
-                        <summary>{$t('config_prompt_page_kind')}</summary>
-                        <form method="post" action="{$action}">
-                            <input type="hidden" name="csrf" value="{$token}">
-                            <p class="help-block">{$t('config_prompt_page_kind_info')}</p>
-                            <textarea class="form-control" name="page_kind_prompt" rows="8" maxlength="{$limit}">{$kindPrompt}</textarea>
-                            <button class="btn btn-primary" name="cmd[savePrompts]" type="submit" style="margin-top:.5rem">{$t('config_save')}</button>
-                        </form>
-                    </details>
+                    <p class="help-block">{$t('config_optimize_plan_info')}</p>
+                    {$planPrompts}
                 </div>
             </section>
             HTML;

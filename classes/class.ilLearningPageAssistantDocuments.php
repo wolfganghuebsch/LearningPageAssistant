@@ -331,6 +331,18 @@ final class ilLearningPageAssistantDocuments
         return $prompt !== '' || trim((string) ($row['checklist'] ?? '')) === '' ? $prompt : ilLearningPageAssistantPlugin::prompt('checklist_application_prompt');
     }
 
+    /** The id of the named school prompt "Arbeitsblatt nach Musterseite gliedern" (button "Vorlage anwenden"), or 0. */
+    public static function worksheetPatternEntry(): int
+    {
+        return (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_PATTERN_ENTRY, '0');
+    }
+
+    /** The id of the named school prompt "Fehlende Inhalte ergänzen" (button "Vorlage ergänzen"), or 0. */
+    public static function worksheetFillEntry(): int
+    {
+        return (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_FILL_ENTRY, '0');
+    }
+
     public static function isWorksheetPatternEntry(int $id): bool
     {
         return $id > 0 && (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_PATTERN_ENTRY, '0') === $id;

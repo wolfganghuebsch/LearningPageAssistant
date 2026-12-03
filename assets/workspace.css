@@ -1007,3 +1007,39 @@ body.lpa-prefs-active .lpa-preview {
 .lpa-has-polish:focus-within .lpa-polish {
     visibility: visible;
 }
+
+/* "Vorlage anwenden" and "Didaktische Tools" take a whole row; the two optimize buttons share one. */
+.lpa-perspectives .lpa-cell-wide,
+.lpa-perspectives .lpa-level-info,
+.lpa-perspectives .lpa-pattern-info {
+    grid-column: 1 / -1;
+}
+
+/* "Individuell optimieren": one entry with its reason below and the box "verstärken" at the right. */
+.lpa-block-choice-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.75rem;
+}
+
+.lpa-block-choice-row .lpa-block-choice {
+    flex: 1 1 auto;
+}
+
+.lpa-block-strengthen {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    margin: 0;
+    font-size: 0.8em;
+    font-weight: normal;
+    color: #5a6b7b;
+}
+
+.lpa-block-reason {
+    flex-basis: 100%;
+    margin-left: 1.5rem;
+    font-size: 0.85em;
+    color: #56677a;
+}
