@@ -3015,7 +3015,7 @@ class ilLearningPageAssistantChatGUI
         unset($block);
         // A numbered work order is a task block, whatever the cleanup made of it.
         foreach ($blocks as &$block) {
-            if (!isset($block['rows']) && $block['heading'] === 0 && ($block['callout'] ?? '') === '' && empty($block['solution']) && empty($block['solutionText']) && empty($block['listItem'])
+            if (!isset($block['rows']) && $block['heading'] === 0 && ($block['callout'] ?? '') === '' && empty($block['solution']) && empty($block['solutionText']) && empty($block['listItem']) && empty($block['asOriginal'])
                 && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?\d{1,2}[a-z]?[.)]\h+\S/u', $block['text'])) {
                 $block['callout'] = 'Interaction';
             }

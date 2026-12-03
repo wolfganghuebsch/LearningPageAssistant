@@ -1008,11 +1008,12 @@ class ilLearningPageAssistantLearningModule
         $solutionTab = null;
         $solutionCaption = null;
         // T4: the blocks of one task share one task box (an ILIAS block of style Interaction), with its tables and pictures.
+        // A sheet taken over as in the original (asOriginal) has no task boxes, as the sheet has none.
         $taskBox = null;
         $taskKey = null;
         foreach ($blocks as $index => $block) {
             $target = $root;
-            if (isset($block['task']) && empty($block['solution']) && (int) ($block['heading'] ?? 0) === 0) {
+            if (isset($block['task']) && empty($block['solution']) && empty($block['asOriginal']) && (int) ($block['heading'] ?? 0) === 0) {
                 if ($taskBox === null || $taskKey !== $block['task'] || $root->lastChild !== $taskBox->parentNode) {
                     $taskBox = $root->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Section'));
                     $taskBox->setAttribute('Characteristic', 'Interaction');
