@@ -895,11 +895,17 @@
         const update = () => { apply.disabled = !chosenChecks.size && !chosenSteps.size && !solutions; };
         const choices = document.createElement("div");
         choices.className = "lpa-block-choices";
-        const heading = text => {
+        // Every category is a box of its own with a coloured head, so that the areas stand out; kind gives the colour
+        // (check, own, colleague, learner, interactive). The following choices go into the box last opened.
+        let target = choices;
+        const heading = (text, kind) => {
+            target = document.createElement("div");
+            target.className = "lpa-check-group lpa-check-group-" + kind;
             const element = document.createElement("strong");
             element.className = "lpa-check-category";
             element.textContent = text;
-            choices.append(element);
+            target.append(element);
+            choices.append(target);
         };
         const choice = (text, checked, onChange) => {
             const label = document.createElement("label");
@@ -909,7 +915,7 @@
             checkbox.checked = checked;
             checkbox.addEventListener("change", () => { onChange(checkbox.checked, checkbox); update(); });
             label.append(checkbox, document.createTextNode(text));
-            choices.append(label);
+            target.append(label);
             return checkbox;
         };
         // 1. The checks of the administration by category.
@@ -917,7 +923,7 @@
         for (const check of checks) {
             if (check.category !== category) {
                 category = check.category;
-                heading(category);
+                heading(category, "check");
             }
             // The first group is "General" (the server sorts it first).
             const general = check.category === checks[0].category;
@@ -926,7 +932,7 @@
         }
         // 2. The base perspectives: the base prompt and every named prompt assigned to the button.
         for (const perspective of CHAIN) {
-            heading(t("ws_perspective_" + perspective));
+            heading(t("ws_perspective_" + perspective), perspective);
             for (const documentId of ["", ...(config.documents?.[perspective] ?? []).map(entry => entry.scope + ":" + entry.id)]) {
                 const id = perspective + "|" + documentId;
                 choice(promptLabel(perspective, documentId), false, checked => checked
@@ -934,7 +940,7 @@
             }
         }
         // 3. Interactive exercises: the building blocks, each with its prompt, and the solutions.
-        heading(t("ws_perspective_interactive"));
+        heading(t("ws_perspective_interactive"), "interactive");
         for (const block of BLOCKS) {
             const step = { block, document: "" };
             const named = block === "block_imagemap" ? [] : config.documents?.[block] ?? [];
@@ -951,7 +957,7 @@
                 for (const entry of named) select.add(new Option(entry.title, entry.scope + ":" + entry.id));
                 select.hidden = true;
                 select.addEventListener("change", () => { step.document = select.value; });
-                choices.append(select);
+                target.append(select);
             }
         }
         // Hiding and showing the solutions exclude each other.
@@ -1082,10 +1088,20 @@
         });
     }
 
+    /*
+     * The name of the prompt a step runs with. Without a named prompt the base perspectives say what their standard
+     * prompt does (e.g. "Lernziel und Lernweg schärfen") instead of only "standard"; "(mit meinem Text)" marks the
+     * teacher's own version of it. Building blocks keep "Standard".
+     */
     function promptLabel(perspective, documentId) {
         const item = documentId ? (config.documents?.[perspective] ?? []).find(entry => entry.scope + ":" + entry.id === documentId) : null;
         if (item) return t(item.scope === "own" ? "ws_document_own" : "ws_document_school", item.title);
-        return t((config.personalBase ?? []).includes(perspective) ? "ws_document_base_own" : "ws_document_base_school");
+        const personal = (config.personalBase ?? []).includes(perspective);
+        if (CHAIN.includes(perspective)) {
+            const name = t("ws_base_function_" + perspective);
+            return personal ? t("ws_base_function_personal", name) : name;
+        }
+        return t(personal ? "ws_document_base_own" : "ws_document_base_school");
     }
 
     /* The perspectives that "all one after another" runs, each with the prompt chosen below its button. */

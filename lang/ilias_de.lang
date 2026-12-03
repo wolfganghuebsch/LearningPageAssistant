@@ -164,7 +164,7 @@ ws_import_saved#:#Das Material ist jetzt auf der Seite gespeichert. Jetzt kannst
 ws_import_cleanup_failed#:#Die KI-Aufbereitung ist nicht gelungen. Rechts steht der ausgelesene Inhalt.
 ws_import_review_unavailable#:#Die KI-Prüfung konnte nicht abgeschlossen werden. Bitte prüfe den Entwurf vor dem Übernehmen.
 ws_page_not_empty#:#Diese Seite enthält schon Inhalt. Lege für einen Import eine neue, leere Seite an.
-ws_optimize_title#:#Seite optimieren mit Funktionen aus …
+ws_optimize_title#:#Seite prüfen und verbessern
 ws_perspective_own#:#Anwendersicht
 ws_perspective_colleague#:#Schulische Vorgaben
 ws_perspective_learner#:#Schülersicht
@@ -464,7 +464,7 @@ ws_block_apply_selected#:#Auswahl einfügen
 ws_block_batch_step#:#Schritt %d von %d: %s
 ws_block_batch_failed#:#Dieser Schritt konnte nicht ausgeführt werden: %s
 ws_block_prompt_question#:#Mit welchem Prompt soll „%s“ erstellt werden?
-ws_block_base_prompt#:#Baustein-Prompt
+ws_block_base_prompt#:#Standard
 config_prompt_block_hints#:#Baustein-Prompt: Gestufte Hilfen
 config_prompt_block_hints_info#:#Gilt für den Baustein „Gestufte Hilfen“: welche Aufgaben Hilfen bekommen, wie viele Stufen, ob die Lösung am Ende steht.
 config_prompt_block_flashcards#:#Baustein-Prompt: Lernkarten
@@ -601,8 +601,8 @@ config_frame_media#:#Bilder, Fragen und Überleitungen in Lernmodulen hervorhebe
 config_frame_media_info#:#Bilder bekommen einen dezenten Rahmen, ILIAS-Fragen einen eigenen Kasten mit farbigem Rand und Überleitungen (Textblöcke im Stil „Block“) einen sanft grauen, schwebenden Hintergrund ohne Rand. Das ändert nur die Darstellung in allen Lernmodulen, nicht den Inhalt der Seiten; ausgeschaltet sieht alles wieder aus wie vorher.
 ws_document_group_school#:#Systemvorgaben
 ws_document_group_own#:#Eigene Funktionen
-ws_document_base_school#:#Standardfunktion
-ws_document_base_own#:#Standardfunktion mit meinem Text
+ws_document_base_school#:#Standard
+ws_document_base_own#:#Standard (mit meinem Text)
 ws_style_Block#:#Überleitung
 design_title#:#Gestaltungsregeln der Schule
 design_fixed#:#gilt für alle Seiten · nur in der Administration änderbar
@@ -1298,7 +1298,7 @@ config_prompt_optional_features#:#Didaktische Bausteine
 config_prompt_source_fidelity_review#:#Quellentreue prüfen
 config_prompt_source_fidelity_review_info#:#Vergleicht den Entwurf mit der Vorlage auf fachliche Verluste oder unbelegte Änderungen.
 default_source_fidelity_review_prompt#:#Vergleiche bei der unabhängigen Prüfung den Entwurf mit der verfügbaren Vorlage. Melde fehlende, vervielfachte oder verfälschte Aufgaben, Zahlen, Tabellen, Bilder, Beschriftungen, Quellen und vorhandene Lösungen in teacher. Erhalte leere Antwortfelder und unterscheide fachlich relevante Inhalte von reinen Druckelementen. Melde fehlenden Zugriff auf eine Vorlage nur, wenn er den konkreten Abgleich verhindert.
-config_optimization_functions_heading#:#Grundfunktionen
+config_optimization_functions_heading#:#Standard-Prompts der Bereiche (Anwendersicht, Schulische Vorgaben, Schülersicht)
 worksheet_pattern_school_prompt#:#Überarbeite gezielt die Gliederung dieses Arbeitsblatts anhand der aktiven Musterseite. Verwende nur Abschnitte, die im Ausgangsmaterial eine Funktion haben: vorhandene Handlungssituation oder Einstieg, Arbeitsauftrag mit Teilaufgaben, zugehörige Materialien und vorhandene Angaben zur Abgabe oder zum erwarteten Ergebnis. Ordne vorhandene Elemente dazu sinnvoll um und erhalte die Reihenfolge der Teilaufgaben und die Zuordnung von Quellen, Bildern, Beschriftungen und Tabellen. Stelle eine vorhandene Handlungssituation in einen Informationsblock und fasse jeden Arbeitsauftrag mit seinen Teilaufgaben im Aufgabenblock zusammen. Gliedere Materialien mit Überschriften, verwende Zitatblöcke für zusammengehörige Quellenaussagen und nutze Datentabellen mit Kopfzeilen. Gestalte vorhandene Überleitungen im Stil Block. Erhalte Formeln, fachliche Aussagen und Lösungen. Ergänze keine neuen Lernziele, Aufgaben, Materialien, Tests, Lernkarten oder Kann-Listen und übernimm keine Inhalte aus der Musterseite. Sichtbares Ergebnis: Lege die Gliederung in der Reihenfolge des ausgegebenen blocks-Arrays fest. Verwende den Seitentitel einmal. Entferne sinngleiche Überschriften, auch wenn Wörter, Satzzeichen oder Wortfolge abweichen. Sammle verstreute Absätze zu Ausgangslage, beteiligten Personen und beruflichem Anlass direkt am Anfang unter genau einer Zwischenüberschrift „Handlungssituation“. Gib diese Absätze unmittelbar nacheinander als text-Blöcke mit style Information aus, damit ein gemeinsamer Kasten entsteht. Verwende keep für unveränderte Datentabellen, Bilder und andere geschützte Elemente und setze sie an ihrer passenden Position ein. Platziere Arbeitsaufträge sichtbar vor dem Material, auf das sie verweisen, sofern die Vorlage das zulässt. Einleitung und zugehörige Zitate bleiben zusammen. Wenn die Gliederung noch ungeordnet ist, reichen Wortlautkorrekturen und umbenannte Überschriften nicht aus. Pflichtstruktur: Setze nach dem Seitentitel einen Informationsblock mit je einer eigenen Zeile „Lernziel:“ und „Sozialform:“. Übernimm vorhandene Werte. Wenn ein Wert fehlt, schreibe hinter seine Bezeichnung „…“; leite keine Angabe ab. Danach kommen die Abschnitte „Handlungssituation“ und „Arbeitsauftrag“, sofern möglich vor dem Material. Bündele die vorhandene berufliche Ausgangslage als Information und formuliere vorhandene Aufgaben als eindeutige Handlungsanweisung mit Materialbezug und erkennbarem Ergebnis, ohne eine neue fachliche Anforderung einzuführen. Ein Hinweis oder eine Materialüberschrift ersetzt keinen Arbeitsauftrag. Fehlt die Handlungssituation oder eine Aufgabe in der Vorlage, setze unter der jeweiligen Überschrift einen nativen Informations- bzw. Aufgabenblock mit „…“.
 worksheet_pattern_school_title#:#Arbeitsblatt nach Musterseite gliedern
 worksheet_task_heading#:#Arbeitsauftrag
@@ -1545,3 +1545,7 @@ ws_check_none_chosen#:#Bitte mindestens eine Prüfung anhaken.
 ws_check_working#:#Ich prüfe die Seite …
 ws_check_clean#:#Ich habe nichts gefunden, das ich ändern müsste.
 ws_check_change#:#„%s“ → „%s“
+ws_base_function_own#:#Lernziel und Lernweg schärfen
+ws_base_function_colleague#:#Ohne Einweisung einsetzbar machen
+ws_base_function_learner#:#Verständlichkeit für Lernende prüfen
+ws_base_function_personal#:#%s (mit meinem Text)

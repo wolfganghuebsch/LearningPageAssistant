@@ -164,7 +164,7 @@ ws_import_saved#:#The material is now saved on the page. You can optimize it for
 ws_import_cleanup_failed#:#The AI preparation did not succeed. The extracted content is shown on the right.
 ws_import_review_unavailable#:#The AI review could not finish. Please check the draft before applying it.
 ws_page_not_empty#:#This page already has content. Create a new, empty page for an import.
-ws_optimize_title#:#Optimize the page with functions from …
+ws_optimize_title#:#Check and improve the page
 ws_perspective_own#:#the page author perspective
 ws_perspective_colleague#:#School guidelines
 ws_perspective_learner#:#the learner perspective
@@ -460,7 +460,7 @@ ws_block_question#:#Which building block would you like to add?
 ws_block_selftest#:#Self-test (question → answer)
 ws_block_all#:#Everything suitable at once
 ws_block_prompt_question#:#Which prompt should be used for "%s"?
-ws_block_base_prompt#:#Building block prompt
+ws_block_base_prompt#:#Standard
 config_prompt_block_hints#:#Building block prompt: graded hints
 config_prompt_block_hints_info#:#Applies to the building block "Graded hints": which tasks get hints, how many levels, whether the solution is given.
 config_prompt_block_flashcards#:#Building block prompt: flashcards
@@ -601,8 +601,8 @@ config_frame_media#:#Highlight images, questions and transitions in learning mod
 config_frame_media_info#:#Images get a subtle frame, ILIAS questions a box with a coloured edge and transitions (text blocks in the style "Block") a soft grey floating background without border. This changes only the look in all learning modules, not the content; switched off, everything looks as before.
 ws_document_group_school#:#System presets
 ws_document_group_own#:#My functions
-ws_document_base_school#:#Default function
-ws_document_base_own#:#Default function with my text
+ws_document_base_school#:#Standard
+ws_document_base_own#:#Standard (with my text)
 ws_style_Block#:#Transition
 design_title#:#Design rules of the school
 design_fixed#:#applies to all pages · changeable only in the administration
@@ -1298,7 +1298,7 @@ config_prompt_optional_features#:#Learning activities
 config_prompt_source_fidelity_review#:#Check source fidelity
 config_prompt_source_fidelity_review_info#:#Compares the draft with the source for missing content or unsupported changes.
 default_source_fidelity_review_prompt#:#During the independent review, compare the draft with the available source. Report missing, duplicated or distorted tasks, numbers, tables, images, captions, sources and existing solutions in teacher. Preserve blank answer fields and distinguish meaningful content from print-only elements. Report an unavailable source only if it prevents the specific comparison.
-config_optimization_functions_heading#:#Core functions
+config_optimization_functions_heading#:#Standard prompts of the areas (own view, school guidelines, learner view)
 worksheet_pattern_school_prompt#:#Restructure this worksheet using the enabled sample page. Use only sections supported by the source: an existing scenario or introduction, tasks and their subtasks, related materials, and any existing submission or expected outcome. Reorder existing elements as needed while preserving the order of subtasks and the connection between sources, images, captions, and tables. Use an Information block for an existing scenario and one Interaction block per task with its subtasks. Use section headings for materials, Citation blocks for related quotations, and data tables with headers. Style existing transitions as Block. Preserve formulas, subject content, and solutions. Add no objectives, tasks, materials, tests, flashcards, or self-assessment lists. Use the sample page only as a design reference. Make the restructuring visible in the order of the output blocks array. Use the page title once and remove headings that repeat the same idea in different words or punctuation. Consolidate paragraphs about the initial situation, people, and purpose at the start under one Scenario heading. Output those paragraphs consecutively as text blocks with style Information so that they form one box. Use keep for intact tables, images, and other protected elements in their appropriate positions. Show tasks before their referenced materials where the source permits. Keep introductions with their quotations. If the structure is disordered, wording changes and renamed headings alone are insufficient. Required structure: after the page title, add an Information block with separate Learning objective and Working arrangement lines. Copy any existing values. Use an ellipsis for missing values. Follow with Scenario and Task sections, before the materials where possible. Group the existing professional situation in an Information box. Make existing tasks actionable by identifying what to do, the relevant source, and the expected output without adding requirements. A hint or material heading is insufficient. If the scenario or task is missing, add an Information or Interaction block, respectively, with an ellipsis below its heading.
 worksheet_pattern_school_title#:#Structure the worksheet using the sample page
 worksheet_task_heading#:#Task
@@ -1545,3 +1545,7 @@ ws_check_none_chosen#:#Please tick at least one check.
 ws_check_working#:#Checking the page …
 ws_check_clean#:#I found nothing that needs changing.
 ws_check_change#:#"%s" → "%s"
+ws_base_function_own#:#Sharpen learning goal and learning path
+ws_base_function_colleague#:#Make it usable without briefing
+ws_base_function_learner#:#Check clarity for learners
+ws_base_function_personal#:#%s (with my text)
