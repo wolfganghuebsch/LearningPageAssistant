@@ -54,7 +54,7 @@
                 const response = await fetch(config.endpoint, {
                     method: "POST",
                     credentials: "same-origin",
-                    headers: { "Content-Type": "application/json", "X-Schulassistenz-CSRF": config.csrf },
+                    headers: { "Content-Type": "application/json", "X-XLPA-CSRF": config.csrf },
                     body: JSON.stringify({ action: "learner_chat", refId: config.refId, pageId: config.pageId,
                         question, conversation: history.slice(-8) })
                 });

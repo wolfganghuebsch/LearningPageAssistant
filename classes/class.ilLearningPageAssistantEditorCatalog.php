@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class ilLearningPageImportEditorCatalog
+final class ilLearningPageAssistantEditorCatalog
 {
     // Native page-element IDs and purpose for the ILIAS 10 learning module editor.
     private const ILIAS_10_ELEMENTS = [

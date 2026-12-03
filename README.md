@@ -12,11 +12,11 @@ Learning Page Assistant (Lernseiten-Assistent) is an ILIAS plugin for turning Wo
 
 ## Installation
 
-The plugin ID is `xlpa`. The plugin directory must be named `LearningPageImport`.
+The plugin ID is `xlpa`. The plugin directory must be named `LearningPageAssistant`.
 
-1. In the ILIAS installation, clone this repository into `public/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/LearningPageImport`.
+1. In the ILIAS installation, clone this repository into `public/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/LearningPageAssistant`.
 2. Run `composer dump-autoload` from the ILIAS root or use the equivalent step in your deployment.
-3. In **Administration → Plugins**, install and activate **LearningPageImport**.
+3. In **Administration → Plugins**, install and activate **LearningPageAssistant**.
 4. Open **Configure → AI connection** to configure your service, model and credentials. Use the **Prompts**, **Functions**, **Levels** and **Sample page** tabs to configure the workflow.
 
 On an existing installation, run the ILIAS plugin update as needed and reload plugin languages after deploying changes to the language files.
@@ -26,7 +26,7 @@ On an existing installation, run the ILIAS plugin update as needed and reload pl
 - ILIAS 10 with PHP cURL, DOM, mbstring and ZIP support.
 - PDF processing uses Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`, `pdftohtml`), Tesseract with German and English data, Imagick, the `timeout` command and PHP `proc_open`.
 - Optional QR recognition uses `zbarimg` (Debian and Ubuntu package `zbar-tools`).
-- Set `SCHULASSISTENZ_CONFIG_KEY` to a 64-character hexadecimal value for encrypted API key storage.
+- Set `XLPA_CONFIG_KEY` to a 64-character hexadecimal value for encrypted API key storage (the older name `SCHULASSISTENZ_CONFIG_KEY` is still read).
 
 The repository contains the plugin. ILIAS, the command-line tools and the configured AI service are supplied by the deployment.
 

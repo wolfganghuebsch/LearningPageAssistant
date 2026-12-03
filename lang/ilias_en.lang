@@ -209,7 +209,7 @@ config_key_info#:#Stored encrypted. Leave empty to keep the current key.
 config_key_none#:#No usable key has been saved yet.
 config_key_present#:#A key is saved.
 config_key_invalid#:#Please enter an API key without spaces.
-config_key_encryption_missing#:#Server-side encryption is missing (SCHULASSISTENZ_CONFIG_KEY).
+config_key_encryption_missing#:#Server-side encryption is missing (XLPA_CONFIG_KEY).
 config_url_invalid#:#Please enter a valid https address.
 config_model_invalid#:#The model name contains invalid characters.
 config_connection_saved#:#The AI connection was saved.

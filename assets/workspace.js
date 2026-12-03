@@ -156,7 +156,7 @@
             credentials: "same-origin",
             headers: {
                 ...(!multipart && { "Content-Type": "application/json" }),
-                "X-Schulassistenz-CSRF": config.csrf
+                "X-XLPA-CSRF": config.csrf
             },
             body: multipart ? payload : JSON.stringify({ ...payload, contextRef: config.refId })
         });

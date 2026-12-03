@@ -2,25 +2,25 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/class.ilLearningPageImportEditorCatalog.php';
-require_once __DIR__ . '/class.ilLearningPageImportPreferences.php';
-require_once __DIR__ . '/class.ilLearningPageImportOptimizer.php';
-require_once __DIR__ . '/class.ilLearningPageImportDocuments.php';
-require_once __DIR__ . '/class.ilLearningPageImportFeedback.php';
-require_once __DIR__ . '/class.ilLearningPageImportPattern.php';
-require_once __DIR__ . '/class.ilLearningPageImportPagePlan.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantEditorCatalog.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantPreferences.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantOptimizer.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantDocuments.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantFeedback.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantPattern.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantPagePlan.php';
 
 /**
- * @ilCtrl_IsCalledBy ilLearningPageImportChatGUI: ilUIPluginRouterGUI
+ * @ilCtrl_IsCalledBy ilLearningPageAssistantChatGUI: ilUIPluginRouterGUI
  */
-class ilLearningPageImportChatGUI
+class ilLearningPageAssistantChatGUI
 {
     public static function csrfToken(): string
     {
-        $token = ilSession::get('schab_chat_csrf');
+        $token = ilSession::get('xlpa_chat_csrf');
         if (!is_string($token) || $token === '') {
             $token = bin2hex(random_bytes(32));
-            ilSession::set('schab_chat_csrf', $token);
+            ilSession::set('xlpa_chat_csrf', $token);
         }
         return $token;
     }
@@ -35,7 +35,7 @@ class ilLearningPageImportChatGUI
             // The full details of the error go to the ILIAS log, where administrators can find them.
             $DIC->logger()->root()->error('Learning Page Assistant: ' . $error::class . ': ' . $error->getMessage() . ' @ ' . $error->getFile() . ':' . $error->getLine());
             // The browser only gets a general message, so that class names, messages and server paths are not exposed.
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('assistant_unavailable')]);
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('assistant_unavailable')]);
         }
     }
 
@@ -45,9 +45,9 @@ class ilLearningPageImportChatGUI
 
         $db = $DIC->database();
         $plugin = $db->fetchAssoc($db->query('SELECT active FROM il_plugin WHERE plugin_id = '
-            . $db->quote(ilLearningPageImportPlugin::activeId(), 'text')));
+            . $db->quote(ilLearningPageAssistantPlugin::activeId(), 'text')));
         if ((int) ($plugin['active'] ?? 0) !== 1 || $DIC->user()->isAnonymous()) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('chat_access_denied')]);
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('chat_access_denied')]);
         }
 
         $request = $DIC->http()->request();
@@ -55,10 +55,10 @@ class ilLearningPageImportChatGUI
             $this->workspace($request->getQueryParams());
         }
         if ($request->getMethod() !== 'POST') {
-            $this->respond(405, ['error' => ilLearningPageImportPlugin::text('chat_post_required')]);
+            $this->respond(405, ['error' => ilLearningPageAssistantPlugin::text('chat_post_required')]);
         }
-        if (!hash_equals(self::csrfToken(), $request->getHeaderLine('X-Schulassistenz-CSRF'))) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('reload_ilias_page')]);
+        if (!hash_equals(self::csrfToken(), $request->getHeaderLine('X-XLPA-CSRF'))) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('reload_ilias_page')]);
         }
 
         if (str_starts_with($request->getHeaderLine('Content-Type'), 'multipart/form-data')) {
@@ -71,15 +71,15 @@ class ilLearningPageImportChatGUI
         if (($body['action'] ?? null) === 'learner_chat') {
             $this->learnerChat(is_array($body) ? $body : []);
         }
-        if (!is_int($body['contextRef'] ?? null) || !ilLearningPageImportLearningModule::canAppendPages($body['contextRef'])) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('chat_module_write_required')]);
+        if (!is_int($body['contextRef'] ?? null) || !ilLearningPageAssistantLearningModule::canAppendPages($body['contextRef'])) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('chat_module_write_required')]);
         }
         $action = $body['action'] ?? 'help';
         if ($action === 'feedback_send') {
             global $DIC;
-            $saved = ilLearningPageImportFeedback::add($DIC->user()->getId(), (int) $body['contextRef'],
+            $saved = ilLearningPageAssistantFeedback::add($DIC->user()->getId(), (int) $body['contextRef'],
                 is_int($body['pageId'] ?? null) ? $body['pageId'] : 0, $body['text'] ?? null);
-            $this->respond($saved ? 200 : 400, $saved ? ['saved' => true] : ['error' => ilLearningPageImportPlugin::text('feedback_failed')]);
+            $this->respond($saved ? 200 : 400, $saved ? ['saved' => true] : ['error' => ilLearningPageAssistantPlugin::text('feedback_failed')]);
         }
         if (in_array($action, ['prefs_list', 'prefs_add', 'prefs_update', 'prefs_delete'], true)) {
             $this->preferencesCommand($action, $body);
@@ -115,12 +115,12 @@ class ilLearningPageImportChatGUI
             $proposal = $body['proposal'] ?? null;
             $answer = $body['answer'] ?? null;
             if (!is_string($proposal) || strlen($proposal) > 4000 || !is_string($answer) || strlen($answer) > 6000) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('editor_proposal_unclear')]);
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('editor_proposal_unclear')]);
             }
             $text = $this->requestModel([
-                'model' => ilLearningPageImportPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 500,
+                'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 500,
                 'text' => ['format' => ['type' => 'json_object']],
-                'instructions' => ilLearningPageImportPlugin::prompt('editor_proposal_interpretation_prompt'),
+                'instructions' => ilLearningPageAssistantPlugin::prompt('editor_proposal_interpretation_prompt'),
                 'input' => json_encode(['proposal' => $proposal, 'answer' => $answer], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ], 20);
             $result = json_decode($text, true);
@@ -128,12 +128,12 @@ class ilLearningPageImportChatGUI
             $this->respond(200, ['decision' => in_array($decision, ['accept', 'reject', 'new_request', 'clarify'], true) ? $decision : 'clarify']);
         }
         if ($action === 'editor_catalog') {
-            $this->respond(200, ['elements' => ilLearningPageImportEditorCatalog::insertionTypes(
+            $this->respond(200, ['elements' => ilLearningPageAssistantEditorCatalog::insertionTypes(
                 $body['contextRef'], (int) ($body['pageId'] ?? 0)
             )]);
         }
         if ($action === 'accordion_help') {
-            $matches = ilLearningPageImportHelp::find('Akkordeon Seiteneditor aufklappen', true);
+            $matches = ilLearningPageAssistantHelp::find('Akkordeon Seiteneditor aufklappen', true);
             $titles = [];
             foreach ($matches as $match) {
                 if (preg_match('/akkordeon|accordion/iu', $match['title'])) {
@@ -146,7 +146,7 @@ class ilLearningPageImportChatGUI
             $this->savedPageCommand($action, $body);
         }
         if ($action === 'find_module_solutions') {
-            $pages = ilLearningPageImportSavedPage::findModuleSolutions($body['contextRef'], (int) ($body['pageId'] ?? 0));
+            $pages = ilLearningPageAssistantSavedPage::findModuleSolutions($body['contextRef'], (int) ($body['pageId'] ?? 0));
             $this->respond(200, ['pages' => $pages]);
         }
         if ($action === 'identify_page_answers') {
@@ -155,17 +155,17 @@ class ilLearningPageImportChatGUI
                 'text' => $block['text'], 'canMove' => $block['removable'], 'heading' => $block['heading'],
             ], $snapshot['draft']['blocks']);
             $reply = $this->requestModel([
-                'model' => ilLearningPageImportPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 1800,
+                'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 1800,
                 'text' => ['format' => ['type' => 'json_object']],
-                'instructions' => ilLearningPageImportPlugin::prompt('identify_answers_prompt'),
+                'instructions' => ilLearningPageAssistantPlugin::prompt('identify_answers_prompt'),
                 'input' => json_encode([
                     'blocks' => $blocks,
-                    'pageContext' => ilLearningPageImportSavedPage::searchContext($snapshot['document'], 'Lösungen Antworten Aufgaben solutions answers exercises'),
+                    'pageContext' => ilLearningPageAssistantSavedPage::searchContext($snapshot['document'], 'Lösungen Antworten Aufgaben solutions answers exercises'),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ], 45);
             $result = json_decode($reply, true);
-            $groups = ilLearningPageImportSavedPage::validateAnswerGroups($snapshot, $result['groups'] ?? null);
-            ilSession::set('schab_semantic_answers', [
+            $groups = ilLearningPageAssistantSavedPage::validateAnswerGroups($snapshot, $result['groups'] ?? null);
+            ilSession::set('xlpa_semantic_answers', [
                 'version' => $snapshot['version'], 'target' => $body['target'], 'pageId' => $body['pageId'], 'groups' => $groups
             ]);
             $this->respond(200, ['solutionGroups' => $groups]);
@@ -189,9 +189,9 @@ class ilLearningPageImportChatGUI
         $wordReview = $classifyMode || $auditMode || $reviseMode || $rebuildMode;
         if ($action === 'audit_word') {
             $drafts = $this->wordDrafts($body['token'] ?? null, $body['layout'] ?? null);
-            if (ilLearningPageImportLearningModule::hasWorksheetLayoutTable($drafts[0])) {
+            if (ilLearningPageAssistantLearningModule::hasWorksheetLayoutTable($drafts[0])) {
                 $this->respond(200, [
-                    'summary' => ilLearningPageImportPlugin::text('audit_layout_table_summary'),
+                    'summary' => ilLearningPageAssistantPlugin::text('audit_layout_table_summary'),
                     'findings' => [],
                     'needsRebuild' => true,
                 ]);
@@ -200,31 +200,31 @@ class ilLearningPageImportChatGUI
         if ($action === 'create_module') {
             $this->createModule($body['draftToken'] ?? null);
         }
-        $question = $wordReview ? ilLearningPageImportPlugin::text('review_word_preview') : ($body['question'] ?? null);
+        $question = $wordReview ? ilLearningPageAssistantPlugin::text('review_word_preview') : ($body['question'] ?? null);
         if (!is_string($question) || trim($question) === '' || strlen($question) > 3000) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('search_question_required')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('search_question_required')]);
         }
 
         $draftMode = $action === 'draft_module';
         $target = $body['target'] ?? 0;
-        if ($draftMode && (!is_int($target) || !ilLearningPageImportLearningModule::canCreate($target))) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('module_creation_permission_missing')]);
+        if ($draftMode && (!is_int($target) || !ilLearningPageAssistantLearningModule::canCreate($target))) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('module_creation_permission_missing')]);
         }
-        $sources = $draftMode || $wordReview ? [] : ilLearningPageImportHelp::find($question, $explainMode);
+        $sources = $draftMode || $wordReview ? [] : ilLearningPageAssistantHelp::find($question, $explainMode);
         if (!$draftMode && !$explainMode && !$wordReview && $sources === []) {
-            $this->respond(200, ['reply' => ilLearningPageImportPlugin::text('help_no_matching_excerpt'), 'sources' => []]);
+            $this->respond(200, ['reply' => ilLearningPageAssistantPlugin::text('help_no_matching_excerpt'), 'sources' => []]);
         }
 
         $context = array_map(
             static fn(array $source): array => ['title' => $source['title'], 'text' => $source['text']],
             $sources
         );
-        $instructions = $draftMode ? ilLearningPageImportPlugin::prompt('initial_page_prompt')
-            : ilLearningPageImportPlugin::prompt('help_answer_prompt');
+        $instructions = $draftMode ? ilLearningPageAssistantPlugin::prompt('initial_page_prompt')
+            : ilLearningPageAssistantPlugin::prompt('help_answer_prompt');
         if ($explainMode) {
-            $instructions = ilLearningPageImportPlugin::prompt('page_chat_prompt');
+            $instructions = ilLearningPageAssistantPlugin::prompt('page_chat_prompt');
             if ($editorHelp) {
-                $instructions .= "\n" . ilLearningPageImportPlugin::prompt('editor_help_followup_prompt');
+                $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('editor_help_followup_prompt');
             }
         }
         $page = $body['page'] ?? '';
@@ -235,12 +235,12 @@ class ilLearningPageImportChatGUI
         if ($wordReview) {
             if ($savedPageAudit) {
                 $target = $body['target'] ?? null;
-                if (!is_int($target) || !ilLearningPageImportLearningModule::canAppendPages($target)) {
-                    $this->respond(403, ['error' => ilLearningPageImportPlugin::text('module_edit_permission_missing')]);
+                if (!is_int($target) || !ilLearningPageAssistantLearningModule::canAppendPages($target)) {
+                    $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('module_edit_permission_missing')]);
                 }
                 $pageText = $body['page'] ?? null;
                 if (!is_string($pageText) || trim($pageText) === '' || strlen($pageText) > 35000) {
-                    $this->respond(400, ['error' => ilLearningPageImportPlugin::text('audit_text_unavailable')]);
+                    $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('audit_text_unavailable')]);
                 }
                 $drafts = [];
             } elseif ($savedRevision || $structuredPageAudit) {
@@ -280,11 +280,11 @@ class ilLearningPageImportChatGUI
                         && ($reviseMode || $auditMode || $block['heading'] === 0);
                     $bytes += strlen($block['text']) + strlen($block['hintAfter']['text'] ?? '');
                     if ($bytes > 35000 || count($sections) >= 400) {
-                        $this->respond(400, ['error' => ilLearningPageImportPlugin::text('block_analysis_document_too_long')]);
+                        $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('block_analysis_document_too_long')]);
                     }
                     if ($eligible) {
                         $candidates[$id] = $block['heading'] > 0
-                            || in_array($block['callout'] ?? '', ilLearningPageImportLearningModule::HEADING_STYLES, true);
+                            || in_array($block['callout'] ?? '', ilLearningPageAssistantLearningModule::HEADING_STYLES, true);
                         if ($savedRevision && ($block['removable'] ?? false) && count($draft['blocks']) > 1) {
                             $removable[$id] = true;
                         }
@@ -314,19 +314,19 @@ class ilLearningPageImportChatGUI
                         ...($savedRevision ? ['entfernbar' => isset($removable[$id]), 'textblock' => $block['block'] ?? '',
                             'umgestaltbar' => isset($restylable[$id])] : []),
                         ...($classifyMode && $eligible
-                            ? ['hervorhebung_moeglich' => ilLearningPageImportLearningModule::allowsAutomaticCallout($block, 'Information')]
+                            ? ['hervorhebung_moeglich' => ilLearningPageAssistantLearningModule::allowsAutomaticCallout($block, 'Information')]
                             : []),
                         'hinweis_moeglich' => $eligible || ($auditMode && isset($block['rows'])),
                     ];
                 }
             }
-            $instructions = ilLearningPageImportPlugin::prompt('block_classification_prompt')
-                . "\n" . ilLearningPageImportPlugin::prompt('callout_style_guidance_prompt');
+            $instructions = ilLearningPageAssistantPlugin::prompt('block_classification_prompt')
+                . "\n" . ilLearningPageAssistantPlugin::prompt('callout_style_guidance_prompt');
             $input = ['abschnitte' => $sections];
             $pdfRebuild = false;
             if ($rebuildMode) {
-                $settings = ilLearningPageImportPlugin::settings();
-                $pendingImport = ilSession::get('schab_word_draft');
+                $settings = ilLearningPageAssistantPlugin::settings();
+                $pendingImport = ilSession::get('xlpa_word_draft');
                 $input['bildbeschriftungen'] = array_filter(array_map(
                     static fn(array $image): string => (string) ($image['alt'] ?? ''),
                     $pendingImport['draft']['media'] ?? []
@@ -337,87 +337,87 @@ class ilLearningPageImportChatGUI
                 if ($pdfRebuild) {
                     if (($pendingImport['draft']['pdfCleanupStarted'] ?? false)
                         || ($pendingImport['draft']['pdfCleanupComplete'] ?? false)) {
-                        $this->respond(409, ['error' => ilLearningPageImportPlugin::text('pdf_cleanup_already_started')]);
+                        $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('pdf_cleanup_already_started')]);
                     }
                     $pendingImport['draft']['pdfCleanupStarted'] = true;
-                    ilSession::set('schab_word_draft', $pendingImport);
+                    ilSession::set('xlpa_word_draft', $pendingImport);
                     if (is_array($pendingImport['draft']['plan'] ?? null)) {
                         $this->respondWithPagePlan($pendingImport, (string) $body['token']);
                     }
                 }
-                $instructions = ilLearningPageImportPlugin::workflowPrompt($pdfRebuild ? 'pdf_text_import' : 'word_import')
+                $instructions = ilLearningPageAssistantPlugin::workflowPrompt($pdfRebuild ? 'pdf_text_import' : 'word_import')
                     . self::importDesignPrompt()
-                    . ilLearningPageImportPreferences::promptBlock($DIC->user()->getId());
+                    . ilLearningPageAssistantPreferences::promptBlock($DIC->user()->getId());
             }
             if ($reviseMode) {
                 $revision = $body['revision'] ?? null;
                 if (!is_string($revision) || trim($revision) === '' || strlen($revision) > 6000) {
-                    $this->respond(400, ['error' => ilLearningPageImportPlugin::text('revision_request_required')]);
+                    $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
                 }
                 $input['aenderungswunsch'] = $revision;
-                $perspective = in_array($body['perspective'] ?? null, ilLearningPageImportDocuments::BUTTONS, true) ? $body['perspective'] : null;
+                $perspective = in_array($body['perspective'] ?? null, ilLearningPageAssistantDocuments::BUTTONS, true) ? $body['perspective'] : null;
                 $optimizePage = $savedRevision && ($perspective !== null
-                    || $revision === ilLearningPageImportPlugin::text('saved_page_improve_request'));
+                    || $revision === ilLearningPageAssistantPlugin::text('saved_page_improve_request'));
                 $assessLevel = $optimizePage && ($body['assessLevel'] ?? false) === true;
                 if ($optimizePage && !$assessLevel) {
                     $level = $body['targetLevel'] ?? null;
                     if (!is_string($level) || trim($level) === '' || mb_strlen($level) > 200) {
-                        $this->respond(400, ['error' => ilLearningPageImportPlugin::text('saved_page_level_invalid')]);
+                        $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_level_invalid')]);
                     }
                     $input['bestaetigtes_zielniveau'] = trim($level);
-                    $levelPrompt = ilLearningPageImportPlugin::levelPrompt($level);
+                    $levelPrompt = ilLearningPageAssistantPlugin::levelPrompt($level);
                     if ($levelPrompt !== '') $input['zielniveau_beschreibung'] = $levelPrompt;
                 }
                 $input['ilias_hilfe'] = array_map(static fn(array $entry): array => [
                     'title' => $entry['title'], 'text' => $entry['text'],
-                ], ilLearningPageImportHelp::find($revision, true));
+                ], ilLearningPageAssistantHelp::find($revision, true));
                 if ($savedRevision) {
-                    $pageLayout = ilLearningPageImportSavedPage::layout($saved);
+                    $pageLayout = ilLearningPageAssistantSavedPage::layout($saved);
                     $input['seitenaufbau'] = $pageLayout;
-                    $input['seitenkontext'] = ilLearningPageImportSavedPage::searchContext($saved['document'], $revision);
-                    $editorTypes = ilLearningPageImportEditorCatalog::insertionTypes($body['target'], $body['pageId']);
-                    $input['editor_actions'] = ilLearningPageImportEditorCatalog::operations();
-                    $input['editor_elements'] = ilLearningPageImportEditorCatalog::describeInsertionTypes($editorTypes);
+                    $input['seitenkontext'] = ilLearningPageAssistantSavedPage::searchContext($saved['document'], $revision);
+                    $editorTypes = ilLearningPageAssistantEditorCatalog::insertionTypes($body['target'], $body['pageId']);
+                    $input['editor_actions'] = ilLearningPageAssistantEditorCatalog::operations();
+                    $input['editor_elements'] = ilLearningPageAssistantEditorCatalog::describeInsertionTypes($editorTypes);
                 }
-                $instructions = ilLearningPageImportPlugin::prompt('draft_text_revision_prompt');
+                $instructions = ilLearningPageAssistantPlugin::prompt('draft_text_revision_prompt');
                 if ($savedRevision) {
-                    $instructions .= "\n" . ilLearningPageImportPlugin::prompt('saved_page_text_revision_prompt');
-                    $instructions .= "\n" . ilLearningPageImportPlugin::prompt('editor_action_selection_prompt');
-                    $instructions .= "\n" . ilLearningPageImportPlugin::prompt('move_page_media_prompt');
-                    $instructions .= ilLearningPageImportPreferences::promptBlock($DIC->user()->getId())
-                        . "\n" . ilLearningPageImportPlugin::prompt('recognise_preferences_prompt');
+                    $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('saved_page_text_revision_prompt');
+                    $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('editor_action_selection_prompt');
+                    $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('move_page_media_prompt');
+                    $instructions .= ilLearningPageAssistantPreferences::promptBlock($DIC->user()->getId())
+                        . "\n" . ilLearningPageAssistantPlugin::prompt('recognise_preferences_prompt');
                     if ($optimizePage) {
-                        $instructions .= "\n" . ilLearningPageImportPlugin::prompt('inline_page_optimization_prompt');
+                        $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('inline_page_optimization_prompt');
                         if ($perspective === 'interactive') {
-                            $instructions .= "\n" . ilLearningPageImportPlugin::prompt('inline_interactivity_prompt');
+                            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('inline_interactivity_prompt');
                         }
                         if ($perspective !== null) {
                             $instructions .= "\nRevision perspective (school instructions): "
-                                . ilLearningPageImportPlugin::prompt('perspective_' . $perspective . '_prompt')
-                                . "\n" . ilLearningPageImportPlugin::prompt('apply_perspective_edits_prompt');
+                                . ilLearningPageAssistantPlugin::prompt('perspective_' . $perspective . '_prompt')
+                                . "\n" . ilLearningPageAssistantPlugin::prompt('apply_perspective_edits_prompt');
                         }
                     }
                 }
             }
             if ($auditMode) {
-                $settings = ilLearningPageImportPlugin::settings();
-                $instructions = ilLearningPageImportPlugin::prompt('page_audit_workflow_prompt')
-                    . "\n" . ilLearningPageImportPlugin::prompt('audit_prompt')
-                    . "\n" . ilLearningPageImportPlugin::prompt('quality_prompt')
-                    . "\n" . ilLearningPageImportPlugin::prompt('callout_style_guidance_prompt');
+                $settings = ilLearningPageAssistantPlugin::settings();
+                $instructions = ilLearningPageAssistantPlugin::prompt('page_audit_workflow_prompt')
+                    . "\n" . ilLearningPageAssistantPlugin::prompt('audit_prompt')
+                    . "\n" . ilLearningPageAssistantPlugin::prompt('quality_prompt')
+                    . "\n" . ilLearningPageAssistantPlugin::prompt('callout_style_guidance_prompt');
                 if ($savedPageAudit) {
                     $input = ['sichtbare_lernmodulseite' => $pageText];
-                    $instructions .= "\n" . ilLearningPageImportPlugin::customPrompt('visible_page_audit_prompt', $settings);
+                    $instructions .= "\n" . ilLearningPageAssistantPlugin::customPrompt('visible_page_audit_prompt', $settings);
                 } elseif (!$structuredPageAudit) {
-                    $pending = ilSession::get('schab_word_draft');
+                    $pending = ilSession::get('xlpa_word_draft');
                     if (isset($pending['originalText'])) {
                         $input['originaltext_zum_abgleich'] = $pending['originalText'];
                         $input['urspruengliche_beispieltabellen'] = $pending['originalNestedTables'] ?? [];
-                        $instructions .= "\n" . ilLearningPageImportPlugin::customPrompt('source_comparison_audit_prompt', $settings);
+                        $instructions .= "\n" . ilLearningPageAssistantPlugin::customPrompt('source_comparison_audit_prompt', $settings);
                     }
                     $input['importhinweis'] = !empty($pending['draft']['images'])
-                        ? ilLearningPageImportPlugin::text('word_images_partially_imported')
-                        : ilLearningPageImportPlugin::text('word_images_linked_locally');
+                        ? ilLearningPageAssistantPlugin::text('word_images_partially_imported')
+                        : ilLearningPageAssistantPlugin::text('word_images_linked_locally');
                 }
             }
         }
@@ -427,20 +427,20 @@ class ilLearningPageImportChatGUI
             $refId = $body['contextRef'];
             if (is_int($pageId) && $pageId > 0 && ilLMObject::_lookupType($pageId) === 'pg'
                 && ilLMObject::_lookupContObjID($pageId) === ilObject::_lookupObjId($refId)) {
-                ilLearningPageImportLearningModule::ensurePageObject($refId, $pageId);
+                ilLearningPageAssistantLearningModule::ensurePageObject($refId, $pageId);
                 $document = new DOMDocument();
                 $xml = (new ilLMPage($pageId))->getXMLContent();
                 if ($xml !== '' && stripos($xml, '<!DOCTYPE') === false
                     && $document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
-                    $pageContext = ilLearningPageImportSavedPage::searchContext($document, $question) ?: $pageContext;
+                    $pageContext = ilLearningPageAssistantSavedPage::searchContext($document, $question) ?: $pageContext;
                 }
             }
             $input = ['frage' => $question, 'seitentext' => $pageContext, 'ilias_hilfe' => $context];
             if ($editorHelp) {
-                $input['editor_elements'] = ilLearningPageImportEditorCatalog::describeInsertionTypes(
-                    ilLearningPageImportEditorCatalog::insertionTypes($refId, is_int($pageId) ? $pageId : 0)
+                $input['editor_elements'] = ilLearningPageAssistantEditorCatalog::describeInsertionTypes(
+                    ilLearningPageAssistantEditorCatalog::insertionTypes($refId, is_int($pageId) ? $pageId : 0)
                 );
-                $input['editor_actions'] = ilLearningPageImportEditorCatalog::operations();
+                $input['editor_actions'] = ilLearningPageAssistantEditorCatalog::operations();
             }
             $input['ansicht'] = is_string($body['view'] ?? null) ? mb_strcut($body['view'], 0, 500) : '';
             $conversation = $body['conversation'] ?? [];
@@ -455,20 +455,20 @@ class ilLearningPageImportChatGUI
             $input['antwortformat'] = 'JSON';
         }
         if (!$rebuildMode && ($draftMode || $reviseMode || $auditMode)) {
-            $instructions .= "\n" . ilLearningPageImportPlugin::customPrompt('school_guidelines_scope_prompt', ilLearningPageImportPlugin::settings()) . "\n"
-                . ilLearningPageImportPlugin::learningPageGuidelines(ilLearningPageImportPlugin::settings());
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::customPrompt('school_guidelines_scope_prompt', ilLearningPageAssistantPlugin::settings()) . "\n"
+                . ilLearningPageAssistantPlugin::learningPageGuidelines(ilLearningPageAssistantPlugin::settings());
         }
         if (!empty($assessLevel)) {
             // The level prompt and the levels of the administration; the AI has to choose one of them.
-            $levels = ilLearningPageImportPlugin::levels();
-            $instructions = ilLearningPageImportPlugin::prompt('level_prompt')
-                . "\n" . ilLearningPageImportPlugin::prompt('target_level_response_prompt');
+            $levels = ilLearningPageAssistantPlugin::levels();
+            $instructions = ilLearningPageAssistantPlugin::prompt('level_prompt')
+                . "\n" . ilLearningPageAssistantPlugin::prompt('target_level_response_prompt');
             $input['niveaustufen'] = $levels;
-            $input['sprache_der_oberflaeche'] = ilLearningPageImportPlugin::text('saved_page_level_language');
+            $input['sprache_der_oberflaeche'] = ilLearningPageAssistantPlugin::text('saved_page_level_language');
         }
         $payload = [
-            'model' => ilLearningPageImportPlugin::aiModel(),
-            ...($rebuildMode ? ['_model' => ilLearningPageImportPlugin::planModel()] : []),
+            'model' => ilLearningPageAssistantPlugin::aiModel(),
+            ...($rebuildMode ? ['_model' => ilLearningPageAssistantPlugin::planModel()] : []),
             'instructions' => $instructions,
             'input' => $draftMode ? "Erstelle den Entwurf im JSON-Format. Auftrag:\n" . $question
                 : json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
@@ -509,7 +509,7 @@ class ilLearningPageImportChatGUI
                     if ($savedRevision) {
                         $result = self::savedRevisionResult($value, $candidates, $removable, $editorTypes, $drafts[0]['blocks'], $restylable);
                         $document = self::applyReviewEdits($sections, (array) $result['edits'], (array) $result['headings'], $result['inserts']);
-                        $moves = ilLearningPageImportSavedPage::validMediaMoves($value['media_moves'] ?? null, $pageLayout);
+                        $moves = ilLearningPageAssistantSavedPage::validMediaMoves($value['media_moves'] ?? null, $pageLayout);
                         $order = array_keys($pageLayout);
                         foreach ($moves as $image => $before) {
                             $order = array_values(array_diff($order, [$image]));
@@ -539,7 +539,7 @@ class ilLearningPageImportChatGUI
             $result = json_decode($text, true);
             foreach (['level', 'reason'] as $key) {
                 if (!is_string($result[$key] ?? null) || trim($result[$key]) === '') {
-                    $this->respond(502, ['error' => ilLearningPageImportPlugin::text('saved_page_level_failed')]);
+                    $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('saved_page_level_failed')]);
                 }
             }
             $this->respond(200, ['level' => mb_substr(trim($result['level']), 0, 200),
@@ -551,12 +551,12 @@ class ilLearningPageImportChatGUI
                 $pdfRebuild ? $drafts[0]['blocks'] : []);
             if ($draft === null) {
                 $this->respond(502, ['error' => $pdfRebuild
-                    ? ilLearningPageImportPlugin::text('pdf_cleanup_failed')
-                    : ilLearningPageImportPlugin::text('word_rebuild_result_incomplete')]);
+                    ? ilLearningPageAssistantPlugin::text('pdf_cleanup_failed')
+                    : ilLearningPageAssistantPlugin::text('word_rebuild_result_incomplete')]);
             }
-            $pending = ilSession::get('schab_word_draft');
+            $pending = ilSession::get('xlpa_word_draft');
             if (!is_array($pending) || !hash_equals($pending['token'], $body['token'])) {
-                $this->respond(409, ['error' => ilLearningPageImportPlugin::text('worksheet_changed')]);
+                $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('worksheet_changed')]);
             }
             $pending['originalText'] ??= $pending['draft']['single'][0]['text'];
             $pending['originalNestedTables'] ??= array_values(array_filter(array_column($pending['draft']['single'][0]['blocks'], 'nestedTables')));
@@ -564,7 +564,7 @@ class ilLearningPageImportChatGUI
             if ($pdfRebuild) {
                 $pending['draft']['pdfCleanupComplete'] = true;
             }
-            ilSession::set('schab_word_draft', $pending);
+            ilSession::set('xlpa_word_draft', $pending);
             $hints = [];
             foreach (array_slice((array) (json_decode($text, true)['hinweise'] ?? []), 0, 3) as $hint) {
                 if (is_string($hint) && trim($hint) !== '') {
@@ -573,7 +573,7 @@ class ilLearningPageImportChatGUI
             }
             $this->respond(200, ['preview' => $pending['draft'], 'suggestions' => $hints,
                 'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'] ?? [], 0, 12)),
-                'openPoints' => array_slice(array_merge($pdfRebuild ? [] : ilLearningPageImportOptimizer::overviewNotes($draft['blocks']),
+                'openPoints' => array_slice(array_merge($pdfRebuild ? [] : ilLearningPageAssistantOptimizer::overviewNotes($draft['blocks']),
                     $this->openReviewPoints), 0, 3)]);
         }
         if ($reviseMode) {
@@ -586,7 +586,7 @@ class ilLearningPageImportChatGUI
                     + count(is_array($result['media_moves'] ?? null) ? $result['media_moves'] : []);
                 // Paragraphs with several labelled lines can be divided by the plugin itself.
                 $response['tidy'] = count(array_filter($drafts[0]['blocks'], static fn(array $block): bool
-                    => ilLearningPageImportSavedPage::labelledLines($block['text']) !== []));
+                    => ilLearningPageAssistantSavedPage::labelledLines($block['text']) !== []));
                 if (!empty($result['edits']) && !(array) $response['edits'] && !(array) $response['headings'] && !(array) $response['splits']) {
                     // Kept for diagnosis: the model proposed changes that did not pass validation.
                     $response['rejectedEdits'] = mb_substr(json_encode($result['edits'], JSON_UNESCAPED_UNICODE) ?: '', 0, 3000);
@@ -599,9 +599,9 @@ class ilLearningPageImportChatGUI
                     $response['splits'] = (object) $this->blockSplits($drafts[0]['blocks'], $restylable);
                 }
                 $response['mediaMoves'] = (object) ($response['needsClarification'] ? []
-                    : ilLearningPageImportSavedPage::validMediaMoves($result['media_moves'] ?? null, $pageLayout));
+                    : ilLearningPageAssistantSavedPage::validMediaMoves($result['media_moves'] ?? null, $pageLayout));
                 if (empty($perspective) && isset($result['preference'])) {
-                    $learned = ilLearningPageImportPreferences::add($DIC->user()->getId(), $result['preference'], 'learned');
+                    $learned = ilLearningPageAssistantPreferences::add($DIC->user()->getId(), $result['preference'], 'learned');
                     if ($learned !== null) {
                         $response['learned'] = $learned['text'];
                     }
@@ -609,7 +609,7 @@ class ilLearningPageImportChatGUI
                 $this->respond(200, $response);
             }
             if (!is_string($result['reply'] ?? null) || !is_array($result['edits'] ?? null)) {
-                $this->respond(502, ['error' => ilLearningPageImportPlugin::text('suggested_edits_invalid')]);
+                $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('suggested_edits_invalid')]);
             }
             $edits = self::validatedTextEdits($result['edits'], $candidates, $removable);
             $this->respond(200, ['reply' => mb_substr($result['reply'], 0, 1500), 'edits' => (object) $edits]);
@@ -617,7 +617,7 @@ class ilLearningPageImportChatGUI
         if ($auditMode) {
             $result = json_decode($text, true);
             if (!is_string($result['summary'] ?? null) || !is_array($result['findings'] ?? null)) {
-                $this->respond(502, ['error' => ilLearningPageImportPlugin::text('audit_result_invalid')]);
+                $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('audit_result_invalid')]);
             }
             $findings = [];
             $usedIds = [];
@@ -646,7 +646,7 @@ class ilLearningPageImportChatGUI
                     $style = $edit['style'] ?? null;
                     $entry['edit'] = [
                         'id' => $id, 'text' => trim($replacement), 'kind' => $kind,
-                        'style' => in_array($style, ilLearningPageImportLearningModule::PRIMARY_CALLOUTS, true)
+                        'style' => in_array($style, ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS, true)
                             ? $style : 'Information',
                     ];
                     $usedIds[$id] = true;
@@ -662,18 +662,18 @@ class ilLearningPageImportChatGUI
         if ($classifyMode) {
             $result = json_decode($text, true);
             if (!is_array($result['suggestions'] ?? null)) {
-                $this->respond(502, ['error' => ilLearningPageImportPlugin::text('block_suggestions_invalid')]);
+                $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('block_suggestions_invalid')]);
             }
             $suggestions = [];
             foreach ($result['suggestions'] as $item) {
                 $id = $item['id'] ?? null;
                 $style = $item['style'] ?? null;
                 if (is_string($id) && isset($classificationBlocks[$id]) && is_string($style)
-                    && ((in_array($style, ilLearningPageImportLearningModule::HEADING_STYLES, true)
+                    && ((in_array($style, ilLearningPageAssistantLearningModule::HEADING_STYLES, true)
                             && self::validAiReplacement($classificationBlocks[$id]['text'], true)
                             && !preg_match('/[.!?]\s*$/u', $classificationBlocks[$id]['text']))
-                        || (in_array($style, ilLearningPageImportLearningModule::PRIMARY_CALLOUTS, true)
-                            && ilLearningPageImportLearningModule::allowsAutomaticCallout($classificationBlocks[$id], $style)))) {
+                        || (in_array($style, ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS, true)
+                            && ilLearningPageAssistantLearningModule::allowsAutomaticCallout($classificationBlocks[$id], $style)))) {
                     $suggestions[$id] = $style;
                 }
             }
@@ -682,7 +682,7 @@ class ilLearningPageImportChatGUI
         if ($explainMode) {
             $result = json_decode($text, true);
             if (!is_string($result['reply'] ?? null) || trim($result['reply']) === '') {
-                $this->respond(502, ['error' => ilLearningPageImportPlugin::text('chat_reply_invalid')]);
+                $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('chat_reply_invalid')]);
             }
             $this->respond(200, ['reply' => $result['reply']]);
         }
@@ -692,11 +692,11 @@ class ilLearningPageImportChatGUI
                 $value = $draft[$field] ?? null;
                 if (!is_string($value) || trim($value) === '' || mb_strlen($value) > $limit
                     || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $value)) {
-                    $this->respond(502, ['error' => ilLearningPageImportPlugin::text('module_draft_invalid')]);
+                    $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('module_draft_invalid')]);
                 }
             }
             $token = bin2hex(random_bytes(32));
-            ilSession::set('schab_module_draft', ['token' => $token, 'target' => $target, 'draft' => $draft]);
+            ilSession::set('xlpa_module_draft', ['token' => $token, 'target' => $target, 'draft' => $draft]);
             $this->respond(200, [
                 'draft' => $draft,
                 'draftToken' => $token,
@@ -713,7 +713,7 @@ class ilLearningPageImportChatGUI
             $id = $edit['id'] ?? null;
             $replacement = $edit['text'] ?? null;
             if (is_string($replacement)) {
-                $replacement = ilLearningPageImportLearningModule::normalizeLineBreaks($replacement);
+                $replacement = ilLearningPageAssistantLearningModule::normalizeLineBreaks($replacement);
             }
             if (is_string($id) && isset($candidates[$id])
                 && (self::validAiReplacement($replacement, $candidates[$id]) || ($replacement === '' && isset($removable[$id])))) {
@@ -779,9 +779,9 @@ class ilLearningPageImportChatGUI
         foreach ((array) ($result['splits'] ?? []) as $id => $parts) {
             $splits[(int) substr($id, 2)] = $parts;
         }
-        $xml = ilLearningPageImportSavedPage::draftXml($copy, $blocks, false, false, [], false, $formats, $moves, $result['inserts'] ?? [], $splits);
+        $xml = ilLearningPageAssistantSavedPage::draftXml($copy, $blocks, false, false, [], false, $formats, $moves, $result['inserts'] ?? [], $splits);
         $copy['paragraphs'] = [];
-        return ['layout' => array_values(ilLearningPageImportSavedPage::layout($copy)), 'xml' => $xml];
+        return ['layout' => array_values(ilLearningPageAssistantSavedPage::layout($copy)), 'xml' => $xml];
     }
 
     /**
@@ -790,12 +790,12 @@ class ilLearningPageImportChatGUI
     private static function reviewLearnerView(array $body, string $title, string $xml): ?array
     {
         try {
-            $outline = ilLearningPageImportSavedPage::learnerOutline(
-                ilLearningPageImportSavedPage::renderDraft($body['target'], $body['pageId'], $title, $xml)
+            $outline = ilLearningPageAssistantSavedPage::learnerOutline(
+                ilLearningPageAssistantSavedPage::renderDraft($body['target'], $body['pageId'], $title, $xml)
             );
             return $outline ?: null;
         } catch (Throwable $error) {
-            error_log('LearningPageImport learner view review: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
+            error_log('LearningPageAssistant learner view review: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             return null;
         }
     }
@@ -808,12 +808,12 @@ class ilLearningPageImportChatGUI
     {
         $revisionRequest = $originalRequest;
         $revisionRequest['max_output_tokens'] = max(6000, $originalRequest['max_output_tokens']);
-        $revisionRequest['instructions'] .= "\n" . ilLearningPageImportPlugin::prompt('revise_after_review_prompt');
-        $settings = ilLearningPageImportPlugin::settings();
+        $revisionRequest['instructions'] .= "\n" . ilLearningPageAssistantPlugin::prompt('revise_after_review_prompt');
+        $settings = ilLearningPageAssistantPlugin::settings();
         $workflow = $pdfCleanup ? 'pdf_fidelity_review' : 'teaching_draft_review';
         $legacyField = $pdfCleanup ? 'pdf_fidelity_review_prompt' : 'teaching_review_prompt';
-        $customReview = in_array($legacyField, ilLearningPageImportPlugin::workflowFields($workflow, $settings), true)
-            ? '' : ilLearningPageImportPlugin::customPrompt($legacyField, $settings);
+        $customReview = in_array($legacyField, ilLearningPageAssistantPlugin::workflowFields($workflow, $settings), true)
+            ? '' : ilLearningPageAssistantPlugin::customPrompt($legacyField, $settings);
 
         // Bound paid API requests and publish only a proposal that has passed both checks.
         for ($round = 0; $round <= $maxRevisions; $round++) {
@@ -838,9 +838,9 @@ class ilLearningPageImportChatGUI
                         'additionalProperties' => false,
                     ],
                 ]],
-                'instructions' => ilLearningPageImportPlugin::workflowPrompt($workflow)
+                'instructions' => ilLearningPageAssistantPlugin::workflowPrompt($workflow)
                     . "\n" . $customReview
-                    . "\nWrite the findings in " . ilLearningPageImportPlugin::text('saved_page_level_language') . '.',
+                    . "\nWrite the findings in " . ilLearningPageAssistantPlugin::text('saved_page_level_language') . '.',
                 'input' => json_encode([
                     'review_scope' => $pdfCleanup ? 'source_fidelity_only' : 'full_draft',
                     'source_and_request' => $originalRequest['input'],
@@ -860,10 +860,10 @@ class ilLearningPageImportChatGUI
             if (!is_array($feedback['teacher'] ?? null) || !is_array($feedback['learner'] ?? null)) {
                 error_log('Learning Page Import: invalid review response in round ' . ($round + 1));
                 if ($allowUnreviewedDraft && $reviewDocument !== null) {
-                    $this->openReviewPoints[] = ilLearningPageImportPlugin::text('ws_import_review_unavailable');
+                    $this->openReviewPoints[] = ilLearningPageAssistantPlugin::text('ws_import_review_unavailable');
                     return json_encode($proposal, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
                 }
-                $this->respond(502, ['error' => ilLearningPageImportPlugin::text('proposal_review_failed')]);
+                $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('proposal_review_failed')]);
             }
             if ($reviewDocument !== null && !$feedback['teacher'] && !$feedback['learner']) {
                 return json_encode($proposal, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -890,10 +890,10 @@ class ilLearningPageImportChatGUI
             $proposal = json_decode($this->requestModel($revisionRequest, 75, false), true);
             if (!is_array($proposal)) {
                 error_log('Learning Page Import: invalid revision response after review round ' . ($round + 1));
-                $this->respond(502, ['error' => ilLearningPageImportPlugin::text('proposal_review_failed')]);
+                $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('proposal_review_failed')]);
             }
         }
-        $message = ilLearningPageImportPlugin::text('proposal_review_limit');
+        $message = ilLearningPageAssistantPlugin::text('proposal_review_limit');
         foreach (['teacher', 'learner'] as $perspective) {
             $issues = [];
             foreach (array_slice($feedback[$perspective], 0, 3) as $issue) {
@@ -902,7 +902,7 @@ class ilLearningPageImportChatGUI
                 }
             }
             if ($issues) {
-                $message .= "\n\n" . ilLearningPageImportPlugin::text('proposal_review_' . $perspective)
+                $message .= "\n\n" . ilLearningPageAssistantPlugin::text('proposal_review_' . $perspective)
                     . "\n" . implode("\n", $issues);
             }
         }
@@ -934,25 +934,25 @@ class ilLearningPageImportChatGUI
             $payload['input'] = "Return a JSON object.\n" . $payload['input'];
         }
 
-        $key = ilLearningPageImportCredential::load();
+        $key = ilLearningPageAssistantCredential::load();
         if ($key === null) {
-            $this->respond(503, ['error' => ilLearningPageImportPlugin::text('ai_key_missing')]);
+            $this->respond(503, ['error' => ilLearningPageAssistantPlugin::text('ai_key_missing')]);
         }
         if ($enforceChatCooldown) {
-            if (time() - (int) ilSession::get('schab_chat_last_request') < 3) {
-                $this->respond(429, ['error' => ilLearningPageImportPlugin::text('chat_rate_limit_retry')]);
+            if (time() - (int) ilSession::get('xlpa_chat_last_request') < 3) {
+                $this->respond(429, ['error' => ilLearningPageAssistantPlugin::text('chat_rate_limit_retry')]);
             }
-            ilSession::set('schab_chat_last_request', time());
+            ilSession::set('xlpa_chat_last_request', time());
         }
 
         // A request may name its own model (the AI page plan); otherwise the model of the administration.
-        $payload['model'] = $payload['_model'] ?? ilLearningPageImportPlugin::aiModel();
+        $payload['model'] = $payload['_model'] ?? ilLearningPageAssistantPlugin::aiModel();
         unset($payload['_model']);
         if (!preg_match('/^(?:gpt-5|o\d)/i', $payload['model'])) {
             unset($payload['reasoning']);
         }
         // The administration can let a capable model think longer; more thinking needs more room and time for the answer.
-        $effort = ilLearningPageImportPlugin::settings()->get('ai_effort', '');
+        $effort = ilLearningPageAssistantPlugin::settings()->get('ai_effort', '');
         if (isset($payload['reasoning']) && in_array($effort, ['low', 'medium', 'high'], true)) {
             $payload['reasoning']['effort'] = $effort;
             $factor = ['low' => 1, 'medium' => 2, 'high' => 4][$effort];
@@ -966,7 +966,7 @@ class ilLearningPageImportChatGUI
             && preg_match('/^gpt-5\.5-pro(?:-\d{4}-\d{2}-\d{2})?$/i', $payload['model'])) {
             $payload['reasoning']['effort'] = 'medium';
         }
-        $settings = ilLearningPageImportPlugin::settings();
+        $settings = ilLearningPageAssistantPlugin::settings();
         $compatible = $settings->get('ai_provider', 'openai') === 'compatible';
         $baseUrl = rtrim($settings->get('ai_base_url', '') ?: 'https://api.openai.com/v1', '/');
         if ($compatible) {
@@ -1023,14 +1023,14 @@ class ilLearningPageImportChatGUI
             $DIC->logger()->root()->warning($diagnostic);
             error_log($diagnostic);
             $error = $curlError === CURLE_OPERATION_TIMEDOUT
-                ? ilLearningPageImportPlugin::text('ai_request_timeout')
+                ? ilLearningPageAssistantPlugin::text('ai_request_timeout')
                 : match ($status) {
-                0 => ilLearningPageImportPlugin::text('ai_service_unreachable'),
-                    400, 422 => ilLearningPageImportPlugin::text('assistant_ai_request_rejected'),
-                401, 403 => ilLearningPageImportPlugin::text('ai_credentials_rejected'),
-                429 => ilLearningPageImportPlugin::text('ai_quota_reached'),
-                500, 502, 503, 504 => ilLearningPageImportPlugin::text('ai_service_temporarily_unavailable'),
-                default => ilLearningPageImportPlugin::text('ai_request_failed'),
+                0 => ilLearningPageAssistantPlugin::text('ai_service_unreachable'),
+                    400, 422 => ilLearningPageAssistantPlugin::text('assistant_ai_request_rejected'),
+                401, 403 => ilLearningPageAssistantPlugin::text('ai_credentials_rejected'),
+                429 => ilLearningPageAssistantPlugin::text('ai_quota_reached'),
+                500, 502, 503, 504 => ilLearningPageAssistantPlugin::text('ai_service_temporarily_unavailable'),
+                default => ilLearningPageAssistantPlugin::text('ai_request_failed'),
             };
             $failSoft ? throw new RuntimeException($error . ' (HTTP ' . $status . ($errorCode ? ', ' . $errorCode : '')
                 . ($parameter !== '' ? ', ' . $parameter : '') . ')') : $this->respond(502, ['error' => $error]);
@@ -1053,7 +1053,7 @@ class ilLearningPageImportChatGUI
         if (trim(implode('', $reply)) === '') {
             $status = json_decode($raw, true)['incomplete_details']['reason'] ?? '';
             $failSoft ? throw new RuntimeException('OpenAI hat keine Textantwort geliefert' . (is_string($status) && $status !== '' ? ' (' . $status . ')' : '') . '.')
-                : $this->respond(502, ['error' => ilLearningPageImportPlugin::text('ai_text_reply_missing')]);
+                : $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('ai_text_reply_missing')]);
         }
         return implode("\n", $reply);
     }
@@ -1062,20 +1062,20 @@ class ilLearningPageImportChatGUI
     {
         global $DIC;
 
-        $pending = ilSession::get('schab_module_draft');
+        $pending = ilSession::get('xlpa_module_draft');
         if (!is_array($pending) || !is_string($token) || !hash_equals($pending['token'], $token)) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('draft_outdated')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('draft_outdated')]);
         }
-        if (!ilLearningPageImportLearningModule::canCreate($pending['target'])) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('module_creation_permission_missing')]);
+        if (!ilLearningPageAssistantLearningModule::canCreate($pending['target'])) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('module_creation_permission_missing')]);
         }
-        ilSession::set('schab_module_draft', null);
+        ilSession::set('xlpa_module_draft', null);
         try {
-            $module = ilLearningPageImportLearningModule::create($pending['target'], $pending['draft']);
+            $module = ilLearningPageAssistantLearningModule::create($pending['target'], $pending['draft']);
         } catch (Throwable $error) {
             $DIC->logger()->root()->error('Lernseiten-Import: Lernmodul konnte nicht angelegt werden: '
                 . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('module_creation_failed')]);
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('module_creation_failed')]);
         }
         $this->respond(201, ['module' => $module]);
     }
@@ -1084,11 +1084,11 @@ class ilLearningPageImportChatGUI
     {
         $body = (array) $request->getParsedBody();
         $refId = filter_var($body['target'] ?? null, FILTER_VALIDATE_INT);
-        if (!$refId || !ilLearningPageImportLearningModule::canAppendPages($refId)) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('module_edit_permission_missing')]);
+        if (!$refId || !ilLearningPageAssistantLearningModule::canAppendPages($refId)) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('module_edit_permission_missing')]);
         }
         if (($body['rights_confirmed'] ?? null) !== '1') {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('rights_required')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('rights_required')]);
         }
         $upload = $request->getUploadedFiles()['document'] ?? null;
         $name = $upload instanceof \Psr\Http\Message\UploadedFileInterface ? (string) $upload->getClientFilename() : '';
@@ -1096,25 +1096,25 @@ class ilLearningPageImportChatGUI
         if (!$upload instanceof \Psr\Http\Message\UploadedFileInterface
             || !in_array($format, ['docx', 'pdf'], true) || $upload->getError() !== UPLOAD_ERR_OK
             || $upload->getSize() === null || $upload->getSize() > 4 * 1024 * 1024) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('document_upload_required')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('document_upload_required')]);
         }
-        $temporary = tempnam(sys_get_temp_dir(), 'schab-word-');
+        $temporary = tempnam(sys_get_temp_dir(), 'xlpa-word-');
         if ($temporary === false) {
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('import_preparation_failed')]);
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_preparation_failed')]);
         }
         try {
             $upload->moveTo($temporary);
             $title = trim((string) preg_replace('/[\x00-\x1F]/u', '', pathinfo(str_replace('\\', '/', $name), PATHINFO_FILENAME)));
             $title = mb_substr($title ?: strtoupper($format), 0, 120);
             if ($format === 'pdf') {
-                $draft = ilLearningPageImportPdf::readText($temporary, $title);
+                $draft = ilLearningPageAssistantPdf::readText($temporary, $title);
             } else {
-                $draft = ilLearningPageImportLearningModule::readWord($temporary, $title);
+                $draft = ilLearningPageAssistantLearningModule::readWord($temporary, $title);
             }
         } catch (InvalidArgumentException $error) {
             $message = $error->getMessage();
         } catch (Throwable $error) {
-            $message = ilLearningPageImportPlugin::text($format === 'pdf' ? 'pdf_local_failed' : 'document_processing_failed');
+            $message = ilLearningPageAssistantPlugin::text($format === 'pdf' ? 'pdf_local_failed' : 'document_processing_failed');
         } finally {
             if (is_file($temporary)) {
                 unlink($temporary);
@@ -1124,16 +1124,16 @@ class ilLearningPageImportChatGUI
             $this->respond(400, ['error' => $message]);
         }
         if ($draft === null) {
-            $this->respond(422, ['error' => ilLearningPageImportPlugin::text('pdf_no_text')]);
+            $this->respond(422, ['error' => ilLearningPageAssistantPlugin::text('pdf_no_text')]);
         }
         $token = bin2hex(random_bytes(32));
         $anchorId = max(0, (int) filter_var($body['anchorId'] ?? null, FILTER_VALIDATE_INT));
-        ilSession::set('schab_word_draft', [
+        ilSession::set('xlpa_word_draft', [
             'token' => $token, 'target' => $refId, 'anchorId' => $anchorId, 'draft' => $draft, 'format' => $format,
         ]);
         $blockStyles = [];
-        foreach (ilLearningPageImportLearningModule::PRIMARY_CALLOUTS as $style) {
-            $blockStyles[$style] = ilLearningPageImportPlugin::text(ilLearningPageImportLearningModule::CALLOUT_STYLES[$style]);
+        foreach (ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS as $style) {
+            $blockStyles[$style] = ilLearningPageAssistantPlugin::text(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$style]);
         }
         // The page pictures of the AI page plan stay on the server.
         $this->respond(200, ['token' => $token, 'preview' => array_diff_key($draft, ['plan' => true]), 'blockStyles' => $blockStyles]);
@@ -1141,14 +1141,14 @@ class ilLearningPageImportChatGUI
 
     /**
      * The AI page plan (trial) in place of the text cleanup: the AI sees the pages and orders the numbered text pieces;
-     * the page is built from the original pieces (see ilLearningPageImportPagePlan).
+     * the page is built from the original pieces (see ilLearningPageAssistantPagePlan).
      */
     private static function importDesignPrompt(): string
     {
         return "\nSchool design guidelines:\n"
-            . ilLearningPageImportPlugin::learningPageGuidelines(ilLearningPageImportPlugin::settings())
-            . ilLearningPageImportPattern::promptBlock()
-            . "\n" . ilLearningPageImportPlugin::customPrompt('import_design_prompt', ilLearningPageImportPlugin::settings());
+            . ilLearningPageAssistantPlugin::learningPageGuidelines(ilLearningPageAssistantPlugin::settings())
+            . ilLearningPageAssistantPattern::promptBlock()
+            . "\n" . ilLearningPageAssistantPlugin::customPrompt('import_design_prompt', ilLearningPageAssistantPlugin::settings());
     }
 
     private function respondWithPagePlan(array $pending, string $token): never
@@ -1159,59 +1159,59 @@ class ilLearningPageImportChatGUI
         @set_time_limit(420);
         try {
             $raw = $this->requestModel([
-                '_model' => ilLearningPageImportPlugin::planModel(),
-                'instructions' => ilLearningPageImportPlugin::workflowPrompt('pdf_page_plan')
+                '_model' => ilLearningPageAssistantPlugin::planModel(),
+                'instructions' => ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan')
                     . self::importDesignPrompt(),
-                'input' => ilLearningPageImportPagePlan::input($plan),
-                'text' => ['format' => ilLearningPageImportPagePlan::format()],
+                'input' => ilLearningPageAssistantPagePlan::input($plan),
+                'text' => ['format' => ilLearningPageAssistantPagePlan::format()],
                 'reasoning' => ['effort' => 'medium'],
                 'store' => false,
                 'max_output_tokens' => 32000,
             ], 360, false, true);
             $answer = json_decode($raw, true);
-            $draft = ilLearningPageImportPagePlan::build($answer, $plan, (string) ($single['title'] ?? ''));
+            $draft = ilLearningPageAssistantPagePlan::build($answer, $plan, (string) ($single['title'] ?? ''));
         } catch (Throwable $error) {
             $reason = mb_substr($error->getMessage(), 0, 200);
         }
         // The last plan is kept for diagnosis: the numbered pieces, the answer of the AI and what was built from it.
-        @file_put_contents(ilLearningPageImportPlugin::lastPlanFile(), json_encode([
-            'time' => date('c'), 'model' => ilLearningPageImportPlugin::planModel(),
+        @file_put_contents(ilLearningPageAssistantPlugin::lastPlanFile(), json_encode([
+            'time' => date('c'), 'model' => ilLearningPageAssistantPlugin::planModel(),
             'fragments' => $plan['fragments'], 'images' => array_map(static fn(array $image): array => $image, $plan['images']),
             'answer' => $answer ?? ($raw ?? null), 'error' => $reason ?? null,
             'blocks' => $draft['blocks'] ?? null, 'restored' => $draft['restored'] ?? null,
         ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         if (empty($draft)) {
             $pending['draft']['pdfCleanupStarted'] = false;
-            ilSession::set('schab_word_draft', $pending);
-            $this->respond(502, ['error' => ilLearningPageImportPlugin::text('pdf_plan_failed') . (isset($reason) ? ' (' . $reason . ')' : '')]);
+            ilSession::set('xlpa_word_draft', $pending);
+            $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('pdf_plan_failed') . (isset($reason) ? ' (' . $reason . ')' : '')]);
         }
-        $current = ilSession::get('schab_word_draft');
+        $current = ilSession::get('xlpa_word_draft');
         if (!is_array($current) || !hash_equals($current['token'], $token)) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('worksheet_changed')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('worksheet_changed')]);
         }
         $current['originalText'] ??= $single['text'] ?? '';
         $current['draft']['single'] = [$draft];
         $current['draft']['pdfCleanupComplete'] = true;
-        $current['draft']['importNotice'] = ilLearningPageImportPlugin::text('pdf_plan_used');
+        $current['draft']['importNotice'] = ilLearningPageAssistantPlugin::text('pdf_plan_used');
         unset($current['draft']['plan']);
-        ilSession::set('schab_word_draft', $current);
+        ilSession::set('xlpa_word_draft', $current);
         $this->respond(200, ['preview' => $current['draft'], 'suggestions' => [],
             'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'], 0, 12)),
             'openPoints' => array_values(array_filter([
-                $draft['restored'] ? ilLearningPageImportPlugin::text('pdf_plan_restored') : '',
-                $draft['spelling'] ? sprintf(ilLearningPageImportPlugin::text('pdf_plan_spelling'), implode(', ', $draft['spelling'])) : '',
+                $draft['restored'] ? ilLearningPageAssistantPlugin::text('pdf_plan_restored') : '',
+                $draft['spelling'] ? sprintf(ilLearningPageAssistantPlugin::text('pdf_plan_spelling'), implode(', ', $draft['spelling'])) : '',
             ]))]);
     }
 
     private function wordDrafts(mixed $token, mixed $layout): array
     {
-        $pending = ilSession::get('schab_word_draft');
+        $pending = ilSession::get('xlpa_word_draft');
         if (!is_array($pending) || !is_string($token) || !hash_equals($pending['token'], $token)
             || $layout !== 'single' || count($pending['draft']['single'] ?? []) !== 1) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('document_preview_expired')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('document_preview_expired')]);
         }
-        if (!ilLearningPageImportLearningModule::canAppendPages($pending['target'])) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('module_edit_permission_missing')]);
+        if (!ilLearningPageAssistantLearningModule::canAppendPages($pending['target'])) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('module_edit_permission_missing')]);
         }
         return $pending['draft']['single'];
     }
@@ -1220,16 +1220,16 @@ class ilLearningPageImportChatGUI
     {
         $target = $body['target'] ?? null;
         $pageId = $body['pageId'] ?? null;
-        if (!is_int($target) || !is_int($pageId) || !ilLearningPageImportLearningModule::canAppendPages($target)) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('saved_page_unavailable')]);
+        if (!is_int($target) || !is_int($pageId) || !ilLearningPageAssistantLearningModule::canAppendPages($target)) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('saved_page_unavailable')]);
         }
         try {
-            $snapshot = ilLearningPageImportSavedPage::read($target, $pageId);
+            $snapshot = ilLearningPageAssistantSavedPage::read($target, $pageId);
         } catch (InvalidArgumentException $error) {
             $this->respond(400, ['error' => $error->getMessage()]);
         }
         if ($requireVersion && (!is_string($body['version'] ?? null) || !hash_equals($snapshot['version'], $body['version']))) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('saved_page_changed')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('saved_page_changed')]);
         }
         return $snapshot;
     }
@@ -1240,12 +1240,12 @@ class ilLearningPageImportChatGUI
         if ($action === 'open_saved_page') {
             $layout = clone $snapshot['document'];
             $before = $layout->saveXML();
-            ilLearningPageImportLearningModule::attachTaskNumbers($layout);
-            ilLearningPageImportLearningModule::markArticleHeadings($layout);
-            ilLearningPageImportLearningModule::placeCaptionedMaterial($layout);
+            ilLearningPageAssistantLearningModule::attachTaskNumbers($layout);
+            ilLearningPageAssistantLearningModule::markArticleHeadings($layout);
+            ilLearningPageAssistantLearningModule::placeCaptionedMaterial($layout);
             $this->respond(200, ['version' => $snapshot['version'], 'draft' => $snapshot['draft'],
-                'solutionGroups' => ilLearningPageImportSavedPage::solutionGroups($snapshot),
-                'accordionsToClose' => ilLearningPageImportSavedPage::accordionsToClose($snapshot['document'])->length,
+                'solutionGroups' => ilLearningPageAssistantSavedPage::solutionGroups($snapshot),
+                'accordionsToClose' => ilLearningPageAssistantSavedPage::accordionsToClose($snapshot['document'])->length,
                 'layoutRepairsAvailable' => $before !== $layout->saveXML()]);
         }
 
@@ -1256,7 +1256,7 @@ class ilLearningPageImportChatGUI
             $index = is_string($id) && preg_match('/^0:(0|[1-9][0-9]*)$/D', $id) ? (int) substr($id, 2) : -1;
             $block = $snapshot['draft']['blocks'][$index] ?? null;
             $valid = $block !== null && is_string($text) && !isset($block['rows'])
-                && ($text === '' ? ilLearningPageImportSavedPage::deletable($snapshot['draft']['blocks'], $index)
+                && ($text === '' ? ilLearningPageAssistantSavedPage::deletable($snapshot['draft']['blocks'], $index)
                     : self::validAiReplacement($text, $block['heading'] > 0));
             if ($valid) {
                 $edits[$id] = $text;
@@ -1266,8 +1266,8 @@ class ilLearningPageImportChatGUI
         }
         $draft = $this->applyWordFormatting([$snapshot['draft']], [], $edits, [], true)[0];
         $requestedMoves = $body['mediaMoves'] ?? [];
-        $mediaMoves = $requestedMoves ? ilLearningPageImportSavedPage::validMediaMoves(
-            $requestedMoves, ilLearningPageImportSavedPage::layout($snapshot)
+        $mediaMoves = $requestedMoves ? ilLearningPageAssistantSavedPage::validMediaMoves(
+            $requestedMoves, ilLearningPageAssistantSavedPage::layout($snapshot)
         ) : [];
         $headings = [];
         foreach (is_array($body['headings'] ?? null) ? $body['headings'] : [] as $id => $level) {
@@ -1275,7 +1275,7 @@ class ilLearningPageImportChatGUI
             $block = $draft['blocks'][$index] ?? [];
             $heading = in_array($level, [1, 2, 3], true);
             if (!$block || $block['text'] === '' || ($heading && empty($block['removable'])) || (!$heading && (empty($block['restylable'])
-                    || !in_array($level, [...ilLearningPageImportLearningModule::PRIMARY_CALLOUTS, 'Standard'], true)))
+                    || !in_array($level, [...ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS, 'Standard'], true)))
                 || !self::validAiReplacement($block['text'], $heading)) {
                 $dropped['headings'][] = $id;
                 continue;
@@ -1283,17 +1283,17 @@ class ilLearningPageImportChatGUI
             $headings[$index] = $level;
         }
         $requestedSplits = is_array($body['splits'] ?? null) ? $body['splits'] : [];
-        $splits = ilLearningPageImportSavedPage::validSplits($requestedSplits, $draft['blocks']);
+        $splits = ilLearningPageAssistantSavedPage::validSplits($requestedSplits, $draft['blocks']);
         foreach (array_keys($requestedSplits) as $id) {
             if (!isset($splits[(int) substr((string) $id, 2)])) {
                 $dropped['splits'][] = $id;
             }
         }
         $requestedInserts = is_array($body['inserts'] ?? null) ? $body['inserts'] : [];
-        $inserts = ilLearningPageImportSavedPage::validInserts($requestedInserts, $draft['blocks']);
+        $inserts = ilLearningPageAssistantSavedPage::validInserts($requestedInserts, $draft['blocks']);
         $dropped['inserts'] = count($requestedInserts) - count($inserts);
         $accordion = ($body['solutionAccordion'] ?? false) === true;
-        $semantic = ilSession::get('schab_semantic_answers');
+        $semantic = ilSession::get('xlpa_semantic_answers');
         $answerGroups = ($body['semanticAccordion'] ?? false) === true && is_array($semantic)
             && $semantic['version'] === $snapshot['version'] && $semantic['target'] === $body['target']
             && $semantic['pageId'] === $body['pageId'] ? $semantic['groups'] : [];
@@ -1302,7 +1302,7 @@ class ilLearningPageImportChatGUI
             $dropped['accordion'] = true;
         }
         if ($accordion) {
-            foreach ($answerGroups ?: ilLearningPageImportSavedPage::solutionGroups($snapshot) as $group) {
+            foreach ($answerGroups ?: ilLearningPageAssistantSavedPage::solutionGroups($snapshot) as $group) {
                 foreach ($group as $index) {
                     if (is_int($index) && $draft['blocks'][$index]['text'] === '') {
                         $accordion = false;
@@ -1313,23 +1313,23 @@ class ilLearningPageImportChatGUI
         }
         try {
             if ($action === 'preview_saved_page') {
-                $xml = ilLearningPageImportSavedPage::draftXml($snapshot, $draft['blocks'], $accordion,
+                $xml = ilLearningPageAssistantSavedPage::draftXml($snapshot, $draft['blocks'], $accordion,
                     ($body['nativeSuperscripts'] ?? false) === true, $answerGroups, ($body['closeAccordions'] ?? false) === true, $headings, $mediaMoves, $inserts, $splits,
                     ($body['tidy'] ?? false) === true);
-                $html = ilLearningPageImportSavedPage::renderDraft($body['target'], $body['pageId'], $snapshot['draft']['title'], $xml);
+                $html = ilLearningPageAssistantSavedPage::renderDraft($body['target'], $body['pageId'], $snapshot['draft']['title'], $xml);
                 if (trim($html) === '') throw new RuntimeException('Empty rendered draft');
                 $this->respond(200, ['html' => $html, 'dropped' => $dropped, 'inserts' => $inserts]);
             }
             $before = $snapshot['page']->getXMLContent();
-            ilLearningPageImportSavedPage::persist(
+            ilLearningPageAssistantSavedPage::persist(
                 $snapshot, $draft['blocks'], $accordion, ($body['nativeSuperscripts'] ?? false) === true,
                 $answerGroups, ($body['closeAccordions'] ?? false) === true, $headings, $mediaMoves, $inserts, $splits,
                 ($body['tidy'] ?? false) === true
             );
         } catch (Throwable $error) {
-            error_log('LearningPageImport ' . $action . ': ' . $error::class
+            error_log('LearningPageAssistant ' . $action . ': ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text($action === 'preview_saved_page'
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text($action === 'preview_saved_page'
                 ? 'saved_page_presentation_failed' : 'saved_page_save_failed')]);
         }
         $this->respond(200, ['saved' => true, 'history' => $this->rememberSave($body, $before), 'visible' => self::makeVisible($body)]);
@@ -1355,9 +1355,9 @@ class ilLearningPageImportChatGUI
     private static function makeVisible(array $body): array
     {
         try {
-            return ilLearningPageImportLearningModule::makeVisible((int) ($body['target'] ?? 0), (int) ($body['pageId'] ?? 0));
+            return ilLearningPageAssistantLearningModule::makeVisible((int) ($body['target'] ?? 0), (int) ($body['pageId'] ?? 0));
         } catch (Throwable $error) {
-            error_log('LearningPageImport makeVisible: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine()
+            error_log('LearningPageAssistant makeVisible: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine()
                 . ' ' . mb_substr($error->getMessage(), 0, 200));
             return ['failed' => true];
         }
@@ -1389,10 +1389,10 @@ class ilLearningPageImportChatGUI
         if (!$candidates) {
             return [];
         }
-        $styles = [...ilLearningPageImportLearningModule::PRIMARY_CALLOUTS, 'Standard'];
+        $styles = [...ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS, 'Standard'];
         try {
             $answer = json_decode($this->requestModel([
-                'model' => ilLearningPageImportPlugin::aiModel(),
+                'model' => ilLearningPageAssistantPlugin::aiModel(),
                 'store' => false,
                 'max_output_tokens' => 1500,
                 'text' => ['format' => [
@@ -1414,8 +1414,8 @@ class ilLearningPageImportChatGUI
                         'additionalProperties' => false,
                     ],
                 ]],
-                'instructions' => ilLearningPageImportPlugin::prompt('block_split_prompt')
-                    . "\n" . ilLearningPageImportPlugin::prompt('callout_style_guidance_prompt'),
+                'instructions' => ilLearningPageAssistantPlugin::prompt('block_split_prompt')
+                    . "\n" . ilLearningPageAssistantPlugin::prompt('callout_style_guidance_prompt'),
                 'input' => json_encode(['absaetze' => $candidates], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ], 45, false, true), true);
         } catch (Throwable) {
@@ -1436,7 +1436,7 @@ class ilLearningPageImportChatGUI
             }
             $splits[$id] = $parts;
         }
-        $valid = ilLearningPageImportSavedPage::validSplits($splits, $blocks);
+        $valid = ilLearningPageAssistantSavedPage::validSplits($splits, $blocks);
         $result = [];
         foreach ($valid as $index => $parts) {
             $result['0:' . $index] = $parts;
@@ -1472,10 +1472,10 @@ class ilLearningPageImportChatGUI
         $target = $body['target'] ?? null;
         $pageId = $body['pageId'] ?? null;
         if (!is_int($target) || !is_int($pageId)) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('saved_page_unavailable')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_unavailable')]);
         }
         $snapshot = $this->savedPageSnapshot($body, true);
-        $perspective = in_array($body['perspective'] ?? null, ilLearningPageImportDocuments::BUTTONS, true) ? $body['perspective'] : null;
+        $perspective = in_array($body['perspective'] ?? null, ilLearningPageAssistantDocuments::BUTTONS, true) ? $body['perspective'] : null;
         $request = is_string($body['request'] ?? null) ? trim($body['request']) : '';
         $level = is_string($body['targetLevel'] ?? null) ? trim($body['targetLevel']) : '';
         // The automatic mode applies several base perspectives in one pass, each with its chosen prompt.
@@ -1488,11 +1488,11 @@ class ilLearningPageImportChatGUI
         if ($chain) {
             $perspective = null;
             $request = implode(' ', array_map(static fn(array $step): string
-                => ilLearningPageImportPlugin::text('ws_perspective_' . $step['perspective'] . '_request'), $chain));
+                => ilLearningPageAssistantPlugin::text('ws_perspective_' . $step['perspective'] . '_request'), $chain));
         }
         // A request may carry pasted questions of the teacher, so it may be long.
         if (($perspective === null && ($request === '' || mb_strlen($request) > 12000)) || mb_strlen($level) > 200) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('revision_request_required')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
         }
         // A follow-up request continues the current draft of this page.
         $base = $snapshot['document'];
@@ -1504,16 +1504,16 @@ class ilLearningPageImportChatGUI
                 $base = $draft;
             }
         }
-        $elements = ilLearningPageImportOptimizer::elements($base);
+        $elements = ilLearningPageAssistantOptimizer::elements($base);
         if (!$elements || count($elements) > 300) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('saved_page_no_editable_text')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_no_editable_text')]);
         }
-        $settings = ilLearningPageImportPlugin::settings();
-        $instructions = ilLearningPageImportPlugin::workflowPrompt('page_optimization')
+        $settings = ilLearningPageAssistantPlugin::settings();
+        $instructions = ilLearningPageAssistantPlugin::workflowPrompt('page_optimization')
             . "\n"
-            . ilLearningPageImportPlugin::learningPageGuidelines($settings)
-            . ilLearningPageImportPattern::promptBlock()
-            . ilLearningPageImportPreferences::promptBlock($DIC->user()->getId());
+            . ilLearningPageAssistantPlugin::learningPageGuidelines($settings)
+            . ilLearningPageAssistantPattern::promptBlock()
+            . ilLearningPageAssistantPreferences::promptBlock($DIC->user()->getId());
         $requireTask = false;
         $fillMissing = false;
         if ($perspective !== null) {
@@ -1521,74 +1521,74 @@ class ilLearningPageImportChatGUI
             $field = 'perspective_' . $perspective . '_prompt';
             $workflow = 'perspective_' . $perspective;
             $instructions .= "\n" . (str_starts_with($perspective, 'block_') ? 'Building block prompt' : 'Assigned perspective prompts') . ': '
-                . (isset(ilLearningPageImportPlugin::WORKFLOW_PROMPTS[$workflow])
-                    ? ilLearningPageImportPlugin::workflowPrompt($workflow, $personal !== '' ? [$field => $personal] : [])
-                    : ($personal !== '' ? $personal : ilLearningPageImportPlugin::prompt($field)));
+                . (isset(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS[$workflow])
+                    ? ilLearningPageAssistantPlugin::workflowPrompt($workflow, $personal !== '' ? [$field => $personal] : [])
+                    : ($personal !== '' ? $personal : ilLearningPageAssistantPlugin::prompt($field)));
         }
         // A chosen named prompt of the school or of the teacher, assigned to this button.
         if (is_int($body['document'] ?? null) && $perspective !== null) {
-            $document = ilLearningPageImportDocuments::get($body['document'], ($body['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
+            $document = ilLearningPageAssistantDocuments::get($body['document'], ($body['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
             if ($document === null || !in_array($perspective, $document['buttons'], true)
                 || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('docs_missing')]);
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
             }
-            $instructions .= ilLearningPageImportDocuments::promptBlock($document);
-            $requireTask = ilLearningPageImportDocuments::isWorksheetPatternEntry($document['id']);
-            $fillMissing = ilLearningPageImportDocuments::isWorksheetFillEntry($document['id']);
+            $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
+            $requireTask = ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
+            $fillMissing = ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
         }
         if ($chain) {
-            $instructions .= "\n" . ilLearningPageImportPlugin::workflowPrompt('combined_perspectives');
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::workflowPrompt('combined_perspectives');
             foreach ($chain as $step) {
                 $name = $step['perspective'];
                 $personal = self::personalBasePrompt($name);
-                $instructions .= "\n" . ilLearningPageImportPlugin::text('ws_perspective_' . $name) . ': '
-                    . ilLearningPageImportPlugin::workflowPrompt(
+                $instructions .= "\n" . ilLearningPageAssistantPlugin::text('ws_perspective_' . $name) . ': '
+                    . ilLearningPageAssistantPlugin::workflowPrompt(
                         'perspective_' . $name,
                         $personal !== '' ? ['perspective_' . $name . '_prompt' => $personal] : []
                     );
                 if (is_int($step['document'] ?? null)) {
-                    $document = ilLearningPageImportDocuments::get($step['document'], ($step['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
+                    $document = ilLearningPageAssistantDocuments::get($step['document'], ($step['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
                     if ($document === null || !in_array($name, $document['buttons'], true)
                         || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
-                        $this->respond(400, ['error' => ilLearningPageImportPlugin::text('docs_missing')]);
+                        $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
                     }
-                    $instructions .= ilLearningPageImportDocuments::promptBlock($document);
-                    $requireTask = $requireTask || ilLearningPageImportDocuments::isWorksheetPatternEntry($document['id']);
-                    $fillMissing = $fillMissing || ilLearningPageImportDocuments::isWorksheetFillEntry($document['id']);
+                    $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
+                    $requireTask = $requireTask || ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
+                    $fillMissing = $fillMissing || ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
                 }
             }
         }
         if ($chain || in_array($perspective, ['own', 'colleague', 'learner'], true)) {
-            $instructions .= "\n" . ilLearningPageImportPlugin::prompt($fillMissing ? 'worksheet_fill_scope_prompt' : 'base_perspective_scope_prompt');
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt($fillMissing ? 'worksheet_fill_scope_prompt' : 'base_perspective_scope_prompt');
         }
         if ($perspective === null && !$chain) {
             // Questions the teacher pastes into the chat become ILIAS questions, in the teacher's words.
-            $quiz = ilLearningPageImportPlugin::prompt('block_quiz_format_prompt');
-            $instructions .= "\n" . ilLearningPageImportPlugin::prompt('teacher_supplied_questions_prompt') . "\n"
+            $quiz = ilLearningPageAssistantPlugin::prompt('block_quiz_format_prompt');
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('teacher_supplied_questions_prompt') . "\n"
                 . $quiz . "\nApply the question format only. Follow the placement requested above.";
         }
         if ($perspective === 'block_tasks') {
             // Here the tasks of the page themselves become questions; everything else stays.
-            $instructions .= "\n" . ilLearningPageImportPlugin::prompt('block_tasks_format_prompt')
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('block_tasks_format_prompt')
                 . "
-" . ilLearningPageImportPlugin::prompt('task_conversion_scope_prompt');
+" . ilLearningPageAssistantPlugin::prompt('task_conversion_scope_prompt');
         } elseif (in_array($perspective, self::FORMATTED_BLOCKS, true)) {
-            $instructions .= "\n" . ilLearningPageImportPlugin::prompt('building_block_scope_prompt')
-                . ($request !== '' ? "\n" . ilLearningPageImportPlugin::prompt('draft_question_edits_prompt') : '')
-                . "\n" . ilLearningPageImportPlugin::prompt($perspective . '_format_prompt');
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('building_block_scope_prompt')
+                . ($request !== '' ? "\n" . ilLearningPageAssistantPlugin::prompt('draft_question_edits_prompt') : '')
+                . "\n" . ilLearningPageAssistantPlugin::prompt($perspective . '_format_prompt');
         }
         if ($perspective === 'interactive') {
-            $instructions .= "\n" . ilLearningPageImportPlugin::prompt('interactive_page_structure_prompt');
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('interactive_page_structure_prompt');
         }
         $input = [
             'seitenname' => $snapshot['draft']['title'],
             'zielniveau' => $level,
-            'zielniveau_beschreibung' => ilLearningPageImportPlugin::levelPrompt($level),
-            'auftrag' => $request !== '' ? $request : ilLearningPageImportPlugin::text('ws_perspective_' . $perspective . '_request'),
-            'seite' => ilLearningPageImportOptimizer::describe($elements),
+            'zielniveau_beschreibung' => ilLearningPageAssistantPlugin::levelPrompt($level),
+            'auftrag' => $request !== '' ? $request : ilLearningPageAssistantPlugin::text('ws_perspective_' . $perspective . '_request'),
+            'seite' => ilLearningPageAssistantOptimizer::describe($elements),
         ];
         $payload = [
-            'model' => ilLearningPageImportPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
+            'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
             // Building blocks mostly transcribe or add short items: little thinking, so long pages stay within time.
             'reasoning' => ['effort' => in_array($perspective ?? '', self::FORMATTED_BLOCKS, true) ? 'low' : 'medium'],
             'text' => ['format' => ['type' => 'json_object']],
@@ -1596,8 +1596,8 @@ class ilLearningPageImportChatGUI
             'input' => json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ];
         $proposal = json_decode($this->requestModel($payload, 170), true);
-        $blocks = ilLearningPageImportOptimizer::blocks($proposal, $elements, $perspective === 'block_checklist');
-        $issues = ilLearningPageImportOptimizer::issues($blocks, $elements);
+        $blocks = ilLearningPageAssistantOptimizer::blocks($proposal, $elements, $perspective === 'block_checklist');
+        $issues = ilLearningPageAssistantOptimizer::issues($blocks, $elements);
         // The automatic mode leaves the corrections to the plugin's own repair, which takes seconds instead of minutes.
         if ($blocks && $issues && empty($body['quick']) && !in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)) {
             // One correction round with the problems the plugin found itself.
@@ -1605,12 +1605,12 @@ class ilLearningPageImportChatGUI
             $payload['input'] = json_encode($input + [
                 'dein_vorschlag' => $proposal,
                 'pruefung' => array_column($issues, 'text'),
-                'hinweis' => "\n" . ilLearningPageImportPlugin::prompt('fix_page_review_findings_prompt'),
+                'hinweis' => "\n" . ilLearningPageAssistantPlugin::prompt('fix_page_review_findings_prompt'),
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             try {
                 $second = json_decode($this->requestModel($payload, 170, false, true), true);
-                $secondBlocks = ilLearningPageImportOptimizer::blocks($second, $elements);
-                $secondIssues = ilLearningPageImportOptimizer::issues($secondBlocks, $elements);
+                $secondBlocks = ilLearningPageAssistantOptimizer::blocks($second, $elements);
+                $secondIssues = ilLearningPageAssistantOptimizer::issues($secondBlocks, $elements);
                 if ($secondBlocks && count($secondIssues) <= count($issues)) {
                     [$proposal, $blocks, $issues] = [$second, $secondBlocks, $secondIssues];
                 }
@@ -1632,74 +1632,74 @@ class ilLearningPageImportChatGUI
         // A building block only adds: whatever else the AI rewrote gives way to the original, which repair puts back.
         if (in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)) {
             $proposedQuestions = count(array_filter($blocks, static fn(array $block): bool => $block['type'] === 'question'));
-            $blocks = ilLearningPageImportOptimizer::onlyAdditions($blocks, $elements, $perspective);
+            $blocks = ilLearningPageAssistantOptimizer::onlyAdditions($blocks, $elements, $perspective);
             // A self-test that only repeated the page's own tasks is no help; the tasks themselves can become questions.
             if ($proposedQuestions > 0 && !array_filter($blocks, static fn(array $block): bool => in_array($block['type'], ['question', 'accordion'], true))) {
-                $this->respond(200, ['changed' => false, 'proposed' => true, 'ideas' => ilLearningPageImportPlugin::text('block_only_repeats')]);
+                $this->respond(200, ['changed' => false, 'proposed' => true, 'ideas' => ilLearningPageAssistantPlugin::text('block_only_repeats')]);
             }
         }
         // The base perspectives and the automatic mode add no tips, self-tests or questions; that is what building blocks are for.
         if ($chain || in_array($perspective, ['own', 'colleague', 'learner'], true)) {
-            [$blocks] = ilLearningPageImportOptimizer::onlyPageContent($blocks, $elements, $fillMissing);
-            $blocks = ilLearningPageImportOptimizer::plainListEntries($blocks, $elements);
-            $blocks = ilLearningPageImportOptimizer::deduplicateProposedTasks($blocks, $elements);
+            [$blocks] = ilLearningPageAssistantOptimizer::onlyPageContent($blocks, $elements, $fillMissing);
+            $blocks = ilLearningPageAssistantOptimizer::plainListEntries($blocks, $elements);
+            $blocks = ilLearningPageAssistantOptimizer::deduplicateProposedTasks($blocks, $elements);
         }
         // What may never change is enforced before missing parts are put back.
-        [$blocks, $guardNotes] = ilLearningPageImportOptimizer::guard($blocks, $elements);
+        [$blocks, $guardNotes] = ilLearningPageAssistantOptimizer::guard($blocks, $elements);
         // A building block keeps every original element it did not replace; otherwise the usual check of what is covered.
         $issues = in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)
-            ? ilLearningPageImportOptimizer::untouched($blocks, $elements)
-            : ilLearningPageImportOptimizer::issues($blocks, $elements);
-        [$blocks, $notes] = ilLearningPageImportOptimizer::repair($blocks, $elements, $issues, in_array($perspective ?? '', self::FORMATTED_BLOCKS, true));
+            ? ilLearningPageAssistantOptimizer::untouched($blocks, $elements)
+            : ilLearningPageAssistantOptimizer::issues($blocks, $elements);
+        [$blocks, $notes] = ilLearningPageAssistantOptimizer::repair($blocks, $elements, $issues, in_array($perspective ?? '', self::FORMATTED_BLOCKS, true));
         // A self-test stands behind the tasks and solutions of its section.
         if (in_array($perspective, ['block_quiz', 'block_selftest'], true)) {
-            $blocks = ilLearningPageImportOptimizer::placeSelfTests($blocks, $elements);
+            $blocks = ilLearningPageAssistantOptimizer::placeSelfTests($blocks, $elements);
         }
         // The additional task stands at the end of the page, before flashcards and glossary.
         if ($perspective === 'block_challenge') {
-            $blocks = ilLearningPageImportOptimizer::placeChallenge($blocks, $elements);
+            $blocks = ilLearningPageAssistantOptimizer::placeChallenge($blocks, $elements);
         }
         // Putting back what a building block's run rewrote is expected, not worth a note.
         $notes = in_array($perspective ?? '', self::FORMATTED_BLOCKS, true) ? $guardNotes : array_merge($guardNotes, $notes);
         // A building block only adds; the headings of the page stay as they are.
         if (!in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)) {
-            $blocks = ilLearningPageImportOptimizer::headings($blocks, $elements, $snapshot['draft']['title']);
+            $blocks = ilLearningPageAssistantOptimizer::headings($blocks, $elements, $snapshot['draft']['title']);
         }
         if ($fillMissing || $requireTask) {
-            $blocks = ilLearningPageImportOptimizer::removeRedundantTaskPlaceholders($blocks, $elements);
+            $blocks = ilLearningPageAssistantOptimizer::removeRedundantTaskPlaceholders($blocks, $elements);
         }
         if ($requireTask) {
-            $blocks = ilLearningPageImportOptimizer::ensureWorksheetTask(
+            $blocks = ilLearningPageAssistantOptimizer::ensureWorksheetTask(
                 $blocks,
                 $elements,
-                ilLearningPageImportPlugin::text('worksheet_task_heading'),
-                ilLearningPageImportPlugin::text('worksheet_materials_heading')
+                ilLearningPageAssistantPlugin::text('worksheet_task_heading'),
+                ilLearningPageAssistantPlugin::text('worksheet_materials_heading')
             );
         }
-        $summary = ilLearningPageImportOptimizer::summary($blocks, $elements);
+        $summary = ilLearningPageAssistantOptimizer::summary($blocks, $elements);
         $groupQuotations = $requireTask || $perspective === 'learner';
         if (!$summary && !$groupQuotations) {
             $this->respond(200, ['changed' => false, 'proposed' => true, 'ideas' => $ideas]);
         }
         try {
-            $xml = ilLearningPageImportOptimizer::build($base, $elements, $blocks);
+            $xml = ilLearningPageAssistantOptimizer::build($base, $elements, $blocks);
             if ($groupQuotations) {
                 $document = new DOMDocument();
-                if ($document->loadXML($xml, LIBXML_NONET) && ilLearningPageImportOptimizer::groupIntroducedQuotations(
+                if ($document->loadXML($xml, LIBXML_NONET) && ilLearningPageAssistantOptimizer::groupIntroducedQuotations(
                     $document,
-                    array_map('trim', explode('|', ilLearningPageImportPlugin::text('quote_group_intro_terms')))
+                    array_map('trim', explode('|', ilLearningPageAssistantPlugin::text('quote_group_intro_terms')))
                 )) {
                     $xml = $document->saveXML($document->documentElement);
-                    $summary[] = ilLearningPageImportPlugin::text('opt_group_quotations');
+                    $summary[] = ilLearningPageAssistantPlugin::text('opt_group_quotations');
                 }
             }
             if (!$summary) {
                 $this->respond(200, ['changed' => false, 'proposed' => true, 'ideas' => $ideas]);
             }
-            $html = ilLearningPageImportSavedPage::renderDraft($target, $pageId, $snapshot['draft']['title'], $xml);
+            $html = ilLearningPageAssistantSavedPage::renderDraft($target, $pageId, $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageImport optimize_page: ' . $error::class . ' ' . $error->getMessage());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('saved_page_presentation_failed')]);
+            error_log('LearningPageAssistant optimize_page: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $target, 'pageId' => $pageId,
@@ -1718,9 +1718,9 @@ class ilLearningPageImportChatGUI
             return ['lines' => [], 'ids' => []];
         }
         try {
-            return ilLearningPageImportOptimizer::lossReport($saved, $draft);
+            return ilLearningPageAssistantOptimizer::lossReport($saved, $draft);
         } catch (Throwable $error) {
-            error_log('LearningPageImport lossReport: ' . $error::class . ' ' . $error->getMessage());
+            error_log('LearningPageAssistant lossReport: ' . $error::class . ' ' . $error->getMessage());
             return ['lines' => [], 'ids' => []];
         }
     }
@@ -1749,7 +1749,7 @@ class ilLearningPageImportChatGUI
                 $links['pages'] = preg_match('~^https?://~', $url) ? $url : $root . '/' . ltrim($url, '/');
             }
         } catch (Throwable $error) {
-            error_log('LearningPageImport module links: ' . $error->getMessage());
+            error_log('LearningPageAssistant module links: ' . $error->getMessage());
         }
         return $links;
     }
@@ -1787,20 +1787,20 @@ class ilLearningPageImportChatGUI
             }
         }
         if ($changed === 0) {
-            $this->respond(200, ['changed' => false, 'proposed' => true, 'note' => ilLearningPageImportPlugin::text($enable ? 'solutions_none_off' : 'solutions_none_on')]);
+            $this->respond(200, ['changed' => false, 'proposed' => true, 'note' => ilLearningPageAssistantPlugin::text($enable ? 'solutions_none_off' : 'solutions_none_on')]);
         }
         $xml = $document->saveXML($document->documentElement) ?: '';
         try {
-            $html = ilLearningPageImportSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageImport solutions_toggle: ' . $error::class . ' ' . $error->getMessage());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('saved_page_presentation_failed')]);
+            error_log('LearningPageAssistant solutions_toggle: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
             'version' => $snapshot['version'], 'xml' => $xml]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'losses' => [],
-            'summary' => [ilLearningPageImportPlugin::text($enable ? 'solutions_shown' : 'solutions_hidden', $changed)]]);
+            'summary' => [ilLearningPageAssistantPlugin::text($enable ? 'solutions_shown' : 'solutions_hidden', $changed)]]);
     }
 
     /** The draft of this page that the session holds for the given token, or a conflict answer. */
@@ -1809,7 +1809,7 @@ class ilLearningPageImportChatGUI
         $stored = ilSession::get(self::OPTIMIZE_DRAFT);
         if (!is_string($body['token'] ?? null) || !is_array($stored) || !hash_equals($stored['token'], $body['token'])
             || $stored['target'] !== ($body['target'] ?? null) || $stored['pageId'] !== ($body['pageId'] ?? null) || $stored['version'] !== $snapshot['version']) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('saved_page_changed')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('saved_page_changed')]);
         }
         return $stored;
     }
@@ -1825,35 +1825,35 @@ class ilLearningPageImportChatGUI
         // Logical errors sit in tasks, questions, transitions and the order of the page; long texts such as articles
         // only need their beginning, which keeps the check quick. After a building block only its new questions count.
         $additions = ($body['focus'] ?? null) === 'additions';
-        $draftElements = array_values(ilLearningPageImportOptimizer::elements($draft));
+        $draftElements = array_values(ilLearningPageAssistantOptimizer::elements($draft));
         $page = array_map(static function (array $entry) use ($additions, $draftElements): array {
             static $index = 0;
             $element = $draftElements[$index++] ?? null;
             if ($additions && $element !== null && $element['kind'] === 'question' && $element['node']->firstChild instanceof DOMComment
-                && str_starts_with($element['node']->firstChild->data, ilLearningPageImportOptimizer::QUESTION_MARK)) {
+                && str_starts_with($element['node']->firstChild->data, ilLearningPageAssistantOptimizer::QUESTION_MARK)) {
                 $entry['neu'] = true;
             }
             foreach (['text', 'inhalt'] as $key) {
                 if (isset($entry[$key]) && mb_strlen($entry[$key]) > 1200) {
-                    $entry[$key] = mb_substr($entry[$key], 0, 1200) . ilLearningPageImportPlugin::text('review_text_truncated');
+                    $entry[$key] = mb_substr($entry[$key], 0, 1200) . ilLearningPageAssistantPlugin::text('review_text_truncated');
                 }
             }
             unset($entry['verdacht']);
             return $entry;
-        }, ilLearningPageImportOptimizer::describe(ilLearningPageImportOptimizer::elements($draft)));
-        $focus = $additions ? "\n" . ilLearningPageImportPlugin::prompt('review_new_questions_prompt') : '';
+        }, ilLearningPageAssistantOptimizer::describe(ilLearningPageAssistantOptimizer::elements($draft)));
+        $focus = $additions ? "\n" . ilLearningPageAssistantPlugin::prompt('review_new_questions_prompt') : '';
         $payload = [
             'store' => false, 'max_output_tokens' => 3000,
             'reasoning' => ['effort' => 'low'],
             'text' => ['format' => ['type' => 'json_object']],
-            'instructions' => ilLearningPageImportPlugin::prompt('page_logic_review_prompt') . "\n" . ilLearningPageImportPlugin::prompt('logic_review_truncation_prompt') . $focus,
+            'instructions' => ilLearningPageAssistantPlugin::prompt('page_logic_review_prompt') . "\n" . ilLearningPageAssistantPlugin::prompt('logic_review_truncation_prompt') . $focus,
             'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'seite' => $page],
                 JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ];
         try {
             $result = json_decode($this->requestModel($payload, 170, false, true), true);
         } catch (Throwable $error) {
-            error_log('LearningPageImport logic_check: ' . $error->getMessage());
+            error_log('LearningPageAssistant logic_check: ' . $error->getMessage());
             $this->respond(200, ['problems' => [], 'failed' => true]);
         }
         $problems = [];
@@ -1877,23 +1877,23 @@ class ilLearningPageImportChatGUI
         $stored = ilSession::get(self::OPTIMIZE_DRAFT);
         if (!is_string($body['token'] ?? null) || !is_array($stored) || !hash_equals($stored['token'], $body['token'])
             || $stored['target'] !== $body['target'] || $stored['pageId'] !== $body['pageId'] || $stored['version'] !== $snapshot['version']) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('saved_page_changed')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('saved_page_changed')]);
         }
         $losses = self::draftLosses($snapshot['document'], $stored['xml']);
         $draft = new DOMDocument();
         $draft->loadXML($stored['xml'], LIBXML_NONET);
-        $xml = ilLearningPageImportOptimizer::restoreLosses($snapshot['document'], $draft, $losses['ids']);
+        $xml = ilLearningPageAssistantOptimizer::restoreLosses($snapshot['document'], $draft, $losses['ids']);
         try {
-            $html = ilLearningPageImportSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageImport restore_losses: ' . $error::class . ' ' . $error->getMessage());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('saved_page_presentation_failed')]);
+            error_log('LearningPageAssistant restore_losses: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
             'version' => $snapshot['version'], 'xml' => $xml]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
-            'summary' => [ilLearningPageImportPlugin::text('loss_restored', count($losses['ids']))],
+            'summary' => [ilLearningPageAssistantPlugin::text('loss_restored', count($losses['ids']))],
             'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
     }
 
@@ -1909,33 +1909,33 @@ class ilLearningPageImportChatGUI
             ? $this->storedDraft($body, $snapshot)['xml']
             : $snapshot['document']->saveXML();
         if (!$document->loadXML($xml, LIBXML_NONET)) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('draft_read_failed')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('draft_read_failed')]);
         }
-        $images = ilLearningPageImportLearningModule::pageImages($document);
+        $images = ilLearningPageAssistantLearningModule::pageImages($document);
         if ($action === 'imagemap_images') {
             $this->respond(200, ['images' => array_values($images)]);
         }
         $mobId = is_int($body['mob'] ?? null) ? $body['mob'] : 0;
         if (!isset($images[$mobId])) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('ws_imagemap_no_image')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_imagemap_no_image')]);
         }
-        $image = ilLearningPageImportLearningModule::mobImage($mobId);
+        $image = ilLearningPageAssistantLearningModule::mobImage($mobId);
         if ($image === null) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('ws_imagemap_no_image')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_imagemap_no_image')]);
         }
         if ($action === 'imagemap_suggest') {
             $level = is_string($body['targetLevel'] ?? null) ? mb_substr(trim($body['targetLevel']), 0, 200) : '';
-            $base = self::personalBasePrompt('block_imagemap') ?: ilLearningPageImportPlugin::prompt('perspective_block_imagemap_prompt');
+            $base = self::personalBasePrompt('block_imagemap') ?: ilLearningPageAssistantPlugin::prompt('perspective_block_imagemap_prompt');
             $context = [];
-            foreach (ilLearningPageImportOptimizer::elements($document) as $element) {
+            foreach (ilLearningPageAssistantOptimizer::elements($document) as $element) {
                 if ($element['text'] !== '') {
                     $context[] = $element['text'];
                 }
             }
-            $instructions = ilLearningPageImportPlugin::prompt('image_question_format_prompt')
-                . ($level !== '' ? 'Zielniveau: ' . $level . ' – ' . ilLearningPageImportPlugin::levelPrompt($level) . ' ' : '')
+            $instructions = ilLearningPageAssistantPlugin::prompt('image_question_format_prompt')
+                . ($level !== '' ? 'Zielniveau: ' . $level . ' – ' . ilLearningPageAssistantPlugin::levelPrompt($level) . ' ' : '')
                 . 'Building block prompt: "' . str_replace('"', "'", $base) . '" '
-                . ilLearningPageImportPlugin::prompt('image_question_context_prompt');
+                . ilLearningPageAssistantPlugin::prompt('image_question_context_prompt');
             $input = [['role' => 'user', 'content' => [
                 ['type' => 'input_text', 'text' => "Return a JSON object.\nBildunterschrift: " . $images[$mobId]['label'] . "\nSeitentext:\n" . mb_substr(implode("\n", $context), 0, 6000)],
                 ['type' => 'input_image', 'image_url' => 'data:' . $image['mime'] . ';base64,' . base64_encode($image['modelBytes'])],
@@ -1945,7 +1945,7 @@ class ilLearningPageImportChatGUI
                     // Reasoning models spend part of the budget on thinking; with a complex image 2500 tokens were not enough.
                     'text' => ['format' => ['type' => 'json_object']], 'reasoning' => ['effort' => 'low'], 'max_output_tokens' => 10000], 150, false, true), true);
             } catch (Throwable $error) {
-                $this->respond(502, ['error' => ilLearningPageImportPlugin::text('ws_imagemap_failed') . ' (' . mb_substr($error->getMessage(), 0, 200) . ')']);
+                $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('ws_imagemap_failed') . ' (' . mb_substr($error->getMessage(), 0, 200) . ')']);
             }
             $areas = [];
             foreach (array_slice(is_array($answer['areas'] ?? null) ? $answer['areas'] : [], 0, 8) as $area) {
@@ -1974,7 +1974,7 @@ class ilLearningPageImportChatGUI
         }
         $right = count(array_filter(array_column($areas, 'correct')));
         if ($question === '' || mb_strlen($question) > 1000 || count($areas) < 1 || $right < 1 || (!$multiple && $right !== 1)) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('ws_imagemap_invalid')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_imagemap_invalid')]);
         }
         $block = ['type' => 'question', 'kind' => 'imagemap', 'question' => $question, 'multiple' => $multiple, 'mob' => $mobId,
             'options' => [], 'cloze' => '', 'pairs' => [], 'items' => [], 'areas' => array_map(static fn(array $area): array => [
@@ -1991,22 +1991,22 @@ class ilLearningPageImportChatGUI
             break;
         }
         if (!$media instanceof DOMElement) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('ws_imagemap_no_image')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_imagemap_no_image')]);
         }
-        $placeholder = ilLearningPageImportOptimizer::questionPlaceholder($document, $block);
+        $placeholder = ilLearningPageAssistantOptimizer::questionPlaceholder($document, $block);
         $media->parentNode->insertBefore($placeholder, $media->nextSibling);
         $xml = (string) $document->saveXML($document->documentElement);
         try {
-            $html = ilLearningPageImportSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageImport imagemap_insert: ' . $error::class . ' ' . $error->getMessage());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('saved_page_presentation_failed')]);
+            error_log('LearningPageAssistant imagemap_insert: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
             'version' => $snapshot['version'], 'xml' => $xml]);
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html,
-            'summary' => [ilLearningPageImportPlugin::text('opt_question_imagemap', mb_strimwidth($question, 0, 70, '…'))],
+            'summary' => [ilLearningPageAssistantPlugin::text('opt_question_imagemap', mb_strimwidth($question, 0, 70, '…'))],
             'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
     }
 
@@ -2060,17 +2060,17 @@ class ilLearningPageImportChatGUI
             foreach ($group['indexes'] as $index) {
                 $nodes[$index]->parentNode?->removeChild($nodes[$index]);
             }
-            $summary[] = ilLearningPageImportPlugin::text('opt_removed_interactive', $group['label']);
+            $summary[] = ilLearningPageAssistantPlugin::text('opt_removed_interactive', $group['label']);
         }
         if (!$summary) {
             $this->respond(200, ['changed' => false, 'proposed' => false]);
         }
         $xml = (string) $document->saveXML($document->documentElement);
         try {
-            $html = ilLearningPageImportSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], (int) $body['pageId'], $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
-            error_log('LearningPageImport interactive_remove: ' . $error::class . ' ' . $error->getMessage());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('saved_page_presentation_failed')]);
+            error_log('LearningPageAssistant interactive_remove: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
         }
         $token = bin2hex(random_bytes(16));
         ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $body['pageId'],
@@ -2112,7 +2112,7 @@ class ilLearningPageImportChatGUI
                     $title = is_array($row) ? (string) $row['title'] : '';
                 } catch (Throwable) {
                 }
-                $label = ilLearningPageImportPlugin::text('ws_interactive_question', $short($title !== '' ? $title : (string) $id));
+                $label = ilLearningPageAssistantPlugin::text('ws_interactive_question', $short($title !== '' ? $title : (string) $id));
             } elseif ($child?->tagName === 'Tabs') {
                 $captions = [];
                 foreach ($child->getElementsByTagName('TabCaption') as $caption) {
@@ -2121,9 +2121,9 @@ class ilLearningPageImportChatGUI
                 $solution = $captions !== [] && count(preg_grep('/^(?:Lösung|Musterlösung|Lösungsvorschlag|Lösungen)\b/iu', $captions)) === count($captions);
                 $hints = $captions !== [] && count(preg_grep('/^Tipp\b/iu', $captions)) === count($captions);
                 $key = $solution ? 'ws_interactive_solution' : ($hints ? 'ws_interactive_hints' : 'ws_interactive_accordion');
-                $label = ilLearningPageImportPlugin::text($key, $short($captions[0] ?? ''), count($captions));
+                $label = ilLearningPageAssistantPlugin::text($key, $short($captions[0] ?? ''), count($captions));
             } elseif ($child?->tagName === 'Section' && $child->getAttribute('Characteristic') === 'Interaction' && preg_match('/^Einstieg\b/iu', $text)) {
-                $groups[] = ['label' => ilLearningPageImportPlugin::text('ws_interactive_starter', $short($text)), 'indexes' => [$index], 'solution' => false, 'parts' => 1];
+                $groups[] = ['label' => ilLearningPageAssistantPlugin::text('ws_interactive_starter', $short($text)), 'indexes' => [$index], 'solution' => false, 'parts' => 1];
                 $open = null;
                 continue;
             }
@@ -2142,7 +2142,7 @@ class ilLearningPageImportChatGUI
         foreach ($groups as $number => &$group) {
             $group['id'] = 'g' . $number;
             if ($group['parts'] > 1 || ($group['parts'] === 1 && count($group['indexes']) > 1)) {
-                $group['label'] = ilLearningPageImportPlugin::text('ws_interactive_group', $group['label'], $group['parts']);
+                $group['label'] = ilLearningPageAssistantPlugin::text('ws_interactive_group', $group['label'], $group['parts']);
             }
         }
         unset($group);
@@ -2155,25 +2155,25 @@ class ilLearningPageImportChatGUI
         $stored = ilSession::get(self::OPTIMIZE_DRAFT);
         if (!is_string($body['token'] ?? null) || !is_array($stored) || !hash_equals($stored['token'], $body['token'])
             || $stored['target'] !== $body['target'] || $stored['pageId'] !== $body['pageId'] || $stored['version'] !== $snapshot['version']) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('saved_page_changed')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('saved_page_changed')]);
         }
         $before = $snapshot['page']->getXMLContent();
         try {
-            $xml = ilLearningPageImportLearningModule::createQuestions($stored['xml'], (int) $body['target']);
+            $xml = ilLearningPageAssistantLearningModule::createQuestions($stored['xml'], (int) $body['target']);
         } catch (Throwable $error) {
-            error_log('LearningPageImport createQuestions: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine()
+            error_log('LearningPageAssistant createQuestions: ' . $error::class . ' in ' . basename($error->getFile()) . ':' . $error->getLine()
                 . ' ' . mb_substr($error->getMessage(), 0, 300));
             // The technical reason helps the administration; the page stays unchanged.
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('ws_questions_failed') . ' (' . $error::class . ': '
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('ws_questions_failed') . ' (' . $error::class . ': '
                 . mb_substr($error->getMessage(), 0, 240) . ' – ' . basename($error->getFile()) . ':' . $error->getLine() . ')']);
         }
         [$xml, $renamed] = self::titleFromHeading((int) $body['pageId'], $xml);
-        $snapshot['page']->setXMLContent(ilLearningPageImportSavedPage::uniquePcIds($xml));
+        $snapshot['page']->setXMLContent(ilLearningPageAssistantSavedPage::uniquePcIds($xml));
         $result = $snapshot['page']->update();
         if ($result !== true) {
             $reason = self::updateErrors($result);
-            error_log('LearningPageImport save_optimized: ' . $reason);
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('saved_page_save_failed') . ($reason !== '' ? ' (' . $reason . ')' : '')]);
+            error_log('LearningPageAssistant save_optimized: ' . $reason);
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_save_failed') . ($reason !== '' ? ' (' . $reason . ')' : '')]);
         }
         if ($renamed !== '') {
             ilLMObject::_writeTitle((int) $body['pageId'], $renamed);
@@ -2192,12 +2192,12 @@ class ilLearningPageImportChatGUI
     {
         try {
             $title = ilLMObject::_lookupTitle($pageId);
-            if (!ilLearningPageImportOptimizer::printLabel($title, true) && !ilLearningPageImportOptimizer::footerLine($title)) {
+            if (!ilLearningPageAssistantOptimizer::printLabel($title, true) && !ilLearningPageAssistantOptimizer::footerLine($title)) {
                 return [$xml, ''];
             }
             $document = new DOMDocument();
             $document->loadXML($xml, LIBXML_NONET);
-            foreach (ilLearningPageImportOptimizer::elements($document) as $element) {
+            foreach (ilLearningPageAssistantOptimizer::elements($document) as $element) {
                 if ($element['heading'] > 0 && empty($element['suspect']) && trim($element['text']) !== '') {
                     $new = mb_substr(trim(preg_replace('/\s+/u', ' ', $element['text']) ?? ''), 0, 200);
                     $element['node']->parentNode->removeChild($element['node']);
@@ -2205,7 +2205,7 @@ class ilLearningPageImportChatGUI
                 }
             }
         } catch (Throwable $error) {
-            error_log('LearningPageImport page title: ' . $error->getMessage());
+            error_log('LearningPageAssistant page title: ' . $error->getMessage());
         }
         return [$xml, ''];
     }
@@ -2213,24 +2213,24 @@ class ilLearningPageImportChatGUI
     /** Derives the checklist of a document with the AI; used by the workspace and the administration. */
     public static function documentChecklist(string $title, string $text): string
     {
-        if (ilLearningPageImportCredential::load() === null) {
-            throw new RuntimeException(ilLearningPageImportPlugin::text('ai_key_missing'));
+        if (ilLearningPageAssistantCredential::load() === null) {
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('ai_key_missing'));
         }
-        $request = ilLearningPageImportDocuments::checklistRequest($title, $text);
+        $request = ilLearningPageAssistantDocuments::checklistRequest($title, $text);
         try {
             $raw = (new self())->requestModel([
-                'model' => ilLearningPageImportPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
+                'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
                 'reasoning' => ['effort' => 'low'],
                 'text' => ['format' => ['type' => 'json_object']],
             ] + $request, 170, false, true);
         } catch (Throwable $error) {
             error_log('Learning Page Import: checklist request failed: ' . $error::class . ' ' . $error->getMessage());
-            throw new RuntimeException(ilLearningPageImportPlugin::text('docs_checklist_failed') . ' ' . $error->getMessage());
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_checklist_failed') . ' ' . $error->getMessage());
         }
-        $checklist = ilLearningPageImportDocuments::checklistText($raw);
+        $checklist = ilLearningPageAssistantDocuments::checklistText($raw);
         if ($checklist === '') {
             error_log('Learning Page Import: checklist answer unusable: ' . mb_substr($raw, 0, 300));
-            throw new RuntimeException(ilLearningPageImportPlugin::text('docs_checklist_failed'));
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_checklist_failed'));
         }
         return $checklist;
     }
@@ -2241,27 +2241,27 @@ class ilLearningPageImportChatGUI
 
         $body = (array) $request->getParsedBody();
         $context = filter_var($body['contextRef'] ?? null, FILTER_VALIDATE_INT);
-        if (!$context || !ilLearningPageImportLearningModule::canAppendPages($context)) {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('chat_module_write_required')]);
+        if (!$context || !ilLearningPageAssistantLearningModule::canAppendPages($context)) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('chat_module_write_required')]);
         }
         $upload = $request->getUploadedFiles()['document'] ?? null;
         if (!$upload instanceof \Psr\Http\Message\UploadedFileInterface || $upload->getError() !== UPLOAD_ERR_OK
-            || ($upload->getSize() ?? PHP_INT_MAX) > ilLearningPageImportDocuments::MAX_FILE) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('docs_upload_failed')]);
+            || ($upload->getSize() ?? PHP_INT_MAX) > ilLearningPageAssistantDocuments::MAX_FILE) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_upload_failed')]);
         }
         $name = (string) $upload->getClientFilename();
         $temporary = tempnam(sys_get_temp_dir(), 'xlpa-doc-');
         try {
             $upload->moveTo($temporary);
-            $text = ilLearningPageImportDocuments::extractText($temporary, $name);
+            $text = ilLearningPageAssistantDocuments::extractText($temporary, $name);
             $title = trim((string) ($body['title'] ?? '')) ?: pathinfo($name, PATHINFO_FILENAME);
-            if (!ilLearningPageImportDocuments::available()) {
-                throw new RuntimeException(ilLearningPageImportPlugin::text('docs_table_missing'));
+            if (!ilLearningPageAssistantDocuments::available()) {
+                throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_table_missing'));
             }
             $checklist = self::documentChecklist($title, $text);
             $buttons = array_values(array_filter(explode(',', (string) ($body['buttons'] ?? 'own'))));
-            ilLearningPageImportDocuments::add($DIC->user()->getId(), $title, $name, $text, $checklist,
-                mb_substr(trim((string) ($body['prompt'] ?? '')), 0, ilLearningPageImportDocuments::MAX_PROMPT), 0, $buttons);
+            ilLearningPageAssistantDocuments::add($DIC->user()->getId(), $title, $name, $text, $checklist,
+                mb_substr(trim((string) ($body['prompt'] ?? '')), 0, ilLearningPageAssistantDocuments::MAX_PROMPT), 0, $buttons);
         } catch (InvalidArgumentException | RuntimeException $error) {
             $this->respond(400, ['error' => $error->getMessage()]);
         } finally {
@@ -2284,21 +2284,21 @@ class ilLearningPageImportChatGUI
             $text = is_string($body['text'] ?? null) ? trim($body['text']) : '';
             if (!in_array($button, self::PERSONAL_BASE_BUTTONS, true) || mb_strlen($text) > self::BASE_PROMPT_LIMIT
                 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $text)) {
-                $this->respond(400, ['error' => sprintf(ilLearningPageImportPlugin::text('own_prompt_too_long'), self::BASE_PROMPT_LIMIT)]);
+                $this->respond(400, ['error' => sprintf(ilLearningPageAssistantPlugin::text('own_prompt_too_long'), self::BASE_PROMPT_LIMIT)]);
             }
             // A copy that equals the school's prompt is not stored, so it follows later changes of the school.
-            $school = ilLearningPageImportPlugin::prompt('perspective_' . $button . '_prompt');
+            $school = ilLearningPageAssistantPlugin::prompt('perspective_' . $button . '_prompt');
             $DIC->user()->writePref('xlpa_base_' . $button, $text === $school ? '' : $text);
             $this->respond(200, self::documentLists($owner));
         }
         if ($action === 'docs_create') {
             // A named prompt without a document.
             $prompt = is_string($body['prompt'] ?? null) ? trim($body['prompt']) : '';
-            if ($prompt === '' || mb_strlen($prompt) > ilLearningPageImportDocuments::MAX_PROMPT) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('docs_prompt_required')]);
+            if ($prompt === '' || mb_strlen($prompt) > ilLearningPageAssistantDocuments::MAX_PROMPT) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_prompt_required')]);
             }
             try {
-                ilLearningPageImportDocuments::add($owner, (string) ($body['title'] ?? ''), '', '', '', $prompt, 0,
+                ilLearningPageAssistantDocuments::add($owner, (string) ($body['title'] ?? ''), '', '', '', $prompt, 0,
                     is_array($body['buttons'] ?? null) ? $body['buttons'] : ['own']);
             } catch (InvalidArgumentException | RuntimeException $error) {
                 $this->respond(400, ['error' => $error->getMessage()]);
@@ -2307,28 +2307,28 @@ class ilLearningPageImportChatGUI
         }
         if ($action === 'docs_copy') {
             try {
-                ilLearningPageImportDocuments::copyForUser(is_int($id) ? $id : 0, $owner);
+                ilLearningPageAssistantDocuments::copyForUser(is_int($id) ? $id : 0, $owner);
             } catch (InvalidArgumentException | RuntimeException $error) {
                 $this->respond(400, ['error' => $error->getMessage()]);
             }
             $this->respond(200, self::documentLists($owner));
         }
-        if ($action !== 'docs_list' && (!is_int($id) || ilLearningPageImportDocuments::get($id, $owner) === null)) {
-            $this->respond(404, ['error' => ilLearningPageImportPlugin::text('docs_missing')]);
+        if ($action !== 'docs_list' && (!is_int($id) || ilLearningPageAssistantDocuments::get($id, $owner) === null)) {
+            $this->respond(404, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
         }
         try {
             if ($action === 'docs_update') {
-                ilLearningPageImportDocuments::update($id, $owner, (string) ($body['title'] ?? ''), (string) ($body['checklist'] ?? ''),
+                ilLearningPageAssistantDocuments::update($id, $owner, (string) ($body['title'] ?? ''), (string) ($body['checklist'] ?? ''),
                     (string) ($body['prompt'] ?? ''), is_array($body['buttons'] ?? null) ? $body['buttons'] : null);
             } elseif ($action === 'docs_rebuild') {
-                $document = ilLearningPageImportDocuments::get($id, $owner);
+                $document = ilLearningPageAssistantDocuments::get($id, $owner);
                 if (trim($document['text']) === '') {
-                    $this->respond(400, ['error' => ilLearningPageImportPlugin::text('docs_no_source')]);
+                    $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_no_source')]);
                 }
-                ilLearningPageImportDocuments::update($id, $owner, $document['title'],
+                ilLearningPageAssistantDocuments::update($id, $owner, $document['title'],
                     self::documentChecklist($document['title'], $document['text']));
             } elseif ($action === 'docs_delete') {
-                ilLearningPageImportDocuments::delete($id, $owner);
+                ilLearningPageAssistantDocuments::delete($id, $owner);
             }
         } catch (RuntimeException $error) {
             $this->respond(400, ['error' => $error->getMessage()]);
@@ -2341,20 +2341,20 @@ class ilLearningPageImportChatGUI
     {
         self::migrateOwnPrompt($owner);
         $base = [];
-        foreach (ilLearningPageImportDocuments::BUTTONS as $button) {
-            $school = ilLearningPageImportPlugin::prompt('perspective_' . $button . '_prompt');
+        foreach (ilLearningPageAssistantDocuments::BUTTONS as $button) {
+            $school = ilLearningPageAssistantPlugin::prompt('perspective_' . $button . '_prompt');
             $own = in_array($button, self::PERSONAL_BASE_BUTTONS, true) ? self::personalBasePrompt($button) : '';
             $base[$button] = ['school' => $school, 'own' => $own, 'editable' => in_array($button, self::PERSONAL_BASE_BUTTONS, true)];
         }
         return [
-            'items' => ilLearningPageImportDocuments::forOwner($owner),
+            'items' => ilLearningPageAssistantDocuments::forOwner($owner),
             'school' => array_map(static fn(array $item): array => array_intersect_key($item, array_flip(['id', 'title', 'checklist', 'prompt', 'buttons'])),
-                ilLearningPageImportDocuments::forOwner(0)),
+                ilLearningPageAssistantDocuments::forOwner(0)),
             'base' => $base,
             'choices' => self::documentChoices($owner),
-            'levels' => ilLearningPageImportPlugin::levels(),
-            'design' => ilLearningPageImportPlugin::learningPageGuidelines(ilLearningPageImportPlugin::settings()),
-            'levelPrompt' => ilLearningPageImportPlugin::prompt('level_prompt'),
+            'levels' => ilLearningPageAssistantPlugin::levels(),
+            'design' => ilLearningPageAssistantPlugin::learningPageGuidelines(ilLearningPageAssistantPlugin::settings()),
+            'levelPrompt' => ilLearningPageAssistantPlugin::prompt('level_prompt'),
         ];
     }
 
@@ -2362,12 +2362,12 @@ class ilLearningPageImportChatGUI
     private static function documentChoices(int $owner): array
     {
         $choices = [];
-        foreach (ilLearningPageImportDocuments::BUTTONS as $button) {
+        foreach (ilLearningPageAssistantDocuments::BUTTONS as $button) {
             $choices[$button] = [
                 ...array_map(static fn(array $item): array => ['id' => $item['id'], 'scope' => 'school', 'title' => $item['title']],
-                    ilLearningPageImportDocuments::forButton(0, $button)),
+                    ilLearningPageAssistantDocuments::forButton(0, $button)),
                 ...array_map(static fn(array $item): array => ['id' => $item['id'], 'scope' => 'own', 'title' => $item['title']],
-                    ilLearningPageImportDocuments::forButton($owner, $button)),
+                    ilLearningPageAssistantDocuments::forButton($owner, $button)),
             ];
         }
         return $choices;
@@ -2388,11 +2388,11 @@ class ilLearningPageImportChatGUI
     {
         global $DIC;
         $text = trim((string) $DIC->user()->getPref(self::OWN_PROMPT));
-        if ($text === '' || !ilLearningPageImportDocuments::available()) {
+        if ($text === '' || !ilLearningPageAssistantDocuments::available()) {
             return;
         }
         try {
-            ilLearningPageImportDocuments::add($owner, 'Mein Prompt', '', '', '', $text, 0, ['own']);
+            ilLearningPageAssistantDocuments::add($owner, 'Mein Prompt', '', '', '', $text, 0, ['own']);
             $DIC->user()->writePref(self::OWN_PROMPT, '');
         } catch (Throwable) {
             // The prompt stays stored and is moved next time.
@@ -2442,11 +2442,11 @@ class ilLearningPageImportChatGUI
         $history = ilSession::get(self::HISTORY);
         $entry = is_array($history) ? ($history[$editor] ?? null) : null;
         if (!is_array($entry) || !$entry['stack'] || $entry['target'] !== ($body['target'] ?? null) || $entry['pageId'] !== ($body['pageId'] ?? null)
-            || !ilLearningPageImportLearningModule::canAppendPages($entry['target'])) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('ws_history_empty')]);
+            || !ilLearningPageAssistantLearningModule::canAppendPages($entry['target'])) {
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('ws_history_empty')]);
         }
         if (self::pageVersion($entry['pageId']) !== end($entry['stack'])['after']) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('ws_history_changed')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('ws_history_changed')]);
         }
         $all = ($body['mode'] ?? '') === 'all';
         $restore = $all ? $entry['stack'][0] : array_pop($entry['stack']);
@@ -2456,7 +2456,7 @@ class ilLearningPageImportChatGUI
         $page = new ilLMPage($entry['pageId']);
         $page->setXMLContent($restore['xml']);
         if ($page->update() !== true) {
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('saved_page_save_failed')]);
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_save_failed')]);
         }
         if ($entry['stack']) {
             // The restored state is the result of the save before; later checks compare against it.
@@ -2482,11 +2482,11 @@ class ilLearningPageImportChatGUI
             $question = '';
         }
         $operation = is_string($result['operation'] ?? null)
-            && isset(ilLearningPageImportEditorCatalog::operations()[$result['operation']]) ? $result['operation'] : null;
+            && isset(ilLearningPageAssistantEditorCatalog::operations()[$result['operation']]) ? $result['operation'] : null;
         $steps = [];
         foreach (array_slice(is_array($result['steps'] ?? null) ? $result['steps'] : [], 0, 8) as $step) {
             $kind = $step['operation'] ?? null;
-            if (!is_string($kind) || !isset(ilLearningPageImportEditorCatalog::operations()[$kind])) {
+            if (!is_string($kind) || !isset(ilLearningPageAssistantEditorCatalog::operations()[$kind])) {
                 continue;
             }
             $target = $kind === 'native_insert' && is_string($step['element'] ?? null) ? ($types[$step['element']] ?? null) : null;
@@ -2510,7 +2510,7 @@ class ilLearningPageImportChatGUI
             }
         }
         $splits = [];
-        foreach ($question === '' ? ilLearningPageImportSavedPage::validSplits($requestedSplits, $blocks) : [] as $index => $parts) {
+        foreach ($question === '' ? ilLearningPageAssistantSavedPage::validSplits($requestedSplits, $blocks) : [] as $index => $parts) {
             $splits['0:' . $index] = $parts;
         }
         // Edits are a draft the teacher reviews; whatever editor operation the model also names, they are applied.
@@ -2522,16 +2522,16 @@ class ilLearningPageImportChatGUI
                 }
                 $replacement = $edit['text'] ?? null;
                 if (is_string($replacement)) {
-                    $replacement = ilLearningPageImportLearningModule::normalizeLineBreaks($replacement);
+                    $replacement = ilLearningPageAssistantLearningModule::normalizeLineBreaks($replacement);
                 }
                 if (is_string($id) && isset($candidates[$id])
-                    && (self::validAiReplacement($replacement, $candidates[$id]) || ($replacement === '' && ilLearningPageImportSavedPage::deletable($blocks, (int) substr($id, 2))))) {
+                    && (self::validAiReplacement($replacement, $candidates[$id]) || ($replacement === '' && ilLearningPageAssistantSavedPage::deletable($blocks, (int) substr($id, 2))))) {
                     $normalized = trim($replacement);
                     $level = $edit['heading'] ?? null;
                     if (isset($removable[$id]) && in_array($level, [1, 2, 3], true) && self::validAiReplacement($normalized, true)) {
                         $headings[$id] = $level;
                     } elseif (isset($restylable[$id]) && $normalized !== ''
-                        && (in_array($edit['style'] ?? null, ilLearningPageImportLearningModule::PRIMARY_CALLOUTS, true)
+                        && (in_array($edit['style'] ?? null, ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS, true)
                             || (($edit['style'] ?? null) === 'Standard' && ($blocks[(int) substr($id, 2)]['block'] ?? '') !== ''))
                         && ($edit['style'] ?? null) !== ($blocks[(int) substr($id, 2)]['block'] ?? '')) {
                         $headings[$id] = $edit['style'];
@@ -2543,7 +2543,7 @@ class ilLearningPageImportChatGUI
             }
         }
         // New blocks such as accordions are applied by the plugin itself, whatever editor operation the model names.
-        $inserts = $question === '' ? ilLearningPageImportSavedPage::validInserts($result['inserts'] ?? null, $blocks) : [];
+        $inserts = $question === '' ? ilLearningPageAssistantSavedPage::validInserts($result['inserts'] ?? null, $blocks) : [];
         return [
             'reply' => mb_substr($question !== '' ? $question : $answer, 0, 1500),
             'needsClarification' => $question !== '',
@@ -2664,7 +2664,7 @@ class ilLearningPageImportChatGUI
                 $type = 'paragraph';
             }
             $style = $item['style'] ?? null;
-            $styles = ilLearningPageImportLearningModule::PRIMARY_CALLOUTS;
+            $styles = ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS;
             $styles[] = 'Block';
             if ($type === 'callout' && !in_array($style, $styles, true)) {
                 $type = 'paragraph';
@@ -2673,7 +2673,7 @@ class ilLearningPageImportChatGUI
                 $type = 'paragraph';
             }
             if ($pdfCleanup && $type !== 'heading') {
-                $text = ilLearningPageImportPdf::joinWrappedLines(ilLearningPageImportLearningModule::normalizeLineBreaks($text));
+                $text = ilLearningPageAssistantPdf::joinWrappedLines(ilLearningPageAssistantLearningModule::normalizeLineBreaks($text));
                 if ($sourceBlocks && self::isAddedPdfText($text, $sourceBlocks)) {
                     if ($imageIds) {
                         $blocks[] = ['text' => '', 'heading' => 0, 'callout' => '', 'imageIds' => $imageIds];
@@ -2692,7 +2692,7 @@ class ilLearningPageImportChatGUI
         $checked = [];
         foreach ($blocks as $block) {
             if ($block['text'] !== '' && !isset($block['rows']) && ($top || $block['heading'] > 0)
-                && ilLearningPageImportOptimizer::printLabel($block['text'], $top) && !$block['imageIds']) {
+                && ilLearningPageAssistantOptimizer::printLabel($block['text'], $top) && !$block['imageIds']) {
                 continue;
             }
             if (!$block['heading'] && preg_match_all('/\S+/u', $block['text']) >= 6 || isset($block['rows'])) {
@@ -2700,11 +2700,11 @@ class ilLearningPageImportChatGUI
             }
             $checked[] = $block;
         }
-        $blocks = $pdfCleanup ? $checked : ilLearningPageImportOptimizer::deduplicateImportedTasks($checked);
+        $blocks = $pdfCleanup ? $checked : ilLearningPageAssistantOptimizer::deduplicateImportedTasks($checked);
         // Import balance: whatever the cleanup dropped from the read document is put back.
         $restored = [];
         if ($sourceBlocks) {
-            [$blocks, $restored] = ilLearningPageImportOptimizer::importGaps($sourceBlocks, $blocks);
+            [$blocks, $restored] = ilLearningPageAssistantOptimizer::importGaps($sourceBlocks, $blocks);
         }
         // The import marked the solution text of a solution sheet; what the cleanup kept of it stays marked.
         $norm = static fn(string $text): string => mb_strtolower(preg_replace('/[^\p{L}\p{N}]+/u', '', $text) ?? '');
@@ -2864,7 +2864,7 @@ class ilLearningPageImportChatGUI
         }));
         // A first row of short labels is the header row, whether or not the model marked it.
         foreach ($blocks as &$block) {
-            if (isset($block['rows']) && (int) ($block['headerRows'] ?? 0) === 0 && ilLearningPageImportLearningModule::looksLikeHeaderRow($block['rows'])) {
+            if (isset($block['rows']) && (int) ($block['headerRows'] ?? 0) === 0 && ilLearningPageAssistantLearningModule::looksLikeHeaderRow($block['rows'])) {
                 $block['headerRows'] = 1;
             }
         }
@@ -2904,7 +2904,7 @@ class ilLearningPageImportChatGUI
             unset($block);
         }
         $title = is_string($result['title'] ?? null) && self::validAiReplacement(trim($result['title']), true)
-            && !ilLearningPageImportOptimizer::printLabel(trim($result['title']))
+            && !ilLearningPageAssistantOptimizer::printLabel(trim($result['title']))
             ? trim($result['title'])
             : (array_values(array_filter($blocks, static fn(array $block): bool => $block['heading'] > 0))[0]['text'] ?? 'Lernseite');
         return ['title' => $title, 'text' => implode("\n", array_column($blocks, 'text')), 'blocks' => $blocks, 'restored' => $restored];
@@ -2913,59 +2913,59 @@ class ilLearningPageImportChatGUI
     private function applyWordFormatting(array $drafts, mixed $callouts, mixed $edits, mixed $hints, bool $allowRemoval = false): array
     {
         if (!is_array($callouts) || count($callouts) > 1500) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('block_selection_invalid')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('block_selection_invalid')]);
         }
         foreach ($callouts as $key => $style) {
             if (!is_string($key) || !preg_match('/^(\d+):(\d+)$/D', $key, $indices)
-                || ($style !== '' && !in_array($style, [...array_keys(ilLearningPageImportLearningModule::CALLOUT_STYLES),
-                    ...ilLearningPageImportLearningModule::HEADING_STYLES], true))) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('block_selection_invalid')]);
+                || ($style !== '' && !in_array($style, [...array_keys(ilLearningPageAssistantLearningModule::CALLOUT_STYLES),
+                    ...ilLearningPageAssistantLearningModule::HEADING_STYLES], true))) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('block_selection_invalid')]);
             }
             $pageIndex = (int) $indices[1];
             $blockIndex = (int) $indices[2];
             $block = $drafts[$pageIndex]['blocks'][$blockIndex] ?? null;
             if ($block === null || $block['heading'] !== 0 || isset($block['rows'])) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('selected_text_unavailable')]);
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('selected_text_unavailable')]);
             }
             $drafts[$pageIndex]['blocks'][$blockIndex]['callout'] = $style;
         }
         if (!is_array($edits) || count($edits) > 1500) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('text_edits_invalid')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('text_edits_invalid')]);
         }
         foreach ($edits as $key => $text) {
             if (!is_string($key) || !preg_match('/^(\d+):(\d+)$/D', $key, $indices)
                 || !is_string($text) || (!$allowRemoval && trim($text) === '') || strlen($text) > 12000
                 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $text)) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('edited_paragraph_invalid')]);
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('edited_paragraph_invalid')]);
             }
             $pageIndex = (int) $indices[1];
             $blockIndex = (int) $indices[2];
             $block = $drafts[$pageIndex]['blocks'][$blockIndex] ?? null;
             if ($block === null || isset($block['rows'])
-                || (trim($text) === '' && !ilLearningPageImportSavedPage::deletable($drafts[$pageIndex]['blocks'], $blockIndex))) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('edited_paragraph_unavailable')]);
+                || (trim($text) === '' && !ilLearningPageAssistantSavedPage::deletable($drafts[$pageIndex]['blocks'], $blockIndex))) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('edited_paragraph_unavailable')]);
             }
             $drafts[$pageIndex]['blocks'][$blockIndex]['text'] = trim($text);
         }
         if ($allowRemoval && !array_filter(array_column($drafts[0]['blocks'], 'text'), static fn(string $text): bool => $text !== '')) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('saved_page_invalid_edit')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_invalid_edit')]);
         }
         if (!is_array($hints) || count($hints) > 1500) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('hint_blocks_invalid')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('hint_blocks_invalid')]);
         }
         foreach ($hints as $key => $hint) {
             $text = is_array($hint) ? ($hint['text'] ?? null) : $hint;
             $style = is_array($hint) ? ($hint['style'] ?? null) : 'Information';
             if (!is_string($key) || !preg_match('/^(\d+):(\d+)$/D', $key, $indices)
-                || !is_string($style) || !isset(ilLearningPageImportLearningModule::CALLOUT_STYLES[$style])
+                || !is_string($style) || !isset(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$style])
                 || !self::validAiReplacement($text, false)) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('hint_text_invalid')]);
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('hint_text_invalid')]);
             }
             $pageIndex = (int) $indices[1];
             $blockIndex = (int) $indices[2];
             $block = $drafts[$pageIndex]['blocks'][$blockIndex] ?? null;
             if ($block === null) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('hint_target_invalid')]);
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('hint_target_invalid')]);
             }
             $drafts[$pageIndex]['blocks'][$blockIndex]['hintAfter'] = ['text' => trim($text), 'style' => $style];
         }
@@ -2980,21 +2980,21 @@ class ilLearningPageImportChatGUI
         if ($title !== null) {
             if (!is_string($title) || trim($title) === '' || mb_strlen(trim($title)) > 120
                 || preg_match('/[\x00-\x1F]|\R/u', $title)) {
-                $this->respond(400, ['error' => ilLearningPageImportPlugin::text('page_title_length_invalid')]);
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('page_title_length_invalid')]);
             }
             $drafts[0]['title'] = trim($title);
         }
-        $pending = ilSession::get('schab_word_draft');
+        $pending = ilSession::get('xlpa_word_draft');
         try {
-            $pages = ilLearningPageImportLearningModule::appendPages(
+            $pages = ilLearningPageAssistantLearningModule::appendPages(
                 $pending['target'], $drafts, $pending['draft']['media'] ?? [], $pending['anchorId'] ?? 0
             );
         } catch (Throwable $error) {
             $DIC->logger()->root()->error('Learning Page Import: page save failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('import_save_failed')]);
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
         }
-        ilSession::set('schab_word_draft', null);
+        ilSession::set('xlpa_word_draft', null);
         $this->respond(201, ['pages' => $pages]);
     }
 
@@ -3008,16 +3008,16 @@ class ilLearningPageImportChatGUI
 
         $refId = (int) filter_var($query['ref_id'] ?? null, FILTER_VALIDATE_INT);
         $pageId = (int) filter_var($query['page_id'] ?? null, FILTER_VALIDATE_INT);
-        $valid = ilLearningPageImportLearningModule::canAppendPages($refId) && $pageId > 0
+        $valid = ilLearningPageAssistantLearningModule::canAppendPages($refId) && $pageId > 0
             && ilLMObject::_lookupContObjID($pageId) === ilObject::_lookupObjId($refId)
             && ilLMObject::_lookupType($pageId) === 'pg';
         if ($valid) {
-            ilLearningPageImportLearningModule::ensurePageObject($refId, $pageId);
+            ilLearningPageAssistantLearningModule::ensurePageObject($refId, $pageId);
         }
         if (!$valid) {
             http_response_code(403);
             header('Content-Type: text/plain; charset=utf-8');
-            echo ilLearningPageImportPlugin::text('saved_page_unavailable');
+            echo ilLearningPageAssistantPlugin::text('saved_page_unavailable');
             exit;
         }
         $xml = (new ilLMPage($pageId))->getXMLContent();
@@ -3025,7 +3025,7 @@ class ilLearningPageImportChatGUI
         $ctrl = $DIC->ctrl();
         $endpoint = $ctrl->getLinkTargetByClass(['ilUIPluginRouterGUI', self::class]);
         $root = rtrim(ILIAS_HTTP_PATH, '/');
-        $assets = $root . '/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/LearningPageImport/assets/';
+        $assets = ilLearningPageAssistantPlugin::assetsUrl();
         $version = static fn(string $file): string => $assets . $file . '?v=' . filemtime(dirname(__DIR__) . '/assets/' . $file);
         $styleId = $DIC->contentStyle()->domain()->styleForRefId($refId)->getEffectiveStyleId();
         $styles = [];
@@ -3045,14 +3045,14 @@ class ilLearningPageImportChatGUI
         }
         $styles = array_map(static fn(string $path): string => preg_match('~^https?://~', $path)
             ? $path : $root . '/' . ltrim(preg_replace('~^\./~', '', $path), '/'), $styles);
-        if (ilLearningPageImportPlugin::settings()->get('frame_media', '1') === '1') {
+        if (ilLearningPageAssistantPlugin::settings()->get('frame_media', '1') === '1') {
             // The preview shows the frames that learners will see.
-            $styles[] = $root . '/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/LearningPageImport/assets/frames.css?v='
+            $styles[] = $assets . 'frames.css?v='
                 . filemtime(dirname(__DIR__) . '/assets/frames.css');
         }
         $labels = [];
-        foreach (ilLearningPageImportPlugin::WORKSPACE_TEXTS as $key) {
-            $labels[$key] = ilLearningPageImportPlugin::text($key);
+        foreach (ilLearningPageAssistantPlugin::WORKSPACE_TEXTS as $key) {
+            $labels[$key] = ilLearningPageAssistantPlugin::text($key);
         }
         $pageTitle = (new ilLMPageObject(new ilObjLearningModule($refId, true), $pageId))->getTitle();
         $editUrl = $root . '/ilias.php?' . http_build_query(['baseClass' => 'ilLMEditorGUI', 'ref_id' => $refId, 'obj_id' => $pageId, 'to_page' => 1]);
@@ -3064,7 +3064,7 @@ class ilLearningPageImportChatGUI
             'editUrl' => $editUrl, 'styles' => $styles, 'labels' => $labels,
             'links' => self::moduleLinks($root, $refId, $pageId),
             'personalBase' => array_values(array_filter(self::PERSONAL_BASE_BUTTONS, static fn(string $button): bool => self::personalBasePrompt($button) !== '')),
-            'learnerChat' => ilLearningPageImportPlugin::settings()->get('learner_chat_enabled', '0') === '1',
+            'learnerChat' => ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') === '1',
         ];
         $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
         $styleLinks = implode("\n", array_map(static fn(string $href): string => '<link rel="stylesheet" href="' . $escape($href) . '">', $styles));
@@ -3073,7 +3073,7 @@ class ilLearningPageImportChatGUI
         header('X-Frame-Options: SAMEORIGIN');
         echo strtr((string) file_get_contents(dirname(__DIR__) . '/templates/workspace.html'), [
             '{{LANG}}' => $escape($DIC->user()->getLanguage() ?: 'de'),
-            '{{TITLE}}' => $escape(ilLearningPageImportPlugin::text('tool_name') . ' · ' . $pageTitle),
+            '{{TITLE}}' => $escape(ilLearningPageAssistantPlugin::text('tool_name') . ' · ' . $pageTitle),
             '{{STYLES}}' => $styleLinks,
             '{{CSS}}' => $escape($version('workspace.css')),
             '{{JS}}' => $escape($version('workspace.js')),
@@ -3087,20 +3087,20 @@ class ilLearningPageImportChatGUI
     {
         global $DIC;
         $userId = $DIC->user()->getId();
-        if (!ilLearningPageImportPreferences::available()) {
-            $this->respond(503, ['error' => ilLearningPageImportPlugin::text('prefs_unavailable')]);
+        if (!ilLearningPageAssistantPreferences::available()) {
+            $this->respond(503, ['error' => ilLearningPageAssistantPlugin::text('prefs_unavailable')]);
         }
         $id = is_int($body['id'] ?? null) ? $body['id'] : 0;
-        if ($action === 'prefs_add' && ilLearningPageImportPreferences::add($userId, $body['text'] ?? null, 'manual') === null) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('prefs_invalid')]);
+        if ($action === 'prefs_add' && ilLearningPageAssistantPreferences::add($userId, $body['text'] ?? null, 'manual') === null) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('prefs_invalid')]);
         }
-        if ($action === 'prefs_update' && !ilLearningPageImportPreferences::update($userId, $id, $body['text'] ?? null)) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('prefs_invalid')]);
+        if ($action === 'prefs_update' && !ilLearningPageAssistantPreferences::update($userId, $id, $body['text'] ?? null)) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('prefs_invalid')]);
         }
         if ($action === 'prefs_delete') {
-            ilLearningPageImportPreferences::delete($userId, $id);
+            ilLearningPageAssistantPreferences::delete($userId, $id);
         }
-        $this->respond(200, ['items' => ilLearningPageImportPreferences::all($userId)]);
+        $this->respond(200, ['items' => ilLearningPageAssistantPreferences::all($userId)]);
     }
 
     /**
@@ -3113,22 +3113,22 @@ class ilLearningPageImportChatGUI
         $refId = $body['refId'] ?? null;
         $pageId = $body['pageId'] ?? null;
         $question = $body['question'] ?? null;
-        if (ilLearningPageImportPlugin::settings()->get('learner_chat_enabled', '0') !== '1') {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('learner_chat_disabled')]);
+        if (ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') !== '1') {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('learner_chat_disabled')]);
         }
         if (!is_int($refId) || !is_int($pageId) || !$DIC->access()->checkAccess('read', '', $refId)
             || ilObject::_lookupType($refId, true) !== 'lm'
             || ilLMObject::_lookupContObjID($pageId) !== ilObject::_lookupObjId($refId) || ilLMObject::_lookupType($pageId) !== 'pg') {
-            $this->respond(403, ['error' => ilLearningPageImportPlugin::text('saved_page_unavailable')]);
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('saved_page_unavailable')]);
         }
         if (!is_string($question) || trim($question) === '' || mb_strlen($question) > 1000) {
-            $this->respond(400, ['error' => ilLearningPageImportPlugin::text('learner_chat_invalid')]);
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('learner_chat_invalid')]);
         }
         $document = new DOMDocument();
         $xml = (new ilLMPage($pageId))->getXMLContent();
         $pageText = $xml !== '' && stripos($xml, '<!DOCTYPE') === false
             && $document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)
-            ? ilLearningPageImportSavedPage::searchContext($document, $question) : '';
+            ? ilLearningPageAssistantSavedPage::searchContext($document, $question) : '';
         $conversation = [];
         foreach (array_slice(is_array($body['conversation'] ?? null) ? $body['conversation'] : [], -8) as $turn) {
             if (is_array($turn) && in_array($turn['role'] ?? '', ['user', 'assistant'], true) && is_string($turn['text'] ?? null)) {
@@ -3136,16 +3136,16 @@ class ilLearningPageImportChatGUI
             }
         }
         $text = $this->requestModel([
-            'model' => ilLearningPageImportPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 1500,
+            'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 1500,
             'reasoning' => ['effort' => 'low'],
             'text' => ['format' => ['type' => 'json_object']],
-            'instructions' => ilLearningPageImportPlugin::workflowPrompt('learner_chat'),
+            'instructions' => ilLearningPageAssistantPlugin::workflowPrompt('learner_chat'),
             'input' => json_encode(['seite' => ilLMObject::_lookupTitle($pageId), 'seitentext' => mb_strcut($pageText, 0, 16000),
                 'gespraech' => $conversation, 'frage' => $question], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ], 35);
         $reply = json_decode($text, true)['reply'] ?? null;
         if (!is_string($reply) || trim($reply) === '') {
-            $this->respond(502, ['error' => ilLearningPageImportPlugin::text('assistant_unavailable')]);
+            $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('assistant_unavailable')]);
         }
         $this->respond(200, ['reply' => mb_substr(trim($reply), 0, 3000)]);
     }
@@ -3154,27 +3154,27 @@ class ilLearningPageImportChatGUI
     {
         global $DIC;
 
-        $pending = ilSession::get('schab_word_draft');
+        $pending = ilSession::get('xlpa_word_draft');
         $token = $body['token'] ?? null;
         $pageId = $body['pageId'] ?? null;
         if (!is_array($pending) || !is_string($token) || !hash_equals($pending['token'], $token) || !is_int($pageId)
             || count($pending['draft']['single'] ?? []) !== 1) {
-            $this->respond(409, ['error' => ilLearningPageImportPlugin::text('document_preview_expired')]);
+            $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('document_preview_expired')]);
         }
         $append = ($body['append'] ?? false) === true;
-        ilLearningPageImportLearningModule::ensurePageObject((int) $pending['target'], (int) $pageId);
+        ilLearningPageAssistantLearningModule::ensurePageObject((int) $pending['target'], (int) $pageId);
         $before = (new ilLMPage($pageId))->getXMLContent();
         try {
-            ilLearningPageImportLearningModule::fillPage($pending['target'], $pageId,
+            ilLearningPageAssistantLearningModule::fillPage($pending['target'], $pageId,
                 $pending['draft']['single'][0], $pending['draft']['media'] ?? [], $append);
         } catch (InvalidArgumentException $error) {
             $this->respond(409, ['error' => $error->getMessage()]);
         } catch (Throwable $error) {
             $DIC->logger()->root()->error('Learning Page Import: filling page failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
-            $this->respond(500, ['error' => ilLearningPageImportPlugin::text('import_save_failed')]);
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
         }
-        ilSession::set('schab_word_draft', null);
+        ilSession::set('xlpa_word_draft', null);
         // Appending to a page can be taken back like every other save in the workspace.
         $history = $append ? $this->rememberSave(['target' => $pending['target'], 'pageId' => $pageId, 'editorId' => $body['editorId'] ?? null], $before) : 0;
         $this->respond(200, ['saved' => true, 'history' => $history,

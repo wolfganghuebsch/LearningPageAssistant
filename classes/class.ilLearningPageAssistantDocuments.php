@@ -8,7 +8,7 @@ declare(strict_types=1);
  * (usr_id 0), every teacher can add own ones or copy those of the school. An entry is offered under the buttons
  * it is assigned to; only its prompt and checklist are sent with an optimization.
  */
-final class ilLearningPageImportDocuments
+final class ilLearningPageAssistantDocuments
 {
     private const TABLE = 'xlpa_docs';
     private const WORKSHEET_PATTERN_ENTRY = 'worksheet_pattern_school_entry';
@@ -75,11 +75,11 @@ final class ilLearningPageImportDocuments
             }
             if (!$db->tableColumnExists(self::TABLE, 'buttons')) {
                 $db->addTableColumn(self::TABLE, 'buttons', ['type' => 'text', 'length' => 400, 'notnull' => false]);
-                ilLearningPageImportPlugin::settings()->set('docs_buttons_width', '400');
-            } elseif (ilLearningPageImportPlugin::settings()->get('docs_buttons_width', '') !== '400') {
+                ilLearningPageAssistantPlugin::settings()->set('docs_buttons_width', '400');
+            } elseif (ilLearningPageAssistantPlugin::settings()->get('docs_buttons_width', '') !== '400') {
                 // The building blocks need more room than the four buttons of the first version.
                 $db->modifyTableColumn(self::TABLE, 'buttons', ['type' => 'text', 'length' => 400, 'notnull' => false]);
-                ilLearningPageImportPlugin::settings()->set('docs_buttons_width', '400');
+                ilLearningPageAssistantPlugin::settings()->set('docs_buttons_width', '400');
             }
         } catch (Throwable $error) {
             error_log('Learning Page Import: adding columns to ' . self::TABLE . ' failed: ' . $error->getMessage());
@@ -115,13 +115,13 @@ final class ilLearningPageImportDocuments
     private static function seedSchoolPrompts(): void
     {
         global $DIC;
-        $settings = ilLearningPageImportPlugin::settings();
+        $settings = ilLearningPageAssistantPlugin::settings();
         foreach (self::SYSTEM_PROMPTS as $setting => [$key, $button]) {
             if ($settings->get($setting, '') !== '') {
                 continue;
             }
-            $title = ilLearningPageImportPlugin::text($key . '_title');
-            $prompt = ilLearningPageImportPlugin::text($key . '_prompt');
+            $title = ilLearningPageAssistantPlugin::text($key . '_title');
+            $prompt = ilLearningPageAssistantPlugin::text($key . '_prompt');
             if ($title !== '' && $prompt !== '' && !str_starts_with($title, '-ui_') && !str_starts_with($prompt, '-ui_')) {
                 try {
                     $db = $DIC->database();
@@ -133,16 +133,16 @@ final class ilLearningPageImportDocuments
                     $id = $existing ? (int) $existing['id'] : self::add(0, $title, '', '', '', '', 0, [$button]);
                     $settings->set($setting, (string) $id);
                 } catch (Throwable $error) {
-                    error_log('LearningPageImport seed ' . $key . ': ' . $error->getMessage());
+                    error_log('LearningPageAssistant seed ' . $key . ': ' . $error->getMessage());
                 }
             }
         }
         $versions = [];
         for ($version = 1; $version <= 5; $version++) {
-            $versions[] = ilLearningPageImportPlugin::text('school_transitions_legacy_v' . $version);
+            $versions[] = ilLearningPageAssistantPlugin::text('school_transitions_legacy_v' . $version);
         }
-        foreach (['transitions' => [ilLearningPageImportPlugin::text('school_transitions_title'), ['learner'], $versions]] as $key => [$title, $buttons, $versions]) {
-            $current = ilLearningPageImportPlugin::text('school_transitions_seed');
+        foreach (['transitions' => [ilLearningPageAssistantPlugin::text('school_transitions_title'), ['learner'], $versions]] as $key => [$title, $buttons, $versions]) {
+            $current = ilLearningPageAssistantPlugin::text('school_transitions_seed');
             $revision = (string) count($versions);
             if ($settings->get('seed_' . $key, '') !== '1') {
                 $settings->set('seed_' . $key, '1');
@@ -150,7 +150,7 @@ final class ilLearningPageImportDocuments
                 try {
                     self::add(0, $title, '', '', '', $current, 0, $buttons);
                 } catch (Throwable $error) {
-                    error_log('LearningPageImport seed ' . $key . ': ' . $error->getMessage());
+                    error_log('LearningPageAssistant seed ' . $key . ': ' . $error->getMessage());
                 }
                 continue;
             }
@@ -188,12 +188,12 @@ final class ilLearningPageImportDocuments
     {
         global $DIC;
         if (!self::available()) {
-            throw new RuntimeException(ilLearningPageImportPlugin::text('docs_table_missing'));
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_table_missing'));
         }
         $db = $DIC->database();
         $count = $db->fetchAssoc($db->queryF('SELECT COUNT(*) cnt FROM ' . self::TABLE . ' WHERE usr_id = %s', ['integer'], [$owner]));
         if ((int) ($count['cnt'] ?? 0) >= self::MAX_PER_OWNER) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('docs_limit'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('docs_limit'));
         }
         $id = (int) $db->nextId(self::TABLE);
         $db->insert(self::TABLE, [
@@ -229,7 +229,7 @@ final class ilLearningPageImportDocuments
     {
         $document = self::get($id, 0);
         if ($document === null) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('docs_missing'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('docs_missing'));
         }
         return self::add($user, $document['title'], $document['source'], $document['text'], $document['checklist'], $document['prompt'], $id,
             $document['buttons']);
@@ -250,7 +250,7 @@ final class ilLearningPageImportDocuments
             'pdf' => self::pdfText($path),
             'docx' => self::wordText($path),
             'txt', 'md' => (string) file_get_contents($path),
-            default => throw new InvalidArgumentException(ilLearningPageImportPlugin::text('docs_format')),
+            default => throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('docs_format')),
         };
         if (!mb_check_encoding($text, 'UTF-8')) {
             $text = mb_convert_encoding($text, 'UTF-8', 'Windows-1252');
@@ -258,7 +258,7 @@ final class ilLearningPageImportDocuments
         $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/u', '', $text) ?? '';
         $text = trim(preg_replace("/\n{3,}/", "\n\n", str_replace("\r", '', $text)) ?? $text);
         if (mb_strlen($text) < 50) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('docs_no_text'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('docs_no_text'));
         }
         return mb_substr($text, 0, self::MAX_TEXT);
     }
@@ -267,7 +267,7 @@ final class ilLearningPageImportDocuments
     public static function checklistRequest(string $title, string $text): array
     {
         return [
-            'instructions' => ilLearningPageImportPlugin::prompt('school_checklist_prompt'),
+            'instructions' => ilLearningPageAssistantPlugin::prompt('school_checklist_prompt'),
             'input' => json_encode(['titel' => $title, 'dokument' => mb_substr($text, 0, 300000)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ];
     }
@@ -311,10 +311,10 @@ final class ilLearningPageImportDocuments
     {
         $title = "\n" . $document['title'] . "\n";
         if (trim($document['checklist']) === '') {
-            return $title . ilLearningPageImportPlugin::prompt('named_school_prompt_scope_prompt') . "\n" . $document['prompt'];
+            return $title . ilLearningPageAssistantPlugin::prompt('named_school_prompt_scope_prompt') . "\n" . $document['prompt'];
         }
-        return $title . ilLearningPageImportPlugin::prompt('school_checklist_scope_prompt')
-            . "\n" . ($document['prompt'] !== '' ? $document['prompt'] : ilLearningPageImportPlugin::prompt('checklist_application_prompt'))
+        return $title . ilLearningPageAssistantPlugin::prompt('school_checklist_scope_prompt')
+            . "\n" . ($document['prompt'] !== '' ? $document['prompt'] : ilLearningPageAssistantPlugin::prompt('checklist_application_prompt'))
             . "\n" . $document['checklist'];
     }
 
@@ -325,25 +325,25 @@ final class ilLearningPageImportDocuments
             $prompt = self::systemDefault((int) $row['id']);
         }
         // Entries with a document get the default implementation prompt; a prompt-only entry is its prompt.
-        return $prompt !== '' || trim((string) ($row['checklist'] ?? '')) === '' ? $prompt : ilLearningPageImportPlugin::prompt('checklist_application_prompt');
+        return $prompt !== '' || trim((string) ($row['checklist'] ?? '')) === '' ? $prompt : ilLearningPageAssistantPlugin::prompt('checklist_application_prompt');
     }
 
     public static function isWorksheetPatternEntry(int $id): bool
     {
-        return $id > 0 && (int) ilLearningPageImportPlugin::settings()->get(self::WORKSHEET_PATTERN_ENTRY, '0') === $id;
+        return $id > 0 && (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_PATTERN_ENTRY, '0') === $id;
     }
 
     public static function isWorksheetFillEntry(int $id): bool
     {
-        return $id > 0 && (int) ilLearningPageImportPlugin::settings()->get(self::WORKSHEET_FILL_ENTRY, '0') === $id;
+        return $id > 0 && (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_FILL_ENTRY, '0') === $id;
     }
 
     private static function systemDefault(int $id): string
     {
-        $settings = ilLearningPageImportPlugin::settings();
+        $settings = ilLearningPageAssistantPlugin::settings();
         foreach (self::SYSTEM_PROMPTS as $setting => [$key]) {
             if ($id > 0 && (int) $settings->get($setting, '0') === $id) {
-                return ilLearningPageImportPlugin::text($key . '_prompt');
+                return ilLearningPageAssistantPlugin::text($key . '_prompt');
             }
         }
         return '';
@@ -390,7 +390,7 @@ final class ilLearningPageImportDocuments
     {
         $process = proc_open(['pdftotext', '-enc', 'UTF-8', '-layout', $path, '-'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         if (!is_resource($process)) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('docs_no_text'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('docs_no_text'));
         }
         $text = (string) stream_get_contents($pipes[1]);
         fclose($pipes[1]);
@@ -404,7 +404,7 @@ final class ilLearningPageImportDocuments
     {
         $zip = new ZipArchive();
         if ($zip->open($path) !== true) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('docs_no_text'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('docs_no_text'));
         }
         $xml = (string) $zip->getFromName('word/document.xml');
         $zip->close();

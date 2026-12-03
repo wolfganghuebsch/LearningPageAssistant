@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class ilLearningPageImportSavedPage
+final class ilLearningPageAssistantSavedPage
 {
     public static function searchContext(DOMDocument $document, string $question): string
     {
@@ -295,9 +295,9 @@ final class ilLearningPageImportSavedPage
             $clean = [];
             foreach (array_values($parts) as $part) {
                 $text = is_array($part) && is_string($part['text'] ?? null)
-                    ? trim(ilLearningPageImportLearningModule::normalizeLineBreaks($part['text'])) : '';
+                    ? trim(ilLearningPageAssistantLearningModule::normalizeLineBreaks($part['text'])) : '';
                 $style = is_array($part) && is_string($part['style'] ?? null) ? $part['style'] : '';
-                if ($text === '' || !in_array($style, [...ilLearningPageImportLearningModule::PRIMARY_CALLOUTS, 'Standard'], true)) {
+                if ($text === '' || !in_array($style, [...ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS, 'Standard'], true)) {
                     continue 2;
                 }
                 $clean[] = ['text' => $text, 'style' => $style];
@@ -335,7 +335,7 @@ final class ilLearningPageImportSavedPage
                 $after = '0:' . $after;
             }
             $index = is_string($after) && preg_match('/^0:(0|[1-9][0-9]*)$/D', $after) ? (int) substr($after, 2) : -1;
-            $text = trim(ilLearningPageImportLearningModule::normalizeLineBreaks($pick($insert, ['text', 'content'])));
+            $text = trim(ilLearningPageAssistantLearningModule::normalizeLineBreaks($pick($insert, ['text', 'content'])));
             // The block style already names the block, so a repeated label at the start is dropped.
             $text = trim(preg_replace('/^(?:Merksatz|Hinweis|Beispiel|Achtung|Tipp|Key rule|Hint|Example|Warning)\h*:\h*/iu', '', $text) ?? $text);
             $items = [];
@@ -348,7 +348,7 @@ final class ilLearningPageImportSavedPage
                         continue;
                     }
                     $caption = trim(preg_replace('/\s+/u', ' ', $pick($item, ['caption', 'question', 'front', 'term', 'title', 'frage', 'begriff'])) ?? '');
-                    $content = trim(ilLearningPageImportLearningModule::normalizeLineBreaks(
+                    $content = trim(ilLearningPageAssistantLearningModule::normalizeLineBreaks(
                         $pick($item, ['text', 'answer', 'back', 'definition', 'explanation', 'antwort', 'erklaerung'])));
                     if ($caption !== '' && $content !== ''
                         && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $caption . $content)) {
@@ -447,7 +447,7 @@ final class ilLearningPageImportSavedPage
                 $paragraph = $content->appendChild($document->createElement('Paragraph'));
                 $paragraph->setAttribute('Characteristic', 'Standard');
                 $paragraph->setAttribute('Language', 'de');
-                ilLearningPageImportLearningModule::appendLabeledText($paragraph, $part['text'], $nativeSuperscripts);
+                ilLearningPageAssistantLearningModule::appendLabeledText($paragraph, $part['text'], $nativeSuperscripts);
                 $previous->parentNode->insertBefore($content, $previous->nextSibling);
                 $previous = $content;
                 $snapshot['paragraphs'][] = $paragraph;
@@ -477,7 +477,7 @@ final class ilLearningPageImportSavedPage
                 $paragraph->removeChild($paragraph->firstChild);
             }
             if (!self::labelledLines($block['text'])) {
-                ilLearningPageImportLearningModule::appendParagraphText(
+                ilLearningPageAssistantLearningModule::appendParagraphText(
                     $paragraph, $block['text'], $nativeSuperscripts || $preserveScriptFormatting
                 );
                 continue;
@@ -494,7 +494,7 @@ final class ilLearningPageImportSavedPage
                     $previous->parentNode->insertBefore($content, $previous->nextSibling);
                     $previous = $content;
                 }
-                ilLearningPageImportLearningModule::appendLabeledText($target, $line, $nativeSuperscripts || $preserveScriptFormatting);
+                ilLearningPageAssistantLearningModule::appendLabeledText($target, $line, $nativeSuperscripts || $preserveScriptFormatting);
             }
         }
         foreach ($splitStyles as $index => $style) {
@@ -524,7 +524,7 @@ final class ilLearningPageImportSavedPage
                     $previous->parentNode->insertBefore($content, $previous->nextSibling);
                     $previous = $content;
                 }
-                ilLearningPageImportLearningModule::appendLabeledText($target, $line, $nativeSuperscripts);
+                ilLearningPageAssistantLearningModule::appendLabeledText($target, $line, $nativeSuperscripts);
             }
         }
         $lastInserted = [];
@@ -558,7 +558,7 @@ final class ilLearningPageImportSavedPage
                         $paragraph = $content->appendChild($document->createElement('Paragraph'));
                         $paragraph->setAttribute('Characteristic', 'Standard');
                         $paragraph->setAttribute('Language', 'de');
-                        ilLearningPageImportLearningModule::appendLabeledText($paragraph, $line, $nativeSuperscripts);
+                        ilLearningPageAssistantLearningModule::appendLabeledText($paragraph, $line, $nativeSuperscripts);
                     }
                     $tab->appendChild($document->createElement('TabCaption'))->appendChild($document->createTextNode($item['caption']));
                 }
@@ -578,7 +578,7 @@ final class ilLearningPageImportSavedPage
                 $paragraph = $content->appendChild($document->createElement('Paragraph'));
                 $paragraph->setAttribute('Characteristic', 'Standard');
                 $paragraph->setAttribute('Language', 'de');
-                ilLearningPageImportLearningModule::appendLabeledText($paragraph, $line, $nativeSuperscripts);
+                ilLearningPageAssistantLearningModule::appendLabeledText($paragraph, $line, $nativeSuperscripts);
             }
             $document->documentElement->insertBefore($wrapper, $anchor->nextSibling);
             $lastInserted[$insert['after']] = $wrapper;
@@ -610,7 +610,7 @@ final class ilLearningPageImportSavedPage
                 $tab->appendChild($answerNode);
             }
             $tab->appendChild($document->createElement('TabCaption'))->appendChild(
-                $document->createTextNode($heading === null ? ilLearningPageImportPlugin::text('saved_page_solution_caption')
+                $document->createTextNode($heading === null ? ilLearningPageAssistantPlugin::text('saved_page_solution_caption')
                     : (self::solutionCaption($blocks[$heading]['text']) ?? rtrim($blocks[$heading]['text'], ': ')))
             );
             if ($label !== null) {
@@ -636,13 +636,13 @@ final class ilLearningPageImportSavedPage
             while ($paragraph->firstChild !== null) {
                 $paragraph->removeChild($paragraph->firstChild);
             }
-            ilLearningPageImportLearningModule::appendParagraphText($paragraph, $text, $nativeSuperscripts);
+            ilLearningPageAssistantLearningModule::appendParagraphText($paragraph, $text, $nativeSuperscripts);
         }
-        ilLearningPageImportLearningModule::attachTaskNumbers($document);
-        ilLearningPageImportLearningModule::attachAnswerScaffolds($document);
-        ilLearningPageImportLearningModule::markArticleHeadings($document);
-        ilLearningPageImportLearningModule::placeCaptionedMaterial($document);
-        ilLearningPageImportLearningModule::mergeBulletLists($document);
+        ilLearningPageAssistantLearningModule::attachTaskNumbers($document);
+        ilLearningPageAssistantLearningModule::attachAnswerScaffolds($document);
+        ilLearningPageAssistantLearningModule::markArticleHeadings($document);
+        ilLearningPageAssistantLearningModule::placeCaptionedMaterial($document);
+        ilLearningPageAssistantLearningModule::mergeBulletLists($document);
         foreach ($mediaMoves as $imageId => $beforeId) {
             $image = $pageElements[(int) substr($imageId, 2)];
             $anchor = $pageElements[(int) substr($beforeId, 2)];
@@ -724,7 +724,7 @@ final class ilLearningPageImportSavedPage
     {
         $lines = preg_split('/\R/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
         $labelled = array_filter($lines, static fn(string $line): bool
-            => preg_match(ilLearningPageImportLearningModule::LABEL_PATTERN, $line) === 1);
+            => preg_match(ilLearningPageAssistantLearningModule::LABEL_PATTERN, $line) === 1);
         return count($lines) >= 2 && count($labelled) >= 2 ? array_values($lines) : [];
     }
 
@@ -797,7 +797,7 @@ final class ilLearningPageImportSavedPage
             }
             $section = $document->createElement('Section');
             $section->setAttribute('Characteristic', 'Interaction');
-            $lines = [ilLearningPageImportPlugin::text('ws_question_preview_' . ($types[$type] ?? 'other')), trim(html_entity_decode(strip_tags($text)))];
+            $lines = [ilLearningPageAssistantPlugin::text('ws_question_preview_' . ($types[$type] ?? 'other')), trim(html_entity_decode(strip_tags($text)))];
             if ($cloze !== '') {
                 $lines[] = trim(html_entity_decode(strip_tags($cloze)));
             }
@@ -886,7 +886,7 @@ final class ilLearningPageImportSavedPage
                 }
                 if (preg_match('/^h[1-6]$/', $child->tagName)) {
                     $flush();
-                    $lines[] = ilLearningPageImportPlugin::text('review_heading', substr($child->tagName, 1))
+                    $lines[] = ilLearningPageAssistantPlugin::text('review_heading', substr($child->tagName, 1))
                         . ' ' . trim(preg_replace('/\s+/u', ' ', $child->textContent) ?? '');
                     continue;
                 }
@@ -897,7 +897,7 @@ final class ilLearningPageImportSavedPage
                         $content = $content->nextSibling;
                     }
                     $closed = $content instanceof DOMElement && str_contains(' ' . $content->getAttribute('class') . ' ', ' ilAccHideContent ');
-                    $lines[] = ilLearningPageImportPlugin::text($closed ? 'review_accordion_closed' : 'review_accordion_open') . ' '
+                    $lines[] = ilLearningPageAssistantPlugin::text($closed ? 'review_accordion_closed' : 'review_accordion_open') . ' '
                         . trim(preg_replace('/\s+/u', ' ', $child->textContent) ?? '');
                     continue;
                 }
@@ -907,8 +907,8 @@ final class ilLearningPageImportSavedPage
                     $flush();
                 }
                 if ($section !== null) {
-                    $lines[] = '[Block ' . (isset(ilLearningPageImportLearningModule::CALLOUT_STYLES[$section])
-                        ? ilLearningPageImportPlugin::text(ilLearningPageImportLearningModule::CALLOUT_STYLES[$section]) : $section) . ']';
+                    $lines[] = '[Block ' . (isset(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section])
+                        ? ilLearningPageAssistantPlugin::text(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section]) : $section) . ']';
                 }
                 $walk($child);
                 if ($block || $section !== null) {
@@ -935,18 +935,18 @@ final class ilLearningPageImportSavedPage
 
     public static function read(int $refId, int $pageId): array
     {
-        if ($pageId <= 0 || !ilLearningPageImportLearningModule::canAppendPages($refId)
+        if ($pageId <= 0 || !ilLearningPageAssistantLearningModule::canAppendPages($refId)
             || ilLMObject::_lookupContObjID($pageId) !== ilObject::_lookupObjId($refId)
             || ilLMObject::_lookupType($pageId) !== 'pg') {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('saved_page_unavailable'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('saved_page_unavailable'));
         }
-        ilLearningPageImportLearningModule::ensurePageObject($refId, $pageId);
+        ilLearningPageAssistantLearningModule::ensurePageObject($refId, $pageId);
         $page = new ilLMPage($pageId);
         $xml = $page->getXMLContent();
         $document = new DOMDocument();
         if ($xml === '' || stripos($xml, '<!DOCTYPE') !== false
             || !$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('saved_page_unavailable'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('saved_page_unavailable'));
         }
         $paragraphs = [];
         $blocks = [];
@@ -989,7 +989,7 @@ final class ilLearningPageImportSavedPage
             $paragraphs[] = $node;
         }
         if (!$blocks || count($blocks) > 160 || strlen(implode('', array_column($blocks, 'text'))) > 30000) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('saved_page_no_editable_text'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('saved_page_no_editable_text'));
         }
         $title = (new ilLMPageObject(new ilObjLearningModule($refId, true), $pageId))->getTitle();
         return [

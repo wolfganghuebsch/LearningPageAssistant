@@ -6,7 +6,7 @@ use ILIAS\GlobalScreen\Scope\Tool\Provider\AbstractDynamicToolPluginProvider;
 use ILIAS\GlobalScreen\ScreenContext\Stack\CalledContexts;
 use ILIAS\GlobalScreen\ScreenContext\Stack\ContextCollection;
 
-class ilLearningPageImportToolProvider extends AbstractDynamicToolPluginProvider
+class ilLearningPageAssistantToolProvider extends AbstractDynamicToolPluginProvider
 {
     public function isInterestedInContexts(): ContextCollection
     {
@@ -24,19 +24,18 @@ class ilLearningPageImportToolProvider extends AbstractDynamicToolPluginProvider
         } elseif (preg_match('~/goto\.php/lm/(\d+)(?:/|$)~i', $request->getUri()->getPath(), $match)) {
             $refId = (int) $match[1];
         }
-        $assets = rtrim(ILIAS_HTTP_PATH, '/')
-            . '/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/LearningPageImport/assets/';
+        $assets = ilLearningPageAssistantPlugin::assetsUrl();
         // Frames around images and questions, for learners and editors alike, if the administration has them on.
-        if ($refId > 0 && ilLearningPageImportPlugin::settings()->get('frame_media', '1') === '1') {
+        if ($refId > 0 && ilLearningPageAssistantPlugin::settings()->get('frame_media', '1') === '1') {
             $this->dic->globalScreen()->layout()->meta()->addCss($assets . 'frames.css?v=' . filemtime(dirname(__DIR__) . '/assets/frames.css'));
         }
         $ui = $this->dic->ui()->factory();
-        if (!ilLearningPageImportLearningModule::canAppendPages($refId)) {
+        if (!ilLearningPageAssistantLearningModule::canAppendPages($refId)) {
             return $this->learnerTools($refId, $assets);
         }
-        $toolName = ilLearningPageImportPlugin::text('tool_name');
+        $toolName = ilLearningPageAssistantPlugin::text('tool_name');
         return [
-            $this->factory->tool($this->identification_provider->contextAwareIdentifier('schulassistenz', true))
+            $this->factory->tool($this->identification_provider->contextAwareIdentifier('xlpa_assistant', true))
                 ->withTitle($toolName)
                 ->withSymbol($ui->symbol()->icon()->custom($assets . 'icon.svg', $toolName))
                 ->withContentWrapper(fn() => $ui->legacy($this->renderLauncher($refId, $assets)))
@@ -52,7 +51,7 @@ class ilLearningPageImportToolProvider extends AbstractDynamicToolPluginProvider
         $user = $this->dic->user();
         $query = $this->dic->http()->request()->getQueryParams();
         $pageId = self::shownPage($refId, (int) filter_var($query['obj_id'] ?? null, FILTER_VALIDATE_INT));
-        if ($refId <= 0 || $user->isAnonymous() || ilLearningPageImportPlugin::settings()->get('learner_chat_enabled', '0') !== '1'
+        if ($refId <= 0 || $user->isAnonymous() || ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') !== '1'
             || ilObject::_lookupType($refId, true) !== 'lm' || !$this->dic->access()->checkAccess('read', '', $refId)) {
             return [];
         }
@@ -65,17 +64,17 @@ class ilLearningPageImportToolProvider extends AbstractDynamicToolPluginProvider
         $labels = [];
         foreach (['learner_chat_title', 'learner_chat_intro', 'learner_chat_placeholder', 'ws_send', 'learner_chat_no_page',
             'learner_chat_notice', 'assistant_unavailable'] as $key) {
-            $labels[$key] = ilLearningPageImportPlugin::text($key);
+            $labels[$key] = ilLearningPageAssistantPlugin::text($key);
         }
         $config = htmlspecialchars(json_encode([
-            'endpoint' => $this->dic->ctrl()->getLinkTargetByClass(['ilUIPluginRouterGUI', ilLearningPageImportChatGUI::class]),
-            'csrf' => ilLearningPageImportChatGUI::csrfToken(), 'refId' => $refId, 'pageId' => $validPage ? $pageId : 0,
+            'endpoint' => $this->dic->ctrl()->getLinkTargetByClass(['ilUIPluginRouterGUI', ilLearningPageAssistantChatGUI::class]),
+            'csrf' => ilLearningPageAssistantChatGUI::csrfToken(), 'refId' => $refId, 'pageId' => $validPage ? $pageId : 0,
             'labels' => $labels,
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
-        $title = ilLearningPageImportPlugin::text('learner_chat_title');
+        $title = ilLearningPageAssistantPlugin::text('learner_chat_title');
         $ui = $this->dic->ui()->factory();
         return [
-            $this->factory->tool($this->identification_provider->contextAwareIdentifier('schulassistenz_learner', true))
+            $this->factory->tool($this->identification_provider->contextAwareIdentifier('xlpa_learner', true))
                 ->withTitle($title)
                 ->withSymbol($ui->symbol()->icon()->custom($assets . 'icon.svg', $title))
                 ->withContentWrapper(fn() => $ui->legacy('<div class="xlpa-learner" data-config="' . $config . '"></div>'))
@@ -112,7 +111,7 @@ class ilLearningPageImportToolProvider extends AbstractDynamicToolPluginProvider
         $pageId = empty($query['transl']) ? self::shownPage($refId, (int) filter_var($query['obj_id'] ?? null, FILTER_VALIDATE_INT)) : 0;
         $validPage = $pageId > 0 && ilLMObject::_lookupContObjID($pageId) === ilObject::_lookupObjId($refId)
             && ilLMObject::_lookupType($pageId) === 'pg';
-        $text = static fn(string $key): string => htmlspecialchars(ilLearningPageImportPlugin::text($key), ENT_QUOTES, 'UTF-8');
+        $text = static fn(string $key): string => htmlspecialchars(ilLearningPageAssistantPlugin::text($key), ENT_QUOTES, 'UTF-8');
         $icon = htmlspecialchars($assets . 'icon.svg', ENT_QUOTES, 'UTF-8');
         if (!$validPage) {
             return <<<HTML
@@ -124,11 +123,11 @@ class ilLearningPageImportToolProvider extends AbstractDynamicToolPluginProvider
                 HTML;
         }
         $ctrl = $this->dic->ctrl();
-        $ctrl->setParameterByClass(ilLearningPageImportChatGUI::class, 'ref_id', $refId);
-        $ctrl->setParameterByClass(ilLearningPageImportChatGUI::class, 'page_id', $pageId);
-        $url = htmlspecialchars($ctrl->getLinkTargetByClass(['ilUIPluginRouterGUI', ilLearningPageImportChatGUI::class], 'workspace'), ENT_QUOTES, 'UTF-8', false);
-        $ctrl->clearParameterByClass(ilLearningPageImportChatGUI::class, 'ref_id');
-        $ctrl->clearParameterByClass(ilLearningPageImportChatGUI::class, 'page_id');
+        $ctrl->setParameterByClass(ilLearningPageAssistantChatGUI::class, 'ref_id', $refId);
+        $ctrl->setParameterByClass(ilLearningPageAssistantChatGUI::class, 'page_id', $pageId);
+        $url = htmlspecialchars($ctrl->getLinkTargetByClass(['ilUIPluginRouterGUI', ilLearningPageAssistantChatGUI::class], 'workspace'), ENT_QUOTES, 'UTF-8', false);
+        $ctrl->clearParameterByClass(ilLearningPageAssistantChatGUI::class, 'ref_id');
+        $ctrl->clearParameterByClass(ilLearningPageAssistantChatGUI::class, 'page_id');
         $title = htmlspecialchars(ilLMObject::_lookupTitle($pageId), ENT_QUOTES, 'UTF-8');
         return <<<HTML
             <div style="padding:1rem;display:grid;gap:.75rem;justify-items:start">

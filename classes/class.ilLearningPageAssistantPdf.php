@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-final class ilLearningPageImportPdf
+final class ilLearningPageAssistantPdf
 {
     private const LIST_MARKER = '/^(?:\d{1,3}[.)]|[a-zA-Z][.)]|[•▪◦●■–-])(?:\h|$)/u';
     private const CAPTION = '/^(?:(?:Abb(?:ildung)?|Fig(?:ure)?|Tab(?:elle)?|Grafik|Diagramm)\.?\h*\d+[a-z]?\b|\d+[a-z]?\h*:?\h+\p{Lu})/u';
@@ -21,7 +21,7 @@ final class ilLearningPageImportPdf
             }
             $pageCount = (int) $match[1];
             if ($pageCount > 25) {
-                throw new InvalidArgumentException(ilLearningPageImportPlugin::text('pdf_local_page_limit'));
+                throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('pdf_local_page_limit'));
             }
             try {
                 $images = self::readImageList($path);
@@ -57,7 +57,7 @@ final class ilLearningPageImportPdf
             $blocks = $joined;
             // A first row of short labels ("1. Gruppe A | 2. Gruppe B") is the table's header row.
             foreach ($blocks as &$block) {
-                if (isset($block['rows']) && (int) ($block['headerRows'] ?? 0) === 0 && ilLearningPageImportLearningModule::looksLikeHeaderRow($block['rows'])) {
+                if (isset($block['rows']) && (int) ($block['headerRows'] ?? 0) === 0 && ilLearningPageAssistantLearningModule::looksLikeHeaderRow($block['rows'])) {
                     $block['headerRows'] = 1;
                 }
             }
@@ -74,10 +74,10 @@ final class ilLearningPageImportPdf
             // Text read from a picture (usedOcr 'image') is no scan: the plan sees that picture as a picture.
             $plan = null;
             $planNotice = '';
-            if (ilLearningPageImportPlugin::settings()->get('page_plan', '0') === '1') {
+            if (ilLearningPageAssistantPlugin::settings()->get('page_plan', '0') === '1') {
                 $plan = $layout !== null ? self::planInput($path, $directory, $layout, $images) : null;
                 $referenced = array_merge($referenced, array_keys($plan['images'] ?? []));
-                $planNotice = ' ' . ilLearningPageImportPlugin::text($plan !== null ? 'pdf_plan_ready' : 'pdf_plan_unavailable');
+                $planNotice = ' ' . ilLearningPageAssistantPlugin::text($plan !== null ? 'pdf_plan_ready' : 'pdf_plan_unavailable');
             }
             $media = array_map(static function (array $item): array {
                 unset($item['hash']);
@@ -87,12 +87,12 @@ final class ilLearningPageImportPdf
                 'single' => [['title' => $title, 'text' => implode("\n", array_column($blocks, 'text')), 'blocks' => $blocks]],
                 'images' => (bool) $media, 'media' => $media, 'serverPdf' => true,
                 ...($plan !== null ? ['plan' => $plan] : []),
-                'importNotice' => ilLearningPageImportPlugin::text(match ($usedOcr) {
+                'importNotice' => ilLearningPageAssistantPlugin::text(match ($usedOcr) {
                     true => 'pdf_local_ocr_preview',
                     'image' => 'pdf_image_text_preview',
                     default => 'pdf_local_text_preview',
                 })
-                    . (isset($imageWarning) ? ' ' . ilLearningPageImportPlugin::text('pdf_image_warning') : '') . $planNotice,
+                    . (isset($imageWarning) ? ' ' . ilLearningPageAssistantPlugin::text('pdf_image_warning') : '') . $planNotice,
             ];
         } finally {
             self::removeDirectory($directory);
@@ -740,7 +740,7 @@ final class ilLearningPageImportPdf
                     }
                 }
                 if (!$placed) {
-                    $result[] = ['text' => '[' . ilLearningPageImportPlugin::text('pdf_qr_link') . '](' . $links[$id] . ')',
+                    $result[] = ['text' => '[' . ilLearningPageAssistantPlugin::text('pdf_qr_link') . '](' . $links[$id] . ')',
                         'heading' => 0, 'callout' => '', 'imageIds' => []] + (isset($block['task']) ? ['task' => $block['task']] : []);
                 }
             }

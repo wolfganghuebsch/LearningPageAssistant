@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Feedback and wishes that teachers send from the workspace; the administration reads them as one text.
  */
-final class ilLearningPageImportFeedback
+final class ilLearningPageAssistantFeedback
 {
     private const TABLE = 'xlpa_feedback';
     public const LENGTH = 4000;
@@ -33,7 +33,7 @@ final class ilLearningPageImportFeedback
             $db->addPrimaryKey(self::TABLE, ['id']);
             $db->createSequence(self::TABLE);
         } catch (Throwable $error) {
-            error_log('LearningPageImport feedback table: ' . $error->getMessage());
+            error_log('LearningPageAssistant feedback table: ' . $error->getMessage());
         }
         return $db->tableExists(self::TABLE);
     }

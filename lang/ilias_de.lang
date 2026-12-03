@@ -209,7 +209,7 @@ config_key_info#:#Wird verschlüsselt gespeichert. Leer lassen, um den vorhanden
 config_key_none#:#Es ist noch kein verwendbarer Schlüssel hinterlegt.
 config_key_present#:#Ein Schlüssel ist hinterlegt.
 config_key_invalid#:#Bitte trage einen API-Schlüssel ohne Leerzeichen ein.
-config_key_encryption_missing#:#Die serverseitige Verschlüsselung fehlt (SCHULASSISTENZ_CONFIG_KEY).
+config_key_encryption_missing#:#Die serverseitige Verschlüsselung fehlt (XLPA_CONFIG_KEY).
 config_url_invalid#:#Bitte trage eine gültige https-Adresse ein.
 config_model_invalid#:#Der Modellname enthält ungültige Zeichen.
 config_connection_saved#:#Die KI-Verbindung wurde gespeichert.

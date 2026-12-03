@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class ilLearningPageImportHelp
+class ilLearningPageAssistantHelp
 {
     public static function countActivePages(): int
     {

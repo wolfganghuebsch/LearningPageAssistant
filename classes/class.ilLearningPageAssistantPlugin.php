@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class ilLearningPageImportPlugin extends ilUserInterfaceHookPlugin
+class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 {
     /** Plugin ID. Plugin tables start with it (xlpa_…), as is customary for ILIAS plugins. */
     public const ID = 'xlpa';
@@ -217,9 +217,9 @@ class ilLearningPageImportPlugin extends ilUserInterfaceHookPlugin
         $parts = [];
         foreach ($fields as $field) {
             if (str_starts_with($field, 'school_prompt_')) {
-                $document = ilLearningPageImportDocuments::get((int) substr($field, strlen('school_prompt_')), 0);
+                $document = ilLearningPageAssistantDocuments::get((int) substr($field, strlen('school_prompt_')), 0);
                 if ($document !== null && ($document['prompt'] !== '' || $document['checklist'] !== '')) {
-                    $parts[] = ilLearningPageImportDocuments::promptBlock($document);
+                    $parts[] = ilLearningPageAssistantDocuments::promptBlock($document);
                 }
                 continue;
             }
@@ -238,7 +238,7 @@ class ilLearningPageImportPlugin extends ilUserInterfaceHookPlugin
 
     public static function prompt(string $field): string
     {
-        $value = trim(ilLearningPageImportPlugin::settings()->get($field, ''));
+        $value = trim(ilLearningPageAssistantPlugin::settings()->get($field, ''));
         return $value !== '' ? $value : self::defaultPrompt($field);
     }
 
@@ -313,15 +313,26 @@ class ilLearningPageImportPlugin extends ilUserInterfaceHookPlugin
 
     public static function aiModel(): string
     {
-        $model = trim(ilLearningPageImportPlugin::settings()->get('ai_model', ''));
+        $model = trim(ilLearningPageAssistantPlugin::settings()->get('ai_model', ''));
         return preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model) ? $model : 'gpt-5-mini';
     }
 
     /** The model for the AI page plan; without an own choice the general model. */
     public static function planModel(): string
     {
-        $model = trim(ilLearningPageImportPlugin::settings()->get('plan_model', ''));
+        $model = trim(ilLearningPageAssistantPlugin::settings()->get('plan_model', ''));
         return preg_match('/^[A-Za-z0-9._:\/-]{1,100}$/', $model) ? $model : self::aiModel();
+    }
+
+    /**
+     * Web address of the plugin's assets folder, ending with a slash.
+     * It is derived from the name of the folder the plugin is installed in, so that a renamed
+     * or moved plugin folder keeps working without changes in the code.
+     */
+    public static function assetsUrl(): string
+    {
+        return rtrim(ILIAS_HTTP_PATH, '/') . '/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/'
+            . rawurlencode(basename(dirname(__DIR__))) . '/assets/';
     }
 
     /** Where the last AI page plan is kept for diagnosis (outside the web root, in the ILIAS data directory). */
@@ -342,14 +353,14 @@ class ilLearningPageImportPlugin extends ilUserInterfaceHookPlugin
 
         if (isset($DIC['global_screen'])) {
             $this->getGlobalScreenProviderCollection()->setToolProvider(
-                new ilLearningPageImportToolProvider($DIC, $this)
+                new ilLearningPageAssistantToolProvider($DIC, $this)
             );
         }
     }
 
     public function getPluginName(): string
     {
-        return 'LearningPageImport';
+        return 'LearningPageAssistant';
     }
 
     public static function text(string $key, string|int ...$values): string

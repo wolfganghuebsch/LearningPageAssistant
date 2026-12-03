@@ -8,7 +8,7 @@ declare(strict_types=1);
  * list entries, table cells or margin notes, and what is print decoration. It writes no text of its own: the page is
  * built from the numbered pieces, word for word. Pieces the plan leaves out come back where they belong.
  */
-final class ilLearningPageImportPagePlan
+final class ilLearningPageAssistantPagePlan
 {
     private const TYPES = ['heading', 'paragraph', 'list', 'table', 'image', 'note', 'solution', 'skip'];
     private const BOXES = ['', 'Information', 'Mnemonic', 'Attention', 'Example', 'Citation', 'Block'];
@@ -327,7 +327,7 @@ final class ilLearningPageImportPagePlan
                 $width = max(array_map('count', $rows));
                 $rows = array_map(static fn(array $row): array => array_pad($row, $width, ''), $rows);
                 $add(['text' => implode("\n", array_map(static fn(array $row): string => implode(' | ', $row), $rows)), 'rows' => $rows,
-                    'headerRows' => ilLearningPageImportLearningModule::looksLikeHeaderRow($rows) ? 1 : 0] + $base, $all);
+                    'headerRows' => ilLearningPageAssistantLearningModule::looksLikeHeaderRow($rows) ? 1 : 0] + $base, $all);
                 continue;
             }
             if ($type === 'note') {
@@ -484,7 +484,7 @@ final class ilLearningPageImportPagePlan
             }
         }
         // QR codes become links (rule A7).
-        $result = ilLearningPageImportPdf::linkQrCodes($result, array_filter(array_map(
+        $result = ilLearningPageAssistantPdf::linkQrCodes($result, array_filter(array_map(
             static fn(array $image): ?string => $image['link'] ?? null, $plan['images'])));
         if (!array_filter(array_column($result, 'text'))) {
             return null;

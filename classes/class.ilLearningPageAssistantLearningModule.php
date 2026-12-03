@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-class ilLearningPageImportLearningModule
+class ilLearningPageAssistantLearningModule
 {
     public const CALLOUT_STYLES = [
         'Information' => 'native_block_information',
@@ -55,12 +55,12 @@ class ilLearningPageImportLearningModule
     {
         $zip = new ZipArchive();
         if ($zip->open($path, ZipArchive::RDONLY) !== true) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('word_document_invalid'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('word_document_invalid'));
         }
         try {
             $entry = $zip->statName('word/document.xml');
             if ($entry === false || $entry['size'] > 4 * 1024 * 1024) {
-                throw new InvalidArgumentException(ilLearningPageImportPlugin::text('word_document_text_missing'));
+                throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('word_document_text_missing'));
             }
             $xml = $zip->getFromName('word/document.xml');
             $stylesEntry = $zip->statName('word/styles.xml');
@@ -75,7 +75,7 @@ class ilLearningPageImportLearningModule
         $document = new DOMDocument();
         if (!is_string($xml) || $xml === '' || stripos($xml, '<!DOCTYPE') !== false
             || !@$document->loadXML($xml, LIBXML_NONET) || $document->doctype !== null) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('word_document_read_failed'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('word_document_read_failed'));
         }
         $xpath = new DOMXPath($document);
         $xpath->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
@@ -323,7 +323,7 @@ class ilLearningPageImportLearningModule
             $blocks[$index]['heading'] = $subheading - 1;
         }
         if (!$blocks || count($blocks) > 1500 || array_sum(array_map(static fn(array $block): int => strlen($block['text']), $blocks)) > 100000) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('import_text_missing_or_too_long'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('import_text_missing_or_too_long'));
         }
         $pageTitle = $topic;
         foreach ($headings as $heading) {
@@ -507,7 +507,7 @@ class ilLearningPageImportLearningModule
     public static function appendPages(int $refId, array $drafts, array $media = [], int $anchorId = 0): array
     {
         if (!self::canAppendPages($refId)) {
-            throw new RuntimeException(ilLearningPageImportPlugin::text('module_write_permission_missing'));
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('module_write_permission_missing'));
         }
         $module = new ilObjLearningModule($refId, true);
         $tree = $module->getLMTree();
@@ -545,7 +545,7 @@ class ilLearningPageImportLearningModule
                 self::writePage($page, $draft['text'], $draft['blocks'] ?? [], $pageMedia);
                 ilLMObject::putInTree($page, $chapterId, ilTree::POS_LAST_NODE);
                 if (!$tree->isInTree($page->getId())) {
-                    throw new RuntimeException(ilLearningPageImportPlugin::text('page_tree_insert_failed'));
+                    throw new RuntimeException(ilLearningPageAssistantPlugin::text('page_tree_insert_failed'));
                 }
                 $result[] = [
                     'title' => $page->getTitle(),
@@ -585,11 +585,11 @@ class ilLearningPageImportLearningModule
     {
         if (!self::canAppendPages($refId) || ilLMObject::_lookupContObjID($pageId) !== ilObject::_lookupObjId($refId)
             || ilLMObject::_lookupType($pageId) !== 'pg') {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('saved_page_unavailable'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('saved_page_unavailable'));
         }
         self::ensurePageObject($refId, $pageId);
         if (!$append && preg_match('/<(?:Paragraph|MediaObject|Table|Section|Tabs|Question|Plugged)\b/', (new ilLMPage($pageId))->getXMLContent())) {
-            throw new InvalidArgumentException(ilLearningPageImportPlugin::text('ws_page_not_empty'));
+            throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('ws_page_not_empty'));
         }
         $page = new ilLMPageObject(new ilObjLearningModule($refId, true), $pageId);
         $createdMedia = [];
@@ -651,16 +651,16 @@ class ilLearningPageImportLearningModule
     public static function createQuestions(string $xml, int $refId): string
     {
         global $DIC;
-        if (!str_contains($xml, ilLearningPageImportOptimizer::QUESTION_MARK)) {
+        if (!str_contains($xml, ilLearningPageAssistantOptimizer::QUESTION_MARK)) {
             return $xml;
         }
         $document = new DOMDocument('1.0', 'UTF-8');
         if (!$document->loadXML($xml, LIBXML_NONET)) {
-            throw new RuntimeException(ilLearningPageImportPlugin::text('draft_read_failed'));
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('draft_read_failed'));
         }
         $xpath = new DOMXPath($document);
-        foreach (iterator_to_array($xpath->query('//comment()[starts-with(., "' . ilLearningPageImportOptimizer::QUESTION_MARK . '")]')) as $comment) {
-            $data = json_decode((string) base64_decode(substr($comment->data, strlen(ilLearningPageImportOptimizer::QUESTION_MARK)), true), true);
+        foreach (iterator_to_array($xpath->query('//comment()[starts-with(., "' . ilLearningPageAssistantOptimizer::QUESTION_MARK . '")]')) as $comment) {
+            $data = json_decode((string) base64_decode(substr($comment->data, strlen(ilLearningPageAssistantOptimizer::QUESTION_MARK)), true), true);
             $content = $comment->parentNode;
             if (!is_array($data) || !$content instanceof DOMElement || !is_array($data['options'] ?? null)) {
                 $comment->parentNode?->removeChild($comment);
@@ -676,21 +676,21 @@ class ilLearningPageImportLearningModule
             $question->saveToDb();
             $id = $question->getId();
             if ($id <= 0) {
-                throw new RuntimeException(ilLearningPageImportPlugin::text('question_creation_failed'));
+                throw new RuntimeException(ilLearningPageAssistantPlugin::text('question_creation_failed'));
             }
             if ($kind === 'imagemap') {
                 // The image is copied into the folder of the question, which exists only once the question has an id.
                 $image = self::mobImage((int) ($data['mob'] ?? 0));
                 if ($image === null) {
-                    throw new RuntimeException(ilLearningPageImportPlugin::text('question_image_unreadable'));
+                    throw new RuntimeException(ilLearningPageAssistantPlugin::text('question_image_unreadable'));
                 }
                 $folder = rtrim($question->getImagePath(), '/') . '/';
                 if (!is_dir($folder) && !mkdir($folder, 0775, true) && !is_dir($folder)) {
-                    throw new RuntimeException(ilLearningPageImportPlugin::text('question_image_directory_failed'));
+                    throw new RuntimeException(ilLearningPageAssistantPlugin::text('question_image_directory_failed'));
                 }
                 $name = 'imagemap_' . (int) $data['mob'] . '.' . $image['extension'];
                 if (file_put_contents($folder . $name, $image['bytes']) !== strlen($image['bytes'])) {
-                    throw new RuntimeException(ilLearningPageImportPlugin::text('question_image_save_failed'));
+                    throw new RuntimeException(ilLearningPageAssistantPlugin::text('question_image_save_failed'));
                 }
                 $question->setImageFilename($name);
                 $question->saveToDb();
@@ -860,27 +860,27 @@ class ilLearningPageImportLearningModule
     ): int {
         $rootId = $tree->getRootId();
         $chapter = new ilStructureObject($module);
-        $chapter->setTitle(trim($title) !== '' ? mb_substr(trim($title), 0, 200) : ilLearningPageImportPlugin::text('import_chapter'));
+        $chapter->setTitle(trim($title) !== '' ? mb_substr(trim($title), 0, 200) : ilLearningPageAssistantPlugin::text('import_chapter'));
         $chapter->setLMId($module->getId());
         $chapter->create();
         $created = $chapter;
         ilLMObject::putInTree($chapter, $rootId, ilTree::POS_LAST_NODE);
         if (!$tree->isInTree($chapter->getId())) {
-            throw new RuntimeException(ilLearningPageImportPlugin::text('word_import_chapter_failed'));
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('word_import_chapter_failed'));
         }
         return $chapter->getId();
     }
 
     private static function saveWordImage(array $image, string $id, array &$created): array
     {
-        $file = tempnam(sys_get_temp_dir(), 'schab-media-');
+        $file = tempnam(sys_get_temp_dir(), 'xlpa-media-');
         if ($file === false) {
-            throw new RuntimeException(ilLearningPageImportPlugin::text('image_file_prepare_failed'));
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('image_file_prepare_failed'));
         }
         try {
             $bytes = base64_decode($image['data'], true);
             if ($bytes === false || file_put_contents($file, $bytes) !== strlen($bytes)) {
-                throw new RuntimeException(ilLearningPageImportPlugin::text('image_file_write_failed'));
+                throw new RuntimeException(ilLearningPageAssistantPlugin::text('image_file_write_failed'));
             }
             $name = $id . ($image['mime'] === 'image/png' ? '.png' : '.jpg');
             $object = new ilObjMediaObject();
@@ -894,7 +894,7 @@ class ilLearningPageImportLearningModule
             $item->setTextRepresentation($image['alt']);
             $item->setHAlign($image['align']);
             if (!$object->update()) {
-                throw new RuntimeException(ilLearningPageImportPlugin::text('image_save_failed'));
+                throw new RuntimeException(ilLearningPageAssistantPlugin::text('image_save_failed'));
             }
             return [
                 'objectId' => $object->getId(), 'align' => $image['align'],
@@ -1065,7 +1065,7 @@ class ilLearningPageImportLearningModule
                     $tabs->setAttribute('Behavior', 'AllClosed');
                     $solutionTab = $tabs->appendChild($document->createElement('Tab'));
                     $solutionCaption = $document->createElement('TabCaption');
-                    $solutionCaption->appendChild($document->createTextNode(ilLearningPageImportPlugin::text('saved_page_solution_caption')));
+                    $solutionCaption->appendChild($document->createTextNode(ilLearningPageAssistantPlugin::text('saved_page_solution_caption')));
                 }
                 foreach (preg_split('/\R/u', $block['text'], -1, PREG_SPLIT_NO_EMPTY) as $line) {
                     $addParagraph($solutionTab, $line, 'Standard');
@@ -1119,7 +1119,7 @@ class ilLearningPageImportLearningModule
         }
         $pageContent->setXMLContent($xml);
         if ($pageContent->update() !== true) {
-            throw new RuntimeException(ilLearningPageImportPlugin::text('page_content_rejected'));
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('page_content_rejected'));
         }
     }
 
@@ -1821,7 +1821,7 @@ class ilLearningPageImportLearningModule
             $module->createLMTree();
 
             $chapter = new ilStructureObject($module);
-            $chapter->setTitle(ilLearningPageImportPlugin::text('introductory_chapter_title'));
+            $chapter->setTitle(ilLearningPageAssistantPlugin::text('introductory_chapter_title'));
             $chapter->setLMId($module->getId());
             $chapter->create();
             ilLMObject::putInTree($chapter, $module->getLMTree()->getRootId(), ilTree::POS_LAST_NODE);

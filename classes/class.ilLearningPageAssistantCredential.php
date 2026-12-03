@@ -2,13 +2,18 @@
 
 declare(strict_types=1);
 
-class ilLearningPageImportCredential
+class ilLearningPageAssistantCredential
 {
     private const FIELD = 'openai_api_key';
 
     private static function encryptionKey(): ?string
     {
-        $secret = getenv('SCHULASSISTENZ_CONFIG_KEY');
+        // XLPA_CONFIG_KEY is the current name of the variable. SCHULASSISTENZ_CONFIG_KEY is the name used by
+        // earlier versions; it is still read, so that servers that have not been switched over keep working.
+        $secret = getenv('XLPA_CONFIG_KEY');
+        if (!is_string($secret) || $secret === '') {
+            $secret = getenv('SCHULASSISTENZ_CONFIG_KEY');
+        }
         return extension_loaded('sodium') && is_string($secret) && preg_match('/\A[0-9a-fA-F]{64}\z/', $secret)
             ? hex2bin($secret)
             : null;
@@ -17,7 +22,7 @@ class ilLearningPageImportCredential
     public static function load(): ?string
     {
         $key = self::encryptionKey();
-        $stored = base64_decode(ilLearningPageImportPlugin::settings()->get(self::FIELD, ''), true);
+        $stored = base64_decode(ilLearningPageAssistantPlugin::settings()->get(self::FIELD, ''), true);
         if ($key === null || $stored === false || strlen($stored) <= SODIUM_CRYPTO_SECRETBOX_NONCEBYTES + SODIUM_CRYPTO_SECRETBOX_MACBYTES) {
             return null;
         }
@@ -33,7 +38,7 @@ class ilLearningPageImportCredential
             return false;
         }
         $nonce = random_bytes(SODIUM_CRYPTO_SECRETBOX_NONCEBYTES);
-        ilLearningPageImportPlugin::settings()->set(self::FIELD, base64_encode($nonce . sodium_crypto_secretbox($value, $nonce, $key)));
+        ilLearningPageAssistantPlugin::settings()->set(self::FIELD, base64_encode($nonce . sodium_crypto_secretbox($value, $nonce, $key)));
         return true;
     }
 }

@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/class.ilLearningPageImportDocuments.php';
-require_once __DIR__ . '/class.ilLearningPageImportFeedback.php';
-require_once __DIR__ . '/class.ilLearningPageImportPattern.php';
-require_once __DIR__ . '/class.ilLearningPageImportSavedPage.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantDocuments.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantFeedback.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantPattern.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantSavedPage.php';
 
 /**
- * @ilCtrl_IsCalledBy ilLearningPageImportConfigGUI: ilObjComponentSettingsGUI
+ * @ilCtrl_IsCalledBy ilLearningPageAssistantConfigGUI: ilObjComponentSettingsGUI
  */
-class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
+class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
 {
     /** Editable prompts, in the order of the workflow. */
     private const PROMPTS = [
@@ -168,19 +168,19 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             return;
         }
         // The last AI page plan, for diagnosis (administrators only).
-        if ($DIC->http()->wrapper()->query()->has('xlpa_last_plan') && is_file(ilLearningPageImportPlugin::lastPlanFile())) {
+        if ($DIC->http()->wrapper()->query()->has('xlpa_last_plan') && is_file(ilLearningPageAssistantPlugin::lastPlanFile())) {
             header('Content-Type: application/json; charset=utf-8');
             header('X-Content-Type-Options: nosniff');
-            readfile(ilLearningPageImportPlugin::lastPlanFile());
+            readfile(ilLearningPageAssistantPlugin::lastPlanFile());
             exit;
         }
         $ctrl = $DIC->ctrl();
-        $token = ilSession::get('schab_config_csrf');
+        $token = ilSession::get('xlpa_config_csrf');
         if (!is_string($token) || $token === '') {
             $token = bin2hex(random_bytes(32));
-            ilSession::set('schab_config_csrf', $token);
+            ilSession::set('xlpa_config_csrf', $token);
         }
-        $settings = ilLearningPageImportPlugin::settings();
+        $settings = ilLearningPageAssistantPlugin::settings();
         // Each task of the administration has its own tab.
         $section = $DIC->http()->wrapper()->query()->has('xlpa_section')
             ? $DIC->http()->wrapper()->query()->retrieve('xlpa_section', $DIC->refinery()->kindlyTo()->string()) : 'general';
@@ -212,7 +212,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 'saveWorkflowPrompts', 'resetWorkflowPrompts' => $this->saveWorkflowPrompts($settings, $body, $cmd === 'resetWorkflowPrompts'),
                 'savePromptGroup' => $this->savePromptGroup($settings, $body),
                 'saveGeneral' => $this->saveGeneral($settings, $body),
-                'refreshIliasHelp' => ['success', sprintf($this->txt('editor_help_refresh_result'), ilLearningPageImportHelp::countActivePages())],
+                'refreshIliasHelp' => ['success', sprintf($this->txt('editor_help_refresh_result'), ilLearningPageAssistantHelp::countActivePages())],
                 'uploadDocument' => $this->uploadDocument($request, $body),
                 'saveDocument', 'saveDocumentButtons', 'rebuildDocument', 'deleteDocument' => $this->changeDocument($cmd, $body),
                 'saveLevelPrompt' => $this->saveLevelPrompt($settings, $body),
@@ -234,14 +234,14 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
     {
         $prompts = [];
         foreach (array_keys(self::PROMPTS) as $field) {
-            $prompts[$field] = ilLearningPageImportPlugin::prompt($field);
+            $prompts[$field] = ilLearningPageAssistantPlugin::prompt($field);
         }
-        $documents = ilLearningPageImportDocuments::forOwner(0);
+        $documents = ilLearningPageAssistantDocuments::forOwner(0);
         $schoolPrompts = array_map(
             static fn(array $document): array => array_intersect_key($document, array_flip(['title', 'prompt', 'checklist', 'buttons'])),
             $documents
         );
-        $settings = ilLearningPageImportPlugin::settings();
+        $settings = ilLearningPageAssistantPlugin::settings();
         $titlesByField = [];
         foreach ($documents as $document) {
             $titlesByField['school_prompt_' . $document['id']] = $document['title'];
@@ -262,8 +262,8 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             }
         }
         $payload = json_encode(
-            ['version' => 1, 'prompts' => $prompts, 'school_prompts' => $schoolPrompts, 'levels' => ilLearningPageImportPlugin::levels(),
-                'level_prompt' => ilLearningPageImportPlugin::prompt('level_prompt'), 'assignments' => $assignments,
+            ['version' => 1, 'prompts' => $prompts, 'school_prompts' => $schoolPrompts, 'levels' => ilLearningPageAssistantPlugin::levels(),
+                'level_prompt' => ilLearningPageAssistantPlugin::prompt('level_prompt'), 'assignments' => $assignments,
                 'general' => [
                     'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                     'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
@@ -281,7 +281,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
     private static function assignmentSettings(): array
     {
         return [
-            ...array_map(static fn(string $key): string => 'workflow_prompts_' . $key, array_keys(ilLearningPageImportPlugin::WORKFLOW_PROMPTS)),
+            ...array_map(static fn(string $key): string => 'workflow_prompts_' . $key, array_keys(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS)),
             ...array_map(static fn(string $key): string => 'prompt_group_' . $key, array_keys(self::promptGroups())),
         ];
     }
@@ -301,7 +301,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         if (!is_array($data) || ($data['version'] ?? null) !== 1 || !is_array($data['prompts'] ?? null)
             || !is_array($data['school_prompts'] ?? null) || !array_is_list($data['school_prompts'])
             || !is_array($data['levels'] ?? null) || !array_is_list($data['levels'])
-            || count($data['levels']) > ilLearningPageImportPlugin::LEVEL_LIMIT
+            || count($data['levels']) > ilLearningPageAssistantPlugin::LEVEL_LIMIT
             || array_diff_key($data['prompts'], self::PROMPTS)) {
             return $invalid;
         }
@@ -318,7 +318,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         $levels = [];
         foreach ($data['levels'] as $level) {
             if (!$validText($level['name'] ?? null, 120) || trim($level['name']) === ''
-                || !$validText($level['description'] ?? null, ilLearningPageImportPlugin::LEVEL_PROMPT_LIMIT)) {
+                || !$validText($level['description'] ?? null, ilLearningPageAssistantPlugin::LEVEL_PROMPT_LIMIT)) {
                 return $invalid;
             }
             $key = mb_strtolower(trim($level['name']));
@@ -327,7 +327,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             }
             $levels[$key] = [trim($level['name']), trim($level['description'])];
         }
-        $existing = ilLearningPageImportDocuments::forOwner(0);
+        $existing = ilLearningPageAssistantDocuments::forOwner(0);
         $byTitle = [];
         foreach ($existing as $document) {
             $byTitle[mb_strtolower($document['title'])][] = $document['id'];
@@ -335,13 +335,13 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         $school = [];
         foreach ($data['school_prompts'] as $document) {
             if (!$validText($document['title'] ?? null, 200) || trim($document['title']) === ''
-                || !$validText($document['prompt'] ?? null, ilLearningPageImportDocuments::MAX_PROMPT)
-                || !$validText($document['checklist'] ?? null, ilLearningPageImportDocuments::MAX_CHECKLIST)
+                || !$validText($document['prompt'] ?? null, ilLearningPageAssistantDocuments::MAX_PROMPT)
+                || !$validText($document['checklist'] ?? null, ilLearningPageAssistantDocuments::MAX_CHECKLIST)
                 || !is_array($document['buttons'] ?? null) || !array_is_list($document['buttons'])) {
                 return $invalid;
             }
             foreach ($document['buttons'] as $button) {
-                if (!in_array($button, ilLearningPageImportDocuments::BUTTONS, true)) {
+                if (!in_array($button, ilLearningPageAssistantDocuments::BUTTONS, true)) {
                     return $invalid;
                 }
             }
@@ -351,7 +351,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             }
             $school[$key] = $document;
         }
-        if (count($existing) + count(array_diff_key($school, $byTitle)) > ilLearningPageImportDocuments::MAX_PER_OWNER) {
+        if (count($existing) + count(array_diff_key($school, $byTitle)) > ilLearningPageAssistantDocuments::MAX_PER_OWNER) {
             return $invalid;
         }
         $assignments = $data['assignments'] ?? [];
@@ -387,16 +387,16 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         }
         foreach ($prompts as $field => $value) {
             $value = trim($value);
-            $settings->set($field, $value === ilLearningPageImportPlugin::defaultPrompt($field) ? '' : $value);
+            $settings->set($field, $value === ilLearningPageAssistantPlugin::defaultPrompt($field) ? '' : $value);
         }
         foreach ($school as $key => $document) {
             if (isset($byTitle[$key])) {
-                ilLearningPageImportDocuments::update($byTitle[$key][0], 0, $document['title'], $document['checklist'], $document['prompt'], $document['buttons']);
+                ilLearningPageAssistantDocuments::update($byTitle[$key][0], 0, $document['title'], $document['checklist'], $document['prompt'], $document['buttons']);
             } else {
-                $byTitle[$key] = [ilLearningPageImportDocuments::add(0, $document['title'], '', '', $document['checklist'], $document['prompt'], 0, $document['buttons'])];
+                $byTitle[$key] = [ilLearningPageAssistantDocuments::add(0, $document['title'], '', '', $document['checklist'], $document['prompt'], 0, $document['buttons'])];
             }
         }
-        ilLearningPageImportPlugin::saveLevels(array_values($levels));
+        ilLearningPageAssistantPlugin::saveLevels(array_values($levels));
         foreach ($assignments as $key => $fields) {
             $resolved = $fields === null ? '' : json_encode(array_values(array_unique(array_map(
                 static fn(string|array $field): string => is_string($field)
@@ -416,32 +416,32 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         global $DIC;
         try {
             if ($cmd === 'createPattern') {
-                ilLearningPageImportPattern::createBasic();
+                ilLearningPageAssistantPattern::createBasic();
                 return ['success', $this->txt('config_pattern_created')];
             }
             if ($cmd === 'editPattern' || $cmd === 'resetPattern') {
                 // The ILIAS editor opens on the temporary page; the administration stays where it is.
-                $DIC->ctrl()->redirectToURL(ilLearningPageImportPattern::startEditing($cmd === 'resetPattern'));
+                $DIC->ctrl()->redirectToURL(ilLearningPageAssistantPattern::startEditing($cmd === 'resetPattern'));
             }
             if ($cmd === 'commitPattern') {
-                return ilLearningPageImportPattern::commitEditing()
+                return ilLearningPageAssistantPattern::commitEditing()
                     ? ['success', $this->txt('config_pattern_committed')] : ['failure', $this->txt('config_pattern_missing')];
             }
             if ($cmd === 'discardPattern') {
-                ilLearningPageImportPattern::discardEditing();
+                ilLearningPageAssistantPattern::discardEditing();
                 return ['success', $this->txt('config_pattern_discarded')];
             }
             $settings->set('pattern_enabled', ($body['pattern_enabled'] ?? '') === '1' ? '1' : '0');
             return ['success', $this->txt('config_pattern_saved')];
         } catch (Throwable $error) {
-            error_log('LearningPageImport pattern: ' . $error->getMessage());
+            error_log('LearningPageAssistant pattern: ' . $error->getMessage());
             return ['failure', $this->txt('config_pattern_failed') . ' (' . $error->getMessage() . ')'];
         }
     }
 
     private function clearFeedback(): array
     {
-        ilLearningPageImportFeedback::clear();
+        ilLearningPageAssistantFeedback::clear();
         return ['success', $this->txt('config_feedback_cleared')];
     }
 
@@ -456,7 +456,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             return $cached['models'];
         }
         $models = [];
-        $key = ilLearningPageImportCredential::load();
+        $key = ilLearningPageAssistantCredential::load();
         if ($key !== null) {
             $curl = curl_init(rtrim($settings->get('ai_base_url', '') ?: 'https://api.openai.com/v1', '/') . '/models');
             curl_setopt_array($curl, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 6,
@@ -503,7 +503,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             if (strlen($apiKey) > 1024 || preg_match('/\s/', $apiKey)) {
                 return ['failure', $this->txt('config_key_invalid')];
             }
-            if (!ilLearningPageImportCredential::save($apiKey)) {
+            if (!ilLearningPageAssistantCredential::save($apiKey)) {
                 return ['failure', $this->txt('config_key_encryption_missing')];
             }
         }
@@ -525,15 +525,15 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
     {
         $workflow = $body['workflow'] ?? null;
         $selected = $body['workflow_prompts'] ?? [];
-        if (!is_string($workflow) || !isset(ilLearningPageImportPlugin::WORKFLOW_PROMPTS[$workflow])
+        if (!is_string($workflow) || !isset(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS[$workflow])
             || !$this->isPromptSelection($selected)) {
             return ['failure', $this->txt('config_workflow_selection_invalid')];
         }
         $selected = array_merge($selected, $this->hiddenPromptFields(
-            ilLearningPageImportPlugin::workflowFields($workflow, $settings),
+            ilLearningPageAssistantPlugin::workflowFields($workflow, $settings),
             $settings
         ));
-        $value = $reset ? '' : json_encode(ilLearningPageImportPlugin::orderedWorkflowFields($workflow, $selected), JSON_THROW_ON_ERROR);
+        $value = $reset ? '' : json_encode(ilLearningPageAssistantPlugin::orderedWorkflowFields($workflow, $selected), JSON_THROW_ON_ERROR);
         $settings->set('workflow_prompts_' . $workflow, $value);
         return ['success', $this->txt('config_workflow_selection_saved')];
     }
@@ -542,7 +542,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
     {
         return is_array($selected) && array_is_list($selected)
             && count(array_filter($selected, 'is_string')) === count($selected)
-            && !array_diff($selected, array_keys($this->promptLabels(ilLearningPageImportDocuments::forOwner(0))));
+            && !array_diff($selected, array_keys($this->promptLabels(ilLearningPageAssistantDocuments::forOwner(0))));
     }
 
     private function promptLabels(array $documents, ?ilSetting $settings = null): array
@@ -551,7 +551,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         $editable = array_merge(self::STANDARD_PROMPTS, self::ADVANCED_PROMPTS, self::OPTIONAL_FEATURE_PROMPTS);
         foreach (self::PROMPTS as $field => [$label]) {
             if ($settings !== null && !in_array($field, $editable, true)
-                && ilLearningPageImportPlugin::customPrompt($field, $settings) === '') {
+                && ilLearningPageAssistantPlugin::customPrompt($field, $settings) === '') {
                 continue;
             }
             $labels[$field] = $this->txt($label);
@@ -591,7 +591,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             if (is_array($stored) && array_is_list($stored)) {
                 $fields = $stored;
             }
-            $fields = array_map(static fn(string $field): string => ilLearningPageImportPlugin::activePromptField($field, $settings),
+            $fields = array_map(static fn(string $field): string => ilLearningPageAssistantPlugin::activePromptField($field, $settings),
                 array_filter($fields, 'is_string'));
             $fields = array_values(array_unique(array_filter($fields, static fn(string $field): bool => isset($labels[$field]))));
         }
@@ -636,7 +636,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         }
         foreach ($values as $field => $value) {
             // Storing nothing keeps the default prompt, which can then improve with plugin updates.
-            $settings->set($field, $value === ilLearningPageImportPlugin::defaultPrompt($field) ? '' : $value);
+            $settings->set($field, $value === ilLearningPageAssistantPlugin::defaultPrompt($field) ? '' : $value);
         }
         if (!$values) {
             return ['failure', $this->txt('config_session_invalid')];
@@ -648,15 +648,15 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
     /** A named prompt for everybody, with an optional document from which the AI derives a checklist once. */
     private function uploadDocument(\Psr\Http\Message\ServerRequestInterface $request, array $body): array
     {
-        $buttons = array_values(array_intersect(ilLearningPageImportDocuments::BUTTONS, (array) ($body['doc_buttons'] ?? [])));
-        $prompt = mb_substr(trim((string) ($body['doc_prompt'] ?? '')), 0, ilLearningPageImportDocuments::MAX_PROMPT);
+        $buttons = array_values(array_intersect(ilLearningPageAssistantDocuments::BUTTONS, (array) ($body['doc_buttons'] ?? [])));
+        $prompt = mb_substr(trim((string) ($body['doc_prompt'] ?? '')), 0, ilLearningPageAssistantDocuments::MAX_PROMPT);
         $title = trim((string) ($body['doc_title'] ?? ''));
         $upload = $request->getUploadedFiles()['doc_file'] ?? null;
         $hasFile = $upload instanceof \Psr\Http\Message\UploadedFileInterface && $upload->getError() !== UPLOAD_ERR_NO_FILE;
         if ($title === '' && !$hasFile) {
             return ['failure', $this->txt('config_prompt_title_required')];
         }
-        if (!ilLearningPageImportDocuments::available()) {
+        if (!ilLearningPageAssistantDocuments::available()) {
             return ['failure', $this->txt('docs_table_missing')];
         }
         if (!$hasFile) {
@@ -664,22 +664,22 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 return ['failure', $this->txt('docs_prompt_required')];
             }
             try {
-                ilLearningPageImportDocuments::add(0, $title, '', '', '', $prompt, 0, $buttons);
+                ilLearningPageAssistantDocuments::add(0, $title, '', '', '', $prompt, 0, $buttons);
             } catch (InvalidArgumentException | RuntimeException $error) {
                 return ['failure', $error->getMessage()];
             }
             return ['success', $this->txt('docs_saved')];
         }
-        if ($upload->getError() !== UPLOAD_ERR_OK || ($upload->getSize() ?? PHP_INT_MAX) > ilLearningPageImportDocuments::MAX_FILE) {
+        if ($upload->getError() !== UPLOAD_ERR_OK || ($upload->getSize() ?? PHP_INT_MAX) > ilLearningPageAssistantDocuments::MAX_FILE) {
             return ['failure', $this->txt('docs_upload_failed')];
         }
         $name = (string) $upload->getClientFilename();
         $temporary = tempnam(sys_get_temp_dir(), 'xlpa-doc-');
         try {
             $upload->moveTo($temporary);
-            $text = ilLearningPageImportDocuments::extractText($temporary, $name);
+            $text = ilLearningPageAssistantDocuments::extractText($temporary, $name);
             $title = $title ?: pathinfo($name, PATHINFO_FILENAME);
-            ilLearningPageImportDocuments::add(0, $title, $name, $text, ilLearningPageImportChatGUI::documentChecklist($title, $text),
+            ilLearningPageAssistantDocuments::add(0, $title, $name, $text, ilLearningPageAssistantChatGUI::documentChecklist($title, $text),
                 $prompt, 0, $buttons);
         } catch (Throwable $error) {
             return ['failure', $error instanceof InvalidArgumentException || $error instanceof RuntimeException
@@ -695,21 +695,21 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
     private function changeDocument(string $cmd, array $body): array
     {
         $id = filter_var($body['doc_id'] ?? null, FILTER_VALIDATE_INT);
-        $document = $id ? ilLearningPageImportDocuments::get($id, 0) : null;
+        $document = $id ? ilLearningPageAssistantDocuments::get($id, 0) : null;
         if ($document === null) {
             return ['failure', $this->txt('docs_missing')];
         }
         try {
             match ($cmd) {
-                'saveDocument' => ilLearningPageImportDocuments::update($id, 0, (string) ($body['doc_title'] ?? ''), (string) ($body['doc_checklist'] ?? ''),
+                'saveDocument' => ilLearningPageAssistantDocuments::update($id, 0, (string) ($body['doc_title'] ?? ''), (string) ($body['doc_checklist'] ?? ''),
                     (string) ($body['doc_prompt'] ?? ''), ((array) ($body['doc_buttons'] ?? [])) ?: null),
-                'saveDocumentButtons' => ilLearningPageImportDocuments::update(
+                'saveDocumentButtons' => ilLearningPageAssistantDocuments::update(
                     $id, 0, $document['title'], $document['checklist'], null, (array) ($body['doc_buttons'] ?? [])
                 ),
                 'rebuildDocument' => trim($document['text']) === '' ? throw new RuntimeException($this->txt('docs_no_source'))
-                    : ilLearningPageImportDocuments::update($id, 0, $document['title'],
-                        ilLearningPageImportChatGUI::documentChecklist($document['title'], $document['text'])),
-                'deleteDocument' => ilLearningPageImportDocuments::delete($id, 0),
+                    : ilLearningPageAssistantDocuments::update($id, 0, $document['title'],
+                        ilLearningPageAssistantChatGUI::documentChecklist($document['title'], $document['text'])),
+                'deleteDocument' => ilLearningPageAssistantDocuments::delete($id, 0),
             };
         } catch (Throwable $error) {
             return ['failure', $error instanceof RuntimeException ? $error->getMessage()
@@ -725,14 +725,14 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             return ['failure', sprintf($this->txt('config_prompt_too_long'), self::PROMPT_LIMIT)];
         }
         $analysis = trim($analysis);
-        $settings->set('level_prompt', $analysis === ilLearningPageImportPlugin::defaultPrompt('level_prompt') ? '' : $analysis);
+        $settings->set('level_prompt', $analysis === ilLearningPageAssistantPlugin::defaultPrompt('level_prompt') ? '' : $analysis);
         return ['success', $this->txt('config_level_prompt_saved')];
     }
 
     /** Each level is saved, added or deleted on its own. */
     private function changeLevel(string $cmd, array $body): array
     {
-        $levels = array_map(static fn(array $level): array => [$level['name'], $level['description']], ilLearningPageImportPlugin::levels());
+        $levels = array_map(static fn(array $level): array => [$level['name'], $level['description']], ilLearningPageAssistantPlugin::levels());
         $index = filter_var($body['level_index'] ?? null, FILTER_VALIDATE_INT);
         if ($cmd !== 'addLevel' && ($index === false || !isset($levels[$index]))) {
             return ['failure', $this->txt('config_level_missing')];
@@ -743,7 +743,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             }
             $name = $levels[$index][0];
             array_splice($levels, $index, 1);
-            ilLearningPageImportPlugin::saveLevels($levels);
+            ilLearningPageAssistantPlugin::saveLevels($levels);
             return ['success', sprintf($this->txt('config_level_deleted'), $name)];
         }
         $name = is_string($body['level_name'] ?? null) ? trim(preg_replace('/\s+/u', ' ', $body['level_name']) ?? '') : '';
@@ -751,8 +751,8 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         if ($name === '') {
             return ['failure', $this->txt('config_level_name_missing')];
         }
-        if (mb_strlen($name) > 120 || mb_strlen($prompt) > ilLearningPageImportPlugin::LEVEL_PROMPT_LIMIT) {
-            return ['failure', sprintf($this->txt('config_level_too_long'), 120, ilLearningPageImportPlugin::LEVEL_PROMPT_LIMIT)];
+        if (mb_strlen($name) > 120 || mb_strlen($prompt) > ilLearningPageAssistantPlugin::LEVEL_PROMPT_LIMIT) {
+            return ['failure', sprintf($this->txt('config_level_too_long'), 120, ilLearningPageAssistantPlugin::LEVEL_PROMPT_LIMIT)];
         }
         foreach ($levels as $other => [$otherName]) {
             if ($other !== $index && mb_strtolower($otherName) === mb_strtolower($name)) {
@@ -760,21 +760,21 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             }
         }
         if ($cmd === 'addLevel') {
-            if (count($levels) >= ilLearningPageImportPlugin::LEVEL_LIMIT) {
-                return ['failure', sprintf($this->txt('config_level_too_many'), ilLearningPageImportPlugin::LEVEL_LIMIT)];
+            if (count($levels) >= ilLearningPageAssistantPlugin::LEVEL_LIMIT) {
+                return ['failure', sprintf($this->txt('config_level_too_many'), ilLearningPageAssistantPlugin::LEVEL_LIMIT)];
             }
             $levels[] = [$name, $prompt];
         } else {
             $levels[$index] = [$name, $prompt];
         }
-        ilLearningPageImportPlugin::saveLevels($levels);
+        ilLearningPageAssistantPlugin::saveLevels($levels);
         return ['success', sprintf($this->txt('config_level_saved'), $name)];
     }
 
     private function resetLevels(): array
     {
-        ilLearningPageImportPlugin::settings()->set('level_prompt', '');
-        ilLearningPageImportPlugin::saveLevels(null);
+        ilLearningPageAssistantPlugin::settings()->set('level_prompt', '');
+        ilLearningPageAssistantPlugin::saveLevels(null);
         return ['success', $this->txt('config_levels_reset_done')];
     }
 
@@ -789,7 +789,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         $e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
         $t = fn(string $key): string => $e($this->txt($key));
         $action = $e($formAction);
-        $keyStatus = ilLearningPageImportCredential::load() === null ? $t('config_key_none') : $t('config_key_present');
+        $keyStatus = ilLearningPageAssistantCredential::load() === null ? $t('config_key_none') : $t('config_key_present');
         $provider = $settings->get('ai_provider', 'openai');
         $openaiSelected = $provider === 'openai' ? ' selected' : '';
         $compatibleSelected = $provider === 'compatible' ? ' selected' : '';
@@ -801,9 +801,9 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         foreach ($this->availableModels($settings) as $name) {
             $modelOptions .= '<option value="' . $e($name) . '"></option>';
         }
-        $lastPlan = is_file(ilLearningPageImportPlugin::lastPlanFile())
+        $lastPlan = is_file(ilLearningPageAssistantPlugin::lastPlanFile())
             ? '<p><a href="' . $action . (str_contains($formAction, '?') ? '&amp;' : '?') . 'xlpa_last_plan=1" target="_blank" rel="noopener">'
-                . $t('config_last_plan') . '</a> (' . $e(date('d.m.Y H:i', (int) filemtime(ilLearningPageImportPlugin::lastPlanFile()))) . ')</p>'
+                . $t('config_last_plan') . '</a> (' . $e(date('d.m.Y H:i', (int) filemtime(ilLearningPageAssistantPlugin::lastPlanFile()))) . ')</p>'
             : '';
         $effortOptions = '';
         foreach (['' => 'config_effort_auto', 'low' => 'config_effort_low', 'medium' => 'config_effort_medium', 'high' => 'config_effort_high'] as $value => $key) {
@@ -813,7 +813,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         // One look for every tab: each unit is a framed box with its own save button.
         $box = 'border:1px solid #d5dde6;border-radius:4px;padding:.75rem 1rem;margin-bottom:1rem;background:#fafbfc';
         $boxHeading = 'margin:0 0 .5rem;font-weight:600';
-        $schoolDocuments = ilLearningPageImportDocuments::forOwner(0);
+        $schoolDocuments = ilLearningPageAssistantDocuments::forOwner(0);
         $labels = $this->promptLabels($schoolDocuments, $settings);
         $assignedGroups = self::assignedPromptGroups($settings, $labels);
         $promptAreas = [];
@@ -828,7 +828,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 continue;
             }
             $value = trim($settings->get($field, ''));
-            $value = $e($value !== '' ? $value : ilLearningPageImportPlugin::defaultPrompt($field));
+            $value = $e($value !== '' ? $value : ilLearningPageAssistantPlugin::defaultPrompt($field));
             $limit = self::PROMPT_LIMIT;
             $areas = implode(' · ', $promptAreas[$field] ?? []);
             $promptForms[$field] = <<<HTML
@@ -836,10 +836,10 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 <summary>{$t($label)} <small>{$areas}</small></summary>
                 <form method="post" action="{$action}" style="{$box}">
                     <input type="hidden" name="csrf" value="{$token}">
-                    <h4 style="{$boxHeading}"><label for="schab-{$field}" style="font-weight:600;margin:0">{$t($label)}</label></h4>
+                    <h4 style="{$boxHeading}"><label for="xlpa-{$field}" style="font-weight:600;margin:0">{$t($label)}</label></h4>
                     <p class="help-block">{$t($label . '_info')}</p>
                     <div class="form-group">
-                        <textarea class="form-control" id="schab-{$field}" name="{$field}" rows="{$rows}" maxlength="{$limit}">{$value}</textarea>
+                        <textarea class="form-control" id="xlpa-{$field}" name="{$field}" rows="{$rows}" maxlength="{$limit}">{$value}</textarea>
                     </div>
                     <button class="btn btn-primary" name="cmd[savePrompts]" type="submit">{$t('config_save')}</button>
                 </form>
@@ -858,7 +858,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         $documents = '';
         $buttonBoxes = function (string $id, array $chosen) use ($t): string {
             $html = '';
-            foreach (ilLearningPageImportDocuments::BUTTONS as $button) {
+            foreach (ilLearningPageAssistantDocuments::BUTTONS as $button) {
                 $checked = in_array($button, $chosen, true) ? ' checked' : '';
                 $html .= "<label class=\"checkbox-inline\"><input type=\"checkbox\" name=\"doc_buttons[]\" value=\"{$button}\"{$checked}> "
                     . $t('ws_perspective_' . $button) . '</label> ';
@@ -910,9 +910,9 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 HTML;
         }
         $levelRows = '';
-        $levelLimit = ilLearningPageImportPlugin::LEVEL_PROMPT_LIMIT;
+        $levelLimit = ilLearningPageAssistantPlugin::LEVEL_PROMPT_LIMIT;
         // Every level is a form of its own with its own save button; one empty form below adds a level.
-        $levels = ilLearningPageImportPlugin::levels();
+        $levels = ilLearningPageAssistantPlugin::levels();
         foreach ([...$levels, null] as $i => $level) {
             $new = $level === null;
             $heading = $new ? $t('config_level_new') : $e($level['name']);
@@ -939,7 +939,7 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 </form>
                 HTML;
         }
-        $analysisPrompt = $e(ilLearningPageImportPlugin::prompt('level_prompt'));
+        $analysisPrompt = $e(ilLearningPageAssistantPlugin::prompt('level_prompt'));
         $promptLimit = self::PROMPT_LIMIT;
         $sections = [];
         $sections['connection'] = <<<HTML
@@ -948,40 +948,40 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 <p>{$keyStatus}</p>
                 <input type="hidden" name="csrf" value="{$token}">
                 <div class="form-group">
-                    <label for="schab-ai-provider">{$t('config_provider')}</label>
-                    <select class="form-control" id="schab-ai-provider" name="ai_provider">
+                    <label for="xlpa-ai-provider">{$t('config_provider')}</label>
+                    <select class="form-control" id="xlpa-ai-provider" name="ai_provider">
                         <option value="openai"{$openaiSelected}>{$t('config_provider_openai')}</option>
                         <option value="compatible"{$compatibleSelected}>{$t('config_provider_compatible')}</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="schab-ai-base-url">{$t('config_base_url')}</label>
+                    <label for="xlpa-ai-base-url">{$t('config_base_url')}</label>
                     <p class="help-block">{$t('config_base_url_info')}</p>
-                    <input class="form-control" id="schab-ai-base-url" name="ai_base_url" type="url" maxlength="300" value="{$baseUrl}" placeholder="https://api.openai.com/v1">
+                    <input class="form-control" id="xlpa-ai-base-url" name="ai_base_url" type="url" maxlength="300" value="{$baseUrl}" placeholder="https://api.openai.com/v1">
                 </div>
                 <div class="form-group">
-                    <label for="schab-ai-model">{$t('config_model')}</label>
-                    <input class="form-control" id="schab-ai-model" name="ai_model" maxlength="100" value="{$model}" placeholder="gpt-5-mini" list="schab-models">
-                    <datalist id="schab-models">{$modelOptions}</datalist>
+                    <label for="xlpa-ai-model">{$t('config_model')}</label>
+                    <input class="form-control" id="xlpa-ai-model" name="ai_model" maxlength="100" value="{$model}" placeholder="gpt-5-mini" list="xlpa-models">
+                    <datalist id="xlpa-models">{$modelOptions}</datalist>
                 </div>
                 <div class="form-group">
-                    <label for="schab-ai-effort">{$t('config_effort')}</label>
+                    <label for="xlpa-ai-effort">{$t('config_effort')}</label>
                     <p class="help-block">{$t('config_effort_info')}</p>
-                    <select class="form-control" id="schab-ai-effort" name="ai_effort">{$effortOptions}</select>
+                    <select class="form-control" id="xlpa-ai-effort" name="ai_effort">{$effortOptions}</select>
                 </div>
                 <div class="form-group">
-                    <label for="schab-ai-key">{$t('config_key')}</label>
+                    <label for="xlpa-ai-key">{$t('config_key')}</label>
                     <p class="help-block">{$t('config_key_info')}</p>
-                    <input class="form-control" id="schab-ai-key" name="ai_key" type="password" maxlength="1024" autocomplete="new-password">
+                    <input class="form-control" id="xlpa-ai-key" name="ai_key" type="password" maxlength="1024" autocomplete="new-password">
                 </div>
                 <div class="checkbox">
                     <label><input type="checkbox" name="page_plan" value="1"{$pagePlanChecked}> {$t('config_page_plan')}</label>
                     <p class="help-block">{$t('config_page_plan_info')}</p>
                 </div>
                 <div class="form-group">
-                    <label for="schab-plan-model">{$t('config_plan_model')}</label>
+                    <label for="xlpa-plan-model">{$t('config_plan_model')}</label>
                     <p class="help-block">{$t('config_plan_model_info')}</p>
-                    <input class="form-control" id="schab-plan-model" name="plan_model" maxlength="100" value="{$planModel}" placeholder="{$model}" list="schab-models">
+                    <input class="form-control" id="xlpa-plan-model" name="plan_model" maxlength="100" value="{$planModel}" placeholder="{$model}" list="xlpa-models">
                     {$lastPlan}
                 </div>
                 <button class="btn btn-primary" name="cmd[saveConnection]" type="submit">{$t('config_save')}</button>
@@ -1025,10 +1025,10 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                     </details>
                     HTML;
             }
-            $workflows = array_keys(ilLearningPageImportPlugin::WORKFLOW_PROMPTS);
+            $workflows = array_keys(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS);
             foreach ([...self::OPTIMIZATION_WORKFLOWS, ...array_diff($workflows, self::OPTIMIZATION_WORKFLOWS)] as $workflow) {
-                $selected = array_values(array_intersect(ilLearningPageImportPlugin::workflowFields($workflow, $settings), array_keys($labels)));
-                $required = ilLearningPageImportPlugin::REQUIRED_WORKFLOW_PROMPTS[$workflow] ?? [];
+                $selected = array_values(array_intersect(ilLearningPageAssistantPlugin::workflowFields($workflow, $settings), array_keys($labels)));
+                $required = ilLearningPageAssistantPlugin::REQUIRED_WORKFLOW_PROMPTS[$workflow] ?? [];
                 $selectedLabels = array_map(static fn(string $field): string => $e($labels[$field]), $selected);
                 $selectionSummary = implode(' · ', $selectedLabels);
                 $choices = $assignmentChoices($selected, $required);
@@ -1115,9 +1115,9 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
             <form method="post" action="{$action}" style="{$box}">
                 <input type="hidden" name="csrf" value="{$token}">
                 <div class="form-group">
-                    <label for="schab-level_prompt">{$t('config_prompt_level')}</label>
+                    <label for="xlpa-level_prompt">{$t('config_prompt_level')}</label>
                     <p class="help-block">{$t('config_prompt_level_info')}</p>
-                    <textarea class="form-control" id="schab-level_prompt" name="level_prompt" rows="6" maxlength="{$promptLimit}">{$analysisPrompt}</textarea>
+                    <textarea class="form-control" id="xlpa-level_prompt" name="level_prompt" rows="6" maxlength="{$promptLimit}">{$analysisPrompt}</textarea>
                 </div>
                 <button class="btn btn-primary" name="cmd[saveLevelPrompt]" type="submit">{$t('config_save')}</button>
             </form>
@@ -1141,10 +1141,10 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-primary" name="cmd[saveGeneral]" type="submit">{$t('config_save')}</button>
             </form>
             HTML;
-        $feedbackText = $e(ilLearningPageImportFeedback::asText());
-        $feedbackCount = ilLearningPageImportFeedback::count();
+        $feedbackText = $e(ilLearningPageAssistantFeedback::asText());
+        $feedbackCount = ilLearningPageAssistantFeedback::count();
         $feedbackEmpty = $feedbackCount === 0 ? '<p>' . $t('config_feedback_empty') . '</p>' : '';
-        $feedbackNote = ilLearningPageImportFeedback::available() ? '' : '<p class="help-block">' . $t('config_feedback_update') . '</p>';
+        $feedbackNote = ilLearningPageAssistantFeedback::available() ? '' : '<p class="help-block">' . $t('config_feedback_update') . '</p>';
         $clearConfirm = $e(json_encode($this->txt('config_feedback_clear_confirm'), JSON_UNESCAPED_UNICODE) ?: '""');
         $sections['feedback'] = <<<HTML
             <h2>{$t('config_tab_feedback')}</h2>
@@ -1159,10 +1159,10 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-default" name="cmd[clearFeedback]" type="submit">{$t('config_feedback_clear')}</button>
             </form>
             HTML;
-        $editing = ilLearningPageImportPattern::editing();
+        $editing = ilLearningPageAssistantPattern::editing();
         $editingBox = '';
         if ($editing !== null) {
-            $editorUrl = $e(ilLearningPageImportPattern::editorUrl());
+            $editorUrl = $e(ilLearningPageAssistantPattern::editorUrl());
             $editingBox = <<<HTML
                 <form method="post" action="{$action}" style="{$box};border-color:#c9a227;background:#fffbea">
                     <input type="hidden" name="csrf" value="{$token}">
@@ -1176,14 +1176,14 @@ class ilLearningPageImportConfigGUI extends ilPluginConfigGUI
         }
         // Editing opens in a new tab; this page reloads to show the buttons for taking the page back.
         $openEditor = 'target="_blank" onsubmit="setTimeout(function(){location.reload();},2500);"';
-        if (ilLearningPageImportPattern::exists()) {
-            $outline = $e(implode("\n", ilLearningPageImportPattern::outline()));
+        if (ilLearningPageAssistantPattern::exists()) {
+            $outline = $e(implode("\n", ilLearningPageAssistantPattern::outline()));
             try {
-                $presentation = ilLearningPageImportPattern::render();
+                $presentation = ilLearningPageAssistantPattern::render();
             } catch (Throwable $error) {
                 $presentation = '<p>' . $t('config_pattern_render_failed') . '</p><p class="help-block">'
                     . $e($error::class . ': ' . mb_substr($error->getMessage(), 0, 300) . ' (' . basename($error->getFile()) . ':' . $error->getLine() . ')') . '</p>';
-                error_log('LearningPageImport pattern render: ' . $error->getMessage());
+                error_log('LearningPageAssistant pattern render: ' . $error->getMessage());
             }
             $styleLinks = '';
             try {

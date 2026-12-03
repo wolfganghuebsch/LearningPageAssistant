@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Personal preferences of a user, learned from the chat or entered by hand. Every user sees and edits only their own.
  */
-final class ilLearningPageImportPreferences
+final class ilLearningPageAssistantPreferences
 {
     private const TABLE = 'xlpa_prefs';
     private const LIMIT = 50;
@@ -97,7 +97,7 @@ final class ilLearningPageImportPreferences
         if (!$items) {
             return '';
         }
-        return "\n" . ilLearningPageImportPlugin::prompt('personal_preferences_scope_prompt') . "\n- "
+        return "\n" . ilLearningPageAssistantPlugin::prompt('personal_preferences_scope_prompt') . "\n- "
             . implode("\n- ", array_column($items, 'text'));
     }
 }
