@@ -1779,10 +1779,9 @@ class ilLearningPageAssistantChatGUI
             $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
             $requireTask = ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
             $fillMissing = ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
-            // "Vorlage anwenden" and "Vorlage ergänzen": the pattern page gives the design, the page plan of the page
-            // (the kind of sheet) its structure.
-            if ($requireTask || $fillMissing) {
-                $instructions .= self::pagePlanStructure($pageId);
+            // "Vorlage anwenden": the frame of the pattern page, with the situation the sheet already has in it.
+            if ($requireTask) {
+                $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('worksheet_template_scope_prompt');
             }
         }
         if ($chain) {
@@ -1831,7 +1830,9 @@ class ilLearningPageAssistantChatGUI
         }
         // With a target level, every didactic part (hints, transitions, starter, self-tests, checklist, glossary,
         // flashcards, additional task, explanations) is scaled to it; the rule lives in the administration (didactic_level_prompt).
-        if ($level !== '') {
+        // Not for "Vorlage anwenden" and "Vorlage ergänzen": they take the form of the pattern page and fill its gaps,
+        // as they did before this rule existed.
+        if ($level !== '' && !$requireTask && !$fillMissing) {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt');
         }
         // "Feinschliff": the same optimization once more, looking again for what can still be made better and more uniform.
@@ -1900,7 +1901,7 @@ class ilLearningPageAssistantChatGUI
         }
         // The base perspectives and the automatic mode add no tips, self-tests or questions; that is what building blocks are for.
         if ($chain || in_array($perspective, ['own', 'colleague', 'learner'], true)) {
-            [$blocks] = ilLearningPageAssistantOptimizer::onlyPageContent($blocks, $elements, $fillMissing);
+            [$blocks] = ilLearningPageAssistantOptimizer::onlyPageContent($blocks, $elements, $fillMissing, $requireTask);
             $blocks = ilLearningPageAssistantOptimizer::plainListEntries($blocks, $elements);
             $blocks = ilLearningPageAssistantOptimizer::deduplicateProposedTasks($blocks, $elements);
         }
@@ -2036,24 +2037,6 @@ class ilLearningPageAssistantChatGUI
             // The package of the button "Optimieren" for this pattern page (worksheet or guide).
             'package' => ilLearningPageAssistantPattern::package($choice['key']),
         ];
-    }
-
-    /**
-     * The structure of the kind of sheet a page has (its page plan) for "Vorlage anwenden": name, purpose and own
-     * prompt of the page plan under the label ai_label_page_plan_structure. '' without a page plan.
-     */
-    private static function pagePlanStructure(int $pageId): string
-    {
-        $key = ilLearningPageAssistantPageLevel::pagePlan($pageId);
-        $plan = $key !== '' ? ilLearningPageAssistantPagePlans::get($key) : null;
-        if ($plan === null) {
-            return '';
-        }
-        // The standard page plan has no prompt of its own, only the import workflow (numbered text pieces), which does
-        // not fit here; its name and purpose say enough.
-        $prompt = $plan['key'] === ilLearningPageAssistantPagePlans::STANDARD ? '' : trim((string) $plan['prompt']);
-        return "\n" . ilLearningPageAssistantPlugin::text('ai_label_page_plan_structure', $plan['title'], $plan['description'])
-            . ($prompt !== '' ? "\n" . $prompt : '');
     }
 
     /** What the draft loses compared with the saved page; checked without the AI before the teacher saves. */

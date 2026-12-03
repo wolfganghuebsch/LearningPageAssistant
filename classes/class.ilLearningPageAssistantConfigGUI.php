@@ -60,6 +60,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'move_page_media_prompt' => ['config_prompt_move_page_media', 7],
         'base_perspective_scope_prompt' => ['config_prompt_base_perspective_scope', 7],
         'worksheet_fill_scope_prompt' => ['config_prompt_worksheet_fill_scope', 5],
+        'worksheet_template_scope_prompt' => ['config_prompt_worksheet_template_scope', 5],
         'interactive_page_structure_prompt' => ['config_prompt_interactive_page_structure', 7],
         'callout_style_guidance_prompt' => ['config_prompt_callout_style_guidance', 7],
         'block_selftest_format_prompt' => ['config_prompt_block_selftest_format', 7],
@@ -140,6 +141,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const ADVANCED_PROMPTS = [
         'base_perspective_scope_prompt',
         'worksheet_fill_scope_prompt',
+        'worksheet_template_scope_prompt',
         'visual_emphasis_prompt',
         'page_logic_review_prompt',
         'school_checklist_prompt',

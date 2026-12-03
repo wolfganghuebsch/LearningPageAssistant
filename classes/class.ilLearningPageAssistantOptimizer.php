@@ -1700,7 +1700,7 @@ final class ilLearningPageAssistantOptimizer
         return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text) ?? $text));
     }
 
-    public static function onlyPageContent(array $blocks, array $elements, bool $fillMissing = false): array
+    public static function onlyPageContent(array $blocks, array $elements, bool $fillMissing = false, bool $template = false): array
     {
         $present = [];
         foreach ($elements as $element) {
@@ -1727,6 +1727,15 @@ final class ilLearningPageAssistantOptimizer
         $originals = array_filter($elements, static fn(array $element): bool => in_array($element['kind'], ['text', 'other'], true) && $element['text'] !== '');
         $isCompletion = static fn(array $block): bool => $fillMissing && $block['type'] === 'text'
             && in_array($block['style'], ['Information', 'Interaction'], true);
+        // "Vorlage anwenden" ($template) gives the page the frame of the worksheet pattern page: a head box of lines
+        // such as "Lernziel: …" / "Sozialform: …" and boxes that only hold a placeholder ("…") under the headings of the
+        // pattern ("Handlungssituation" …). They stay, so that "Vorlage ergänzen" can fill them later; new content of
+        // any other kind is still not allowed.
+        $metaLabels = '(?:' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '|'
+            . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . ')';
+        $isFrame = static fn(array $block): bool => $template && $block['type'] === 'text'
+            && (preg_match('/\A(?:\h*' . $metaLabels . '\h*:[^\r\n]*(?:\R+|\z))+\z/iu', trim($block['text'])) === 1
+                || preg_match('/\A[\s\p{Z}]*(?:…|\.{3})[\s\p{Z}]*\z/u', $block['text']) === 1);
         // The page's own lines, word for word: a short line such as "Aufgaben:" that the AI only put into a box is no
         // invention, even though it is too short for the word-pair check below.
         $ownLines = [];
@@ -1735,11 +1744,11 @@ final class ilLearningPageAssistantOptimizer
                 $ownLines[mb_strtolower(trim(preg_replace('/\s+/u', ' ', $ownLine) ?? $ownLine))] = true;
             }
         }
-        $inventedText = static function (array $block) use ($present, $isCompletion, $ownLines): bool {
+        $inventedText = static function (array $block) use ($present, $isCompletion, $isFrame, $ownLines): bool {
             if ($block['type'] !== 'text') {
                 return false;
             }
-            if ($isCompletion($block)) {
+            if ($isCompletion($block) || $isFrame($block)) {
                 return false;
             }
             $blockLines = array_filter(array_map(static fn(string $value): string => mb_strtolower(trim(preg_replace('/\s+/u', ' ', $value) ?? $value)),

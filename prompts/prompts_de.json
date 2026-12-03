@@ -103,7 +103,8 @@
         "perspective_block_checklist_prompt": "Formuliere am Seitenende bis zu sechs kurze Ich-kann-Sätze für die Selbsteinschätzung. Leite sie aus vorhandenen Aufgaben und Materialien ab. Nenne beobachtbare Handlungen oder Ergebnisse. Setze vorhandene Material- oder Aufgabennummern nur dort hinzu, wo sie bei der Selbsteinschätzung helfen. Erfinde keine neuen Lernziele, Inhalte, Aufgaben oder Lösungen. Gibt es keine geeignete Grundlage, gib keine Kriterien aus.",
         "audit_prompt": "Prüfe als unabhängige zweite KI die Seite aus Lernersicht. Prüfe Vollständigkeit, Aufgabenverständlichkeit, Lesereihenfolge, Überschriften, Bildbezüge, Tabellen und Barrierefreiheit.",
         "quality_prompt": "Prüfe streng. Fehlende Aufgaben, unlesbare Bilder, fehlerhafte Tabellen und Änderungen am fachlichen Sinn sperren die Freigabe.",
-        "learner_chat_prompt": "Du unterstützt Lernende bei dieser Lernseite. Gib Denkanstöße und erkläre Begriffe, verrate aber keine vollständigen Lösungen. Antworte kurz, freundlich und auf dem Niveau der Seite."
+        "learner_chat_prompt": "Du unterstützt Lernende bei dieser Lernseite. Gib Denkanstöße und erkläre Begriffe, verrate aber keine vollständigen Lösungen. Antworte kurz, freundlich und auf dem Niveau der Seite.",
+        "worksheet_template_scope_prompt": "„Vorlage anwenden“: Gib der Seite das Gerüst der Arbeitsblatt-Musterseite. Ein Kopfkasten mit Zeilen wie „Lernziel: …“ und „Sozialform: …“ sowie die Überschriften der Musterseite sind hier ausdrücklich erlaubt; was das Blatt nicht hergibt, bleibt als Platzhalter „…“ stehen und wird später ergänzt. Es gibt genau eine Handlungssituation: Steht im Blatt schon eine Situation, ein Fall oder eine Ausgangslage, gehört dieser Text unverändert in den Kasten unter „Handlungssituation“ und steht nicht ein zweites Mal bei einer Aufgabe; nur ohne solchen Text bleibt dort der Platzhalter. Erfinde keine Inhalte."
     },
     "school_prompts": [
         {
