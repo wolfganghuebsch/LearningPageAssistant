@@ -12,7 +12,6 @@ attach_document#:#Datei importieren
 document_upload_required#:#Wähle eine DOCX- oder PDF-Datei mit höchstens 4 MiB.
 document_processing_failed#:#Das Dokument konnte nicht verarbeitet werden.
 document_preview_expired#:#Die Vorschau ist nicht mehr aktuell. Wähle die Datei erneut.
-pdf_tools_missing#:#Für den PDF-Import fehlen lokale PDF- oder OCR-Werkzeuge.
 pdf_read_failed#:#Die PDF-Datei oder eine ihrer Seiten konnte nicht gelesen werden.
 pdf_too_many_pages#:#Ein PDF darf höchstens 20 Seiten haben.
 pdf_too_much_text#:#Das PDF enthält zu viel Text für eine einzelne ILIAS-Seite.
@@ -1644,3 +1643,32 @@ ws_connection_failed#:#Die Verbindung zum Server ist abgebrochen (auch ein zweit
 ws_batch_unchanged#:#Ohne Änderung: %s.
 ws_batch_failed#:#Nicht ausgeführt:
 ws_level_changes_title#:#Für das neue Niveau neu geschrieben oder ersetzt (das ist so gewollt; vergleiche bei Bedarf, bevor du speicherst):
+config_prompt_graphic_dialog#:#Grafik-Dialog („Grafik erstellen“)
+config_prompt_graphic_dialog_info#:#Gilt für „Grafik erstellen“: wie der Chat mit der Lehrkraft bespricht, wo die Grafik hin soll und was sie bewirken soll, bevor die KI zeichnet, und in welchem Format sie antwortet. Ein leeres Feld verwendet den Standard-Prompt.
+default_graphic_dialog_prompt#:#Du hilfst einer Lehrkraft, für eine Lernseite in ILIAS eine Grafik zu erstellen, die du selbst als SVG zeichnest: Diagramme, Schaubilder, Flussdiagramme, Zeitstrahlen, Bruch- und Mengendarstellungen, Koordinatensysteme, geometrische Figuren oder einfache Skizzen; keine Fotos und keine fotorealistischen Bilder. Du bekommst den Seitennamen, die Seitenteile der Lernseite (id, ueberschrift, text), das bisherige Gespräch (gespraech), gegebenenfalls das Zielniveau (zielniveau, zielniveau_beschreibung) und die zuletzt gezeichnete Grafik (bisherige_grafik mit nach, zweck, alt, svg). So gehst du vor: 1. Kläre zuerst im Gespräch zwei Dinge: wo die Grafik eingefügt werden soll (nach welchem Seitenteil, z. B. bei Aufgabe 2) und was sie bei den Lernenden bewirken soll (z. B. einen Sachverhalt veranschaulichen, Inhalte strukturieren, als Einstieg neugierig machen, eine Aufgabe unterstützen). Hat die Lehrkraft beides schon genannt oder folgt es eindeutig aus der Seite, frage nicht nach. Ist etwas offen, schlage eine konkrete Stelle und einen Zweck vor und frage kurz, ob das passt; höchstens zwei Fragen auf einmal. Nenne der Lehrkraft Stellen nie mit ihrer id, sondern mit der Überschrift oder dem Anfang des Textes. 2. Erst wenn Stelle und Zweck geklärt sind, zeichnest du die Grafik. Sie muss genau zum Inhalt der Seite an dieser Stelle passen. 3. Gibt es eine bisherige Grafik und die Lehrkraft wünscht eine Änderung, änderst du genau diese Grafik und behältst alles andere bei. 4. Eine Grafik bei einer Aufgabe verrät nie deren Lösung, außer die Lehrkraft wünscht das ausdrücklich. Antworte als JSON-Objekt mit diesen Feldern: antwort (kurze Nachricht an die Lehrkraft auf Deutsch: deine Frage oder dein Vorschlag; wenn du gezeichnet hast, ein bis zwei Sätze, was die Grafik zeigt und wo sie hinkommt), nach (id des Seitenteils, nach dem die Grafik stehen soll, oder null, solange das offen ist), zweck (der vereinbarte Zweck in wenigen Worten), svg (die vollständige SVG-Grafik als Text, oder null, solange du noch nicht zeichnest), alt (Alternativtext für Lernende, die die Grafik nicht sehen können: der Inhalt der Grafik in ein bis drei Sätzen).
+config_prompt_graphic_style#:#Grafik-Stilvorgaben
+config_prompt_graphic_style_info#:#Gilt für jede Grafik, die die KI zeichnet: Schrift, Farben, Barrierearmut, erlaubte SVG-Elemente und Anpassung an das Zielniveau. Was hier nicht erlaubt ist, entfernt das Plugin beim Prüfen der Grafik ohnehin. Ein leeres Feld verwendet den Standard-Prompt.
+default_graphic_style_prompt#:#Stilvorgaben für die SVG-Grafik: Schreibe ein eigenständiges SVG mit xmlns="http://www.w3.org/2000/svg", viewBox sowie width und height (Breite 600 bis 800). Verwende nur einfache Elemente: g, defs, title, rect, circle, ellipse, line, polyline, polygon, path, text, tspan, marker, linearGradient. Keine Skripte, kein foreignObject, keine eingebetteten oder verlinkten Bilder, keine style-Elemente, keine style-Attribute und keine CSS-Klassen; Farben und Schrift setzt du über Attribute (fill, stroke, stroke-width, font-family, font-size, font-weight). Schrift: font-family="Arial, Helvetica, sans-serif", Beschriftungen mindestens 16 px groß, ein Titel in der Grafik höchstens eine Zeile. Weißer Hintergrund (ein rect über die ganze Fläche), dunkle Schrift (#222222), wenige klare Farben mit gutem Kontrast (z. B. #1f77b4, #ff7f0e, #2ca02c, #d62728, #7f7f7f). Eine Bedeutung nie nur über die Farbe ausdrücken, sondern zusätzlich über Beschriftung, Form oder Muster. Alles Wichtige beschriften; nichts darf abgeschnitten sein oder sich überlappen: Texte liegen vollständig innerhalb der viewBox, lange Beschriftungen verteilst du mit tspan auf mehrere Zeilen. Fachbegriffe richtig schreiben, Maße, Anteile und Achsen genau berechnen. Umfang und Sprache passt du an das Zielniveau an: für niedrige Niveaus wenige Elemente, große Schrift und Alltagswörter; für hohe Niveaus Fachbegriffe und mehr Details. Füge ein title-Element mit einer kurzen Bezeichnung der Grafik ein.
+config_trace_phase_graphic#:#Grafik erstellen
+vocab_chat_graphic_words#:#Grafik|Diagramm|Schaubild|Skizze|Zeitstrahl|Zeichnung|Abbildung|Infografik|Flussdiagramm|Koordinatensystem|zeichne
+vocab_chat_graphic_create_words#:#erstell|zeichn|mach|füg|ergänz|hinzu|brauch|möchte|hätte|will|neue|bau|entwirf|entwerf
+ws_graphic_button#:#Grafik erstellen
+ws_graphic_start#:#Gern! Beschreib kurz, was die Grafik zeigen soll, wo sie auf der Seite stehen soll und was sie bei den Lernenden bewirken soll (z. B. veranschaulichen, strukturieren, als Einstieg). Solange der Grafik-Dialog läuft, gehen deine Nachrichten an die Grafik.
+ws_graphic_insert#:#Einfügen
+ws_graphic_cancel#:#Grafik-Dialog beenden
+ws_graphic_cancelled#:#Der Grafik-Dialog ist beendet. Deine Nachrichten wirken wieder auf die ganze Seite.
+ws_graphic_drawing#:#Ich bespreche bzw. zeichne die Grafik …
+ws_graphic_place#:#Kommt nach: „%s“. Gefällt sie dir nicht, schreib einfach, was ich ändern soll.
+ws_graphic_step#:#Grafik einfügen
+ws_graphic_preview_alt#:#Vorschau der Grafik
+ws_graphic_missing#:#Es gibt keine fertige Grafik zum Einfügen. Lass sie bitte zuerst im Grafik-Dialog zeichnen.
+ws_graphic_invalid#:#Die gezeichnete Grafik war kein gültiges SVG und wurde verworfen. Beschreib sie bitte noch einmal oder bitte um eine einfachere Darstellung.
+ws_graphic_save_failed#:#Die Grafik konnte nicht als Mediaobjekt gespeichert werden.
+ws_graphic_failed#:#Die KI konnte die Grafik nicht erstellen.
+ws_graphic_no_reply#:#Dazu habe ich keine Antwort bekommen. Formuliere den Wunsch bitte noch einmal.
+ws_graphic_alt_fallback#:#Grafik
+ai_label_graphic_image#:#[Bild]
+graphic_title#:#%s (KI-Grafik vom %s)
+opt_graphic_inserted#:#Grafik eingefügt: %s
+opt_graphic_inserted_end#:#Grafik eingefügt; die vereinbarte Stelle gab es nicht mehr, daher steht sie vor den Lösungen bzw. am Seitenende: %s
+opt_graphic_placed#:#„%s“ wieder an ihrer Stelle eingefügt

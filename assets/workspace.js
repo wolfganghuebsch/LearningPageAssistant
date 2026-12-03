@@ -947,6 +947,7 @@
             .filter(check => step.checks.includes(check.key)).map(check => check.title).join(", ");
         if (step.kind === "solutions") return t("ws_model_solution_" + step.mode);
         if (step.kind === "toggle") return t(step.mode === "off" ? "ws_solutions_hide" : "ws_solutions_show");
+        if (step.kind === "graphic") return t("ws_graphic_step");
         if (step.chain) return step.chain.map(entry => stepName(entry.perspective)).join(" + ");
         if (step.perspective) return stepName(step.perspective);
         return "„" + step.request + "“";
@@ -954,7 +955,7 @@
 
     /* Runs the remembered steps one after the other on the draft, each with its own request as when it was made. */
     async function replaySteps(steps, level) {
-        const actions = { optimize: "optimize_page", checks: "check_page", solutions: "page_solutions", toggle: "solutions_toggle" };
+        const actions = { optimize: "optimize_page", checks: "check_page", solutions: "page_solutions", toggle: "solutions_toggle", graphic: "graphic_place" };
         for (const [index, step] of steps.entries()) {
             const action = actions[step.kind];
             if (!action) continue;
@@ -1037,6 +1038,7 @@
         const item = message("assistant", t(present.size ? "ws_block_sync_question" : "ws_block_multi_question"), [
             [t(present.size ? "ws_block_sync_apply" : "ws_block_apply_selected"), () => syncBlocks(selected, present), true],
             [t("ws_block_all"), () => optimize("interactive", documentChoice.interactive ?? "", true), false],
+            [t("ws_graphic_button"), () => startGraphic(), false],
             [t("ws_remove_interactive"), () => chooseRemoval(), false],
             [t("ws_solutions_hide"), () => toggleSolutions("off"), false],
             [t("ws_solutions_show"), () => toggleSolutions("on"), false]
@@ -1603,6 +1605,74 @@
 
     /* What the current draft loses compared with the saved page; saving asks first while this is not empty. */
     let draftLosses = [];
+
+    /*
+     * Graphics drawn by the AI, in a dialog: the chat first agrees with the teacher where the graphic goes and what it
+     * is meant to do, then draws it as SVG (see ilLearningPageAssistantChatGUI::graphicCommand()). The preview shows in
+     * the chat; further messages change it; "Insert" puts it into the draft. While the dialog runs, every message of the
+     * teacher goes to it. The drawing itself stays on the server, the browser only keeps the texts of the dialog.
+     */
+    let graphicDialog = null;
+
+    function startGraphic(firstText = "") {
+        graphicDialog = { turns: [], fresh: true };
+        if (firstText) {
+            graphicTurn(firstText);
+            return;
+        }
+        message("assistant", t("ws_graphic_start"), [[t("ws_graphic_cancel"), endGraphic, false]]);
+    }
+
+    function endGraphic() {
+        graphicDialog = null;
+        message("assistant", t("ws_graphic_cancelled"));
+    }
+
+    function graphicTurn(text) {
+        graphicDialog.turns.push({ role: "teacher", text });
+        // Old buttons of the dialog would act on an earlier state.
+        log.querySelectorAll(".lpa-graphic .lpa-message-buttons").forEach(row => row.remove());
+        run(t("ws_graphic_drawing"), async () => {
+            let result;
+            try {
+                result = await request({ action: "graphic_chat", target: config.refId, pageId: config.pageId, version: page.version,
+                    token: draftToken || undefined, targetLevel: storedLevel() || undefined, dialog: graphicDialog.turns,
+                    fresh: graphicDialog.fresh });
+            } catch (error) {
+                // A failed turn is not part of the dialog; the teacher can simply write again.
+                graphicDialog?.turns.pop();
+                throw error;
+            }
+            graphicDialog.fresh = false;
+            graphicDialog.turns.push({ role: "assistant", text: result.reply });
+            const buttons = result.svg
+                ? [[t("ws_graphic_insert"), insertGraphic, true], [t("ws_graphic_cancel"), endGraphic, false]]
+                : [[t("ws_graphic_cancel"), endGraphic, false]];
+            const text = result.svg && result.place ? result.reply + "\n" + t("ws_graphic_place", result.place) : result.reply;
+            const item = message("assistant", text, buttons);
+            item.classList.add("lpa-graphic");
+            remember("assistant", text);
+            if (result.svg) {
+                // Shown as an image, so the browser runs nothing from the drawing.
+                const image = document.createElement("img");
+                image.className = "lpa-graphic-preview";
+                image.alt = result.alt || t("ws_graphic_preview_alt");
+                image.src = URL.createObjectURL(new Blob([result.svg], { type: "image/svg+xml" }));
+                item.insertBefore(image, item.querySelector(".lpa-message-buttons"));
+                log.scrollTop = log.scrollHeight;
+            }
+        });
+    }
+
+    function insertGraphic() {
+        message("user", t("ws_graphic_insert"));
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "graphic_insert", target: config.refId, pageId: config.pageId, version: page.version,
+                token: draftToken || undefined });
+            graphicDialog = null;
+            showDraft(result);
+        });
+    }
 
     function warnLosses() {
         const item = message("assistant", [t("ws_losses_title"), ...draftLosses.map(line => "• " + line)].join("\n"), [
@@ -2440,6 +2510,18 @@
             }
             log.querySelectorAll(".lpa-message-buttons").forEach(row => row.remove());
             confirmLevel(level);
+            return;
+        }
+        // While the graphic dialog runs, every message belongs to it (see startGraphic()).
+        if (graphicDialog) {
+            graphicTurn(text);
+            return;
+        }
+        // A wish for a graphic ("Grafik", "Diagramm" … together with "erstellen", "brauche" …; word lists
+        // vocab_chat_graphic_words and vocab_chat_graphic_create_words) starts the graphic dialog with this message.
+        if (text.length < 600 && new RegExp(vocab("chat_graphic_words"), "iu").test(text)
+            && new RegExp(vocab("chat_graphic_create_words"), "iu").test(text)) {
+            startGraphic(text);
             return;
         }
         // Showing or hiding all solutions is done by the plugin itself, without AI.

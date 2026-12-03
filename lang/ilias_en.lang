@@ -12,7 +12,6 @@ attach_document#:#Import file
 document_upload_required#:#Choose a DOCX or PDF file no larger than 4 MiB.
 document_processing_failed#:#The document could not be processed.
 document_preview_expired#:#The preview has expired. Select the file again.
-pdf_tools_missing#:#Local PDF or OCR tools are unavailable.
 pdf_read_failed#:#The PDF or one of its pages could not be read.
 pdf_too_many_pages#:#PDF files may have at most 20 pages.
 pdf_too_much_text#:#The PDF contains too much text for a single ILIAS page.
@@ -1633,8 +1632,6 @@ ws_level_rebuild_done#:#Done: the page is adapted to the level %s. Check the dra
 ws_level_adapting#:#Rewriting the paragraphs for the level …
 opt_level_adapted#:#%d of %d paragraphs rewritten for the level "%s"; structure, boxes and building blocks are unchanged.
 config_trace_phase_level_adapt#:#Adapt page to target level
-opt_level_adapted#:#%d of %d paragraphs rewritten for the level "%s"; structure, boxes and building blocks are unchanged.
-config_trace_phase_level_adapt#:#Adapt page to target level
 ws_import_reset_button#:#Back to the imported version
 ws_import_reset_confirm#:#Do you really want to reset the page to how it was right after the import? Everything added or changed since (building blocks, optimizations, changes by hand) will be gone. You see a draft first; the page is only reset when you save it.
 ws_import_reset_yes#:#Yes, back to the imported version
@@ -1646,3 +1643,32 @@ ws_connection_failed#:#The connection to the server broke off (a second attempt 
 ws_batch_unchanged#:#No changes: %s.
 ws_batch_failed#:#Not carried out:
 ws_level_changes_title#:#Written anew or replaced for the new level (this is intended; compare if needed before saving):
+config_prompt_graphic_dialog#:#Graphic dialog ("Create graphic")
+config_prompt_graphic_dialog_info#:#Applies to "Create graphic": how the chat agrees with the teacher where the graphic goes and what it is meant to achieve before the AI draws, and the format of its answer. Leave empty to use the default prompt.
+default_graphic_dialog_prompt#:#You help a teacher create a graphic for a learning page in ILIAS, which you draw yourself as SVG: charts, diagrams, flowcharts, timelines, fraction and set representations, coordinate systems, geometric figures or simple sketches; no photos and no photorealistic images. You get the page name, the parts of the page (id, ueberschrift, text), the conversation so far (gespraech), possibly the target level (zielniveau, zielniveau_beschreibung) and the graphic drawn last (bisherige_grafik with nach, zweck, alt, svg). Proceed like this: 1. First agree on two things in the conversation: where the graphic goes (after which part of the page, e.g. with task 2) and what it should achieve for the learners (e.g. illustrate a matter, structure content, arouse curiosity as an introduction, support a task). If the teacher already said both or it clearly follows from the page, do not ask. If something is open, propose a concrete place and purpose and ask briefly whether that fits; at most two questions at a time. Never name places to the teacher by their id, but by the heading or the beginning of the text. 2. Only when place and purpose are clear do you draw the graphic. It must fit the content of the page at that place exactly. 3. If there is a previous graphic and the teacher wants a change, change exactly that graphic and keep everything else. 4. A graphic for a task never gives away its solution unless the teacher explicitly wants that. Answer as a JSON object with these fields: antwort (short message to the teacher in the language of the page: your question or proposal; if you drew, one or two sentences on what the graphic shows and where it goes), nach (id of the page part after which the graphic goes, or null while that is open), zweck (the agreed purpose in a few words), svg (the complete SVG graphic as text, or null while you do not draw yet), alt (alternative text for learners who cannot see the graphic: its content in one to three sentences).
+config_prompt_graphic_style#:#Graphic style rules
+config_prompt_graphic_style_info#:#Applies to every graphic the AI draws: font, colours, accessibility, allowed SVG elements and adaptation to the target level. Whatever is not allowed here is removed by the plugin when it checks the graphic anyway. Leave empty to use the default prompt.
+default_graphic_style_prompt#:#Style rules for the SVG graphic: write a self-contained SVG with xmlns="http://www.w3.org/2000/svg", viewBox and width and height (width 600 to 800). Use only simple elements: g, defs, title, rect, circle, ellipse, line, polyline, polygon, path, text, tspan, marker, linearGradient. No scripts, no foreignObject, no embedded or linked images, no style elements, no style attributes and no CSS classes; set colours and font with attributes (fill, stroke, stroke-width, font-family, font-size, font-weight). Font: font-family="Arial, Helvetica, sans-serif", labels at least 16 px, a title in the graphic at most one line. White background (one rect over the whole area), dark text (#222222), few clear colours with good contrast (e.g. #1f77b4, #ff7f0e, #2ca02c, #d62728, #7f7f7f). Never express a meaning by colour alone, but also by label, shape or pattern. Label everything important; nothing may be cut off or overlap: texts lie completely within the viewBox, long labels are split over several lines with tspan. Spell technical terms correctly, compute sizes, proportions and axes exactly. Adapt scope and language to the target level: for low levels few elements, large text and everyday words; for high levels technical terms and more detail. Add a title element with a short name of the graphic.
+config_trace_phase_graphic#:#Create graphic
+vocab_chat_graphic_words#:#graphic|diagram|chart|sketch|timeline|drawing|figure|infographic|flowchart|coordinate system|draw
+vocab_chat_graphic_create_words#:#create|draw|make|add|insert|need|would like|want|new|build|design
+ws_graphic_button#:#Create graphic
+ws_graphic_start#:#Gladly! Describe briefly what the graphic should show, where on the page it should go and what it should achieve for the learners (e.g. illustrate, structure, introduce). While the graphic dialog runs, your messages go to the graphic.
+ws_graphic_insert#:#Insert
+ws_graphic_cancel#:#End graphic dialog
+ws_graphic_cancelled#:#The graphic dialog has ended. Your messages apply to the whole page again.
+ws_graphic_drawing#:#Discussing or drawing the graphic …
+ws_graphic_place#:#Goes after: "%s". If you do not like it, just write what I should change.
+ws_graphic_step#:#Insert graphic
+ws_graphic_preview_alt#:#Preview of the graphic
+ws_graphic_missing#:#There is no finished graphic to insert. Please have it drawn in the graphic dialog first.
+ws_graphic_invalid#:#The drawn graphic was no valid SVG and was discarded. Please describe it again or ask for a simpler representation.
+ws_graphic_save_failed#:#The graphic could not be stored as a media object.
+ws_graphic_failed#:#The AI could not create the graphic.
+ws_graphic_no_reply#:#I got no answer to that. Please phrase the request again.
+ws_graphic_alt_fallback#:#Graphic
+ai_label_graphic_image#:#[Image]
+graphic_title#:#%s (AI graphic of %s)
+opt_graphic_inserted#:#Graphic inserted: %s
+opt_graphic_inserted_end#:#Graphic inserted; the agreed place no longer existed, so it stands before the solutions or at the end of the page: %s
+opt_graphic_placed#:#"%s" inserted again at its place

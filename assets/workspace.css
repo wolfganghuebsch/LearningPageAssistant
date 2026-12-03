@@ -973,3 +973,14 @@ body.lpa-prefs-active .lpa-preview {
     opacity: .55;
     background: transparent;
 }
+
+/* Preview of a graphic that the AI drew in the graphic dialog; white like the page it goes on. */
+.lpa-graphic-preview {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 6px 0;
+    background: #fff;
+    border: 1px solid #d5dde5;
+    border-radius: 4px;
+}

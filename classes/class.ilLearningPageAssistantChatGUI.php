@@ -107,6 +107,9 @@ class ilLearningPageAssistantChatGUI
         if (in_array($action, ['imagemap_images', 'imagemap_suggest', 'imagemap_insert'], true)) {
             $this->imagemapCommand($action, $body);
         }
+        if (in_array($action, ['graphic_chat', 'graphic_insert', 'graphic_place'], true)) {
+            $this->graphicCommand($action, $body);
+        }
         if ($action === 'interactive_list' || $action === 'interactive_remove') {
             $this->interactiveCommand($action, $body);
         }
@@ -1612,7 +1615,7 @@ class ilLearningPageAssistantChatGUI
      * confirming a suggested level, showing or hiding all solutions, and running all base prompts.
      */
     private const CHAT_VOCABULARY = ['chat_confirm_words', 'chat_solution_words', 'chat_show_words', 'chat_hide_words',
-        'chat_all_words', 'chat_all_targets', 'chat_auto_mode_words'];
+        'chat_all_words', 'chat_all_targets', 'chat_auto_mode_words', 'chat_graphic_words', 'chat_graphic_create_words'];
 
     /** How each building block is written as page blocks; the building block prompt says what goes in. */
     private const FORMATTED_BLOCKS = ['block_selftest', 'block_quiz', 'block_tasks', 'block_hints', 'block_challenge', 'block_flashcards', 'block_glossary', 'block_starter', 'block_checklist'];
@@ -2859,6 +2862,256 @@ class ilLearningPageAssistantChatGUI
      * Image questions: lists the images of the saved page, lets the AI look at one and suggest question and areas
      * (in percent of the image), and puts the areas the teacher corrected into a draft. Nothing is saved here.
      */
+    /** The graphic of the running graphic dialog (SVG, alternative text, place); kept on the server, not in the browser. */
+    private const GRAPHIC_DRAFT = 'xlpa_graphic_draft';
+
+    /**
+     * Graphics drawn by the AI in a dialog with the teacher.
+     *
+     *  - graphic_chat: one turn of the dialog. The AI first talks with the teacher about where the graphic goes and what
+     *    it is meant to do (prompt graphic_dialog_prompt); only when both are clear does it draw an SVG (style rules in
+     *    graphic_style_prompt, adapted to the target level). A later turn ("change …") gets the last drawing to change it.
+     *    The drawing is cleaned (ilLearningPageAssistantSvg) and kept in the session; the chat shows it as a preview.
+     *  - graphic_insert: stores the drawing as an ILIAS media object and puts it into the draft at the agreed place.
+     *  - graphic_place: puts an existing graphic of the page into the draft again after the same text, when the steps of
+     *    a page are run again for a new level (see ilLearningPageAssistantPageLevel::addSteps()).
+     * Nothing is saved to the page here; the teacher saves the draft as with every other change.
+     */
+    private function graphicCommand(string $action, array $body): never
+    {
+        $snapshot = $this->savedPageSnapshot($body, true);
+        $document = new DOMDocument();
+        $xml = is_string($body['token'] ?? null) && $body['token'] !== ''
+            ? $this->storedDraft($body, $snapshot)['xml']
+            : $snapshot['document']->saveXML($snapshot['document']->documentElement);
+        if (!$document->loadXML($xml, LIBXML_NONET)) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('draft_read_failed')]);
+        }
+        $elements = ilLearningPageAssistantOptimizer::elements($document);
+        $pageId = (int) $body['pageId'];
+
+        if ($action === 'graphic_chat') {
+            $this->graphicTurn($body, $snapshot, $elements, $pageId);
+        }
+
+        if ($action === 'graphic_insert') {
+            $graphic = ilSession::get(self::GRAPHIC_DRAFT);
+            if (!is_array($graphic) || ($graphic['pageId'] ?? 0) !== $pageId || !is_string($graphic['svg'] ?? null)) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_graphic_missing')]);
+            }
+            $clean = ilLearningPageAssistantSvg::sanitize($graphic['svg']);
+            if ($clean === null) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_graphic_invalid')]);
+            }
+            [$width, $height] = ilLearningPageAssistantSvg::displaySize($clean['width'], $clean['height']);
+            try {
+                $mobId = self::graphicMediaObject($clean['svg'], (string) $graphic['alt'], $width, $height, self::graphicTitle($clean['svg'], (string) $graphic['alt']));
+            } catch (Throwable $error) {
+                ilLearningPageAssistantLog::error('LearningPageAssistant graphic_insert: ' . $error::class . ' ' . $error->getMessage());
+                $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('ws_graphic_save_failed')]);
+            }
+            $anchor = isset($elements[$graphic['after'] ?? '']) ? self::graphicAnchor($elements[$graphic['after']]) : '';
+            $placed = self::placeGraphic($document, $mobId, $width, $height, $anchor);
+            ilSession::clear(self::GRAPHIC_DRAFT);
+            $step = ['kind' => 'graphic', 'mob' => $mobId, 'anchor' => $anchor, 'width' => $width, 'height' => $height];
+            $summary = ilLearningPageAssistantPlugin::text($placed ? 'opt_graphic_inserted' : 'opt_graphic_inserted_end',
+                self::graphicTitle($clean['svg'], (string) $graphic['alt']));
+        } else {
+            // graphic_place: a graphic of an earlier step; it must still exist as an image of the plugin's own making.
+            $mobId = is_int($body['mob'] ?? null) ? $body['mob'] : 0;
+            $anchor = is_string($body['anchor'] ?? null) ? mb_substr($body['anchor'], 0, 200) : '';
+            $width = is_int($body['width'] ?? null) ? max(20, min(ilLearningPageAssistantSvg::MAX_DISPLAY_WIDTH, $body['width'])) : 0;
+            $height = is_int($body['height'] ?? null) ? max(20, min(3000, $body['height'])) : 0;
+            if ($mobId <= 0 || $width === 0 || $height === 0 || ilObject::_lookupType($mobId) !== 'mob') {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_graphic_missing')]);
+            }
+            if ((new DOMXPath($document))->query('//MediaAlias[@OriginId="il__mob_' . $mobId . '"]')->length > 0) {
+                // Already on the page (the base version had it): nothing to do.
+                $this->respond(200, ['changed' => false, 'proposed' => true]);
+            }
+            $placed = self::placeGraphic($document, $mobId, $width, $height, $anchor);
+            $step = ['kind' => 'graphic', 'mob' => $mobId, 'anchor' => $anchor, 'width' => $width, 'height' => $height];
+            $summary = ilLearningPageAssistantPlugin::text($placed ? 'opt_graphic_placed' : 'opt_graphic_inserted_end',
+                ilObject::_lookupTitle($mobId));
+        }
+
+        $xml = (string) $document->saveXML($document->documentElement);
+        try {
+            $html = ilLearningPageAssistantSavedPage::renderDraft((int) $body['target'], $pageId, $snapshot['draft']['title'], $xml);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant ' . $action . ': ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('saved_page_presentation_failed')]);
+        }
+        $token = bin2hex(random_bytes(16));
+        ilSession::set(self::OPTIMIZE_DRAFT, ['token' => $token, 'target' => $body['target'], 'pageId' => $pageId,
+            'version' => $snapshot['version'], 'xml' => $xml, 'steps' => self::draftSteps($body, $step)]);
+        $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'summary' => [$summary],
+            'losses' => self::draftLosses($snapshot['document'], $xml)['lines']]);
+    }
+
+    /**
+     * One turn of the graphic dialog. The browser sends the dialog so far (texts only); the last drawing comes from the
+     * session, so that a change request works on it. The AI answers with a reply and, once place and purpose are clear,
+     * with a drawing.
+     */
+    private function graphicTurn(array $body, array $snapshot, array $elements, int $pageId): never
+    {
+        $dialog = [];
+        foreach (array_slice(is_array($body['dialog'] ?? null) ? $body['dialog'] : [], -14) as $turn) {
+            $text = is_array($turn) && is_string($turn['text'] ?? null) ? trim($turn['text']) : '';
+            if ($text !== '') {
+                $dialog[] = ['rolle' => ($turn['role'] ?? '') === 'assistant' ? 'assistent' : 'lehrkraft', 'text' => mb_substr($text, 0, 1500)];
+            }
+        }
+        if (!$dialog) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
+        }
+        // The page as a numbered list of its parts, so that the AI can name the place ("nach": id).
+        $parts = [];
+        foreach ($elements as $id => $element) {
+            $text = $element['text'];
+            if ($text === '' && $element['node'] instanceof DOMElement
+                && $element['node']->getElementsByTagName('MediaObject')->length > 0) {
+                $text = ilLearningPageAssistantPlugin::text('ai_label_graphic_image');
+            }
+            if ($text !== '') {
+                $parts[] = ['id' => $id, 'ueberschrift' => $element['heading'] > 0, 'text' => mb_strimwidth($text, 0, 300, '…')];
+            }
+        }
+        $previous = ilSession::get(self::GRAPHIC_DRAFT);
+        $previous = is_array($previous) && ($previous['pageId'] ?? 0) === $pageId ? $previous : null;
+        if (($body['fresh'] ?? false) === true) {
+            // A new dialog starts without the drawing of an earlier one.
+            $previous = null;
+            ilSession::clear(self::GRAPHIC_DRAFT);
+        }
+        $level = is_string($body['targetLevel'] ?? null) ? mb_substr(trim($body['targetLevel']), 0, 200) : '';
+        $input = ['seitenname' => $snapshot['draft']['title'], 'seitenteile' => $parts, 'gespraech' => $dialog];
+        if ($level !== '') {
+            $input['zielniveau'] = $level;
+            $input['zielniveau_beschreibung'] = ilLearningPageAssistantPlugin::levelPrompt($level);
+        }
+        if ($previous !== null) {
+            $input['bisherige_grafik'] = ['nach' => $previous['after'], 'zweck' => $previous['purpose'], 'alt' => $previous['alt'],
+                'svg' => $previous['svg']];
+        }
+        try {
+            $answer = json_decode($this->requestModel([
+                '_phase' => 'graphic', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 20000,
+                'reasoning' => ['effort' => 'low'],
+                'text' => ['format' => ['type' => 'json_object']],
+                'instructions' => ilLearningPageAssistantPlugin::prompt('graphic_dialog_prompt') . "\n"
+                    . ilLearningPageAssistantPlugin::prompt('graphic_style_prompt'),
+                'input' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n" . json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ], 170), true);
+        } catch (Throwable $error) {
+            $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('ws_graphic_failed') . ' (' . mb_substr($error->getMessage(), 0, 200) . ')']);
+        }
+        $reply = is_string($answer['antwort'] ?? null) ? mb_substr(trim($answer['antwort']), 0, 2000) : '';
+        $after = is_string($answer['nach'] ?? null) && isset($elements[$answer['nach']]) ? $answer['nach'] : ($previous['after'] ?? null);
+        $svg = is_string($answer['svg'] ?? null) && trim($answer['svg']) !== '' ? $answer['svg'] : null;
+        $response = ['reply' => $reply !== '' ? $reply : ilLearningPageAssistantPlugin::text('ws_graphic_no_reply')];
+        if ($svg !== null) {
+            $clean = ilLearningPageAssistantSvg::sanitize($svg);
+            if ($clean === null) {
+                $response['reply'] .= "\n" . ilLearningPageAssistantPlugin::text('ws_graphic_invalid');
+                $this->respond(200, $response);
+            }
+            $alt = is_string($answer['alt'] ?? null) && trim($answer['alt']) !== '' ? mb_substr(trim($answer['alt']), 0, 500)
+                : ilLearningPageAssistantPlugin::text('ws_graphic_alt_fallback');
+            $purpose = is_string($answer['zweck'] ?? null) ? mb_substr(trim($answer['zweck']), 0, 300) : ($previous['purpose'] ?? '');
+            ilSession::set(self::GRAPHIC_DRAFT, ['pageId' => $pageId, 'svg' => $clean['svg'], 'alt' => $alt, 'after' => $after, 'purpose' => $purpose]);
+            $response += ['svg' => $clean['svg'], 'alt' => $alt,
+                'place' => $after !== null ? mb_strimwidth($elements[$after]['text'], 0, 80, '…') : ''];
+        }
+        $this->respond(200, $response);
+    }
+
+    /** A short name of a graphic: the title element of the drawing, or else the start of its alternative text. */
+    private static function graphicTitle(string $svg, string $alt): string
+    {
+        $title = preg_match('~<title>(.*?)</title>~su', $svg, $match) ? html_entity_decode(trim($match[1]), ENT_QUOTES | ENT_XML1, 'UTF-8') : '';
+        return mb_strimwidth($title !== '' ? $title : $alt, 0, 80, '…');
+    }
+
+    /** The text that marks the place of a graphic: the start of the page part it follows. */
+    private static function graphicAnchor(array $element): string
+    {
+        return mb_substr(trim(preg_replace('/\s+/u', ' ', $element['text']) ?? ''), 0, 200);
+    }
+
+    /**
+     * Puts a media object into the page after the top-level part whose text starts like the anchor. Without such a part
+     * (or without anchor) the graphic goes before the solution part, or to the end; returns whether the anchor was found.
+     */
+    private static function placeGraphic(DOMDocument $document, int $mobId, int $width, int $height, string $anchor): bool
+    {
+        $content = $document->createElement('PageContent');
+        $object = $content->appendChild($document->createElement('MediaObject'));
+        $object->appendChild($document->createElement('MediaAlias'))->setAttribute('OriginId', 'il__mob_' . $mobId);
+        $item = $object->appendChild($document->createElement('MediaAliasItem'));
+        $item->setAttribute('Purpose', 'Standard');
+        $layout = $item->appendChild($document->createElement('Layout'));
+        $layout->setAttribute('HorizontalAlign', 'Center');
+        $layout->setAttribute('Width', (string) $width);
+        $layout->setAttribute('Height', (string) $height);
+
+        $target = null;
+        if ($anchor !== '') {
+            foreach (ilLearningPageAssistantOptimizer::elements($document) as $element) {
+                $text = self::graphicAnchor($element);
+                if ($text !== '' && (str_starts_with($text, $anchor) || str_starts_with($anchor, $text))) {
+                    $target = $element['node'];
+                    break;
+                }
+            }
+        }
+        if ($target instanceof DOMElement) {
+            $target->parentNode->insertBefore($content, $target->nextSibling);
+            return true;
+        }
+        foreach ($document->documentElement->childNodes as $node) {
+            $child = $node instanceof DOMElement ? $node->firstElementChild : null;
+            if ($child?->tagName === 'Paragraph' && $child->getAttribute('Characteristic') === 'Headline1'
+                && self::isSolutionHeading(trim($child->textContent))) {
+                $document->documentElement->insertBefore($content, $node);
+                return false;
+            }
+        }
+        $document->documentElement->appendChild($content);
+        return false;
+    }
+
+    /** Stores a cleaned SVG drawing as an ILIAS media object; its usage on the page is recorded when the page is saved. */
+    private static function graphicMediaObject(string $svg, string $alt, int $width, int $height, string $title): int
+    {
+        $file = tempnam(sys_get_temp_dir(), 'xlpa-graphic-');
+        if ($file === false || file_put_contents($file, $svg) !== strlen($svg)) {
+            throw new RuntimeException('temporary file');
+        }
+        try {
+            // The title names the graphic in the media lists of ILIAS (language variable graphic_title: name and date).
+            $name = 'grafik-' . date('Ymd-His') . '.svg';
+            $object = new ilObjMediaObject();
+            $object->setTitle(ilLearningPageAssistantPlugin::text('graphic_title', $title, date('d.m.Y H:i')));
+            $object->create();
+            $object->createDirectory();
+            $item = $object->addMediaItemFromLocalFile('Standard', $file, $name);
+            $item->setWidth((string) $width);
+            $item->setHeight((string) $height);
+            $item->setTextRepresentation($alt);
+            $item->setHAlign('Center');
+            if (!$object->update()) {
+                throw new RuntimeException('media object update');
+            }
+            return $object->getId();
+        } finally {
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+    }
+
     private function imagemapCommand(string $action, array $body): never
     {
         $snapshot = $this->savedPageSnapshot($body, true);
