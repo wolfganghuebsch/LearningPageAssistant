@@ -1057,6 +1057,7 @@ pattern_general_excursus_heading#:#Excursus: password managers
 pattern_general_excursus#:#A password manager stores all passwords encrypted. You only have to remember one single, strong master password.
 pattern_general_advanced_heading#:#In depth: signing in in two steps
 pattern_general_advanced#:#With [kw]two-factor authentication[/kw] you need a second proof besides the password, for example a code from an app on your smartphone. Even a guessed password is then no longer enough.
+pattern_general_advanced_2#:#Switch on signing in in two steps wherever possible, above all for your e-mail account: the e-mail account can reset the passwords of almost all other accounts. Setting it up usually takes only a few minutes and most services offer it in the account settings.
 pattern_general_remark#:#Some services prescribe rules of their own, for example a maximum length. Follow these rules in that case.
 pattern_general_citation#:#[quot]A password is like a front door key: you do not let it out of your hands.[/quot]
 pattern_general_citation_source#:#Rule of thumb from the IT training
@@ -1065,6 +1066,14 @@ pattern_general_literature_1#:#[xln url="https://www.bsi.bund.de"]Federal Office
 pattern_general_literature_2#:#[xln url="https://www.klicksafe.de"]klicksafe, the initiative for more safety on the internet[/xln]
 pattern_general_more#:#For further advice, contact the IT support of your school.
 pattern_general_closing#:#A good password takes two minutes and protects you for years.
+pattern_general_lock_caption#:#Fig. 1: A password protects your account like a lock protects a door.
+pattern_general_lock_alt#:#A closed padlock.
+pattern_general_length_caption#:#Fig. 2: The longer the password, the longer an attack takes (6, 8, 10 and 12 characters).
+pattern_general_length_alt#:#Bar chart: from 6 to 8, 10 and 12 characters the bar for the duration of an attack grows higher and higher.
+pattern_general_method_caption#:#Fig. 3: The first letters of a sentence become the password.
+pattern_general_method_alt#:#A sentence in a speech bubble; an arrow leads from the first letters of the words to a key.
+pattern_general_phone_caption#:#Fig. 4: One-time code
+pattern_general_phone_alt#:#A smartphone showing the code 482 913 and a green tick.
 pattern_editor_module_title#:#Edit sample page (Learning Page Assistant, temporary)
 pattern_editor_module_description#:#Automatically removed when changes are applied or discarded in plugin administration.
 pattern_page_title#:#Sample page
@@ -1336,6 +1345,9 @@ outline_numbered_list#:#[Numbered list]
 outline_grid#:#[Columns]
 outline_carousel#:#[Carousel %s]
 outline_footnote#:#[Footnote: %s]
+outline_image_left_float#:#[Image on the left, the text flows past it on the right]
+outline_image_right_float#:#[Image on the right, the text flows past it on the left]
+outline_image_caption#:#with the caption "%s"
 editor_element_par#:#Text blocks, headings, inline formatting, links, anchors and formulas.
 editor_element_media#:#Images, audio and video, including files and media-pool objects.
 editor_element_flst#:#A list of downloadable files.

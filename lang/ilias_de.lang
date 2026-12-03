@@ -1057,6 +1057,7 @@ pattern_general_excursus_heading#:#Exkurs: Passwort-Manager
 pattern_general_excursus#:#Ein Passwort-Manager speichert alle Passwörter verschlüsselt. Sie merken sich nur noch ein einziges, starkes Hauptpasswort.
 pattern_general_advanced_heading#:#Vertiefung: Anmeldung in zwei Schritten
 pattern_general_advanced#:#Bei der [kw]Zwei-Faktor-Authentisierung[/kw] brauchen Sie neben dem Passwort einen zweiten Nachweis, etwa einen Code aus einer App auf Ihrem Smartphone. Selbst ein erratenes Passwort reicht dann nicht mehr aus.
+pattern_general_advanced_2#:#Schalten Sie die Anmeldung in zwei Schritten überall ein, wo es möglich ist, vor allem beim E-Mail-Konto: Über die E-Mail lassen sich die Passwörter fast aller anderen Konten zurücksetzen. Die Einrichtung dauert meist nur wenige Minuten und ist bei den meisten Diensten in den Kontoeinstellungen zu finden.
 pattern_general_remark#:#Manche Dienste schreiben eigene Regeln vor, zum Beispiel eine Höchstlänge. Halten Sie sich dann an diese Vorgaben.
 pattern_general_citation#:#[quot]Ein Passwort ist wie ein Haustürschlüssel: Man gibt es nicht aus der Hand.[/quot]
 pattern_general_citation_source#:#Merksatz aus der IT-Schulung
@@ -1065,6 +1066,14 @@ pattern_general_literature_1#:#[xln url="https://www.bsi.bund.de"]Bundesamt für
 pattern_general_literature_2#:#[xln url="https://www.klicksafe.de"]klicksafe, die Initiative für mehr Sicherheit im Netz[/xln]
 pattern_general_more#:#Weitere Hinweise erhalten Sie bei der IT-Betreuung Ihrer Schule.
 pattern_general_closing#:#Ein gutes Passwort kostet zwei Minuten und schützt Sie jahrelang.
+pattern_general_lock_caption#:#Abb. 1: Ein Passwort schützt Ihr Konto wie ein Schloss die Tür.
+pattern_general_lock_alt#:#Ein geschlossenes Vorhängeschloss.
+pattern_general_length_caption#:#Abb. 2: Je länger das Passwort, desto länger braucht ein Angriff (6, 8, 10 und 12 Zeichen).
+pattern_general_length_alt#:#Balkendiagramm: Von 6 über 8 und 10 bis 12 Zeichen wird der Balken für die Dauer eines Angriffs immer höher.
+pattern_general_method_caption#:#Abb. 3: Aus den Anfangsbuchstaben eines Satzes wird das Passwort.
+pattern_general_method_alt#:#Ein Satz in einer Sprechblase; ein Pfeil führt von den Anfangsbuchstaben der Wörter zu einem Schlüssel.
+pattern_general_phone_caption#:#Abb. 4: Einmal-Code
+pattern_general_phone_alt#:#Ein Smartphone zeigt den Code 482 913 und ein grünes Häkchen.
 pattern_editor_module_title#:#Musterseite bearbeiten (Lernseiten-Assistent, temporär)
 pattern_editor_module_description#:#Wird nach dem Übernehmen oder Verwerfen in der Plugin-Administration automatisch gelöscht.
 pattern_page_title#:#Musterseite
@@ -1336,6 +1345,9 @@ outline_numbered_list#:#[Nummerierte Liste]
 outline_grid#:#[Spalten]
 outline_carousel#:#[Karussell %s]
 outline_footnote#:#[Fußnote: %s]
+outline_image_left_float#:#[Bild links, der Text fließt rechts daran vorbei]
+outline_image_right_float#:#[Bild rechts, der Text fließt links daran vorbei]
+outline_image_caption#:#mit Bildunterschrift „%s“
 editor_element_par#:#Textblöcke, Überschriften, Zeichenformate, Links, Anker und Formeln.
 editor_element_media#:#Bilder, Audio und Video, auch als Datei oder aus dem Medienpool.
 editor_element_flst#:#Eine Liste von Dateien zum Herunterladen.

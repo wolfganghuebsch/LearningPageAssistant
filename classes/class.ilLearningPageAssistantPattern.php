@@ -116,6 +116,8 @@ final class ilLearningPageAssistantPattern
         if (count(self::all()) < 2 || self::get($key) === null) {
             return false;
         }
+        // Its pictures lose this usage; pictures the plugin keeps for the basic pattern stay with their files.
+        ilObjMediaObject::_deleteAllUsages(self::MOB_USAGE, self::rowId(self::kind($key)));
         $DIC->database()->manipulateF('DELETE FROM ' . self::TABLE . ' WHERE kind = %s', ['text'], [self::kind($key)]);
         return true;
     }
@@ -248,6 +250,23 @@ final class ilLearningPageAssistantPattern
             }
             return $content($element);
         };
+        // A picture of the plugin (assets/pattern) with its place on the page (LeftFloat and RightFloat let the
+        // text flow around it), its size, a caption below it and a text for screen readers.
+        $picture = static function (string $name, string $align, int $width, int $height) use ($document, $content, $text): DOMElement {
+            $element = $document->createElement('MediaObject');
+            $element->appendChild($document->createElement('MediaAlias'))->setAttribute('OriginId', 'il__mob_' . self::picture($name));
+            $item = $element->appendChild($document->createElement('MediaAliasItem'));
+            $item->setAttribute('Purpose', 'Standard');
+            $layout = $item->appendChild($document->createElement('Layout'));
+            $layout->setAttribute('HorizontalAlign', $align);
+            $layout->setAttribute('Width', (string) $width);
+            $layout->setAttribute('Height', (string) $height);
+            $caption = $item->appendChild($document->createElement('Caption'));
+            $caption->setAttribute('Align', 'bottom');
+            $caption->appendChild($document->createTextNode($text($name . '_caption')));
+            $item->appendChild($document->createElement('TextRepresentation'))->appendChild($document->createTextNode($text($name . '_alt')));
+            return $content($element);
+        };
         // Columns: side by side from medium screen width on, one below the other on small screens.
         $grid = static function (array ...$cells) use ($document, $content): DOMElement {
             $element = $document->createElement('Grid');
@@ -272,10 +291,13 @@ final class ilLearningPageAssistantPattern
             $paragraph('intro'),
             $section('Information', $paragraph('goals_heading', 'Headline3'), $list('Unordered', 'goal_1', 'goal_2', 'goal_3')),
             $paragraph('why_heading', 'Headline2'),
+            $picture('lock', 'LeftFloat', 140, 140),
             $paragraph('why'),
             $section('Background', $paragraph('background')),
+            $picture('length', 'Center', 480, 223),
             $section('Mnemonic', $paragraph('key_point')),
             $paragraph('steps_heading', 'Headline2'),
+            $picture('method', 'RightFloat', 240, 150),
             $list('Ordered', 'step_1', 'step_2', 'step_3'),
             $section('Example', $paragraph('example')),
             $section('Attention', $paragraph('warning')),
@@ -303,7 +325,8 @@ final class ilLearningPageAssistantPattern
             )),
             $section('Interaction', $paragraph('task')),
             $section('Excursus', $paragraph('excursus_heading', 'Headline3'), $paragraph('excursus')),
-            $section('AdvancedKnowledge', $paragraph('advanced_heading', 'Headline3'), $paragraph('advanced')),
+            $section('AdvancedKnowledge', $picture('phone', 'RightFloat', 64, 110), $paragraph('advanced_heading', 'Headline3'),
+                $paragraph('advanced'), $paragraph('advanced_2')),
             $section('Remark', $paragraph('remark')),
             $section('Citation', $paragraph('citation'), $paragraph('citation_source')),
             $section('Literature', $paragraph('literature_heading', 'Headline3'), $list('Unordered', 'literature_1', 'literature_2')),
@@ -314,6 +337,65 @@ final class ilLearningPageAssistantPattern
             $root->appendChild($element);
         }
         return (string) $document->saveXML($root);
+    }
+
+    /**
+     * The media object of a picture of the general basic pattern: assets/pattern/<name>.png, drawn from the SVG file
+     * of the same name (a PNG, because ILIAS shows it as an image with its text for screen readers). It is created
+     * once and used again for every new basic pattern, as long as it exists.
+     */
+    private static function picture(string $name): int
+    {
+        $settings = ilLearningPageAssistantPlugin::settings();
+        $id = (int) $settings->get('pattern_image_' . $name, '0');
+        if ($id > 0 && ilObject::_lookupType($id) === 'mob') {
+            return $id;
+        }
+        $file = tempnam(sys_get_temp_dir(), 'xlpa-pattern-');
+        if ($file === false || !copy(dirname(__DIR__) . '/assets/pattern/' . $name . '.png', $file)) {
+            throw new RuntimeException('The picture of the pattern page is missing: ' . $name);
+        }
+        try {
+            $object = new ilObjMediaObject();
+            $object->setTitle($name . '.png');
+            $object->create();
+            $object->createDirectory();
+            $object->addMediaItemFromLocalFile('Standard', $file, $name . '.png');
+            $object->update();
+        } finally {
+            if (is_file($file)) {
+                unlink($file);
+            }
+        }
+        $settings->set('pattern_image_' . $name, (string) $object->getId());
+        return $object->getId();
+    }
+
+    /**
+     * Usage type of the media objects on pattern pages, so that ILIAS keeps them when the editing module goes. It
+     * must not end in ":pg" (ILIAS ignores such a usage when no ILIAS page of that id exists) and has at most 10
+     * characters (column mob_usage.usage_type).
+     */
+    private const MOB_USAGE = 'xlpa:pat';
+
+    /** Registers the media objects of a stored pattern page as used by it (and only those). */
+    private static function saveMediaUsage(int $rowId, string $xml): void
+    {
+        ilObjMediaObject::_deleteAllUsages(self::MOB_USAGE, $rowId);
+        preg_match_all('/OriginId="il__mob_(\d+)"/', $xml, $matches);
+        foreach (array_unique(array_map('intval', $matches[1])) as $mobId) {
+            if (ilObject::_lookupType($mobId) === 'mob') {
+                ilObjMediaObject::_saveUsage($mobId, self::MOB_USAGE, $rowId);
+            }
+        }
+    }
+
+    /** The row id of a stored pattern page, or 0. */
+    private static function rowId(string $kind): int
+    {
+        global $DIC;
+        $db = $DIC->database();
+        return (int) ($db->fetchAssoc($db->queryF('SELECT id FROM ' . self::TABLE . ' WHERE kind = %s', ['text'], [$kind]))['id'] ?? 0);
     }
 
     /** A pattern page as page XML, kept by the plugin itself. */
@@ -430,13 +512,16 @@ final class ilLearningPageAssistantPattern
         }
         $db = $DIC->database();
         // A stored page keeps its row, with its title and description; a new one gets a row of its own.
-        $exists = $db->fetchAssoc($db->queryF('SELECT id FROM ' . self::TABLE . ' WHERE kind = %s', ['text'], [$kind]));
-        if ($exists) {
+        $rowId = self::rowId($kind);
+        if ($rowId > 0) {
             $db->update(self::TABLE, ['body' => ['clob', $xml]], ['kind' => ['text', $kind]]);
-            return;
+        } else {
+            $rowId = $db->nextId(self::TABLE);
+            $db->insert(self::TABLE, ['id' => ['integer', $rowId], 'body' => ['clob', $xml],
+                'created' => ['integer', time()], 'kind' => ['text', $kind]]);
         }
-        $db->insert(self::TABLE, ['id' => ['integer', $db->nextId(self::TABLE)], 'body' => ['clob', $xml],
-            'created' => ['integer', time()], 'kind' => ['text', $kind]]);
+        // Pictures on the page stay when the temporary learning module is deleted.
+        self::saveMediaUsage($rowId, $xml);
     }
 
     /** The temporary learning module for editing: [ref id, page id], or null when none is open. */
@@ -598,10 +683,25 @@ final class ilLearningPageAssistantPattern
         if ($xml === '' || !$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING) || $document->documentElement === null) {
             return [];
         }
-        // Text of an element; paragraphs, list items and line breaks are kept apart by " / ", captions left out.
-        $plain = static function (DOMNode $node): string {
+        // A picture: where it stands (text flowing around it or not) and its caption.
+        $image = static function (DOMElement $object): string {
+            $align = $object->getElementsByTagName('Layout')->item(0)?->getAttribute('HorizontalAlign') ?? '';
+            $label = ilLearningPageAssistantPlugin::text(match ($align) {
+                'LeftFloat' => 'outline_image_left_float',
+                'RightFloat' => 'outline_image_right_float',
+                default => 'outline_image',
+            });
+            $caption = trim($object->getElementsByTagName('Caption')->item(0)?->textContent ?? '');
+            return $caption === '' ? $label : $label . ' ' . ilLearningPageAssistantPlugin::text('outline_image_caption', $caption);
+        };
+        // Text of an element; paragraphs, list items and line breaks are kept apart by " / ", captions of tabs and
+        // texts for screen readers left out, pictures named with their place and caption.
+        $plain = static function (DOMNode $node) use ($image): string {
             $copy = $node->cloneNode(true);
             if ($copy instanceof DOMElement) {
+                foreach (iterator_to_array($copy->getElementsByTagName('MediaObject')) as $object) {
+                    $object->parentNode->replaceChild($object->ownerDocument->createTextNode($image($object) . "\u{241E}"), $object);
+                }
                 foreach (iterator_to_array($copy->getElementsByTagName('TabCaption')) as $caption) {
                     $caption->parentNode->removeChild($caption);
                 }
@@ -651,7 +751,7 @@ final class ilLearningPageAssistantPattern
                     iterator_to_array($element->getElementsByTagName('TableRow')))),
                 'Tabs' => $label($element->getAttribute('Type') === 'Carousel' ? 'outline_carousel' : 'outline_tabs', implode(', ', array_map(static fn(DOMElement $caption): string => trim($caption->textContent),
                     iterator_to_array($element->getElementsByTagName('TabCaption'))))) . ' ' . $plain($element),
-                'MediaObject' => $label('outline_image'),
+                'MediaObject' => $image($element),
                 'Question' => $label('outline_question'),
                 default => '[' . $element->tagName . '] ' . $plain($element),
             };

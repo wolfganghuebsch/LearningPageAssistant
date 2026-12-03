@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="240" viewBox="0 0 140 240" font-family="Arial, Helvetica, sans-serif">
+  <!-- A smartphone showing a one-time code and a confirmation tick -->
+  <rect x="10" y="6" width="120" height="228" rx="18" fill="#2b3a4a"/>
+  <rect x="20" y="28" width="100" height="180" rx="6" fill="#e8eef5"/>
+  <rect x="56" y="14" width="28" height="5" rx="2.5" fill="#55687c"/>
+  <circle cx="70" cy="221" r="6" fill="#55687c"/>
+  <rect x="30" y="70" width="80" height="34" rx="6" fill="#fff" stroke="#4c6586" stroke-width="2"/>
+  <text x="70" y="94" font-size="18" font-weight="bold" fill="#2b3a4a" text-anchor="middle">482 913</text>
+  <circle cx="70" cy="150" r="22" fill="#5b8a3c"/>
+  <path d="M59 150l8 8 15-16" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

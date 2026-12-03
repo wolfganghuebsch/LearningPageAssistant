@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">
+  <rect width="320" height="200" rx="16" fill="#f4f6f8"/>
+  <!-- A sentence: words as grey bars, the first letter of each word in colour -->
+  <path d="M32 30h138a12 12 0 0 1 12 12v56a12 12 0 0 1-12 12H60l-18 18v-18H32a12 12 0 0 1-12-12V42a12 12 0 0 1 12-12z" fill="#fff" stroke="#9aa9b9" stroke-width="2"/>
+  <g fill="#c9d3de">
+    <rect x="44" y="50" width="30" height="12" rx="3"/><rect x="82" y="50" width="22" height="12" rx="3"/><rect x="112" y="50" width="40" height="12" rx="3"/>
+    <rect x="44" y="76" width="26" height="12" rx="3"/><rect x="78" y="76" width="34" height="12" rx="3"/><rect x="120" y="76" width="20" height="12" rx="3"/>
+  </g>
+  <g fill="#d0742b">
+    <rect x="44" y="50" width="8" height="12" rx="2"/><rect x="82" y="50" width="8" height="12" rx="2"/><rect x="112" y="50" width="8" height="12" rx="2"/>
+    <rect x="44" y="76" width="8" height="12" rx="2"/><rect x="78" y="76" width="8" height="12" rx="2"/><rect x="120" y="76" width="8" height="12" rx="2"/>
+  </g>
+  <!-- The arrow to the password -->
+  <path d="M192 70h40" stroke="#4c6586" stroke-width="6" stroke-linecap="round"/>
+  <path d="M228 58l14 12-14 12z" fill="#4c6586"/>
+  <!-- The password: the first letters in a row, under a key -->
+  <g fill="#d0742b">
+    <rect x="252" y="64" width="9" height="14" rx="2"/><rect x="264" y="64" width="9" height="14" rx="2"/><rect x="276" y="64" width="9" height="14" rx="2"/>
+    <rect x="252" y="82" width="9" height="14" rx="2"/><rect x="264" y="82" width="9" height="14" rx="2"/><rect x="276" y="82" width="9" height="14" rx="2"/>
+  </g>
+  <g fill="none" stroke="#4c6586" stroke-width="6" stroke-linecap="round">
+    <circle cx="232" cy="150" r="14"/>
+    <path d="M246 150h50M282 150v12M294 150v10"/>
+  </g>
+</svg>
