@@ -1789,6 +1789,22 @@ class ilLearningPageAssistantChatGUI
                 $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('worksheet_template_scope_prompt');
             }
         }
+        // Further named prompts of the same button in the same pass ("Individuell optimieren" ticks several prompts of
+        // one perspective): one request instead of one each, so that e.g. transitions are not added again and again.
+        if ($perspective !== null && is_array($body['documents'] ?? null)) {
+            foreach (array_slice($body['documents'], 0, 4) as $extra) {
+                if (!is_array($extra) || !is_int($extra['document'] ?? null)) {
+                    continue;
+                }
+                $document = ilLearningPageAssistantDocuments::get($extra['document'], ($extra['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
+                if ($document === null || !in_array($perspective, $document['buttons'], true)
+                    || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
+                    $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
+                }
+                $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
+                $fillMissing = $fillMissing || ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
+            }
+        }
         if ($chain) {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::workflowPrompt('combined_perspectives');
             foreach ($chain as $step) {
@@ -1912,6 +1928,11 @@ class ilLearningPageAssistantChatGUI
         }
         // What may never change is enforced before missing parts are put back.
         [$blocks, $guardNotes] = ilLearningPageAssistantOptimizer::guard($blocks, $elements);
+        // The situation of a worksheet ("Handlungssituation") never goes into a box such as "Hinweis".
+        [$blocks, $situationReset] = ilLearningPageAssistantOptimizer::keepSituation($blocks, $elements);
+        if ($situationReset > 0) {
+            ilLearningPageAssistantLog::info('Situation kept as it was: ' . $situationReset . ' paragraph(s) set back to their style');
+        }
         // A building block keeps every original element it did not replace; otherwise the usual check of what is covered.
         $issues = in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)
             ? ilLearningPageAssistantOptimizer::untouched($blocks, $elements)
@@ -2816,7 +2837,7 @@ class ilLearningPageAssistantChatGUI
                 $step[$key] = $body[$key];
             }
         }
-        foreach (['aspects', 'chain'] as $key) {
+        foreach (['aspects', 'chain', 'documents'] as $key) {
             if (is_array($body[$key] ?? null) && $body[$key]) {
                 $step[$key] = $body[$key];
             }

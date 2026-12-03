@@ -1650,6 +1650,59 @@ final class ilLearningPageAssistantOptimizer
         return [ilLearningPageAssistantPlugin::text('optimization_learning_objective_missing')];
     }
 
+    /**
+     * The situation of a worksheet stays a situation: the paragraphs below a heading such as "Handlungssituation"
+     * (vocab_situation_headings) up to the next heading are plain paragraphs, as on the worksheet pattern page; the AI
+     * may reword them, but never put them into a box such as "Hinweis" or "Arbeitsauftrag" (a transition, style Block, may stand there).
+     * Returns the blocks and how many paragraphs were set back.
+     */
+    public static function keepSituation(array $blocks, array $elements): array
+    {
+        $pattern = '/^\h*' . ilLearningPageAssistantVocabulary::pattern('situation_headings') . '\b/iu';
+        $headingText = static function (array $block) use ($elements): ?string {
+            if ($block['type'] === 'heading') {
+                return (string) $block['text'];
+            }
+            if ($block['type'] === 'keep' && (int) ($elements[$block['id']]['heading'] ?? 0) > 0) {
+                return (string) $elements[$block['id']]['text'];
+            }
+            return null;
+        };
+        $inSituation = false;
+        $reset = 0;
+        foreach ($blocks as &$block) {
+            $heading = $headingText($block);
+            if ($heading !== null) {
+                $inSituation = preg_match($pattern, self::plain($heading)) === 1;
+                continue;
+            }
+            if (!$inSituation || $block['type'] !== 'text' || in_array($block['style'] ?? '', ['', 'Block'], true)) {
+                continue;
+            }
+            $block['style'] = '';
+            $reset++;
+        }
+        // Paragraphs of the situation that the AI kept unchanged but that sit in a box on the page (an earlier draft
+        // put them there) come out of it as well.
+        foreach ($blocks as $index => $block) {
+            if ($block['type'] !== 'keep') {
+                continue;
+            }
+            $heading = null;
+            for ($before = $index; $before >= 0 && $heading === null; $before--) {
+                $heading = $headingText($blocks[$before]);
+            }
+            $element = $elements[$block['id']] ?? null;
+            if ($heading !== null && preg_match($pattern, self::plain($heading)) === 1 && $element !== null
+                && $element['kind'] === 'text' && (int) $element['heading'] === 0 && !in_array($element['style'], ['', 'Block'], true)) {
+                $blocks[$index] = ['type' => 'text', 'style' => '', 'text' => $element['text']];
+                $reset++;
+            }
+        }
+        unset($block);
+        return [$blocks, $reset];
+    }
+
     public static function deduplicateImportedTasks(array $blocks): array
     {
         $seen = [];

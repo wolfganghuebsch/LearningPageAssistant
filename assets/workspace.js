@@ -1543,9 +1543,62 @@
     const stepName = block => t(block.startsWith("block_") ? "ws_" + block : "ws_perspective_" + block);
 
     /* The prompt of a step: the ticked parts of a perspective by name, otherwise the prompt chosen for it. */
-    const stepLabel = ({ block, document, aspects }) => aspects?.length
-        ? (config.checks ?? []).filter(entry => aspects.includes(entry.key)).map(entry => entry.title).join(", ")
-        : promptLabel(block, document);
+    const stepLabel = ({ block, document, aspects, documents }) => [
+        aspects?.length
+            ? (config.checks ?? []).filter(entry => aspects.includes(entry.key)).map(entry => entry.title).join(", ")
+            : promptLabel(block, document),
+        ...(documents ?? []).map(extra => promptLabel(block, extra))
+    ].join(" + ");
+
+    /*
+     * Several ticked steps of one perspective (its parts and named prompts) become one step: the AI works them in a
+     * single pass, so that it does not add the same kind of thing (e.g. transitions) once per step. The whole standard
+     * prompt of a perspective covers its parts.
+     */
+    function mergeSteps(steps) {
+        const merged = new Map();
+        for (const step of steps) {
+            const current = merged.get(step.block);
+            if (!current) {
+                merged.set(step.block, { ...step, documents: [] });
+                continue;
+            }
+            if (step.document) {
+                if (!current.document && !current.aspects?.length && current.documents.length === 0 && current.whole !== true) {
+                    current.document = step.document;
+                } else {
+                    current.documents.push(step.document);
+                }
+            } else if (!step.aspects?.length) {
+                // The whole standard prompt of the perspective.
+                current.whole = true;
+            }
+            current.aspects = [...new Set([...(current.aspects ?? []), ...(step.aspects ?? [])])];
+            current.emphasis = [...new Set([...(current.emphasis ?? []), ...(step.emphasis ?? [])])];
+        }
+        return [...merged.values()].map(({ whole, ...step }) => whole ? { ...step, aspects: [], emphasis: [] } : step);
+    }
+
+    /*
+     * The ideas of several steps, without repeats: ideas about the same thing (e.g. five times "add a working time")
+     * count once; at most three are shown. Two ideas are about the same thing if two of their longer words share a
+     * part of at least five letters ("Bearbeitungszeit", "Einzelarbeit").
+     */
+    function distinctIdeas(texts) {
+        const generic = new Set(["ergänzen", "ergänze", "damit", "lernenden", "lernende", "festlegen", "realistische", "sollen",
+            "werden", "einschätzen", "können"]);
+        const tokens = text => (text.toLowerCase().match(/\p{L}{5,}/gu) ?? []).filter(word => !generic.has(word));
+        const shares = (a, b) => {
+            for (let i = 0; i + 5 <= a.length; i++) if (b.includes(a.slice(i, i + 5))) return true;
+            return false;
+        };
+        const similar = (a, b) => tokens(a).some(x => tokens(b).some(y => shares(x, y)));
+        const result = [];
+        for (const line of texts.flatMap(text => text.split(/\n+/u)).map(line => line.trim()).filter(Boolean)) {
+            if (!result.some(kept => similar(kept, line))) result.push(line);
+        }
+        return result.slice(0, 3);
+    }
 
     /* The two entries for model solutions, in this order: first collect the solutions, then write the missing ones. */
     const MODEL_SOLUTION_MODES = ["detect", "create"];
@@ -1699,23 +1752,40 @@
             const unchanged = [];
             const failed = [];
             const ideas = [];
-            for (const [index, { block, document, aspects, emphasis }] of selection.entries()) {
-                const indicator = working(t("ws_block_batch_step", index + 1, selection.length, stepName(block)));
+            // One draft at the end with all changes, instead of one message per step.
+            let last = null;
+            const summary = [];
+            const openPoints = [];
+            const steps = mergeSteps(selection);
+            for (const [index, step] of steps.entries()) {
+                const { block, document, aspects, emphasis, documents } = step;
+                // The exact step ("Schülersicht – Überleitungen …"), since one perspective may run with several prompts.
+                const name = stepName(block) + " – " + stepLabel(step);
+                const indicator = working(t("ws_block_batch_step", index + 1, steps.length, stepName(block)));
                 try {
-                    const result = await improveRequest("", block, level, document, aspects, false, emphasis);
-                    if (result.changed) showDraft({ ...result, ideas: "" }, false);
-                    else unchanged.push(stepName(block));
+                    const result = await improveRequest("", block, level, document, aspects, false, emphasis, documents);
+                    if (result.changed) {
+                        // Later steps continue this draft.
+                        draftToken = result.token;
+                        last = result;
+                        summary.push(...(result.summary ?? []));
+                        openPoints.push(...(result.openPoints ?? []));
+                    } else {
+                        unchanged.push(name);
+                    }
                     if (result.ideas) ideas.push(result.ideas);
                 } catch (error) {
-                    failed.push(stepName(block) + ": " + error.message);
+                    failed.push(name + ": " + error.message);
                 } finally {
                     indicator.remove();
                 }
             }
+            if (last) showDraft({ ...last, summary, openPoints: [...new Set(openPoints)], ideas: "" }, false);
+            const shownIdeas = distinctIdeas(ideas);
             const lines = [
-                ...(unchanged.length ? [t("ws_batch_unchanged", unchanged.join(", "))] : []),
+                ...(unchanged.length ? [t("ws_batch_unchanged", unchanged.join("; "))] : []),
                 ...(failed.length ? ["", t("ws_batch_failed"), ...failed.map(line => "• " + line)] : []),
-                ...(ideas.length ? ["", t("ws_import_ideas"), ...ideas] : [])
+                ...(shownIdeas.length ? ["", t("ws_import_ideas"), ...shownIdeas.map(line => "• " + line)] : [])
             ];
             if (lines.length) message("assistant", lines.join("\n").trim());
             if (after) await after();
@@ -1856,7 +1926,8 @@
     }
 
     /** The AI rebuilds the whole page; the plugin checks it and lists what really changes. */
-    function improveRequest(requestText, perspective, level, documentId = "", aspects = undefined, polish = false, emphasis = undefined) {
+    function improveRequest(requestText, perspective, level, documentId = "", aspects = undefined, polish = false, emphasis = undefined,
+        documents = undefined) {
         // Every optimization reports the pattern page it applied, so that the line above the chat stays true.
         const applied = result => {
             if (result && "pattern" in result) {
@@ -1871,6 +1942,9 @@
             targetLevel: level || storedLevel() || undefined,
             document: documentId ? Number(documentId.split(":")[1]) : undefined,
             documentScope: documentId ? documentId.split(":")[0] : undefined,
+            // Further named prompts of the same button, worked in the same pass.
+            documents: documents?.length ? documents.map(extra => ({ document: Number(extra.split(":")[1]), documentScope: extra.split(":")[0] }))
+                : undefined,
             // The ticked parts of a base perspective instead of its whole standard prompt (list of "Check").
             aspects: aspects?.length ? aspects : undefined,
             // Parts of a perspective that the teacher strengthened under "Individuell optimieren".
