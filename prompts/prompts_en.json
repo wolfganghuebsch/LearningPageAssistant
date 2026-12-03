@@ -231,7 +231,7 @@
     "page_plans": [
         {
             "key": "standard",
-            "title": "General task sheet",
+            "title": "Worksheet (Standard)",
             "description": "Single worksheet with numbered tasks and subtasks, often with tables, images or diagrams and with a solution page or a second copy containing solutions. Also for anything that clearly does not fit any other page plan.",
             "prompt": "",
             "pattern": ""
