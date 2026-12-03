@@ -555,14 +555,7 @@
                 updateHistoryButtons();
                 await loadPage();
                 await refreshPreview();
-                offerChain();
             } else {
-                // After the reload the page is saved; then the chain of base prompts is offered once.
-                try {
-                    sessionStorage.setItem(offerKey, "1");
-                } catch {
-                    // Without tab storage the offer is simply left out.
-                }
                 location.reload();
             }
         }));
@@ -1408,14 +1401,6 @@
 
     /* The perspectives that "all one after another" runs, each with the prompt chosen below its button. */
     const CHAIN = ["own", "colleague", "learner"];
-    const offerKey = "lpa.offerChain." + config.pageId;
-
-    function offerChain() {
-        message("assistant", t("ws_chain_offer"), [
-            [t("ws_chain_yes"), () => optimizeAll(), true],
-            [t("ws_chain_no"), () => {}, false]
-        ]);
-    }
 
     function optimizeAll(announce = true) {
         if (busy) return;
@@ -2454,14 +2439,6 @@
             await loadPage();
             await refreshPreview();
             if (!log.children.length) message("assistant", t("ws_welcome_page") + "\n" + t("ws_ai_notice"));
-            let offer = false;
-            try {
-                offer = sessionStorage.getItem(offerKey) === "1";
-                sessionStorage.removeItem(offerKey);
-            } catch {
-                // No offer without tab storage.
-            }
-            if (offer) offerChain();
         });
     }
 })();

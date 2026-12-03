@@ -648,9 +648,7 @@ ws_logic_request#:#Behebe nur diese logischen Fehler im Entwurf und lass alles a
 ws_chain_button#:#Alle drei Perspektiven
 ws_chain_step#:#Schritt %s von %s: %s
 ws_chain_done#:#Die drei Perspektiven sind angewendet. Der Entwurf ist noch offen.
-ws_chain_offer#:#Soll ich das Arbeitsblatt aus Anwendersicht, schulischen Vorgaben und Schülersicht optimieren? Du bekommst einen Entwurf zum Prüfen.
 ws_chain_yes#:#Ja, aus allen drei Perspektiven
-ws_chain_no#:#Nein, danke
 ws_losses_auto#:#Im Automatikmodus habe ich Fehlendes selbst wiederhergestellt:
 ws_import_restored#:#Beim Aufbereiten war aus deiner Datei etwas verloren gegangen – ich habe es wieder eingefügt:
 opt_task_duplicate#:#Aufgabe %s stand doppelt auf der Seite – die Wiederholung habe ich entfernt.

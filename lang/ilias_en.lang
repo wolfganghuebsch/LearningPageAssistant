@@ -648,9 +648,7 @@ ws_logic_request#:#Fix only these logical errors in the draft and leave everythi
 ws_chain_button#:#All three perspectives
 ws_chain_step#:#Step %s of %s: %s
 ws_chain_done#:#All three perspectives have been applied. The draft is still open.
-ws_chain_offer#:#Optimize the worksheet from the author and learner perspectives and the school guidelines? You will get a draft to review.
 ws_chain_yes#:#Yes, use all three perspectives
-ws_chain_no#:#No, thanks
 ws_losses_auto#:#In automatic mode I restored missing content myself:
 ws_import_restored#:#The cleanup had lost something from your file – I put it back:
 opt_task_duplicate#:#Task %s appeared twice on the page – I removed the repetition.
