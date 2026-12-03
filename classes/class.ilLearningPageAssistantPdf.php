@@ -472,7 +472,9 @@ final class ilLearningPageAssistantPdf
         if ($xml === '') {
             return null;
         }
-        $xml = preg_replace(['/<!DOCTYPE[^>]*>/i', '/\sxmlns="[^"]*"/'], '', $xml) ?? '';
+        // Control characters are not allowed in XML; some PDFs carry them as bullet glyphs (e.g. U+0007 before a list
+        // point), and poppler writes them unchanged, which would make the whole page layout unreadable.
+        $xml = preg_replace(['/<!DOCTYPE[^>]*>/i', '/\sxmlns="[^"]*"/', '/[\x00-\x08\x0B\x0C\x0E-\x1F]/'], '', $xml) ?? '';
         $document = new DOMDocument();
         return $document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_COMPACT) ? $document : null;
     }
