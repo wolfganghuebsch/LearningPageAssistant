@@ -1235,3 +1235,7 @@ requirements_purpose_text#:#Processing of texts and pages
 requirements_purpose_word#:#Import of Word files
 requirements_purpose_images#:#Processing of images
 pdf_tools_missing#:#Programs for the PDF import are missing on the server (%s). Ask the administration to install them; the info tab of the plugin administration shows the command.
+config_import_bundled_info#:#The plugin brings a tested set of prompts, school prompts, levels and assignments. As long as you do not change a prompt, it applies in the language of each user anyway. The import replaces prompts, levels and assignments with the bundled state in the chosen language; school prompts with the same title are overwritten, others are kept.
+config_import_bundled_language#:#Language
+config_import_bundled#:#Import bundled prompts
+config_import_bundled_confirm#:#Prompts, levels and assignments are replaced by the bundled state. Continue?

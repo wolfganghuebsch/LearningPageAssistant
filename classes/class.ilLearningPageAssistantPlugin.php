@@ -239,12 +239,56 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         return implode("\n", $parts);
     }
 
+    /**
+     * The default of a prompt: the bundled prompt file in the language of the user (see bundledPrompts()), otherwise
+     * the language variable "default_<field>". A prompt the administration has not changed therefore follows the
+     * language of the user.
+     */
     public static function defaultPrompt(string $field): string
     {
+        $bundled = self::bundledPrompts();
+        $value = $field === 'level_prompt' ? ($bundled['level_prompt'] ?? null) : ($bundled['prompts'][$field] ?? null);
+        if (is_string($value) && trim($value) !== '') {
+            return trim($value);
+        }
         if (!in_array($field, self::DEFAULT_PROMPT_FIELDS, true)) {
             return '';
         }
         return str_replace('\n', "\n", self::text('default_' . $field));
+    }
+
+    /** Languages of the bundled prompt files, in the order they are tried after the language of the user. */
+    public const BUNDLED_PROMPT_FALLBACKS = ['en', 'de'];
+
+    /** The bundled prompt file of a language: prompts/prompts_<language>.json in the plugin directory. */
+    public static function bundledPromptFile(string $language): string
+    {
+        return dirname(__DIR__) . '/prompts/prompts_' . preg_replace('/[^a-z_]/', '', strtolower($language)) . '.json';
+    }
+
+    /**
+     * The bundled prompt set (format of the prompt export) in the given language, or in the language of the current
+     * user; if there is no file in that language, the first one of BUNDLED_PROMPT_FALLBACKS. Empty if there is none.
+     */
+    public static function bundledPrompts(?string $language = null): array
+    {
+        static $cache = [];
+        if ($language === null) {
+            global $DIC;
+            $language = isset($DIC['lng']) ? (string) $DIC->language()->getLangKey() : 'en';
+        }
+        if (!isset($cache[$language])) {
+            $cache[$language] = [];
+            foreach (array_unique([$language, ...self::BUNDLED_PROMPT_FALLBACKS]) as $candidate) {
+                $file = self::bundledPromptFile($candidate);
+                $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+                if (is_array($data) && ($data['version'] ?? null) === 1) {
+                    $cache[$language] = $data;
+                    break;
+                }
+            }
+        }
+        return $cache[$language];
     }
 
     public static function prompt(string $field): string
@@ -268,6 +312,12 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
             $legacy = trim($settings->get('level_list', ''));
             foreach ($legacy !== '' ? preg_split('/\R/u', $legacy) ?: [] : [] as $line) {
                 $raw[] = array_map('trim', explode('|', $line, 2) + [1 => '']);
+            }
+            // Without own levels the bundled levels in the language of the user apply, else those of the language file.
+            foreach (!$raw && is_array(self::bundledPrompts()['levels'] ?? null) ? self::bundledPrompts()['levels'] : [] as $level) {
+                if (is_string($level['name'] ?? null) && is_string($level['description'] ?? null)) {
+                    $raw[] = [trim($level['name']), trim($level['description'])];
+                }
             }
             if (!$raw) {
                 foreach (self::DEFAULT_LEVEL_IDS as $id) {
@@ -366,6 +416,37 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
             $this->getGlobalScreenProviderCollection()->setToolProvider(
                 new ilLearningPageAssistantToolProvider($DIC, $this)
             );
+        }
+    }
+
+    /**
+     * After the first installation (and once after the update that introduced bundled prompts), the school prompts,
+     * button assignments and general switches of the bundled prompt file in the system language are taken over.
+     * Prompts and levels are not stored: as defaults they keep following the language of each user.
+     * An installation that already has school prompts is left unchanged.
+     */
+    protected function afterUpdate(): void
+    {
+        $settings = self::settings();
+        if ($settings->get('bundled_prompts_installed', '') !== '') {
+            return;
+        }
+        $settings->set('bundled_prompts_installed', '1');
+        try {
+            if (!ilLearningPageAssistantDocuments::available() || ilLearningPageAssistantDocuments::forOwner(0) !== []) {
+                return;
+            }
+            global $DIC;
+            $data = self::bundledPrompts((string) ($DIC->settings()->get('language') ?: 'en'));
+            if ($data === []) {
+                return;
+            }
+            $data['prompts'] = [];
+            unset($data['levels'], $data['level_prompt']);
+            ilLearningPageAssistantConfigGUI::applyPromptData($settings, $data);
+        } catch (Throwable $error) {
+            global $DIC;
+            $DIC->logger()->root()->warning('Learning Page Assistant: bundled prompts could not be installed: ' . $error->getMessage());
         }
     }
 

@@ -1235,3 +1235,7 @@ requirements_purpose_text#:#Verarbeitung von Texten und Seiten
 requirements_purpose_word#:#Import von Word-Dateien
 requirements_purpose_images#:#Verarbeitung von Bildern
 pdf_tools_missing#:#Auf dem Server fehlen Programme für den PDF-Import (%s). Bitte die Administration, sie zu installieren; die Info-Seite der Plugin-Administration zeigt den Befehl dafür.
+config_import_bundled_info#:#Das Plugin bringt einen erprobten Satz an Prompts, Schulprompts, Niveaustufen und Zuordnungen mit. Solange du einen Prompt nicht änderst, gilt er ohnehin in der Sprache des jeweiligen Benutzers. Der Import ersetzt Prompts, Niveaustufen und Zuordnungen durch den mitgelieferten Stand in der gewählten Sprache; Schulprompts mit gleichem Titel werden überschrieben, weitere bleiben erhalten.
+config_import_bundled_language#:#Sprache
+config_import_bundled#:#Mitgelieferte Prompts importieren
+config_import_bundled_confirm#:#Prompts, Niveaustufen und Zuordnungen werden durch den mitgelieferten Stand ersetzt. Fortfahren?

@@ -202,7 +202,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'exportPrompts', 'importPrompts', 'importBundledPrompts'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -213,6 +213,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $message = match ($cmd) {
                 'exportPrompts' => $this->exportPrompts(),
                 'importPrompts' => $this->importPrompts($settings, $request->getUploadedFiles()['prompt_file'] ?? null),
+                'importBundledPrompts' => $this->importBundledPrompts($settings, $body),
                 'saveConnection' => $this->saveConnection($settings, $body),
                 'savePrompts' => $this->savePrompts($settings, $body),
                 'saveWorkflowPrompts', 'resetWorkflowPrompts' => $this->saveWorkflowPrompts($settings, $body, $cmd === 'resetWorkflowPrompts'),
@@ -292,6 +293,34 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         ];
     }
 
+    /**
+     * Languages of the prompt files bundled with the plugin (prompts/prompts_<language>.json).
+     *
+     * @return list<string>
+     */
+    private static function bundledLanguages(): array
+    {
+        $languages = [];
+        foreach (glob(dirname(__DIR__) . '/prompts/prompts_*.json') ?: [] as $file) {
+            if (preg_match('/prompts_([a-z_]+)\.json$/', $file, $match)) {
+                $languages[] = $match[1];
+            }
+        }
+        return $languages;
+    }
+
+    /** Applies the bundled prompt file of the chosen language, replacing the prompts of the administration. */
+    private function importBundledPrompts(ilSetting $settings, array $body): array
+    {
+        $language = is_string($body['bundled_language'] ?? null) ? $body['bundled_language'] : '';
+        if (!in_array($language, self::bundledLanguages(), true)) {
+            return ['failure', $this->txt('config_import_prompts_invalid')];
+        }
+        $data = json_decode((string) file_get_contents(ilLearningPageAssistantPlugin::bundledPromptFile($language)), true);
+        return self::applyPromptData($settings, $data)
+            ? ['success', $this->txt('config_import_prompts_saved')] : ['failure', $this->txt('config_import_prompts_invalid')];
+    }
+
     private function importPrompts(ilSetting $settings, mixed $upload): array
     {
         $invalid = ['failure', $this->txt('config_import_prompts_invalid')];
@@ -304,10 +333,23 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         } catch (Throwable) {
             return $invalid;
         }
+        return self::applyPromptData($settings, $data)
+            ? ['success', $this->txt('config_import_prompts_saved')] : $invalid;
+    }
+
+    /**
+     * Validates and applies the data of a prompt file (the format of exportPrompts(): prompts, school prompts, levels,
+     * assignments and general switches). Nothing is changed if the data is invalid.
+     * A prompt equal to the default prompt is stored empty, so that it keeps following the default, which depends on
+     * the language of the user.
+     */
+    public static function applyPromptData(ilSetting $settings, mixed $data): bool
+    {
+        $invalid = false;
         if (!is_array($data) || ($data['version'] ?? null) !== 1 || !is_array($data['prompts'] ?? null)
             || !is_array($data['school_prompts'] ?? null) || !array_is_list($data['school_prompts'])
-            || !is_array($data['levels'] ?? null) || !array_is_list($data['levels'])
-            || count($data['levels']) > ilLearningPageAssistantPlugin::LEVEL_LIMIT
+            || (array_key_exists('levels', $data) && (!is_array($data['levels']) || !array_is_list($data['levels'])))
+            || count($data['levels'] ?? []) > ilLearningPageAssistantPlugin::LEVEL_LIMIT
             || array_diff_key($data['prompts'], self::PROMPTS)) {
             return $invalid;
         }
@@ -322,7 +364,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             }
         }
         $levels = [];
-        foreach ($data['levels'] as $level) {
+        foreach ($data['levels'] ?? [] as $level) {
             if (!$validText($level['name'] ?? null, 120) || trim($level['name']) === ''
                 || !$validText($level['description'] ?? null, ilLearningPageAssistantPlugin::LEVEL_PROMPT_LIMIT)) {
                 return $invalid;
@@ -402,7 +444,10 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 $byTitle[$key] = [ilLearningPageAssistantDocuments::add(0, $document['title'], '', '', $document['checklist'], $document['prompt'], 0, $document['buttons'])];
             }
         }
-        ilLearningPageAssistantPlugin::saveLevels(array_values($levels));
+        // A prompt file without levels (the first installation) leaves the levels as they are.
+        if (array_key_exists('levels', $data)) {
+            ilLearningPageAssistantPlugin::saveLevels(array_values($levels));
+        }
         foreach ($assignments as $key => $fields) {
             $resolved = $fields === null ? '' : json_encode(array_values(array_unique(array_map(
                 static fn(string|array $field): string => is_string($field)
@@ -414,7 +459,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         foreach ($general as $key => $value) {
             $settings->set($key, $value ? '1' : '0');
         }
-        return ['success', $this->txt('config_import_prompts_saved')];
+        return true;
     }
 
     private function changePattern(string $cmd, ilSetting $settings, array $body): array
@@ -1301,8 +1346,38 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <input class="form-control" id="xlpa-prompt-file" type="file" name="prompt_file" accept=".json,application/json" required>
                 <button class="btn btn-primary" name="cmd[importPrompts]" type="submit">{$t('config_import_prompts')}</button>
             </form>
+            {$this->renderBundledImport($e, $t, $box, $action, $token)}
             HTML;
         return $sections[$section] ?? $sections['general'];
+    }
+
+    /**
+     * Import of the prompt set bundled with the plugin, in a language of choice; the language of the user is
+     * preselected. Not shown if the plugin brings no prompt files.
+     */
+    private function renderBundledImport(Closure $e, Closure $t, string $box, string $action, string $token): string
+    {
+        global $DIC;
+        $languages = self::bundledLanguages();
+        if ($languages === []) {
+            return '';
+        }
+        $current = $DIC->language()->getLangKey();
+        $options = '';
+        foreach ($languages as $language) {
+            $name = $DIC->language()->txt('meta_l_' . $language);
+            $options .= '<option value="' . $e($language) . '"' . ($language === $current ? ' selected' : '') . '>'
+                . $e(str_starts_with($name, '-') ? $language : $name) . '</option>';
+        }
+        return <<<HTML
+            <form method="post" action="{$action}" style="{$box}" onsubmit="return confirm('{$t('config_import_bundled_confirm')}');">
+                <input type="hidden" name="csrf" value="{$token}">
+                <p>{$t('config_import_bundled_info')}</p>
+                <label for="xlpa-bundled-language">{$t('config_import_bundled_language')}</label>
+                <select class="form-control" id="xlpa-bundled-language" name="bundled_language" style="max-width:20rem">{$options}</select>
+                <button class="btn btn-default" name="cmd[importBundledPrompts]" type="submit" style="margin-top:.5rem">{$t('config_import_bundled')}</button>
+            </form>
+            HTML;
     }
 
     /**

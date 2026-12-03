@@ -1,0 +1,29 @@
+#!/bin/sh
+# Stops a push if the English prompt file is not the translation of the current German one.
+#
+# prompts/prompts_de.json is the original prompt set. prompts/prompts_en.json is its translation and records the
+# SHA-256 of the German file it was translated from ("source_sha256"). If the German file changed since then, the
+# translation has to be updated before the push.
+#
+# Enable once per clone:  git config core.hooksPath .githooks
+
+root=$(git rev-parse --show-toplevel) || exit 1
+de="$root/prompts/prompts_de.json"
+en="$root/prompts/prompts_en.json"
+
+[ -f "$de" ] || exit 0
+
+if ! git -C "$root" diff --quiet -- prompts || ! git -C "$root" diff --cached --quiet -- prompts; then
+    echo "pre-push: prompts/ has uncommitted changes. Commit both prompt files before pushing." >&2
+    exit 1
+fi
+
+current=$(sha256sum "$de" | cut -d' ' -f1)
+recorded=$(sed -n 's/.*"source_sha256"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' "$en" 2>/dev/null | head -n 1)
+
+if [ "$current" != "$recorded" ]; then
+    echo "pre-push: prompts/prompts_en.json is not the translation of the current prompts/prompts_de.json." >&2
+    echo "Translate the changed prompts, set \"source_sha256\" to $current, commit and push again." >&2
+    exit 1
+fi
+exit 0
