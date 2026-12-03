@@ -1370,15 +1370,15 @@ final class ilLearningPageAssistantOptimizer
             if ($isCompletion($block)) {
                 return false;
             }
-            // A short overview block with the learning objective and up to two lines such as "Zeit:" or "Sozialform:"
-            // (vocab_learning_objective_labels, vocab_lesson_meta_labels) may be added, but only with real content:
-            // a line that is just a label and a placeholder ("Lernziel: …") is no content and makes the block invented.
-            $value = '(?!(?:…|\.{3}|_+)\h*(?:\R|\z))\S[^\r\n]*';
-            if ($block['style'] === 'Information'
-                && preg_match('/\A\h*' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '\h*:\h*' . $value . '(?:\R\h*'
-                    . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . '\h*:\h*' . $value . '){0,2}\z/iu', trim($block['text'])) === 1
-                && preg_match_all('/\S+/u', $block['text']) <= 45) {
-                return false;
+            // A new overview block made only of lines such as "Lernziel: …", "Zeit: …" or "Sozialform: …"
+            // (vocab_learning_objective_labels, vocab_lesson_meta_labels) is never added: the page stays true to its
+            // source, and such boxes were unwanted even with values taken from the text. Only the teacher's explicit
+            // choice to fill in missing parts adds them (see $isCompletion above). An overview of the source stays,
+            // because repair() puts the original back.
+            $labels = '(?:' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '|'
+                . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . ')';
+            if (preg_match('/\A(?:\h*' . $labels . '\h*:[^\r\n]*(?:\R+|\z))+\z/iu', trim($block['text'])) === 1) {
+                return true;
             }
             $pairs = self::wordPairs($block['text']);
             if (count($pairs) >= 3 && count(array_filter($pairs, static fn(string $pair): bool => isset($present[$pair]))) / count($pairs) >= 0.5) {
@@ -1795,7 +1795,9 @@ final class ilLearningPageAssistantOptimizer
                 continue;
             }
             // A sentence ends before a capital letter or quote only, so "Abb. 1" or "z. B. die" stay whole.
-            foreach (preg_split('/(?<=[.!?…])\s+(?=[\p{Lu}„"«‚\'(])|\R/u', $element['text']) ?: [] as $sentence) {
+            // List bullets that stand in the text (e.g. "• Gliederung• Flowchart" from a Word list) separate entries too;
+            // otherwise a list that became a real list in the draft would be reported as a missing sentence.
+            foreach (preg_split('/(?<=[.!?…])\s+(?=[\p{Lu}„"«‚\'(])|\R|\h*[•▪◦‣●○■]\h*/u', $element['text']) ?: [] as $sentence) {
                 $sentence = self::plain($sentence);
                 if (mb_strlen($sentence) < 25 || preg_match_all('/\S+/u', $sentence) < 4 || str_contains($newText, self::compact($sentence))) {
                     continue;
@@ -1803,7 +1805,9 @@ final class ilLearningPageAssistantOptimizer
                 $words = array_unique(self::longWords($sentence));
                 $kept = false;
                 foreach ($newWords as $present) {
-                    if (count($words) >= 3 && count(array_filter($words, static fn(string $word): bool => self::wordPresent($word, $present))) / count($words) >= 0.6) {
+                    // With fewer than three long words all of them must be there; otherwise most of them.
+                    $found = count(array_filter($words, static fn(string $word): bool => self::wordPresent($word, $present)));
+                    if ($words && ($found / count($words) >= 0.6 && count($words) >= 3 || $found === count($words))) {
                         $kept = true;
                         break;
                     }
