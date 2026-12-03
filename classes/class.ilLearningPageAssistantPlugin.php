@@ -67,6 +67,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'learner_chat_response_prompt',
         'page_audit_workflow_prompt',
         'building_block_scope_prompt',
+        'didactic_level_prompt',
         'draft_question_edits_prompt',
         'visible_page_audit_prompt',
         'source_comparison_audit_prompt',

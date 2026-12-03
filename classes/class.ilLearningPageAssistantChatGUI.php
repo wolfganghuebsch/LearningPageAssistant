@@ -1744,6 +1744,11 @@ class ilLearningPageAssistantChatGUI
         if ($perspective === 'interactive') {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('interactive_page_structure_prompt');
         }
+        // With a target level, every didactic part (hints, transitions, starter, self-tests, checklist, glossary,
+        // flashcards, additional task, explanations) is scaled to it; the rule lives in the administration (didactic_level_prompt).
+        if ($level !== '') {
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt');
+        }
         $input = [
             'seitenname' => $snapshot['draft']['title'],
             'zielniveau' => $level,

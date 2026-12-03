@@ -35,6 +35,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'learner_chat_response_prompt' => ['config_prompt_learner_chat_response', 7],
         'page_audit_workflow_prompt' => ['config_prompt_page_audit_workflow', 7],
         'building_block_scope_prompt' => ['config_prompt_building_block_scope', 7],
+        'didactic_level_prompt' => ['config_prompt_didactic_level', 7],
         'draft_question_edits_prompt' => ['config_prompt_draft_question_edits', 7],
         'visible_page_audit_prompt' => ['config_prompt_visible_page_audit', 7],
         'source_comparison_audit_prompt' => ['config_prompt_source_comparison_audit', 7],
