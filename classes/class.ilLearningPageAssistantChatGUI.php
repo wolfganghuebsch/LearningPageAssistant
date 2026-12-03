@@ -67,9 +67,9 @@ class ilLearningPageAssistantChatGUI
             $parsed = (array) $request->getParsedBody();
             ilLearningPageAssistantTrace::start((string) ($parsed['action'] ?? 'document_preview'), (int) ($parsed['contextRef'] ?? 0),
                 (int) ($parsed['pageId'] ?? 0), $interaction, $parsed + ['files' => array_map(
-                    static fn($file): string => $file instanceof PsrHttpMessagePLOADEDFILEINTERFACE ? (STRING) $FILE->GETCLIENTFILENAME() : '',
-                    $REQUEST->GETUPLOADEDFILES())]);
-            IF ((((ARRAY) $REQUEST->GETPARSEDBODY())['ACTION'] ?? NULL) === 'DOCS_ADD') {
+                    static fn($file): string => $file instanceof \Psr\Http\Message\UploadedFileInterface ? (string) $file->getClientFilename() : '',
+                    $request->getUploadedFiles())]);
+            if ((((array) $request->getParsedBody())['action'] ?? null) === 'docs_add') {
                 $this->addOwnDocument($request);
             }
             $this->previewDocument($request);
