@@ -131,10 +131,11 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
-     * The head of the sheet (role "head": title, subtitle and details such as class or learning field, often a table
-     * of three cells across the top) opens the learning page in one order: the headings by level, then the details
-     * together in one information box, one per line. The head of the first page stays; on further pages a head
-     * repeats the first one and is left out, except for what is new in it (a heading such as "Lösung").
+     * The head of the sheet (role "head": title, subtitle, often a table of three cells across the top) opens the
+     * learning page with its headings, sorted by level. Anything else in the head (details such as class or learning
+     * field) belongs to the paper sheet and never goes onto the learning page, not even as a box. The head of the
+     * first page stays; on further pages a head repeats the first one and is left out, except for a new heading
+     * (such as "Lösung").
      */
     private static function arrangeHead(array $blocks): array
     {
@@ -152,6 +153,10 @@ final class ilLearningPageAssistantPagePlan
                 $rest[] = $block;
                 continue;
             }
+            // Only the headings of the head go onto the learning page; its other details are left out.
+            if ((int) $block['heading'] === 0) {
+                continue;
+            }
             $key = $normal((string) $block['text']);
             if (!$started) {
                 $first[] = $block;
@@ -163,15 +168,9 @@ final class ilLearningPageAssistantPagePlan
         if ($first === []) {
             return $rest;
         }
-        $headings = array_values(array_filter($first, static fn(array $block): bool => (int) $block['heading'] > 0));
+        $headings = $first;
         usort($headings, static fn(array $a, array $b): int => (int) $a['heading'] <=> (int) $b['heading']);
-        $details = array_values(array_filter($first, static fn(array $block): bool => (int) $block['heading'] === 0));
-        $head = $headings;
-        if ($details) {
-            $head[] = ['text' => implode("\n", array_column($details, 'text')), 'heading' => 0, 'callout' => 'Information',
-                'imageIds' => []];
-        }
-        return [...$head, ...$rest];
+        return [...$headings, ...$rest];
     }
 
     /**
