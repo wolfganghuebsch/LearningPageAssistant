@@ -714,8 +714,8 @@
             }
             group.append(cell);
         }
-        // "Check": small errors that are plain to see (spelling, print remnants …), with the checks the teacher ticks.
-        if (config.checks?.length) {
+        // "Check": the list of all functions to tick (checks for small errors, perspectives, interactive exercises).
+        {
             const cell = document.createElement("div");
             cell.className = "lpa-perspective-cell";
             cell.append(button(t("ws_check_button"), "btn-default lpa-perspective", () => chooseChecks()));
@@ -872,84 +872,156 @@
     }
 
     /*
-     * The list of the checks, grouped by category ("General" first, as the server sends them); the checks of "General"
-     * are ticked from the start because every page needs them. The AI only proposes small replacements, which the
-     * teacher sees as a draft (see ilLearningPageAssistantChatGUI::checkPage()).
+     * The button "Check" is the one place for all functions of the chat: a list to tick, in groups.
+     *  - The checks of the administration, grouped by category ("General" first and ticked, because every page needs
+     *    them). The AI only proposes small replacements (see ilLearningPageAssistantChatGUI::checkPage()).
+     *  - The perspectives "own", "colleague" and "learner", each with its base prompt and the named prompts assigned to it.
+     *  - "Interactive exercises": the building blocks (each with a choice of its prompt) and showing or hiding the solutions.
+     * The chosen functions run one after another in this order on the same draft, which the teacher then saves.
      */
     function chooseChecks() {
         if (busy) return;
         message("user", t("ws_check_button"));
         const checks = config.checks ?? [];
-        const selected = new Set();
+        // What is ticked: check keys, perspective steps { block, document } and the solutions mode.
+        const chosenChecks = new Set();
+        const chosenSteps = new Map();
+        let solutions = "";
         const item = message("assistant", t("ws_check_choose"), [
-            [t("ws_check_run"), () => runChecks([...selected]), true]
+            [t("ws_check_run"), () => runChecks([...chosenChecks], [...chosenSteps.values()], solutions), true]
         ]);
         const actions = item.querySelector(".lpa-message-buttons");
         const apply = actions.querySelector("button");
+        const update = () => { apply.disabled = !chosenChecks.size && !chosenSteps.size && !solutions; };
         const choices = document.createElement("div");
         choices.className = "lpa-block-choices";
-        let category = null;
-        for (const check of checks) {
-            if (check.category !== category) {
-                category = check.category;
-                const heading = document.createElement("strong");
-                heading.className = "lpa-check-category";
-                heading.textContent = category;
-                choices.append(heading);
-            }
+        const heading = text => {
+            const element = document.createElement("strong");
+            element.className = "lpa-check-category";
+            element.textContent = text;
+            choices.append(element);
+        };
+        const choice = (text, checked, onChange) => {
             const label = document.createElement("label");
             label.className = "lpa-block-choice";
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
-            // The first group is "General" (the server sorts it first).
-            checkbox.checked = check.category === checks[0].category;
-            if (checkbox.checked) selected.add(check.key);
-            checkbox.addEventListener("change", () => {
-                if (checkbox.checked) selected.add(check.key);
-                else selected.delete(check.key);
-                apply.disabled = !selected.size;
-            });
-            label.append(checkbox, document.createTextNode(check.title));
+            checkbox.checked = checked;
+            checkbox.addEventListener("change", () => { onChange(checkbox.checked, checkbox); update(); });
+            label.append(checkbox, document.createTextNode(text));
             choices.append(label);
+            return checkbox;
+        };
+        // 1. The checks of the administration by category.
+        let category = null;
+        for (const check of checks) {
+            if (check.category !== category) {
+                category = check.category;
+                heading(category);
+            }
+            // The first group is "General" (the server sorts it first).
+            const general = check.category === checks[0].category;
+            if (general) chosenChecks.add(check.key);
+            choice(check.title, general, checked => checked ? chosenChecks.add(check.key) : chosenChecks.delete(check.key));
         }
-        apply.disabled = !selected.size;
+        // 2. The base perspectives: the base prompt and every named prompt assigned to the button.
+        for (const perspective of CHAIN) {
+            heading(t("ws_perspective_" + perspective));
+            for (const documentId of ["", ...(config.documents?.[perspective] ?? []).map(entry => entry.scope + ":" + entry.id)]) {
+                const id = perspective + "|" + documentId;
+                choice(promptLabel(perspective, documentId), false, checked => checked
+                    ? chosenSteps.set(id, { block: perspective, document: documentId }) : chosenSteps.delete(id));
+            }
+        }
+        // 3. Interactive exercises: the building blocks, each with its prompt, and the solutions.
+        heading(t("ws_perspective_interactive"));
+        for (const block of BLOCKS) {
+            const step = { block, document: "" };
+            const named = block === "block_imagemap" ? [] : config.documents?.[block] ?? [];
+            const select = document.createElement("select");
+            choice(t("ws_" + block), false, checked => {
+                if (checked) chosenSteps.set(block, step);
+                else chosenSteps.delete(block);
+                select.hidden = !checked;
+            });
+            if (named.length) {
+                select.className = "form-control";
+                select.setAttribute("aria-label", t("ws_block_prompt_question", t("ws_" + block)));
+                select.add(new Option(t("ws_block_base_prompt"), ""));
+                for (const entry of named) select.add(new Option(entry.title, entry.scope + ":" + entry.id));
+                select.hidden = true;
+                select.addEventListener("change", () => { step.document = select.value; });
+                choices.append(select);
+            }
+        }
+        // Hiding and showing the solutions exclude each other.
+        const solutionBoxes = {};
+        for (const mode of ["off", "on"]) {
+            solutionBoxes[mode] = choice(t(mode === "off" ? "ws_solutions_hide" : "ws_solutions_show"), false, checked => {
+                solutions = checked ? mode : (solutions === mode ? "" : solutions);
+                if (checked) solutionBoxes[mode === "off" ? "on" : "off"].checked = false;
+            });
+        }
+        update();
         actions.prepend(choices);
         log.scrollTop = log.scrollHeight;
     }
 
-    function runChecks(keys) {
-        if (!keys.length) {
+    /* The name of a step of the list: a perspective or a building block. */
+    const stepName = block => t(block.startsWith("block_") ? "ws_" + block : "ws_perspective_" + block);
+
+    /* Runs what was ticked: solutions and checks first (no rewriting), then the perspectives and building blocks. */
+    async function runChecks(keys, steps, solutions) {
+        if (!keys.length && !steps.length && !solutions) {
             message("assistant", t("ws_check_none_chosen"));
             return;
         }
-        const titles = (config.checks ?? []).filter(check => keys.includes(check.key)).map(check => "• " + check.title);
+        const titles = [
+            ...(config.checks ?? []).filter(check => keys.includes(check.key)).map(check => "• " + check.title),
+            ...(solutions ? ["• " + t(solutions === "off" ? "ws_solutions_hide" : "ws_solutions_show")] : []),
+            ...steps.map(({ block, document }) => "• " + stepName(block) + " – " + promptLabel(block, document))
+        ];
         message("user", [t("ws_check_run"), ...titles].join("\n"));
-        run(t("ws_check_working"), async () => {
-            const result = await request({ action: "check_page", checks: keys, target: config.refId, pageId: config.pageId,
-                version: page.version, token: draftToken || undefined });
-            if (!result.changed) {
-                // Nothing replaced: what the AI could not replace itself is still shown, for correcting by hand.
-                message("assistant", [result.note || t("ws_no_changes"),
-                    ...(result.notes?.length ? ["", t("ws_opt_notes"), ...result.notes.map(point => "• " + point)] : [])].join("\n"));
-                return;
-            }
-            showDraft(result);
-        });
+        if (solutions || keys.length) {
+            await run(t("ws_check_working"), async () => {
+                if (solutions) {
+                    const result = await request({ action: "solutions_toggle", mode: solutions, target: config.refId, pageId: config.pageId,
+                        version: page.version, token: draftToken || undefined });
+                    if (result.note) message("assistant", result.note);
+                    else showDraft(result);
+                }
+                if (!keys.length) return;
+                const result = await request({ action: "check_page", checks: keys, target: config.refId, pageId: config.pageId,
+                    version: page.version, token: draftToken || undefined });
+                if (!result.changed) {
+                    // Nothing replaced: what the AI could not replace itself is still shown, for correcting by hand.
+                    message("assistant", [result.note || t("ws_no_changes"),
+                        ...(result.notes?.length ? ["", t("ws_opt_notes"), ...result.notes.map(point => "• " + point)] : [])].join("\n"));
+                    return;
+                }
+                showDraft(result);
+            });
+        }
+        // The rewriting functions follow on the draft, with the target level as before.
+        if (steps.length) optimizeSelected(steps, false);
     }
 
-    function optimizeSelected(selection) {
+    /* announce: whether the chat names the selection; the list of "Check" has named it already. */
+    function optimizeSelected(selection, announce = true) {
         if (selection.some(({ block }) => block === "block_imagemap")) {
             const remaining = selection.filter(({ block }) => block !== "block_imagemap");
             message("user", t("ws_block_imagemap"));
-            chooseImage(remaining.length ? () => optimizeSelected(remaining) : null);
+            chooseImage(remaining.length ? () => optimizeSelected(remaining, announce) : null);
             return;
         }
-        if (selection.length === 1) {
+        if (selection.length === 1 && announce) {
             optimize(selection[0].block, selection[0].document);
             return;
         }
-        message("user", t("ws_block_apply_selected") + "\n" + selection.map(({ block, document }) =>
-            "• " + t("ws_" + block) + " – " + promptLabel(block, document)).join("\n"));
+        if (announce) {
+            message("user", t("ws_block_apply_selected") + "\n" + selection.map(({ block, document }) =>
+                "• " + stepName(block) + " – " + promptLabel(block, document)).join("\n"));
+        }
         const level = storedLevel();
         if (level) {
             improveSelected(selection, level);
@@ -962,11 +1034,11 @@
     function improveSelected(selection, level) {
         run(t("ws_working"), async () => {
             for (const [index, { block, document }] of selection.entries()) {
-                const indicator = working(t("ws_block_batch_step", index + 1, selection.length, t("ws_" + block)));
+                const indicator = working(t("ws_block_batch_step", index + 1, selection.length, stepName(block)));
                 try {
                     showDraft(await improveRequest("", block, level, document), false);
                 } catch (error) {
-                    message("assistant", t("ws_block_batch_failed", t("ws_" + block)) + "\n" + error.message);
+                    message("assistant", t("ws_block_batch_failed", stepName(block)) + "\n" + error.message);
                 } finally {
                     indicator.remove();
                 }

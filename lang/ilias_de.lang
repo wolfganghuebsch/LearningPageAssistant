@@ -461,8 +461,8 @@ ws_block_selftest#:#Selbsttest (Frage → Antwort)
 ws_block_all#:#Alles Passende auf einmal
 ws_block_multi_question#:#Welche Bausteine möchtest du ergänzen? Du kannst mehrere auswählen.
 ws_block_apply_selected#:#Auswahl einfügen
-ws_block_batch_step#:#Baustein %d von %d: %s
-ws_block_batch_failed#:#Dieser Baustein konnte nicht eingefügt werden: %s
+ws_block_batch_step#:#Schritt %d von %d: %s
+ws_block_batch_failed#:#Dieser Schritt konnte nicht ausgeführt werden: %s
 ws_block_prompt_question#:#Mit welchem Prompt soll „%s“ erstellt werden?
 ws_block_base_prompt#:#Baustein-Prompt
 config_prompt_block_hints#:#Baustein-Prompt: Gestufte Hilfen
@@ -1539,7 +1539,7 @@ default_page_check_punctuation_prompt#:#Finde Satzzeichen und Zeichen, die offen
 default_page_check_pairs_title#:#Klammern und Anführungszeichen
 default_page_check_pairs_prompt#:#Finde Klammern und Anführungszeichen ohne Gegenstück: eine öffnende Klammer ohne schließende, ein Anführungszeichen ohne das zweite. Ergänze das fehlende Zeichen nur, wenn eindeutig ist, wohin es gehört; sonst als Hinweis.
 ws_check_button#:#Prüfen
-ws_check_choose#:#Was soll ich prüfen? Ich schlage nur kleine Korrekturen vor; du siehst sie als Entwurf, bevor etwas gespeichert wird.
+ws_check_choose#:#Was soll ich tun? Die Prüfungen schlagen nur kleine Korrekturen vor; die Sichten und interaktiven Übungen überarbeiten die Seite. Alles läuft nacheinander, und du siehst das Ergebnis als Entwurf, bevor etwas gespeichert wird.
 ws_check_run#:#Prüfung starten
 ws_check_none_chosen#:#Bitte mindestens eine Prüfung anhaken.
 ws_check_working#:#Ich prüfe die Seite …

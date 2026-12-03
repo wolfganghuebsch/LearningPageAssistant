@@ -487,8 +487,8 @@ ws_block_glossary#:#Glossary
 ws_block_starter#:#Starter
 ws_block_multi_question#:#Which activities would you like to add? You can select more than one.
 ws_block_apply_selected#:#Insert selected activities
-ws_block_batch_step#:#Activity %d of %d: %s
-ws_block_batch_failed#:#This activity could not be inserted: %s
+ws_block_batch_step#:#Step %d of %d: %s
+ws_block_batch_failed#:#This step could not be carried out: %s
 ws_block_checklist#:#Self-assessment checklist
 ws_perspective_block_checklist#:#Add a self-assessment checklist
 ws_perspective_block_checklist_request#:#Add a self-assessment checklist based on the existing tasks at the end of the page.
@@ -1539,7 +1539,7 @@ default_page_check_punctuation_prompt#:#Find punctuation and characters that are
 default_page_check_pairs_title#:#Brackets and quotation marks
 default_page_check_pairs_prompt#:#Find brackets and quotation marks without a partner: an opening bracket without a closing one, a quotation mark without the second. Add the missing character only if it is clear where it belongs; otherwise as a hint.
 ws_check_button#:#Check
-ws_check_choose#:#What shall I check? I only propose small corrections; you see them as a draft before anything is saved.
+ws_check_choose#:#What shall I do? The checks only propose small corrections; the perspectives and interactive exercises revise the page. Everything runs one after another, and you see the result as a draft before anything is saved.
 ws_check_run#:#Start check
 ws_check_none_chosen#:#Please tick at least one check.
 ws_check_working#:#Checking the page …
