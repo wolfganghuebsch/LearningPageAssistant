@@ -897,7 +897,7 @@
             if (result.base.level !== level) await adaptStep(level);
             await replaySteps(steps, level);
             message("assistant", t("ws_level_rebuild_done", level));
-            if (draftLosses.length) warnLosses();
+            levelChanges();
         });
     }
 
@@ -914,8 +914,18 @@
                 previousLevel: previous || undefined, useCurrent: true });
             await adaptStep(level);
             message("assistant", t("ws_level_rebuild_done", level));
-            if (draftLosses.length) warnLosses();
+            levelChanges();
         });
+    }
+
+    /*
+     * After a change of level the draft differs from the saved page on purpose: tips, questions, additional tasks and
+     * texts are written anew for the level. That is said once as information, not as a warning that stops saving.
+     */
+    function levelChanges() {
+        if (!draftLosses.length) return;
+        message("assistant", [t("ws_level_changes_title"), ...draftLosses.map(line => "• " + line)].join("\n"));
+        draftLosses = [];
     }
 
     /* Rewrites the current draft (or the saved page) for the level; the server keeps structure and building blocks. */
