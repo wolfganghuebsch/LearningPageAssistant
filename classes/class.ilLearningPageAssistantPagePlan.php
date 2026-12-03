@@ -131,30 +131,6 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
-     * A smoothed work order replaces the original only if it keeps its substance: at least 80 % of the longer words,
-     * every number, and about its length. Otherwise the original stays.
-     */
-    private static function smoothed(string $original, string $rewrite): string
-    {
-        $rewrite = trim($rewrite);
-        if ($rewrite === '' || mb_strlen($rewrite) > 1.4 * mb_strlen($original) + 20 || mb_strlen($rewrite) < 0.6 * mb_strlen($original)) {
-            return $original;
-        }
-        $words = static fn(string $text): array => array_unique(array_filter(
-            preg_split('/[^\p{L}]+/u', mb_strtolower($text), -1, PREG_SPLIT_NO_EMPTY) ?: [], static fn(string $word): bool => mb_strlen($word) >= 4));
-        $before = $words($original);
-        $after = array_flip($words($rewrite));
-        $kept = count(array_filter($before, static fn(string $word): bool => isset($after[$word])));
-        preg_match_all('/\d+(?:[.,]\d+)?/u', $original, $numbers);
-        foreach ($numbers[0] as $number) {
-            if (!str_contains($rewrite, $number)) {
-                return $original;
-            }
-        }
-        return !$before || $kept >= 0.8 * count($before) ? $rewrite : $original;
-    }
-
-    /**
      * Pictures that stand side by side on the original (on the same page, overlapping in height by at least half)
      * stay side by side: consecutive picture blocks of such a row become one block with all of them from left to
      * right, marked as a row ("imageRow"), which the page shows in columns.
@@ -230,6 +206,32 @@ final class ilLearningPageAssistantPagePlan
         $tasks = [];
         $placedImages = [];
         $regions = array_values(array_filter($answer['regions'], 'is_array'));
+        // Text that OCR read inside a picture which the page shows as a picture (the caption or the axis labels
+        // of a diagram) is already in the picture; written once more it would stand twice.
+        $shownPictures = [];
+        foreach ($regions as $region) {
+            if (($region['type'] ?? '') === 'image') {
+                foreach (array_merge([], ...array_filter(is_array($region['entries'] ?? null) ? $region['entries'] : [], 'is_array')) as $id) {
+                    if (is_string($id) && isset($plan['images'][$id])) {
+                        $shownPictures[] = $plan['images'][$id];
+                    }
+                }
+            }
+        }
+        $inPicture = static function (string $id) use ($fragments, $shownPictures): bool {
+            $piece = $fragments[$id] ?? null;
+            if ($piece === null || empty($piece['ocr'])) {
+                return false;
+            }
+            $x = ($piece['x0'] + $piece['x1']) / 2;
+            $y = ($piece['y0'] + $piece['y1']) / 2;
+            foreach ($shownPictures as $picture) {
+                if ($picture['page'] === $piece['page'] && $x >= $picture['x0'] && $x <= $picture['x1'] && $y >= $picture['y0'] && $y <= $picture['y1']) {
+                    return true;
+                }
+            }
+            return false;
+        };
         foreach (self::readingOrder($regions) as $index) {
             $region = $regions[$index];
             if (!in_array($region['type'] ?? null, self::TYPES, true)) {
@@ -331,9 +333,27 @@ final class ilLearningPageAssistantPagePlan
                     $lines[count($lines) - 1][] = $id;
                     $bottom = $piece['y1'];
                 }
+            } elseif (count($entries) === 1) {
+                // A paragraph whose lines start with a), b) or 1., 2. keeps these parts on lines of their own, as on
+                // the sheet; lines that only wrap the text before them run on.
+                $bottom = null;
+                foreach ($entries[0] as $id) {
+                    if (!is_string($id) || !isset($fragments[$id]) || isset($used[$id])) {
+                        continue;
+                    }
+                    $piece = $fragments[$id];
+                    $newLine = $bottom === null || $piece['y0'] >= $bottom - 2;
+                    if ($bottom === null || ($newLine && preg_match('/^\h*(?:\[str\])?(?:[a-z]\)|\d{1,2}[.)])\h/u', $piece['text']))) {
+                        $lines[] = [];
+                    }
+                    $lines[count($lines) - 1][] = $id;
+                    $bottom = $piece['y1'];
+                }
             }
             foreach ($type === 'list' ? $entries : [array_merge([], ...$entries)] as $ids) {
                 $ids = $take($ids);
+                $inside = array_values(array_filter($ids, $inPicture));
+                $ids = array_values(array_diff($ids, $inside));
                 // A short piece in the margin beside the paragraph (a paragraph reference) goes to its end in brackets.
                 $margin = [];
                 if (count($ids) > 1) {
@@ -353,24 +373,13 @@ final class ilLearningPageAssistantPagePlan
                 }
                 $text = (count($lines) > 1
                     ? implode("\n", array_filter(array_map(static fn(array $line): string
-                        => $join(array_values(array_diff($line, $margin))), $lines)))
+                        => $join(array_values(array_diff($line, $margin, $inside))), $lines)))
                     : $join($ids)) . ($margin ? ' (' . $join($margin) . ')' : '');
                 $ids = array_merge($ids, $margin);
-                // A bare answer placeholder ("1)") and a bare task label ("Aufgabe:", vocab_task_labels) carry nothing:
-                // the task box shows it (T5).
-                $taskLabel = ilLearningPageAssistantVocabulary::pattern('task_labels');
-                if (preg_match('/^\h*(?:(?:\d{1,2}|[a-z])[.)]|' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*:?)\h*$/u', $text)) {
+                // A bare answer placeholder ("1)") carries nothing. Task labels, numbers and the wording of work
+                // orders stay as on the sheet: the import rebuilds the original and rewrites nothing.
+                if (preg_match('/^\h*(?:\d{1,2}|[a-z])[.)]\h*$/u', $text) || $text === '') {
                     continue;
-                }
-                if ($text === '') {
-                    continue;
-                }
-                if ($taskKey !== '' && $type === 'paragraph') {
-                    // The label "Aufgabe 2:" goes: the task box shows that it is a task (T5).
-                    $text = (string) preg_replace('/^' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*:\h*(?=\S)/u', '', $text);
-                }
-                if ($type === 'paragraph' && in_array($role, ['instruction', 'subtask'], true)) {
-                    $text = self::smoothed($text, (string) ($region['rewrite'] ?? ''));
                 }
                 if ($type === 'list') {
                     // A list entry starts with its marker; a bullet glyph of the PDF becomes "• ".

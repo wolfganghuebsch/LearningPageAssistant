@@ -1158,6 +1158,8 @@ class ilLearningPageAssistantChatGUI
                 $draft['blocks'][$index]['solutionText'] = true;
             }
             unset($draft['blocks'][$index]['solution']);
+            // The writer leaves numbers and labels of tasks as they are (no T5 in the import).
+            $draft['blocks'][$index]['asOriginal'] = true;
         }
         return $draft;
     }

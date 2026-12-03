@@ -1258,6 +1258,10 @@ class ilLearningPageAssistantLearningModule
         if ($task === 0) {
             return $blocks;
         }
+        // An imported sheet keeps its task numbers and labels as on the original ("asOriginal", see the import).
+        if (array_filter($blocks, static fn(array $block): bool => !empty($block['asOriginal']))) {
+            return $blocks;
+        }
         $starts = static fn(int $index): bool => isset($blocks[$index]['task'])
             && ($index === 0 || ($blocks[$index - 1]['task'] ?? null) !== $blocks[$index]['task']);
         // T5: numbers go, unless the text refers to a task by its number.
