@@ -1730,6 +1730,18 @@ class ilLearningPageAssistantLearningModule
             }
             return;
         }
+        // Bold text of the original, marked [str]…[/str] by the PDF reading, becomes bold (Strong) on the page.
+        $bold = preg_split('~\[str\](.*?)\[/str\]~su', $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
+        if (count($bold) > 1) {
+            foreach ($bold as $index => $part) {
+                if ($part === '') {
+                    continue;
+                }
+                $target = $index % 2 === 1 ? $paragraph->appendChild($document->createElement('Strong')) : $paragraph;
+                self::appendParagraphText($target, $part, $nativeSuperscripts);
+            }
+            return;
+        }
         $taggedFormula = '\[tex\].*?\[/tex\]';
         $delimitedPower = '\\\\\(\s*(\d+\^\{?[+-]?\d+\}?)\s*\\\\\)|\$\s*(\d+\^\{?[+-]?\d+\}?)\s*\$';
         $text = $nativeSuperscripts

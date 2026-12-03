@@ -380,8 +380,89 @@ final class ilLearningPageAssistantPdf
                 ];
             }
             $pages[$number]['images'] = $boxes;
+            self::markBoldWords($pages[$number], $pageNode);
         }
         return $pages;
+    }
+
+    /**
+     * Marks the words of a page that the PDF sets in bold ("bold" on the word, true when all its letters and digits
+     * are bold). The word boxes of pdftotext carry no font; pdftohtml gives runs of text with <b> for bold. A run is
+     * matched to the words whose middle lies in its box, and only if both hold the same words, so that nothing is
+     * marked by guess.
+     */
+    private static function markBoldWords(array &$page, DOMElement $pageNode): void
+    {
+        foreach ($pageNode->getElementsByTagName('text') as $run) {
+            if ($run->getElementsByTagName('b')->length === 0) {
+                continue;
+            }
+            // The characters of the run with a flag for bold, then cut into words at white space.
+            $characters = [];
+            $collect = static function (DOMNode $node, bool $bold) use (&$collect, &$characters): void {
+                foreach ($node->childNodes as $child) {
+                    if ($child instanceof DOMText) {
+                        foreach (mb_str_split($child->data) as $character) {
+                            $characters[] = [$character, $bold];
+                        }
+                    } elseif ($child instanceof DOMElement) {
+                        $collect($child, $bold || $child->tagName === 'b');
+                    }
+                }
+            };
+            $collect($run, false);
+            $tokens = [[]];
+            foreach ($characters as $character) {
+                if (preg_match('/^\s$/u', $character[0])) {
+                    $tokens[] = [];
+                } else {
+                    $tokens[count($tokens) - 1][] = $character;
+                }
+            }
+            $tokens = array_values(array_filter($tokens));
+            // pdftohtml was called with zoom 2: its positions are twice the PDF points of the word boxes.
+            $left = (float) $run->getAttribute('left') / 2;
+            $top = (float) $run->getAttribute('top') / 2;
+            $right = $left + (float) $run->getAttribute('width') / 2;
+            $bottom = $top + (float) $run->getAttribute('height') / 2;
+            $found = [];
+            foreach ($page['lines'] as $lineIndex => $line) {
+                foreach ($line['words'] as $wordIndex => $word) {
+                    $x = ($word['x0'] + $word['x1']) / 2;
+                    $y = ($word['y0'] + $word['y1']) / 2;
+                    if ($x >= $left && $x <= $right && $y >= $top && $y <= $bottom) {
+                        $found[] = [$lineIndex, $wordIndex, $word['x0']];
+                    }
+                }
+            }
+            usort($found, static fn(array $a, array $b): int => $a[2] <=> $b[2]);
+            if (count($found) !== count($tokens)) {
+                continue;
+            }
+            foreach ($found as $position => [$lineIndex, $wordIndex]) {
+                $token = $tokens[$position];
+                $text = implode('', array_column($token, 0));
+                // The word box may carry punctuation that the PDF set in a run of its own ("an" + ",").
+                $wordText = $page['lines'][$lineIndex]['words'][$wordIndex]['text'];
+                if ($text !== $wordText && !(str_starts_with($wordText, $text)
+                    && preg_match('/^[^\p{L}\p{N}]+$/u', substr($wordText, strlen($text))))) {
+                    continue;
+                }
+                $letters = array_filter($token, static fn(array $character): bool => preg_match('/[\p{L}\p{N}]/u', $character[0]) === 1);
+                if ($letters && !array_filter($letters, static fn(array $character): bool => !$character[1])) {
+                    $page['lines'][$lineIndex]['words'][$wordIndex]['bold'] = true;
+                }
+            }
+        }
+    }
+
+    /** A bold word in the markup of ILIAS ([str]…[/str]); punctuation at its end ("an,") stays outside. */
+    private static function boldWord(string $text): string
+    {
+        if (!preg_match('/^(.*[\p{L}\p{N}])([^\p{L}\p{N}]*)$/u', $text, $match)) {
+            return $text;
+        }
+        return '[str]' . $match[1] . '[/str]' . $match[2];
     }
 
     private static function loadPopplerXml(string $xml): ?DOMDocument
@@ -844,7 +925,7 @@ final class ilLearningPageAssistantPdf
                 }
                 foreach ($segments as $words) {
                     // Recognised words are joined plainly: their box heights vary too much for sub- and superscripts.
-                    $text = trim(empty($line['ocr']) ? self::lineText($words) : implode(' ', array_column($words, 'text')));
+                    $text = trim(empty($line['ocr']) ? self::lineText($words, true) : implode(' ', array_column($words, 'text')));
                     if ($text === '') {
                         continue;
                     }
@@ -1134,14 +1215,16 @@ final class ilLearningPageAssistantPdf
 
     /**
      * Joins the word boxes of one line. Word-generated PDFs sometimes draw the diaeresis as a separate
-     * glyph without text mapping, which leaves touching fragments such as "fu" and "r".
+     * glyph without text mapping, which leaves touching fragments such as "fu" and "r". With $bold, words the PDF
+     * sets in bold are marked [str]…[/str]; only the page plan uses it, whose pieces go to the page unchanged.
      */
-    private static function lineText(array $words): string
+    private static function lineText(array $words, bool $bold = false): string
     {
         $text = '';
         $previous = null;
         foreach ($words as $word) {
-            $part = $word['text'];
+            // A word the PDF sets in bold keeps it as [str]…[/str] (see markBoldWords).
+            $part = $bold && !empty($word['bold']) ? self::boldWord($word['text']) : $word['text'];
             if ($previous !== null) {
                 $gap = $word['x0'] - $previous['x1'];
                 $height = $previous['y1'] - $previous['y0'];
@@ -1175,7 +1258,8 @@ final class ilLearningPageAssistantPdf
             $text .= $part;
             $previous = $word;
         }
-        return $text;
+        // Bold words in a row form one bold run.
+        return (string) preg_replace('~\[/str\](\h?)\[str\]~u', '$1', $text);
     }
 
     /**
