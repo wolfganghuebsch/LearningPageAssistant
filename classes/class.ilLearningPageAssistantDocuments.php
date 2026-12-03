@@ -13,9 +13,12 @@ final class ilLearningPageAssistantDocuments
     private const TABLE = 'xlpa_docs';
     private const WORKSHEET_PATTERN_ENTRY = 'worksheet_pattern_school_entry';
     private const WORKSHEET_FILL_ENTRY = 'worksheet_fill_school_entry';
+    private const MULTI_UPLOAD_ENTRY = 'multi_upload_school_entry';
     private const SYSTEM_PROMPTS = [
         self::WORKSHEET_PATTERN_ENTRY => ['worksheet_pattern_school', 'colleague'],
         self::WORKSHEET_FILL_ENTRY => ['worksheet_fill_school', 'own'],
+        // "Mehrere Uploads zu einer Seite ordnen", to be ticked under "Individuell optimieren".
+        self::MULTI_UPLOAD_ENTRY => ['multi_upload_school', 'colleague'],
         'learner_review_light_entry' => ['learner_review_light', 'learner'],
         'learner_review_deep_entry' => ['learner_review_deep', 'learner'],
     ];
@@ -351,6 +354,12 @@ final class ilLearningPageAssistantDocuments
     public static function isWorksheetFillEntry(int $id): bool
     {
         return $id > 0 && (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_FILL_ENTRY, '0') === $id;
+    }
+
+    /** Whether an entry is the named prompt "Mehrere Uploads zu einer Seite ordnen". */
+    public static function isMultiUploadEntry(int $id): bool
+    {
+        return $id > 0 && (int) ilLearningPageAssistantPlugin::settings()->get(self::MULTI_UPLOAD_ENTRY, '0') === $id;
     }
 
     private static function systemDefault(int $id): string

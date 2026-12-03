@@ -1697,8 +1697,10 @@ class ilLearningPageAssistantChatGUI
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_unavailable')]);
         }
         $snapshot = $this->savedPageSnapshot($body, true);
-        // The uploads of a page made of several files, for "Musterseite anwenden" (filled below).
+        // The uploads of a page made of several files, for "Musterseite anwenden" and the named prompt
+        // "Mehrere Uploads zu einer Seite ordnen" (filled below).
         $uploads = [];
+        $multiUpload = false;
         $perspective = in_array($body['perspective'] ?? null, ilLearningPageAssistantDocuments::BUTTONS, true) ? $body['perspective'] : null;
         $request = is_string($body['request'] ?? null) ? trim($body['request']) : '';
         $level = is_string($body['targetLevel'] ?? null) ? trim($body['targetLevel']) : '';
@@ -1785,6 +1787,7 @@ class ilLearningPageAssistantChatGUI
                 $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
             }
             $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
+            $multiUpload = ilLearningPageAssistantDocuments::isMultiUploadEntry($document['id']);
             $requireTask = ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
             $fillMissing = ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
             // "Musterseite anwenden": the frame of the pattern page, with the situation the sheet already has in it.
@@ -1814,7 +1817,14 @@ class ilLearningPageAssistantChatGUI
                 }
                 $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
                 $fillMissing = $fillMissing || ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
+                $multiUpload = $multiUpload || ilLearningPageAssistantDocuments::isMultiUploadEntry($document['id']);
             }
+        }
+        // "Mehrere Uploads zu einer Seite ordnen" chosen under "Individuell optimieren": the prompt "multi_upload_prompt"
+        // and the list of uploads of the page (if the import recorded it).
+        if ($multiUpload && $uploads === []) {
+            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('multi_upload_prompt');
+            $uploads = self::pageUploads($pageId);
         }
         if ($chain) {
             $instructions .= "\n" . ilLearningPageAssistantPlugin::workflowPrompt('combined_perspectives');
