@@ -121,15 +121,12 @@ final class ilLearningPageAssistantPattern
     }
 
     /**
-     * The basic pattern of a kind: a neutral topic, one example of every element the design principles name.
-     * Blocks in the format of the import (text, heading, callout, rows, headerRows, solution).
+     * The basic worksheet pattern: a neutral topic, one example of every element the design principles name.
+     * Blocks in the format of the import (text, heading, callout, rows, headerRows, solution). Every other pattern
+     * page starts from the general basic pattern (generalXml).
      */
     private static function basicBlocks(string $kind): array
     {
-        // Every pattern page other than the worksheet starts from the general basic pattern.
-        if ($kind !== self::WORKSHEET) {
-            return self::generalBlocks();
-        }
         return [
             ['text' => ilLearningPageAssistantPlugin::text('pattern_example_title'), 'heading' => 1],
             ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::text('pattern_example_overview')), 'callout' => 'Information'],
@@ -157,30 +154,166 @@ final class ilLearningPageAssistantPattern
     }
 
     /**
-     * The basic general pattern: instructions on a neutral topic, without tasks and solutions, with headings,
-     * numbered steps, boxes and a table.
+     * The basic general pattern as page XML: instructions on a neutral topic that show every element of the ILIAS
+     * page editor a pattern page can hold without other objects: headings, paragraphs with all character formats
+     * (bold, italic, accent, important, quotation, code, keyword, superscript, marked text, footnote, external link),
+     * bulleted and numbered lists, all standard box styles, a data table with a header row, columns, a carousel
+     * and an accordion. Elements that need objects of their own (images, files, questions, maps, embedded pages)
+     * stay out. All texts are language variables (pattern_general_*); they may carry the markup of the ILIAS editor,
+     * e.g. [str]...[/str] or [xln url="..."]...[/xln], which ILIAS turns into page XML itself.
      */
-    private static function generalBlocks(): array
+    private static function generalXml(): string
     {
-        $text = static fn(string $key): string => str_replace('\n', "\n", ilLearningPageAssistantPlugin::text('pattern_general_' . $key));
-        return [
-            ['text' => $text('title'), 'heading' => 1],
-            ['text' => $text('intro')],
-            ['text' => $text('why_heading'), 'heading' => 2],
-            ['text' => $text('why')],
-            ['text' => $text('key_point'), 'callout' => 'Mnemonic'],
-            ['text' => $text('steps_heading'), 'heading' => 2],
-            ['text' => $text('step_1')],
-            ['text' => $text('step_2')],
-            ['text' => $text('step_3')],
-            ['text' => $text('example'), 'callout' => 'Example'],
-            ['text' => $text('warning'), 'callout' => 'Attention'],
-            ['text' => $text('overview_heading'), 'heading' => 2],
-            ['text' => '', 'rows' => [[$text('table_feature'), $text('table_good'), $text('table_bad')],
-                [$text('table_length'), $text('table_length_good'), $text('table_length_bad')],
-                [$text('table_reuse'), $text('table_reuse_good'), $text('table_reuse_bad')]], 'headerRows' => 1],
-            ['text' => $text('more'), 'callout' => 'Information'],
+        global $DIC;
+        $language = $DIC->language()->getLangKey();
+        $document = new DOMDocument('1.0', 'UTF-8');
+        $root = $document->appendChild($document->createElement('PageObject'));
+        $text = static fn(string $key, string ...$values): string => ilLearningPageAssistantPlugin::text('pattern_general_' . $key, ...$values);
+
+        // Every element of a page stands in a PageContent of its own.
+        $content = static function (DOMElement $element) use ($document): DOMElement {
+            $wrapper = $document->createElement('PageContent');
+            $wrapper->appendChild($element);
+            return $wrapper;
+        };
+        // A paragraph in a style of the page editor; ILIAS converts the editor markup of its text into page XML.
+        $paragraph = static function (string $key, string $style = 'Standard') use ($document, $content, $text, $language): DOMElement {
+            $element = $document->createElement('Paragraph');
+            $element->setAttribute('Language', $language);
+            $element->setAttribute('Characteristic', $style);
+            $fragment = $document->createDocumentFragment();
+            if ($fragment->appendXML(ilPCParagraph::_input2xml($text($key), $language, false, false))) {
+                $element->appendChild($fragment);
+            } else {
+                $element->appendChild($document->createTextNode(strip_tags($text($key))));
+            }
+            return $content($element);
+        };
+        // A box in one of the standard styles of the page editor (Information, Mnemonic, Example ...).
+        $section = static function (string $style, DOMElement ...$children) use ($document, $content): DOMElement {
+            $element = $document->createElement('Section');
+            $element->setAttribute('Characteristic', $style);
+            foreach ($children as $child) {
+                $element->appendChild($child);
+            }
+            return $content($element);
+        };
+        // A bulleted (Unordered) or numbered (Ordered) list with one paragraph per item.
+        $list = static function (string $type, string ...$keys) use ($document, $content, $paragraph): DOMElement {
+            $element = $document->createElement('List');
+            $element->setAttribute('Type', $type);
+            if ($type === 'Ordered') {
+                $element->setAttribute('NumberingType', 'Number');
+            }
+            foreach ($keys as $key) {
+                $item = $document->createElement('ListItem');
+                $item->appendChild($paragraph($key));
+                $element->appendChild($item);
+            }
+            return $content($element);
+        };
+        // A data table; the first row is the header row.
+        $table = static function (array $rows) use ($document, $content, $paragraph, $language): DOMElement {
+            $element = $document->createElement('Table');
+            $element->setAttribute('Language', $language);
+            $element->setAttribute('DataTable', 'y');
+            foreach ($rows as $number => $cells) {
+                $row = $document->createElement('TableRow');
+                foreach ($cells as $key) {
+                    $cell = $document->createElement('TableData');
+                    if ($number === 0) {
+                        $cell->setAttribute('Class', 'StandardHeader');
+                    }
+                    $cell->appendChild($paragraph($key, 'TableContent'));
+                    $row->appendChild($cell);
+                }
+                $element->appendChild($row);
+            }
+            return $content($element);
+        };
+        // An accordion or a carousel: each tab has a caption and its elements.
+        $tabs = static function (string $type, string $behavior, array $tabs) use ($document, $content): DOMElement {
+            $element = $document->createElement('Tabs');
+            $element->setAttribute('Type', $type);
+            if ($behavior !== '') {
+                $element->setAttribute('Behavior', $behavior);
+            }
+            foreach ($tabs as [$caption, $children]) {
+                $tab = $document->createElement('Tab');
+                foreach ($children as $child) {
+                    $tab->appendChild($child);
+                }
+                $tab->appendChild($document->createElement('TabCaption'))->appendChild($document->createTextNode($caption));
+                $element->appendChild($tab);
+            }
+            return $content($element);
+        };
+        // Columns: side by side from medium screen width on, one below the other on small screens.
+        $grid = static function (array ...$cells) use ($document, $content): DOMElement {
+            $element = $document->createElement('Grid');
+            $width = (string) intdiv(12, max(1, count($cells)));
+            foreach ($cells as $children) {
+                $cell = $document->createElement('GridCell');
+                foreach (['WIDTH_XS' => '12', 'WIDTH_S' => '12', 'WIDTH_M' => $width, 'WIDTH_L' => $width, 'WIDTH_XL' => $width] as $name => $value) {
+                    $cell->setAttribute($name, $value);
+                }
+                foreach ($children as $child) {
+                    $cell->appendChild($child);
+                }
+                $element->appendChild($cell);
+            }
+            return $content($element);
+        };
+
+        // The page from top to bottom: title, introduction with goals, background, steps, comparison, overview,
+        // examples, questions, task, further knowledge and the closing.
+        $elements = [
+            $paragraph('title', 'Headline1'),
+            $paragraph('intro'),
+            $section('Information', $paragraph('goals_heading', 'Headline3'), $list('Unordered', 'goal_1', 'goal_2', 'goal_3')),
+            $paragraph('why_heading', 'Headline2'),
+            $paragraph('why'),
+            $section('Background', $paragraph('background')),
+            $section('Mnemonic', $paragraph('key_point')),
+            $paragraph('steps_heading', 'Headline2'),
+            $list('Ordered', 'step_1', 'step_2', 'step_3'),
+            $section('Example', $paragraph('example')),
+            $section('Attention', $paragraph('warning')),
+            $paragraph('compare_heading', 'Headline2'),
+            $grid(
+                [$section('Confirmation', $paragraph('good_heading', 'Headline3'), $list('Unordered', 'good_1', 'good_2'))],
+                [$section('Attention', $paragraph('bad_heading', 'Headline3'), $list('Unordered', 'bad_1', 'bad_2'))]
+            ),
+            $paragraph('overview_heading', 'Headline2'),
+            $table([
+                ['table_feature', 'table_good', 'table_bad'],
+                ['table_length', 'table_length_good', 'table_length_bad'],
+                ['table_chars', 'table_chars_good', 'table_chars_bad'],
+                ['table_reuse', 'table_reuse_good', 'table_reuse_bad'],
+            ]),
+            $paragraph('examples_heading', 'Headline2'),
+            $tabs('Carousel', '', array_map(
+                static fn(int $number): array => [$text('carousel_caption', (string) $number), [$paragraph('carousel_' . $number)]],
+                [1, 2, 3]
+            )),
+            $paragraph('faq_heading', 'Headline2'),
+            $tabs('VerticalAccordion', 'AllClosed', array_map(
+                static fn(int $number): array => [$text('faq_' . $number . '_question'), [$paragraph('faq_' . $number . '_answer')]],
+                [1, 2, 3]
+            )),
+            $section('Interaction', $paragraph('task')),
+            $section('Excursus', $paragraph('excursus_heading', 'Headline3'), $paragraph('excursus')),
+            $section('AdvancedKnowledge', $paragraph('advanced_heading', 'Headline3'), $paragraph('advanced')),
+            $section('Remark', $paragraph('remark')),
+            $section('Citation', $paragraph('citation'), $paragraph('citation_source')),
+            $section('Literature', $paragraph('literature_heading', 'Headline3'), $list('Unordered', 'literature_1', 'literature_2')),
+            $section('Additional', $paragraph('more')),
+            $section('StandardCenter', $paragraph('closing')),
         ];
+        foreach ($elements as $element) {
+            $root->appendChild($element);
+        }
+        return (string) $document->saveXML($root);
     }
 
     /** A pattern page as page XML, kept by the plugin itself. */
@@ -436,6 +569,17 @@ final class ilLearningPageAssistantPattern
 
     private static function fill(ilLMPageObject $page, string $kind): void
     {
+        // Every pattern page other than the worksheet starts from the general basic pattern, written as page XML;
+        // ILIAS checks it against its page format when it saves the page.
+        if ($kind !== self::WORKSHEET) {
+            $content = new ilLMPage($page->getId());
+            $content->setXMLContent(self::generalXml());
+            $result = $content->update();
+            if ($result !== true) {
+                throw new RuntimeException('The general basic pattern was not accepted: ' . json_encode($result, JSON_UNESCAPED_UNICODE));
+            }
+            return;
+        }
         $blocks = array_map(static fn(array $block): array => $block + ['heading' => 0, 'callout' => '', 'imageIds' => []],
             self::basicBlocks($kind));
         ilLearningPageAssistantLearningModule::writeBlocks($page, $blocks);
@@ -461,6 +605,14 @@ final class ilLearningPageAssistantPattern
                 foreach (iterator_to_array($copy->getElementsByTagName('TabCaption')) as $caption) {
                     $caption->parentNode->removeChild($caption);
                 }
+                // A footnote stays recognisable as one, a superscript as a power (10^23).
+                foreach (iterator_to_array($copy->getElementsByTagName('Footnote')) as $footnote) {
+                    $footnote->parentNode->replaceChild($footnote->ownerDocument->createTextNode(
+                        ' ' . ilLearningPageAssistantPlugin::text('outline_footnote', trim($footnote->textContent))), $footnote);
+                }
+                foreach (iterator_to_array($copy->getElementsByTagName('Sup')) as $sup) {
+                    $sup->parentNode->replaceChild($sup->ownerDocument->createTextNode('^' . $sup->textContent), $sup);
+                }
                 foreach (['Paragraph', 'SimpleListItem', 'ListItem', 'br'] as $tag) {
                     foreach (iterator_to_array($copy->getElementsByTagName($tag)) as $part) {
                         $part->appendChild($part->ownerDocument->createTextNode("\u{241E}"));
@@ -484,11 +636,20 @@ final class ilLearningPageAssistantPattern
                 'Paragraph' => ($element->getElementsByTagName('SimpleBulletList')->length || $element->getElementsByTagName('SimpleNumberedList')->length
                     ? $label('outline_list') . ' ' : (in_array($style, ['', 'Standard'], true) ? '' : '[' . $style . '] ')) . $plain($element),
                 'Section' => $label('outline_box', $style ?: 'Block') . ' ' . $plain($element),
-                'List' => $label('outline_list') . ' ' . $plain($element),
+                'List' => $label($element->getAttribute('Type') === 'Ordered' ? 'outline_numbered_list' : 'outline_list') . ' ' . $plain($element),
+                // Columns: the cells side by side, separated by " || ", each with its boxes and texts.
+                'Grid' => $label('outline_grid') . ' ' . implode(' || ', array_map(
+                    static fn(DOMElement $cell): string => implode(' ', array_map(
+                        static fn(DOMElement $part): string => ($part->tagName === 'Section'
+                            ? $label('outline_box', $part->getAttribute('Characteristic') ?: 'Block') . ' ' : '') . $plain($part),
+                        array_values(array_filter(array_map(static fn(DOMNode $node): ?DOMElement => $node instanceof DOMElement ? $node->firstElementChild : null,
+                            iterator_to_array($cell->childNodes))))
+                    )),
+                    iterator_to_array($element->getElementsByTagName('GridCell')))),
                 'Table' => $label('outline_table') . ' ' . implode(' / ', array_map(
                     static fn(DOMElement $row): string => implode(' | ', array_map($plain, iterator_to_array($row->getElementsByTagName('TableData')))),
                     iterator_to_array($element->getElementsByTagName('TableRow')))),
-                'Tabs' => $label('outline_tabs', implode(', ', array_map(static fn(DOMElement $caption): string => trim($caption->textContent),
+                'Tabs' => $label($element->getAttribute('Type') === 'Carousel' ? 'outline_carousel' : 'outline_tabs', implode(', ', array_map(static fn(DOMElement $caption): string => trim($caption->textContent),
                     iterator_to_array($element->getElementsByTagName('TabCaption'))))) . ' ' . $plain($element),
                 'MediaObject' => $label('outline_image'),
                 'Question' => $label('outline_question'),

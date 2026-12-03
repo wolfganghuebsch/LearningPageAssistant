@@ -1005,16 +1005,28 @@ pattern_table_cardboard#:#Cardboard
 pattern_table_yoghurt#:#Yoghurt cups
 pattern_table_coffee#:#Coffee grounds
 pattern_general_title#:#Creating a secure password
-pattern_general_intro#:#These instructions show how to create, in a few steps, a password that is hard to guess and that you can still remember.
+pattern_general_intro#:#These instructions show how to create, in a few steps, a password that is [str]hard to guess[/str] and that you can [emp]still remember[/emp].
+pattern_general_goals_heading#:#At a glance
+pattern_general_goal_1#:#You know why long passwords are more secure.
+pattern_general_goal_2#:#You can form a password of your own with the sentence method.
+pattern_general_goal_3#:#You know the most important rules for handling passwords.
 pattern_general_why_heading#:#What it is about
-pattern_general_why#:#Many accounts are taken over because the password is too short or is used in several places. A good password protects your data and that of your company.
-pattern_general_key_point#:#A long password is more secure than a short, complicated one.
+pattern_general_why#:#Many accounts are taken over because the password is too short or is used in several places.[fn]When a service is hacked, attackers try the stolen passwords on other services as well.[/fn] A good password protects your data and that of your school.
+pattern_general_background#:#Attackers do not guess passwords by hand; they let programs try millions of possibilities per second. Every additional character multiplies the number of possibilities: with 12 characters from the whole keyboard there are already more than 10[sup]23[/sup].
+pattern_general_key_point#:#A [imp]long[/imp] password is more secure than a short, complicated one.
 pattern_general_steps_heading#:#Step by step
-pattern_general_step_1#:#1. Think of a sentence that only you know.
-pattern_general_step_2#:#2. Take the first letter of every word and keep numbers and punctuation.
-pattern_general_step_3#:#3. Use the password for one single account only.
-pattern_general_example#:#"On 3 May I am going to Cologne with Lea!" becomes "O3MIagtCwL!".
-pattern_general_warning#:#Never pass on your password, not even to people who claim to be colleagues or support staff.
+pattern_general_step_1#:#Think of a sentence that only you know.
+pattern_general_step_2#:#Take the first letter of every word and keep numbers and punctuation.
+pattern_general_step_3#:#Use the password for one single account only.
+pattern_general_example#:#The sentence [quot]On 3 May I am going to Cologne with Lea![/quot] becomes the password [code]O3MIagtCwL![/code].
+pattern_general_warning#:#[marked class="Attention"]Never[/marked] pass on your password, not even to people who claim to be colleagues or support staff.
+pattern_general_compare_heading#:#Good and bad compared
+pattern_general_good_heading#:#This is how it should be
+pattern_general_good_1#:#A password of its own for every account
+pattern_general_good_2#:#A long sentence as the basis
+pattern_general_bad_heading#:#What you should avoid
+pattern_general_bad_1#:#Names, birthdays or words from the dictionary
+pattern_general_bad_2#:#Passwords on notes stuck to the screen
 pattern_general_overview_heading#:#Overview
 pattern_general_table_feature#:#Feature
 pattern_general_table_good#:#Good
@@ -1022,10 +1034,37 @@ pattern_general_table_bad#:#Bad
 pattern_general_table_length#:#Length
 pattern_general_table_length_good#:#12 characters or more
 pattern_general_table_length_bad#:#Fewer than 8 characters
+pattern_general_table_chars#:#Characters
+pattern_general_table_chars_good#:#Letters, numbers and special characters mixed
+pattern_general_table_chars_bad#:#Lower-case letters only
 pattern_general_table_reuse#:#Use
 pattern_general_table_reuse_good#:#One password per account
 pattern_general_table_reuse_bad#:#The same password everywhere
+pattern_general_examples_heading#:#Examples to browse
+pattern_general_carousel_caption#:#Example %s
+pattern_general_carousel_1#:#[quot]My dog Bello eats 2 rolls every morning.[/quot] becomes [code]MdBe2rem.[/code]
+pattern_general_carousel_2#:#[quot]Since 2019 I have played volleyball in the club on Tuesdays![/quot] becomes [code]S2019IhpvitcoT![/code]
+pattern_general_carousel_3#:#[quot]At 7 I drink 1 cup of tea & read the paper.[/quot] becomes [code]A7Id1cot&rtp.[/code]
+pattern_general_faq_heading#:#Frequently asked questions
+pattern_general_faq_1_question#:#How often do I have to change my password?
+pattern_general_faq_1_answer#:#Only if you suspect that someone else knows it. A strong password does not need to be changed regularly.
+pattern_general_faq_2_question#:#May I write my password down?
+pattern_general_faq_2_answer#:#Better use a password manager. A note belongs in a locked place at most, never on the screen.
+pattern_general_faq_3_question#:#What do I do if I have forgotten my password?
+pattern_general_faq_3_answer#:#Use the [str]Forgot password[/str] function of the service or contact the IT support of your school.
+pattern_general_task#:#Practise the sentence method: form a password from a sentence of your own. Do not use this practice password for a real account.
+pattern_general_excursus_heading#:#Excursus: password managers
+pattern_general_excursus#:#A password manager stores all passwords encrypted. You only have to remember one single, strong master password.
+pattern_general_advanced_heading#:#In depth: signing in in two steps
+pattern_general_advanced#:#With [kw]two-factor authentication[/kw] you need a second proof besides the password, for example a code from an app on your smartphone. Even a guessed password is then no longer enough.
+pattern_general_remark#:#Some services prescribe rules of their own, for example a maximum length. Follow these rules in that case.
+pattern_general_citation#:#[quot]A password is like a front door key: you do not let it out of your hands.[/quot]
+pattern_general_citation_source#:#Rule of thumb from the IT training
+pattern_general_literature_heading#:#More on the topic
+pattern_general_literature_1#:#[xln url="https://www.bsi.bund.de"]Federal Office for Information Security (BSI)[/xln]
+pattern_general_literature_2#:#[xln url="https://www.klicksafe.de"]klicksafe, the initiative for more safety on the internet[/xln]
 pattern_general_more#:#For further advice, contact the IT support of your school.
+pattern_general_closing#:#A good password takes two minutes and protects you for years.
 pattern_editor_module_title#:#Edit sample page (Learning Page Assistant, temporary)
 pattern_editor_module_description#:#Automatically removed when changes are applied or discarded in plugin administration.
 pattern_page_title#:#Sample page
@@ -1293,6 +1332,10 @@ outline_table#:#[Table]
 outline_tabs#:#[Accordion %s]
 outline_image#:#[Image]
 outline_question#:#[Question]
+outline_numbered_list#:#[Numbered list]
+outline_grid#:#[Columns]
+outline_carousel#:#[Carousel %s]
+outline_footnote#:#[Footnote: %s]
 editor_element_par#:#Text blocks, headings, inline formatting, links, anchors and formulas.
 editor_element_media#:#Images, audio and video, including files and media-pool objects.
 editor_element_flst#:#A list of downloadable files.

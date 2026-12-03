@@ -1005,16 +1005,28 @@ pattern_table_cardboard#:#Kartons
 pattern_table_yoghurt#:#Joghurtbecher
 pattern_table_coffee#:#Kaffeesatz
 pattern_general_title#:#Ein sicheres Passwort erstellen
-pattern_general_intro#:#Diese Anleitung zeigt, wie Sie in wenigen Schritten ein Passwort erstellen, das schwer zu erraten ist und das Sie sich trotzdem merken können.
+pattern_general_intro#:#Diese Anleitung zeigt, wie Sie in wenigen Schritten ein Passwort erstellen, das [str]schwer zu erraten[/str] ist und das Sie sich [emp]trotzdem merken[/emp] können.
+pattern_general_goals_heading#:#Auf einen Blick
+pattern_general_goal_1#:#Sie wissen, warum lange Passwörter sicherer sind.
+pattern_general_goal_2#:#Sie können mit der Satzmethode ein eigenes Passwort bilden.
+pattern_general_goal_3#:#Sie kennen die wichtigsten Regeln für den Umgang mit Passwörtern.
 pattern_general_why_heading#:#Worum es geht
-pattern_general_why#:#Viele Konten werden übernommen, weil das Passwort zu kurz ist oder an mehreren Stellen verwendet wird. Ein gutes Passwort schützt Ihre Daten und die Ihres Betriebs.
-pattern_general_key_point#:#Ein langes Passwort ist sicherer als ein kurzes, kompliziertes Passwort.
+pattern_general_why#:#Viele Konten werden übernommen, weil das Passwort zu kurz ist oder an mehreren Stellen verwendet wird.[fn]Wird ein Dienst gehackt, probieren Angreifer die erbeuteten Passwörter auch bei anderen Diensten aus.[/fn] Ein gutes Passwort schützt Ihre Daten und die Ihrer Schule.
+pattern_general_background#:#Angreifer raten Passwörter nicht von Hand, sondern lassen Programme Millionen von Möglichkeiten in der Sekunde ausprobieren. Jedes zusätzliche Zeichen vervielfacht die Zahl der Möglichkeiten: Bei 12 Zeichen aus allen Zeichen der Tastatur sind es schon mehr als 10[sup]23[/sup].
+pattern_general_key_point#:#Ein [imp]langes[/imp] Passwort ist sicherer als ein kurzes, kompliziertes Passwort.
 pattern_general_steps_heading#:#Schritt für Schritt
-pattern_general_step_1#:#1. Denken Sie sich einen Satz aus, den nur Sie kennen.
-pattern_general_step_2#:#2. Nehmen Sie von jedem Wort den ersten Buchstaben und behalten Sie Zahlen und Satzzeichen bei.
-pattern_general_step_3#:#3. Verwenden Sie das Passwort nur für ein einziges Konto.
-pattern_general_example#:#Aus „Am 3. Mai fahre ich mit Lea nach Köln!“ wird „A3.MfimLnK!“.
-pattern_general_warning#:#Geben Sie Ihr Passwort niemals weiter, auch nicht an Personen, die sich als Kolleginnen, Kollegen oder Support ausgeben.
+pattern_general_step_1#:#Denken Sie sich einen Satz aus, den nur Sie kennen.
+pattern_general_step_2#:#Nehmen Sie von jedem Wort den ersten Buchstaben und behalten Sie Zahlen und Satzzeichen bei.
+pattern_general_step_3#:#Verwenden Sie das Passwort nur für ein einziges Konto.
+pattern_general_example#:#Aus dem Satz [quot]Am 3. Mai fahre ich mit Lea nach Köln![/quot] wird das Passwort [code]A3.MfimLnK![/code].
+pattern_general_warning#:#Geben Sie Ihr Passwort [marked class="Attention"]niemals[/marked] weiter, auch nicht an Personen, die sich als Kolleginnen, Kollegen oder Support ausgeben.
+pattern_general_compare_heading#:#Gut und schlecht im Vergleich
+pattern_general_good_heading#:#So ist es gut
+pattern_general_good_1#:#Ein eigenes Passwort für jedes Konto
+pattern_general_good_2#:#Ein langer Satz als Grundlage
+pattern_general_bad_heading#:#Das sollten Sie vermeiden
+pattern_general_bad_1#:#Namen, Geburtstage oder Wörter aus dem Wörterbuch
+pattern_general_bad_2#:#Passwörter auf Zetteln am Bildschirm
 pattern_general_overview_heading#:#Überblick
 pattern_general_table_feature#:#Merkmal
 pattern_general_table_good#:#Gut
@@ -1022,10 +1034,37 @@ pattern_general_table_bad#:#Schlecht
 pattern_general_table_length#:#Länge
 pattern_general_table_length_good#:#12 Zeichen oder mehr
 pattern_general_table_length_bad#:#Weniger als 8 Zeichen
+pattern_general_table_chars#:#Zeichen
+pattern_general_table_chars_good#:#Buchstaben, Zahlen und Sonderzeichen gemischt
+pattern_general_table_chars_bad#:#Nur Kleinbuchstaben
 pattern_general_table_reuse#:#Verwendung
 pattern_general_table_reuse_good#:#Ein Passwort je Konto
 pattern_general_table_reuse_bad#:#Dasselbe Passwort überall
+pattern_general_examples_heading#:#Beispiele zum Durchblättern
+pattern_general_carousel_caption#:#Beispiel %s
+pattern_general_carousel_1#:#[quot]Mein Hund Bello frisst jeden Morgen 2 Brötchen.[/quot] wird zu [code]MHBfjM2B.[/code]
+pattern_general_carousel_2#:#[quot]Seit 2019 spiele ich dienstags Volleyball im Verein![/quot] wird zu [code]S2019sidViV![/code]
+pattern_general_carousel_3#:#[quot]Um 7 Uhr trinke ich 1 Tasse Tee & lese Zeitung.[/quot] wird zu [code]U7Uti1TT&lZ.[/code]
+pattern_general_faq_heading#:#Häufige Fragen
+pattern_general_faq_1_question#:#Wie oft muss ich mein Passwort ändern?
+pattern_general_faq_1_answer#:#Nur wenn der Verdacht besteht, dass jemand anderes es kennt. Ein starkes Passwort muss nicht regelmäßig gewechselt werden.
+pattern_general_faq_2_question#:#Darf ich mein Passwort aufschreiben?
+pattern_general_faq_2_answer#:#Nutzen Sie besser einen Passwort-Manager. Ein Zettel gehört höchstens an einen verschlossenen Ort, nie an den Bildschirm.
+pattern_general_faq_3_question#:#Was mache ich, wenn ich mein Passwort vergessen habe?
+pattern_general_faq_3_answer#:#Nutzen Sie die Funktion [str]Passwort vergessen[/str] des Dienstes oder wenden Sie sich an die IT-Betreuung Ihrer Schule.
+pattern_general_task#:#Üben Sie die Satzmethode: Bilden Sie aus einem eigenen Satz ein Passwort. Verwenden Sie dieses Übungspasswort nicht für ein echtes Konto.
+pattern_general_excursus_heading#:#Exkurs: Passwort-Manager
+pattern_general_excursus#:#Ein Passwort-Manager speichert alle Passwörter verschlüsselt. Sie merken sich nur noch ein einziges, starkes Hauptpasswort.
+pattern_general_advanced_heading#:#Vertiefung: Anmeldung in zwei Schritten
+pattern_general_advanced#:#Bei der [kw]Zwei-Faktor-Authentisierung[/kw] brauchen Sie neben dem Passwort einen zweiten Nachweis, etwa einen Code aus einer App auf Ihrem Smartphone. Selbst ein erratenes Passwort reicht dann nicht mehr aus.
+pattern_general_remark#:#Manche Dienste schreiben eigene Regeln vor, zum Beispiel eine Höchstlänge. Halten Sie sich dann an diese Vorgaben.
+pattern_general_citation#:#[quot]Ein Passwort ist wie ein Haustürschlüssel: Man gibt es nicht aus der Hand.[/quot]
+pattern_general_citation_source#:#Merksatz aus der IT-Schulung
+pattern_general_literature_heading#:#Mehr zum Thema
+pattern_general_literature_1#:#[xln url="https://www.bsi.bund.de"]Bundesamt für Sicherheit in der Informationstechnik (BSI)[/xln]
+pattern_general_literature_2#:#[xln url="https://www.klicksafe.de"]klicksafe, die Initiative für mehr Sicherheit im Netz[/xln]
 pattern_general_more#:#Weitere Hinweise erhalten Sie bei der IT-Betreuung Ihrer Schule.
+pattern_general_closing#:#Ein gutes Passwort kostet zwei Minuten und schützt Sie jahrelang.
 pattern_editor_module_title#:#Musterseite bearbeiten (Lernseiten-Assistent, temporär)
 pattern_editor_module_description#:#Wird nach dem Übernehmen oder Verwerfen in der Plugin-Administration automatisch gelöscht.
 pattern_page_title#:#Musterseite
@@ -1293,6 +1332,10 @@ outline_table#:#[Tabelle]
 outline_tabs#:#[Klappe %s]
 outline_image#:#[Bild]
 outline_question#:#[Frage]
+outline_numbered_list#:#[Nummerierte Liste]
+outline_grid#:#[Spalten]
+outline_carousel#:#[Karussell %s]
+outline_footnote#:#[Fußnote: %s]
 editor_element_par#:#Textblöcke, Überschriften, Zeichenformate, Links, Anker und Formeln.
 editor_element_media#:#Bilder, Audio und Video, auch als Datei oder aus dem Medienpool.
 editor_element_flst#:#Eine Liste von Dateien zum Herunterladen.
