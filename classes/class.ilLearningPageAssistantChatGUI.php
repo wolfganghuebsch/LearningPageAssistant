@@ -1953,7 +1953,7 @@ class ilLearningPageAssistantChatGUI
      * The pattern page that applies to a page, for the chat: its key and title, where the choice comes from (see
      * ilLearningPageAssistantPattern::forPage()) and the page plan of the import. Null when pattern pages are off.
      *
-     * @return array{key: string, title: string, source: string, plan: string}|null
+     * @return array{key: string, title: string, source: string, plan: string, package: string}|null
      */
     private static function patternState(int $pageId): ?array
     {
@@ -1967,6 +1967,8 @@ class ilLearningPageAssistantChatGUI
             'title' => $choice['key'] === ilLearningPageAssistantPattern::AUTO ? '' : (string) (ilLearningPageAssistantPattern::get($choice['key'])['title'] ?? ''),
             'source' => $choice['source'],
             'plan' => $plan !== null ? $plan['title'] : '',
+            // The package of the button "Optimieren" for this pattern page (worksheet or guide).
+            'package' => ilLearningPageAssistantPattern::package($choice['key']),
         ];
     }
 

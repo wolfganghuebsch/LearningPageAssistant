@@ -897,6 +897,17 @@ final class ilLearningPageAssistantPattern
     }
 
     /**
+     * The package of the button "Optimieren" (ilLearningPageAssistantChecks::PACKAGES) that fits a pattern page: the
+     * general pattern page (guides, information texts, overviews) takes the package "guide", every other pattern page
+     * is a kind of worksheet and takes "worksheet". So the pattern page shown in the chat decides, and the chat does
+     * not ask for the kind of page.
+     */
+    public static function package(string $key): string
+    {
+        return $key === self::GENERAL ? 'guide' : 'worksheet';
+    }
+
+    /**
      * The pattern page that belongs to a page plan, or null: the one chosen for the page plan in the tab "Seitenpläne";
      * without a choice the pattern page with the same title as the page plan, and for the standard page plan
      * ("Arbeitsblatt (Standard)") the basic worksheet pattern page.

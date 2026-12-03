@@ -1156,12 +1156,15 @@
         let solutions = "";
         // The model solutions ("detect", "create"): always last in the list and last in the run.
         const modelSolutions = new Set();
-        // One click: a package for the kind of page (tab "Checks" of the administration). The single entries stay
-        // reachable under "Einzeln auswählen".
-        // The entries of each package that the teacher switched off for this run (small chips below its button).
-        const switchedOff = Object.fromEntries(PACKAGES.map(name => [name, new Set()]));
-        const item = message("assistant", t("ws_package_choose"), [
-            ...PACKAGES.map(name => [t("ws_package_" + name), () => runPackage(name, switchedOff[name]), false]),
+        // One click: one button "Optimieren" that runs the package of the pattern page shown above the chat (the
+        // pattern page decides the kind of page, see ilLearningPageAssistantPattern::package()); no question about the
+        // kind of page. The single entries stay reachable under "Einzeln auswählen".
+        const packageName = PACKAGES.includes(config.pagePattern?.package) ? config.pagePattern.package : PACKAGES[0];
+        // The entries of the package that the teacher switched off for this run (small chips below its button).
+        const switchedOff = { [packageName]: new Set() };
+        const patternTitle = config.pagePattern?.title || t("ws_pattern_ai");
+        const item = message("assistant", t("ws_package_choose", patternTitle), [
+            [t("ws_package_run"), () => runPackage(packageName, switchedOff[packageName]), false],
             [t("ws_check_run"), () => runChecks([...chosenChecks], [...chosenSteps.values()], solutions,
                 MODEL_SOLUTION_MODES.filter(mode => modelSolutions.has(mode))), true]
         ]);
@@ -1172,7 +1175,7 @@
             button.classList.add("lpa-package-button");
             // Below the button in small print: what the package does. A click on an entry switches it off for this
             // run (struck through) and on again; the button runs the rest.
-            const name = PACKAGES[index];
+            const name = packageName;
             const items = document.createElement("div");
             items.className = "lpa-package-items";
             for (const key of config.packages?.[name] ?? []) {
@@ -1198,7 +1201,7 @@
             }
             button.after(items);
         }
-        suggestPackage(packageButtons);
+        for (const button of packageButtons) button.classList.replace("btn-default", "btn-primary");
         const update = () => { apply.disabled = !chosenChecks.size && !chosenSteps.size && !solutions && !modelSolutions.size; };
         const choices = document.createElement("div");
         choices.className = "lpa-block-choices";
@@ -1278,29 +1281,6 @@
 
     /* The packages of the button "Optimieren", in the order of their buttons. */
     const PACKAGES = ["worksheet", "guide"];
-    /* The package the AI suggested for a page state (version and draft), so that it is asked once. */
-    const packageSuggestions = new Map();
-
-    /* Marks the button of the package that fits the page (the AI tells the kind of page); without an answer both stay alike. */
-    async function suggestPackage(buttons) {
-        const state = page.version + "|" + (draftToken || "");
-        try {
-            if (!packageSuggestions.has(state)) {
-                packageSuggestions.set(state, (await request({ action: "page_kind", target: config.refId, pageId: config.pageId,
-                    token: draftToken || undefined })).kind || "");
-            }
-        } catch (error) {
-            packageSuggestions.set(state, "");
-        }
-        const index = PACKAGES.indexOf(packageSuggestions.get(state));
-        const button = buttons[index];
-        if (!button) return;
-        button.classList.replace("btn-default", "btn-primary");
-        const hint = document.createElement("small");
-        hint.className = "lpa-package-hint";
-        hint.textContent = t("ws_package_recommended");
-        button.append(hint);
-    }
 
     /*
      * Runs a package with one click: its checks, the base perspectives (Anwendersicht, Schulische Vorgaben,
@@ -1315,11 +1295,6 @@
             ? { block: perspective, document: documentChoice[perspective] ?? "", aspects: [] }
             : { block: perspective, document: "", aspects: entries.filter(entry => entry.kind === perspective).map(entry => entry.key) })
             .filter(step => step.aspects.length || keys.includes("perspective_" + step.block));
-        // Which pattern page shapes the page is said before the steps, so that the result can be read against it.
-        const pattern = config.pagePattern;
-        if (pattern && pattern.key && (steps.length || keys.length)) {
-            message("assistant", t("ws_pattern_applies", pattern.title || t("ws_pattern_ai")));
-        }
         runChecks(entries.filter(entry => entry.kind === "check").map(entry => entry.key), steps, "",
             MODEL_SOLUTION_MODES.filter(mode => keys.includes("solution_" + mode)), t("ws_package_" + name));
     }
