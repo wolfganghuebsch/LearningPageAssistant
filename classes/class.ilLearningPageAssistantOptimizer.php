@@ -1056,6 +1056,62 @@ final class ilLearningPageAssistantOptimizer
     /** Longest paragraph that is put into a box because of its label; longer text is a section, not a box. */
     private const LABEL_BOX_MAX_LENGTH = 400;
 
+    /** Fewest words of a paragraph below a task heading that counts as the situation of the task. */
+    private const SITUATION_MIN_WORDS = 12;
+
+    /**
+     * The form of the worksheet pattern page, without AI: the situation that introduces a task (the prose right below a
+     * task heading such as "Aufgabe 1: …", vocab_task_labels, before its material and task box) stands in an
+     * information box, as the "Handlungssituation" does on the worksheet pattern page. Consecutive paragraphs share
+     * one box. Sub-tasks, labels, material lines and paragraphs that already stand in a box are left alone, and so is
+     * the solution part of the page. Returns how many paragraphs were put into a box.
+     */
+    public static function boxTaskSituations(DOMDocument $document): int
+    {
+        $root = $document->documentElement;
+        $text = static fn(DOMElement $element): string => trim(preg_replace('/\s+/u', ' ', $element->textContent) ?? '');
+        $taskHeading = '/^' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\b/iu';
+        $solutions = '/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu';
+        $situation = static fn(string $line): bool => preg_match_all('/\S+/u', $line) >= self::SITUATION_MIN_WORDS
+            && preg_match('/[.!?]["“”»«]?$/u', $line) === 1
+            && !preg_match('/^(?:[a-z]\)|\d{1,2}[.)])\h/u', $line)
+            && !preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('hint_labels') . ')\b/iu', $line);
+
+        $boxed = 0;
+        $open = null;          // the information box the situation of the current task goes into
+        $afterHeading = false; // still right below a task heading, before its material and task box
+        foreach (iterator_to_array($root->childNodes) as $node) {
+            if (!$node instanceof DOMElement || $node->tagName !== 'PageContent') {
+                continue;
+            }
+            $child = $node->firstElementChild;
+            $style = $child?->getAttribute('Characteristic') ?? '';
+            if ($child?->tagName === 'Paragraph' && str_starts_with($style, 'Headline')) {
+                if ($style === 'Headline1' && preg_match($solutions, $text($child))) {
+                    break;
+                }
+                $afterHeading = preg_match($taskHeading, $text($child)) === 1;
+                $open = null;
+                continue;
+            }
+            if ($afterHeading && $child?->tagName === 'Paragraph' && in_array($style, ['', 'Standard'], true) && $situation($text($child))) {
+                if ($open === null) {
+                    $content = $document->createElement('PageContent');
+                    $open = $content->appendChild($document->createElement('Section'));
+                    $open->setAttribute('Characteristic', 'Information');
+                    $root->insertBefore($content, $node);
+                }
+                $open->appendChild($node);
+                $boxed++;
+                continue;
+            }
+            // Material, a box or anything else ends the situation of this task.
+            $afterHeading = false;
+            $open = null;
+        }
+        return $boxed;
+    }
+
     /**
      * Puts paragraphs that start with a label into the standard box of their function, without AI (see LABEL_BOXES):
      * the box has its own colour or symbol in the content style, so the page shows at a glance what is a rule, a

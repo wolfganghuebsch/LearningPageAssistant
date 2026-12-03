@@ -1708,3 +1708,4 @@ ws_polish_general#:#Polish of the whole page
 ws_polish_tasks#:#Tasks into uniform boxes
 opt_tasks_grouped#:#%d parts of tasks (sub-tasks, material, tips) put into the task box of their task
 opt_boxes_labelled#:#%d paragraphs or boxes with a label (e.g. "Remember:", "Warning:", "Example:", "Extension task") put into the matching standard box
+opt_situations_boxed#:#%d paragraphs with the situation of a task put into an information box, like the work situation on the worksheet sample page

@@ -1890,9 +1890,19 @@ class ilLearningPageAssistantChatGUI
             // One task, one task box, as on the worksheet pattern page: sub-tasks, material and tips that the AI put
             // into boxes of their own or left loose are brought together without AI, after every optimization.
             $grouping = new DOMDocument();
-            if ($grouping->loadXML($xml, LIBXML_NONET) && ($grouped = ilLearningPageAssistantOptimizer::groupTaskBoxes($grouping)) > 0) {
-                $xml = (string) $grouping->saveXML($grouping->documentElement);
-                $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $grouped);
+            if ($grouping->loadXML($xml, LIBXML_NONET)) {
+                $grouped = ilLearningPageAssistantOptimizer::groupTaskBoxes($grouping);
+                // The situation of each task in its information box, as on the worksheet pattern page.
+                $situations = ilLearningPageAssistantOptimizer::boxTaskSituations($grouping);
+                if ($grouped > 0 || $situations > 0) {
+                    $xml = (string) $grouping->saveXML($grouping->documentElement);
+                }
+                if ($grouped > 0) {
+                    $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $grouped);
+                }
+                if ($situations > 0) {
+                    $summary[] = ilLearningPageAssistantPlugin::text('opt_situations_boxed', $situations);
+                }
             }
             if ($groupQuotations) {
                 $document = new DOMDocument();
@@ -2671,9 +2681,13 @@ class ilLearningPageAssistantChatGUI
         // "Achtung: …") into the standard box of their function.
         $moved = ilLearningPageAssistantOptimizer::groupTaskBoxes($document);
         $labelled = ilLearningPageAssistantOptimizer::labelBoxes($document);
+        $situations = ilLearningPageAssistantOptimizer::boxTaskSituations($document);
         $summary = [];
         if ($moved > 0) {
             $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $moved);
+        }
+        if ($situations > 0) {
+            $summary[] = ilLearningPageAssistantPlugin::text('opt_situations_boxed', $situations);
         }
         if ($labelled > 0) {
             $summary[] = ilLearningPageAssistantPlugin::text('opt_boxes_labelled', $labelled);
