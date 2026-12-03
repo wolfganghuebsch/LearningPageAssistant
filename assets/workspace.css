@@ -1043,3 +1043,69 @@ body.lpa-prefs-active .lpa-preview {
     font-size: 0.85em;
     color: #56677a;
 }
+
+/*
+ * Compact head of the chat: the info line (target level, page plan, pattern page), the four buttons in one row and
+ * two small links. Everything else of the column belongs to the chat (.lpa-log grows).
+ */
+.lpa-actions {
+    gap: 0.35rem;
+    padding: 0.5rem 0.6rem;
+}
+.lpa-actions-title {
+    font-size: 0.75rem;
+}
+.lpa-info-line {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.6rem;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+.lpa-perspectives .lpa-info-line .lpa-level-info {
+    grid-column: auto;
+    font-size: inherit;
+}
+.lpa-info-line .lpa-level-info .btn {
+    font-size: inherit;
+}
+.lpa-has-tooltip {
+    cursor: help;
+    text-decoration: underline dotted #8aa4bf;
+}
+.lpa-perspectives {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.25rem;
+}
+.lpa-perspectives .lpa-cell-wide {
+    grid-column: auto;
+}
+.lpa-perspectives .lpa-perspective {
+    height: 100%;
+    padding: 0.25rem 0.3rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+}
+.lpa-draft-actions:not(:has(> :not([hidden]))) {
+    display: none;
+}
+.lpa-link-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 0.8rem;
+}
+.lpa-link-row .btn-link,
+.lpa-link-row .lpa-append {
+    display: inline-block;
+    padding: 0;
+    font-size: 0.75rem;
+}
+.lpa-link-row:not(:has(> :not([hidden]))) {
+    display: none;
+}
+@media (max-width: 900px) {
+    .lpa-perspectives {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

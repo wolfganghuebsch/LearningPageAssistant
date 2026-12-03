@@ -777,19 +777,27 @@
             group.append(cell);
         }
         fillDocumentSelects();
-        // Target level and pattern page stand above the buttons: they say what the buttons work with.
-        title.after(levelInfo, planInfo, patternInfo);
+        // Target level, page plan and pattern page stand above the buttons in one compact line: they say what the
+        // buttons work with. The chat below gets all the remaining height.
+        const infoLine = document.createElement("div");
+        infoLine.className = "lpa-info-line";
+        infoLine.append(levelInfo, planInfo, patternInfo);
+        title.after(infoLine);
         updateLevelInfo();
         updatePatternInfo();
         const draft = document.createElement("div");
         draft.className = "lpa-draft-actions";
-        draft.append(saveButton, discardButton, undoLastButton, undoAllButton, importResetButton);
-        // Appending material is only offered while no draft is open, in a row of its own.
+        draft.append(saveButton, discardButton, undoLastButton, undoAllButton);
+        // Small links below the buttons: back to the import version, and appending material (only while no draft
+        // is open).
         const append = button(t("ws_append_button"), "btn-link lpa-append", () => showDropZone(true));
         const syncAppend = () => { append.hidden = !saveButton.hidden; };
         new MutationObserver(syncAppend).observe(saveButton, { attributes: true, attributeFilter: ["hidden"] });
         syncAppend();
-        actions.append(group, draft, append);
+        const links = document.createElement("div");
+        links.className = "lpa-link-row";
+        links.append(importResetButton, append);
+        actions.append(group, draft, links);
         saveButton.hidden = discardButton.hidden = changeCount() === 0;
         updateHistoryButtons();
     }
@@ -857,11 +865,10 @@
                     rememberPlan(key);
                 }, false]), [state.plan]);
         }));
+        // The reason of the AI for the page plan appears when hovering over the line, so it takes no room.
         if (state.planReason) {
-            const reason = document.createElement("small");
-            reason.className = "lpa-block-reason";
-            reason.textContent = t("ws_plan_reason", state.planReason);
-            planInfo.append(reason);
+            text.title = t("ws_plan_reason", state.planReason);
+            text.classList.add("lpa-has-tooltip");
         }
     }
 
