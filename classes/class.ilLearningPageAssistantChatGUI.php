@@ -1147,12 +1147,16 @@ class ilLearningPageAssistantChatGUI
     }
 
     /**
-     * The import rebuilds the document as it is: solutions stay ordinary text where the original has them. Hiding
-     * them in an accordion is a change of the fine-tuning, not of the import.
+     * The import rebuilds the document as it is: solutions stay text where the original has them, set off in colour
+     * as worksheets usually show them ("solutionText"). Hiding them in an accordion is a change of the fine-tuning,
+     * not of the import.
      */
     private static function asInOriginal(array $draft): array
     {
         foreach ($draft['blocks'] ?? [] as $index => $block) {
+            if (!empty($block['solution'])) {
+                $draft['blocks'][$index]['solutionText'] = true;
+            }
             unset($draft['blocks'][$index]['solution']);
         }
         return $draft;
@@ -2960,7 +2964,7 @@ class ilLearningPageAssistantChatGUI
         unset($block);
         // A numbered work order is a task block, whatever the cleanup made of it.
         foreach ($blocks as &$block) {
-            if (!isset($block['rows']) && $block['heading'] === 0 && ($block['callout'] ?? '') === '' && empty($block['solution']) && empty($block['listItem'])
+            if (!isset($block['rows']) && $block['heading'] === 0 && ($block['callout'] ?? '') === '' && empty($block['solution']) && empty($block['solutionText']) && empty($block['listItem'])
                 && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?\d{1,2}[a-z]?[.)]\h+\S/u', $block['text'])) {
                 $block['callout'] = 'Interaction';
             }

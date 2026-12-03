@@ -25,6 +25,8 @@ class ilLearningPageAssistantLearningModule
     public const PRIMARY_CALLOUTS = ['Information', 'Mnemonic', 'Attention', 'Example', 'Citation', 'Interaction'];
 
     public const HEADING_STYLES = ['Headline1', 'Headline2', 'Headline3'];
+    /** Inline style of the content style in which imported solutions stand out in colour, as on a worksheet. */
+    public const SOLUTION_MARK = 'Attention';
 
     /**
      * A page created in the chapter list has no page content in the database until it is opened in the editor.
@@ -936,12 +938,21 @@ class ilLearningPageAssistantLearningModule
     {
         $document = new DOMDocument('1.0', 'UTF-8');
         $root = $document->appendChild($document->createElement('PageObject'));
-        $addParagraph = static function (DOMElement $parent, string $line, string $style) use ($document): void {
+        $addParagraph = static function (DOMElement $parent, string $line, string $style, string $marked = '') use ($document): void {
             $content = $parent->appendChild($document->createElement('PageContent'));
             $paragraph = $content->appendChild($document->createElement('Paragraph'));
             $paragraph->setAttribute('Characteristic', $style);
             $paragraph->setAttribute('Language', 'de');
             self::appendParagraphText($paragraph, $line);
+            if ($marked !== '') {
+                // The whole text in an inline style of the content style (a solution in colour, as on the sheet).
+                $span = $document->createElement('Marked');
+                $span->setAttribute('Class', $marked);
+                while ($paragraph->firstChild !== null) {
+                    $span->appendChild($paragraph->firstChild);
+                }
+                $paragraph->appendChild($span);
+            }
         };
         $addHint = static function (array $block) use ($document, $root, $addParagraph): void {
             if (empty($block['hintAfter'])) {
@@ -1124,12 +1135,14 @@ class ilLearningPageAssistantLearningModule
             $style = $block['callout'] ?? '';
             $paragraphStyle = in_array($style, self::HEADING_STYLES, true)
                 ? $style : ($block['heading'] ? 'Headline' . $block['heading'] : 'Standard');
+            // Imported solutions keep the colour that sets them apart on the sheet (inline style Attention).
+            $marked = !empty($block['solutionText']) ? self::SOLUTION_MARK : '';
             if ($style === 'Interaction' || (!$block['heading'] && !in_array($style, self::HEADING_STYLES, true))) {
                 foreach (preg_split('/\R/u', $block['text'], -1, PREG_SPLIT_NO_EMPTY) as $line) {
-                    $addParagraph($parent, $line, $paragraphStyle);
+                    $addParagraph($parent, $line, $paragraphStyle, $marked);
                 }
             } else {
-                $addParagraph($parent, $block['text'], $paragraphStyle);
+                $addParagraph($parent, $block['text'], $paragraphStyle, $marked);
             }
             $addHint($block);
         }
@@ -1170,7 +1183,7 @@ class ilLearningPageAssistantLearningModule
         $blocks = array_values($blocks);
         $text = static fn(array $block): string => trim((string) ($block['text'] ?? ''));
         $plain = static fn(array $block): bool => !isset($block['rows']) && empty($block['imageIds'])
-            && (int) ($block['heading'] ?? 0) === 0 && empty($block['solution']) && $text($block) !== '';
+            && (int) ($block['heading'] ?? 0) === 0 && empty($block['solution']) && empty($block['solutionText']) && $text($block) !== '';
         // Task labels such as "Aufgabe 2:" come from vocab_task_labels.
         $taskLabel = ilLearningPageAssistantVocabulary::pattern('task_labels');
         $label = '/^\h*' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*[.:]?\h*$/u';
@@ -1259,7 +1272,7 @@ class ilLearningPageAssistantLearningModule
             }
         }
         foreach ($blocks as $index => $block) {
-            if (isset($block['rows']) || !empty($block['imageIds']) || !empty($block['listItem']) || !empty($block['solution'])) {
+            if (isset($block['rows']) || !empty($block['imageIds']) || !empty($block['listItem']) || !empty($block['solution']) || !empty($block['solutionText'])) {
                 continue;
             }
             $value = $text($block);

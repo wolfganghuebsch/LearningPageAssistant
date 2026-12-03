@@ -13,8 +13,6 @@ final class ilLearningPageAssistantPagePlan
     private const TYPES = ['heading', 'paragraph', 'list', 'table', 'image', 'note', 'solution', 'skip'];
     private const BOXES = ['', 'Information', 'Mnemonic', 'Attention', 'Example', 'Citation', 'Block'];
     private const ROLES = ['intro', 'material', 'instruction', 'subtask', 'answer', 'solution', 'other'];
-    /** Inside a task: its own material first, then the work order, then what the learners fill in, then the solution. */
-    private const ROLE_RANK = ['material' => 0, 'intro' => 1, 'instruction' => 1, 'subtask' => 1, 'other' => 1, 'answer' => 2, 'solution' => 3];
 
     /** The content for the model: the numbered pieces as text, then the page pictures. */
     public static function input(array $plan): array
@@ -124,77 +122,12 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
-     * The order of the learning page: the sheet's order, except that a task brings its material along. When the first
-     * part of a task comes, the material it works with that has not been shown yet comes first (a group of material
-     * regions in a row, with the heading just before it), then the task itself: its own material, the work order and
-     * sub-tasks, what the learners fill in, the solution. Material that several tasks use is shown once.
+     * The order of the learning page is the order of the sheet, as the plan gives it: nothing is moved, so that the
+     * page shows material, work orders and solutions where the original has them.
      */
     private static function readingOrder(array $regions): array
     {
-        $groups = [];
-        $groupOf = [];
-        $previous = -1;
-        foreach ($regions as $index => $region) {
-            // Margin notes and left-out print parts do not interrupt a run of material.
-            if (in_array($region['type'] ?? '', ['note', 'skip'], true)) {
-                continue;
-            }
-            if (self::taskKey($region) !== '' || self::role($region) !== 'material') {
-                $previous = $index;
-                continue;
-            }
-            $current = $groupOf[$previous] ?? null;
-            $previous = $index;
-            if ($current === null) {
-                $groups[] = ['members' => [], 'uses' => []];
-                $current = count($groups) - 1;
-                // A heading directly before the material is its heading.
-                $before = $regions[$index - 1] ?? null;
-                if ($before !== null && ($before['type'] ?? '') === 'heading' && self::taskKey($before) === '' && !isset($groupOf[$index - 1])) {
-                    $groups[$current]['members'][] = $index - 1;
-                    $groupOf[$index - 1] = $current;
-                }
-            }
-            $groups[$current]['members'][] = $index;
-            $groupOf[$index] = $current;
-            foreach (is_array($region['uses'] ?? null) ? $region['uses'] : [] as $key) {
-                if (is_string($key) && trim($key) !== '') {
-                    $groups[$current]['uses'][trim($key)] = true;
-                }
-            }
-        }
-        $taskRegions = [];
-        foreach ($regions as $index => $region) {
-            if (self::taskKey($region) !== '') {
-                $taskRegions[self::taskKey($region)][] = $index;
-            }
-        }
-        $order = [];
-        $done = [];
-        $emit = static function (array $indexes) use (&$order, &$done): void {
-            foreach ($indexes as $index) {
-                if (!isset($done[$index])) {
-                    $done[$index] = true;
-                    $order[] = $index;
-                }
-            }
-        };
-        foreach ($regions as $index => $region) {
-            if (isset($done[$index])) {
-                continue;
-            }
-            $key = self::taskKey($region);
-            if ($key === '') {
-                $emit(isset($groupOf[$index]) ? $groups[$groupOf[$index]]['members'] : [$index]);
-                continue;
-            }
-            // The sheet's order stays (material is not moved ahead of the situation); a task's parts stay together.
-            $members = $taskRegions[$key];
-            usort($members, static fn(int $a, int $b): int
-                => [self::ROLE_RANK[self::role($regions[$a])], $a] <=> [self::ROLE_RANK[self::role($regions[$b])], $b]);
-            $emit($members);
-        }
-        return $order;
+        return array_keys($regions);
     }
 
     /**
