@@ -831,12 +831,58 @@
     /* "Make interactive" offers the building blocks; each has its own base prompt and named prompts. */
     const BLOCKS = ["block_selftest", "block_quiz", "block_tasks", "block_imagemap", "block_hints", "block_challenge", "block_flashcards", "block_glossary", "block_starter", "block_checklist"];
 
+    /*
+     * The list of building blocks mirrors the page: what is already on it (the open draft if there is one) is ticked.
+     * Ticking adds a building block, taking the tick away removes it from the page again (no AI needed for that).
+     * The server recognises the parts by their form (ilLearningPageAssistantChatGUI::interactiveGroups()).
+     */
     function chooseBlock() {
         if (busy) return;
         message("user", t("ws_tools_button"));
+        run(t("ws_working"), async () => {
+            // Building block → ids of its parts on the page.
+            const present = new Map();
+            try {
+                const result = await request({ action: "interactive_list", target: config.refId, pageId: config.pageId,
+                    version: page.version, token: draftToken || undefined });
+                for (const group of result.groups ?? []) {
+                    if (group.block) present.set(group.block, [...(present.get(group.block) ?? []), group.id]);
+                }
+            } catch (error) {
+                // Without the list the building blocks can still be added; nothing is ticked then.
+                console.warn("Learning Page Assistant: interactive_list", error);
+            }
+            showBlockChoices(present);
+        });
+    }
+
+    /* Adds the ticked building blocks that are not on the page yet and removes the present ones whose tick was taken away. */
+    function syncBlocks(selected, present) {
+        const added = [...selected.values()].filter(option => !present.has(option.block));
+        const removed = [...present.keys()].filter(block => !selected.has(block));
+        if (!added.length && !removed.length) {
+            message("assistant", t("ws_block_nothing_changed"));
+            return;
+        }
+        if (!removed.length) {
+            optimizeSelected(added);
+            return;
+        }
+        message("user", t("ws_block_remove_selected") + "\n" + removed.map(block => "• " + t("ws_" + block)).join("\n"));
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "interactive_remove", target: config.refId, pageId: config.pageId,
+                version: page.version, token: draftToken || undefined, groups: removed.flatMap(block => present.get(block)) });
+            if (result.changed) showDraft(result);
+        }).then(() => {
+            // The new building blocks go into the draft that the removal left.
+            if (added.length) optimizeSelected(added);
+        });
+    }
+
+    function showBlockChoices(present) {
         const selected = new Map();
-        const item = message("assistant", t("ws_block_multi_question"), [
-            [t("ws_block_apply_selected"), () => optimizeSelected([...selected.values()]), true],
+        const item = message("assistant", t(present.size ? "ws_block_sync_question" : "ws_block_multi_question"), [
+            [t(present.size ? "ws_block_sync_apply" : "ws_block_apply_selected"), () => syncBlocks(selected, present), true],
             [t("ws_block_all"), () => optimize("interactive", documentChoice.interactive ?? "", true), false],
             [t("ws_remove_interactive"), () => chooseRemoval(), false],
             [t("ws_solutions_hide"), () => toggleSolutions("off"), false],
@@ -847,13 +893,23 @@
         apply.disabled = true;
         const choices = document.createElement("div");
         choices.className = "lpa-block-choices";
+        // The apply button works as soon as the ticks differ from the page.
+        const differs = () => [...selected.keys()].some(block => !present.has(block)) || [...present.keys()].some(block => !selected.has(block));
         for (const block of BLOCKS) {
             const option = { block, document: "" };
             const label = document.createElement("label");
             label.className = "lpa-block-choice";
             const checkbox = document.createElement("input");
             checkbox.type = "checkbox";
+            checkbox.checked = present.has(block);
+            if (checkbox.checked) selected.set(block, option);
             label.append(checkbox, document.createTextNode(t("ws_" + block)));
+            if (present.has(block)) {
+                const hint = document.createElement("span");
+                hint.className = "lpa-block-present";
+                hint.textContent = t("ws_block_present");
+                label.append(hint);
+            }
             choices.append(label);
             const named = block === "block_imagemap" ? [] : config.documents?.[block] ?? [];
             const select = document.createElement("select");
@@ -871,8 +927,9 @@
             checkbox.addEventListener("change", () => {
                 if (checkbox.checked) selected.set(block, option);
                 else selected.delete(block);
-                select.hidden = !checkbox.checked;
-                apply.disabled = !selected.size;
+                // A prompt only matters for a building block that is added.
+                select.hidden = !checkbox.checked || present.has(block);
+                apply.disabled = !differs();
             });
         }
         actions.prepend(choices);

@@ -159,6 +159,12 @@ body.lpa {
     display: none;
 }
 
+/* Marks a building block that is already on the page; taking its tick away removes it. */
+.lpa-block-present {
+    font-size: 0.8em;
+    color: #5a6b7b;
+}
+
 .lpa-working {
     color: #56677a;
     font-style: italic;

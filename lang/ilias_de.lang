@@ -1611,3 +1611,9 @@ default_page_kind_prompt#:#Du bestimmst die Art einer Lernseite. Du bekommst den
 ws_tools_button#:#Didaktische Tools
 ws_package_item_toggle#:#Klicken, um diesen Punkt für diesen Durchgang ab- oder wieder anzuwählen
 solutions_hidden_notice#:#Zu dieser Seite gibt es Lösungen. Sie sind zurzeit ausgeblendet.
+ws_block_sync_question#:#Angehakt ist, was schon auf der Seite steht. Setze einen Haken, um einen Baustein einzufügen, oder nimm ihn weg, um den Baustein wieder zu entfernen.
+ws_block_sync_apply#:#Änderungen übernehmen
+ws_block_present#:#auf der Seite
+ws_block_nothing_changed#:#Du hast nichts geändert; die Seite bleibt, wie sie ist.
+ws_block_remove_selected#:#Diese Bausteine entfernen:
+ws_interactive_challenge#:#Zusatzaufgabe „%s“

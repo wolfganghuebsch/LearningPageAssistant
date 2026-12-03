@@ -1611,3 +1611,9 @@ default_page_kind_prompt#:#You tell the kind of a learning page. You get the beg
 ws_tools_button#:#Teaching tools
 ws_package_item_toggle#:#Click to switch this entry off or on again for this run
 solutions_hidden_notice#:#There are solutions to this page. They are hidden for now.
+ws_block_sync_question#:#What is already on the page is ticked. Tick an activity to add it, or untick it to remove it from the page again.
+ws_block_sync_apply#:#Apply changes
+ws_block_present#:#on the page
+ws_block_nothing_changed#:#You changed nothing; the page stays as it is.
+ws_block_remove_selected#:#Remove these activities:
+ws_interactive_challenge#:#Additional task "%s"

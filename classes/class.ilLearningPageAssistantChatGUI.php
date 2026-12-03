@@ -2726,15 +2726,21 @@ class ilLearningPageAssistantChatGUI
     private function interactiveCommand(string $action, array $body): never
     {
         $snapshot = $this->savedPageSnapshot($body, true);
-        $groups = self::interactiveGroups($snapshot['document']);
+        // An open draft is the page the teacher sees, so its parts count (the building block list ticks what is there).
+        $source = $snapshot['document'];
+        if (is_string($body['token'] ?? null) && $body['token'] !== '') {
+            $source = new DOMDocument();
+            $source->loadXML($this->storedDraft($body, $snapshot)['xml'], LIBXML_NONET);
+        }
+        $groups = self::interactiveGroups($source);
         if ($action === 'interactive_list') {
             $this->respond(200, ['groups' => array_map(static fn(array $group): array => [
-                'id' => $group['id'], 'label' => $group['label'], 'preselect' => !$group['solution'],
+                'id' => $group['id'], 'label' => $group['label'], 'preselect' => !$group['solution'], 'block' => $group['block'],
             ], $groups)]);
         }
         $chosen = array_flip(array_filter(is_array($body['groups'] ?? null) ? $body['groups'] : [], 'is_string'));
         $document = new DOMDocument();
-        $document->loadXML($snapshot['document']->saveXML(), LIBXML_NONET);
+        $document->loadXML($source->saveXML(), LIBXML_NONET);
         $nodes = [];
         foreach ($document->documentElement->childNodes as $node) {
             if ($node instanceof DOMElement) {
@@ -2769,7 +2775,10 @@ class ilLearningPageAssistantChatGUI
 
     /**
      * Interactive parts as they were added: a heading "Selbsttest: …", "Lernkarten" or "Glossar" with the questions and
-     * accordions below it, single ILIAS questions and accordions, and a starter box. Accordions that only hold solutions are marked.
+     * accordions below it, single ILIAS questions and accordions, a starter box, a "Kann-Liste" with its table and an
+     * additional task with its accordion. Accordions that only hold solutions are marked.
+     * Each group names the building block it came from ('block', see BLOCKS in workspace.js), or null for parts that
+     * no building block makes (a plain accordion, a solution), so that the building block list can tick what is on the page.
      */
     private static function interactiveGroups(DOMDocument $document): array
     {
@@ -2786,22 +2795,53 @@ class ilLearningPageAssistantChatGUI
             $child = $node->tagName === 'PageContent' ? $node->firstElementChild : null;
             $text = trim(preg_replace('/\s+/u', ' ', $child?->textContent ?? '') ?? '');
             if ($child?->tagName === 'Paragraph' && preg_match('/^Headline[23]$/', $child->getAttribute('Characteristic'))
-                && preg_match('/^(?:Selbsttest|Lernkarten|Glossar|Quiz|Wiederholung)\b/iu', $text)) {
-                $groups[] = ['label' => $short($text), 'indexes' => [$index], 'solution' => false, 'parts' => 0];
+                && preg_match('/^(?:Selbsttest|Lernkarten|Glossar|Quiz|Wiederholung)\b/iu', $text, $match)) {
+                // A self-test is a quiz when it holds ILIAS questions (decided below); flashcards and glossary by their heading.
+                $block = match (mb_strtolower($match[0])) {
+                    'lernkarten' => 'block_flashcards',
+                    'glossar' => 'block_glossary',
+                    default => 'block_selftest',
+                };
+                $groups[] = ['label' => $short($text), 'indexes' => [$index], 'solution' => false, 'parts' => 0, 'block' => $block];
+                $open = array_key_last($groups);
+                continue;
+            }
+            // The "Kann-Liste": its heading (ws_block_checklist) and the table below it.
+            if ($child?->tagName === 'Paragraph' && $child->getAttribute('Characteristic') === 'Headline2'
+                && $text === trim(ilLearningPageAssistantPlugin::text('ws_block_checklist'))) {
+                $groups[] = ['label' => $short($text), 'indexes' => [$index], 'solution' => false, 'parts' => 1, 'block' => 'block_checklist'];
+                $open = array_key_last($groups);
+                continue;
+            }
+            if ($child?->tagName === 'Table' && $open !== null && $groups[$open]['block'] === 'block_checklist') {
+                $groups[$open]['indexes'][] = $index;
+                $open = null;
+                continue;
+            }
+            // The additional task for fast learners (see Optimizer::placeChallenge); its accordion joins it below.
+            if (in_array($child?->tagName, ['Paragraph', 'Section'], true) && preg_match('/^Zusatzaufgabe\b/iu', $text)) {
+                $groups[] = ['label' => ilLearningPageAssistantPlugin::text('ws_interactive_challenge', $short($text)),
+                    'indexes' => [$index], 'solution' => false, 'parts' => 1, 'block' => 'block_challenge'];
                 $open = array_key_last($groups);
                 continue;
             }
             $label = null;
             $solution = false;
+            $block = null;
             if ($child?->tagName === 'Question') {
                 $id = (int) preg_replace('/^il__qst_/', '', $child->getAttribute('QRef'));
                 $title = '';
+                $type = '';
                 try {
-                    $row = $DIC->database()->fetchAssoc($DIC->database()->queryF('SELECT title FROM qpl_questions WHERE question_id = %s', ['integer'], [$id]));
+                    $row = $DIC->database()->fetchAssoc($DIC->database()->queryF('SELECT q.title, t.type_tag FROM qpl_questions q'
+                        . ' LEFT JOIN qpl_qst_type t ON t.question_type_id = q.question_type_fi WHERE q.question_id = %s', ['integer'], [$id]));
                     $title = is_array($row) ? (string) $row['title'] : '';
+                    $type = is_array($row) ? (string) $row['type_tag'] : '';
                 } catch (Throwable) {
                 }
                 $label = ilLearningPageAssistantPlugin::text('ws_interactive_question', $short($title !== '' ? $title : (string) $id));
+                // A question of its own is a picture question or one of the page's tasks turned into a question.
+                $block = $type === 'assImagemapQuestion' ? 'block_imagemap' : 'block_tasks';
             } elseif ($child?->tagName === 'Tabs') {
                 $captions = [];
                 foreach ($child->getElementsByTagName('TabCaption') as $caption) {
@@ -2813,9 +2853,10 @@ class ilLearningPageAssistantChatGUI
                 $hints = $captions !== []
                     && count(preg_grep('/^' . ilLearningPageAssistantVocabulary::pattern('hint_labels') . '\b/iu', $captions)) === count($captions);
                 $key = $solution ? 'ws_interactive_solution' : ($hints ? 'ws_interactive_hints' : 'ws_interactive_accordion');
+                $block = $hints ? 'block_hints' : null;
                 $label = ilLearningPageAssistantPlugin::text($key, $short($captions[0] ?? ''), count($captions));
             } elseif ($child?->tagName === 'Section' && $child->getAttribute('Characteristic') === 'Interaction' && preg_match('/^Einstieg\b/iu', $text)) {
-                $groups[] = ['label' => ilLearningPageAssistantPlugin::text('ws_interactive_starter', $short($text)), 'indexes' => [$index], 'solution' => false, 'parts' => 1];
+                $groups[] = ['label' => ilLearningPageAssistantPlugin::text('ws_interactive_starter', $short($text)), 'indexes' => [$index], 'solution' => false, 'parts' => 1, 'block' => 'block_starter'];
                 $open = null;
                 continue;
             }
@@ -2823,17 +2864,57 @@ class ilLearningPageAssistantChatGUI
                 $open = null;
                 continue;
             }
-            if ($open !== null && !$solution) {
+            if ($open !== null && $groups[$open]['block'] !== 'block_checklist'
+                && (!$solution || $groups[$open]['block'] === 'block_challenge')) {
                 $groups[$open]['indexes'][] = $index;
                 $groups[$open]['parts']++;
+                // A self-test made of ILIAS questions is the quiz building block.
+                if ($child->tagName === 'Question' && $groups[$open]['block'] === 'block_selftest') {
+                    $groups[$open]['block'] = 'block_quiz';
+                }
+                // The additional task has one accordion (its expectation); what follows stands on its own.
+                if ($groups[$open]['block'] === 'block_challenge') {
+                    $open = null;
+                }
                 continue;
             }
-            $groups[] = ['label' => $label, 'indexes' => [$index], 'solution' => $solution, 'parts' => 1];
+            $groups[] = ['label' => $label, 'indexes' => [$index], 'solution' => $solution, 'parts' => 1, 'block' => $block];
             $open = null;
         }
+        // The solution of the additional task in the solution part ("Zu: Zusatzaufgabe …", page_plan_solution_for) goes
+        // with it: its heading and what follows up to the next heading.
+        foreach ($groups as &$group) {
+            if ($group['block'] !== 'block_challenge') {
+                continue;
+            }
+            $prefix = preg_quote(trim(sprintf(ilLearningPageAssistantPlugin::text('page_plan_solution_for'), '')), '/');
+            $position = -1;
+            $inside = false;
+            foreach ($document->documentElement->childNodes as $node) {
+                if (!$node instanceof DOMElement) {
+                    continue;
+                }
+                $position++;
+                $child = $node->tagName === 'PageContent' ? $node->firstElementChild : null;
+                $heading = $child?->tagName === 'Paragraph' && preg_match('/^Headline\d$/', $child->getAttribute('Characteristic'));
+                if ($heading) {
+                    $inside = preg_match('/^' . $prefix . '\h*Zusatzaufgabe\b/iu', trim($child->textContent)) === 1;
+                }
+                if ($inside && !in_array($position, $group['indexes'], true)) {
+                    $group['indexes'][] = $position;
+                }
+            }
+        }
+        unset($group);
         foreach ($groups as $number => &$group) {
             $group['id'] = 'g' . $number;
-            if ($group['parts'] > 1 || ($group['parts'] === 1 && count($group['indexes']) > 1)) {
+            // A heading alone (the questions were removed by hand) is no building block any more.
+            if ($group['parts'] === 0) {
+                $group['block'] = null;
+            }
+            // The "Kann-Liste" and the additional task are one building block each; their table or accordion is no extra part.
+            if (!in_array($group['block'], ['block_checklist', 'block_challenge'], true)
+                && ($group['parts'] > 1 || ($group['parts'] === 1 && count($group['indexes']) > 1))) {
                 $group['label'] = ilLearningPageAssistantPlugin::text('ws_interactive_group', $group['label'], $group['parts']);
             }
         }
