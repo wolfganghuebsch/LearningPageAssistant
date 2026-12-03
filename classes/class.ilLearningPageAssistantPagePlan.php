@@ -12,7 +12,7 @@ final class ilLearningPageAssistantPagePlan
 {
     private const TYPES = ['heading', 'paragraph', 'list', 'table', 'image', 'note', 'solution', 'skip'];
     private const BOXES = ['', 'Information', 'Mnemonic', 'Attention', 'Example', 'Citation', 'Block'];
-    private const ROLES = ['intro', 'material', 'instruction', 'subtask', 'answer', 'solution', 'other'];
+    private const ROLES = ['head', 'intro', 'material', 'instruction', 'subtask', 'answer', 'solution', 'other'];
 
     /** The content for the model: the numbered pieces as text, then the page pictures. */
     public static function input(array $plan): array
@@ -131,6 +131,50 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
+     * The head of the sheet (role "head": title, subtitle and details such as class or learning field, often a table
+     * of three cells across the top) opens the learning page in one order: the headings by level, then the details
+     * together in one information box, one per line. The head of the first page stays; on further pages a head
+     * repeats the first one and is left out, except for what is new in it (a heading such as "Lösung").
+     */
+    private static function arrangeHead(array $blocks): array
+    {
+        $first = [];
+        $known = [];
+        $rest = [];
+        $normal = static fn(string $text): string => mb_strtolower((string) preg_replace('/\s+/u', ' ', trim($text)));
+        $started = false;
+        foreach ($blocks as $block) {
+            $isHead = !empty($block['head']) && !isset($block['task']) && trim((string) $block['text']) !== '';
+            unset($block['head']);
+            if (!$isHead) {
+                // The head of the first page ends with the first block that does not belong to it.
+                $started = $started || $first !== [];
+                $rest[] = $block;
+                continue;
+            }
+            $key = $normal((string) $block['text']);
+            if (!$started) {
+                $first[] = $block;
+                $known[$key] = true;
+            } elseif (!isset($known[$key])) {
+                $rest[] = $block;
+            }
+        }
+        if ($first === []) {
+            return $rest;
+        }
+        $headings = array_values(array_filter($first, static fn(array $block): bool => (int) $block['heading'] > 0));
+        usort($headings, static fn(array $a, array $b): int => (int) $a['heading'] <=> (int) $b['heading']);
+        $details = array_values(array_filter($first, static fn(array $block): bool => (int) $block['heading'] === 0));
+        $head = $headings;
+        if ($details) {
+            $head[] = ['text' => implode("\n", array_column($details, 'text')), 'heading' => 0, 'callout' => 'Information',
+                'imageIds' => []];
+        }
+        return [...$head, ...$rest];
+    }
+
+    /**
      * Pictures that stand side by side on the original (on the same page, overlapping in height by at least half)
      * stay side by side: consecutive picture blocks of such a row become one block with all of them from left to
      * right, marked as a row ("imageRow"), which the page shows in columns.
@@ -243,7 +287,7 @@ final class ilLearningPageAssistantPagePlan
             $taskKey = self::taskKey($region);
             $task = $taskKey === '' ? null : ($tasks[$taskKey] ??= count($tasks) + 1);
             // The material of a task and its solution stand outside the task box, directly with it.
-            if (in_array($role, ['material', 'solution', 'intro'], true) || $type === 'solution') {
+            if (in_array($role, ['material', 'solution', 'intro', 'head'], true) || $type === 'solution') {
                 $task = null;
             }
             $box = in_array($region['box'] ?? '', self::BOXES, true) ? (string) $region['box'] : '';
@@ -382,13 +426,14 @@ final class ilLearningPageAssistantPagePlan
                     continue;
                 }
                 if ($type === 'list') {
-                    // A list entry starts with its marker; a bullet glyph of the PDF becomes "• ".
+                    // A list entry starts with its marker; a bullet glyph of the PDF becomes "• " (a bold mark "[str]" stays).
                     $text = preg_match('/^(?:\d{1,2}[.)]|[a-z][.)]|[ivx]{1,4}[.)])\h/u', $text)
-                        ? $text : '• ' . ltrim((string) preg_replace('/^[^\p{L}\p{N}„"\'(]+/u', '', $text));
+                        ? $text : '• ' . ltrim((string) preg_replace('/^[^\p{L}\p{N}„"\'(\[]+/u', '', $text));
                 }
                 $add(['text' => $text,
                     'heading' => $type === 'heading' ? max(1, min(3, (int) ($region['level'] ?? 2))) : 0]
                     + ($type === 'list' ? ['listItem' => true] : [])
+                    + ($role === 'head' ? ['head' => true] : [])
                     + ($type === 'solution' || $role === 'solution' ? ['solution' => true] : [])
                     + $base, $ids);
             }
@@ -497,6 +542,7 @@ final class ilLearningPageAssistantPagePlan
             return null;
         }
         $result = self::pictureRows($result, $plan['images']);
+        $result = self::arrangeHead($result);
         $sheetTitle = is_string($answer['title'] ?? null) && preg_match_all('/\p{L}/u', $answer['title']) >= 3
             ? mb_substr(trim($answer['title']), 0, 120) : '';
         $title = $sheetTitle !== '' ? $sheetTitle : $fallbackTitle;
