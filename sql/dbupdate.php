@@ -261,3 +261,9 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::MANDATORY_PARTS_ONCE);
 ?>
+<#30>
+<?php
+// The head box of a worksheet always has a line for the result of the action ("Ergebnis: …" until it is filled in).
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::HEAD_BOX_RESULT);
+?>

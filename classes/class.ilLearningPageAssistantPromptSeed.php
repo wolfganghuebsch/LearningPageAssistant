@@ -382,6 +382,16 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** The head box always has a line for the result of the action, as SchuCu-BBS asks every learning situation to name one. */
+    public const HEAD_BOX_RESULT = [
+        'worksheet_template_scope_prompt' => [
+            'de' => [['fehlen Lernziel oder Sozialform, steht die Zeile mit „…“ als Platzhalter, etwa „Lernziel: …“.',
+                'fehlen Lernziel, Sozialform oder Ergebnis (das Handlungsergebnis, das am Ende entstehen soll), steht die Zeile mit „…“ als Platzhalter, etwa „Lernziel: …“ oder „Ergebnis: …“.']],
+            'en' => [['if the objective or the social form is missing, the line stands with "…" as a placeholder, such as "Learning objective: …".',
+                'if the objective, the social form or the result (the result of the action that is to come out at the end) is missing, the line stands with "…" as a placeholder, such as "Learning objective: …" or "Result: …".']],
+        ],
+    ];
+
     /** The check after "Musterseite anwenden" also looks for task numbers (rule T5), which a kept paragraph brings along. */
     public const TEMPLATE_CHECK_NUMBERS = [
         'template_check_prompt' => [
