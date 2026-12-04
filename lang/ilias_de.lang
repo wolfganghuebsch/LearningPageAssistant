@@ -959,30 +959,14 @@ config_prompt_task_conversion_scope_info#:#Legt die KI-Anweisungen für diesen S
 config_prompt_image_question_context#:#Bildfrage mit Seitenkontext
 config_prompt_image_question_context_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
 question_type_cloze#:#Lückentext
-config_prompt_workflow_overview#:#Welche Prompts gehören zu welchem Ablauf?
-config_prompt_workflow_context#:#Beim Import und bei der Seitenoptimierung kommen die Schulregeln und die aktivierte Musterseite hinzu. Bei der Optimierung ergänzt jede gewählte Perspektive ihren eigenen Prüfauftrag.
-config_prompt_workflow_word_import#:#Word-Import
-config_prompt_workflow_pdf_text_import#:#PDF-Textimport
-config_prompt_workflow_pdf_page_plan#:#PDF-Seitenplan
-config_prompt_workflow_teaching_draft_review#:#Entwurfsprüfung
-config_prompt_workflow_pdf_fidelity_review#:#Quellentreue beim Import
-config_prompt_workflow_page_optimization#:#Seitenoptimierung
 config_tab_buttons#:#Schaltflächen
 config_workflow_selection_invalid#:#Die Prompt-Auswahl ist ungültig.
 config_workflow_selection_saved#:#Die Prompt-Zuordnung wurde gespeichert.
 config_workflow_required#:#Für das Antwortformat erforderlich
-config_workflow_reset#:#Standardzuordnung wiederherstellen
-config_workflow_assignment_info#:#Wähle für jede Funktion die gewünschten Prompts per Checkbox. Einen Prompt kannst du mehreren Funktionen zuordnen. Die Texte bearbeitest du im Reiter Prompts.
 config_prompt_group_user#:#Anwender
 config_prompt_group_learner#:#Schüler
 config_prompt_group_teacher#:#Schulleitung
 config_prompt_group_teaching_design#:#Didaktik
-config_prompt_workflow_perspective_own#:#Aus Anwendersicht optimieren
-config_prompt_workflow_perspective_colleague#:#Nach schulischen Vorgaben optimieren
-config_prompt_workflow_perspective_learner#:#Aus Schülersicht optimieren
-config_prompt_workflow_combined_perspectives#:#Alle Perspektiven
-config_prompt_workflow_learner_chat#:#Schülerchat
-config_workflow_selection_count#:#%d ausgewählt
 config_tab_assignments#:#Funktionen
 config_tab_info#:#Info
 config_tab_trace#:#Verlauf
@@ -1081,7 +1065,6 @@ config_import_prompts_invalid#:#Die Prompt-Datei ist ungültig oder inkompatibel
 config_prompt_title_required#:#Gib dem neuen Prompt einen Namen.
 config_prompt_group_assignment_heading#:#Prompts nach Bereich zuordnen
 config_prompt_group_assignment_info#:#Ein Prompt kann zu mehreren Bereichen gehören. Die Auswahl ordnet die Prompt-Bibliothek ein. Welche Prompts automatisch ausgeführt werden, legst du unter Abläufe fest.
-config_prompt_workflow_assignment_heading#:#Weitere Abläufe
 config_prompt_menu_assignment_heading#:#Auswahlmenüs für eigene Prompts
 config_prompt_custom_heading#:#Eigene und mitgelieferte Schul-Prompts
 config_prompt_defaults_heading#:#Standardprompts des Plugins
@@ -1095,7 +1078,6 @@ config_prompt_advanced_info#:#Hier bearbeitest du die Vorgaben für Darstellung,
 config_prompt_optional_features#:#Didaktische Bausteine
 config_prompt_source_fidelity_review#:#Quellentreue prüfen
 config_prompt_source_fidelity_review_info#:#Vergleicht den Entwurf mit der Vorlage auf fachliche Verluste oder unbelegte Änderungen.
-config_optimization_functions_heading#:#Standard-Prompts der Bereiche (Anwendersicht, Schulische Vorgaben, Schülersicht)
 config_prompt_worksheet_fill_scope#:#Umfang beim Ergänzen fehlender Arbeitsblatt-Inhalte
 config_prompt_worksheet_template_scope#:#Umfang bei „Musterseite anwenden“
 config_prompt_draft_request#:#Einleitung des Entwurfsauftrags
@@ -1406,3 +1388,110 @@ config_texts_group_school#:#Mitgelieferte Schul-Prompts
 config_texts_group_school_info#:#Name und Text der Schul-Prompts, die das Plugin anlegt.
 config_texts_group_pattern#:#Beispiel-Musterseiten
 config_texts_group_pattern_info#:#Inhalt der Beispiel-Musterseiten, die das Plugin anlegt, und ihre Verwendungszwecke.
+chain_word_import#:#Word-Import (Grundprompts)
+chain_pdf_text_import#:#PDF-Textimport (Grundprompts)
+chain_pdf_page_plan#:#PDF-Seitenplan (Grundprompts)
+chain_import_word#:#Import aus Word
+chain_import_pdf_text#:#Import aus PDF (Textbereinigung)
+chain_import_pdf_plan#:#Import aus PDF (Seitenplan)
+chain_page_plan_choice#:#Seitenplan wählen
+chain_level_assessment#:#Zielniveau einschätzen
+chain_block_classification#:#Blöcke einordnen
+chain_block_split#:#Blöcke teilen
+chain_teaching_draft_review#:#Entwurfsprüfung (Grundprompts)
+chain_pdf_fidelity_review#:#Quellentreue (Grundprompts)
+chain_review_draft#:#Entwurf prüfen
+chain_review_pdf#:#Quellentreue prüfen
+chain_review_revision#:#Nach der Prüfung überarbeiten
+chain_audit#:#Seite prüfen (Audit)
+chain_page_optimization#:#Seitenoptimierung (Grundprompts)
+chain_perspective_own#:#Anwendersicht (Grundprompts)
+chain_perspective_colleague#:#Schulische Vorgaben (Grundprompts)
+chain_perspective_learner#:#Schülersicht (Grundprompts)
+chain_combined_perspectives#:#Alle Perspektiven (Grundprompts)
+chain_optimize_own#:#Optimieren: Anwendersicht
+chain_optimize_colleague#:#Optimieren: Schulische Vorgaben
+chain_optimize_learner#:#Optimieren: Schülersicht
+chain_optimize_auto#:#Automatisch optimieren
+chain_optimize_request#:#Optimieren nach eigenem Auftrag / Feinschliff allgemein
+chain_optimize_interactive#:#Interaktiv machen
+chain_optimize_block_selftest#:#Baustein Selbsttest
+chain_optimize_block_quiz#:#Baustein ILIAS-Fragen
+chain_optimize_block_tasks#:#Baustein Aufgaben als Fragen
+chain_optimize_block_hints#:#Baustein Hilfen
+chain_optimize_block_challenge#:#Baustein Zusatzaufgabe
+chain_optimize_block_flashcards#:#Baustein Lernkarten
+chain_optimize_block_glossary#:#Baustein Glossar
+chain_optimize_block_starter#:#Baustein Einstieg
+chain_optimize_block_checklist#:#Baustein Kann-Liste
+chain_optimize_fix#:#Korrekturrunde der Optimierung
+chain_optimize_plan#:#Optimierungsplan
+chain_image_question#:#Bildfrage
+chain_page_check#:#Prüfen (Prüfkatalog)
+chain_solution_detect#:#Musterlösung erkennen
+chain_solution_create#:#Musterlösung erstellen
+chain_logic_check#:#Logikprüfung
+chain_level_adapt#:#Niveau anpassen
+chain_help_answer#:#ILIAS-Hilfe beantworten
+chain_page_chat#:#Chat zur Seite
+chain_initial_page#:#Erste Seite entwerfen
+chain_initial_page_request#:#Erste Seite: Auftrag
+chain_text_revision#:#Text überarbeiten (Import)
+chain_saved_page_revision#:#Gespeicherte Seite überarbeiten
+chain_proposal_interpretation#:#Editor-Vorschlag deuten
+chain_answer_identification#:#Antworten erkennen
+chain_graphic_dialog#:#Grafik: Gespräch
+chain_graphic_check#:#Grafik: Prüfung
+chain_graphic_insert#:#Grafik: Einfügen
+chain_school_checklist#:#Prüfkatalog aus Dokument ableiten
+chain_learner_chat#:#Schülerchat
+chain_data_pattern#:#Musterseiten (Gliederung)
+chain_data_preferences#:#Persönliche Vorlieben
+chain_data_documents#:#Gewählte Schul- und eigene Prompts
+chain_data_emphasis#:#Verstärkte Gesichtspunkte
+chain_data_chain_steps#:#Perspektiven des automatischen Laufs
+chain_data_page_plans#:#Seitenpläne zur Auswahl
+chain_data_checks#:#Gewählte Prüfungen
+chain_data_level#:#Zielniveau
+chain_data_level_description#:#Beschreibung des Zielniveaus
+chain_data_perspective_instructions#:#Prompt der gewählten Perspektive
+chain_if_pattern#:#es gibt eine Musterseite
+chain_if_patterns_several#:#die KI wählt unter mehreren Musterseiten
+chain_if_preferences#:#es gibt persönliche Vorlieben
+chain_if_documents#:#ein Prompt ist gewählt
+chain_if_emphasis#:#Gesichtspunkte wurden verstärkt
+chain_if_template#:#„Musterseite anwenden“
+chain_if_fill#:#„Fehlende Infos ergänzen“
+chain_if_multi_upload#:#mehrere Uploads zu einer Seite
+chain_if_level#:#ein Zielniveau ist gewählt
+chain_if_request#:#die Lehrkraft hat einen Auftrag geschrieben
+chain_if_polish#:#Feinschliff
+chain_if_import_page#:#die Seite nach dem Import ist bekannt
+chain_if_visible_page#:#sichtbare Lernmodulseite
+chain_if_source_comparison#:#Abgleich mit dem Original
+chain_if_additions#:#nur neue Fragen prüfen
+chain_if_editor_help#:#Frage zum Seiteneditor
+chain_if_optimize#:#Seite optimieren
+chain_if_interactive#:#interaktiv
+chain_if_perspective#:#eine Perspektive ist gewählt
+chain_add#:#Hinzufügen
+chain_add_prompts#:#Prompts
+chain_add_texts#:#Texte
+chain_data#:#Daten
+chain_insert#:#Kette
+chain_up#:#nach oben
+chain_down#:#nach unten
+chain_remove#:#entfernen
+chain_condition#:#Bedingung
+chain_invalid#:#Die Kette ist ungültig.
+chain_unknown_element#:#Unbekannter Baustein oder Schalter: %s
+chain_saved#:#Die Kette wurde gespeichert.
+chain_format_lost#:#Achtung: Ohne %s kann das Plugin die Antwort der KI womöglich nicht lesen.
+chain_empty#:#Die Prompt-Kette „%s“ ist leer. Bitte in der Administration unter „Funktionen“ füllen.
+chain_group_import#:#Import
+chain_group_optimize#:#Optimieren
+chain_group_blocks#:#Bausteine
+chain_group_check#:#Prüfen
+chain_group_chat#:#Chat und Hilfe
+chain_group_other#:#Weitere
+chain_info#:#Jede Funktion des Plugins schickt der KI die Texte ihrer Kette, in dieser Reihenfolge. Ein Baustein ist ein Prompt oder Text, Daten, die das Plugin einsetzt, oder eine andere Kette. Eine Bedingung (Schalter, durch Komma getrennt, „!“ verneint) lässt einen Baustein nur gelten, wenn sie zutrifft. Die Ketten gelten für alle Sprachen; die Texte kommen aus dem Prompt-Satz der jeweiligen Sprache.

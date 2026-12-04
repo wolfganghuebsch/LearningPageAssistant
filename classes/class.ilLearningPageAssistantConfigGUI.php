@@ -137,12 +137,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'draft_review_prompt',
     ];
 
-    private const OPTIMIZATION_WORKFLOWS = [
-        'perspective_learner',
-        'perspective_colleague',
-        'perspective_own',
-    ];
-
     private const ADVANCED_PROMPTS = [
         'base_perspective_scope_prompt',
         'worksheet_fill_scope_prompt',
@@ -197,7 +191,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     ];
 
     /** Commands that change the prompt set (prompts, school prompts, levels, assignments, general switches). */
-    private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveTexts', 'saveWorkflowPrompts', 'resetWorkflowPrompts',
+    private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveTexts', 'saveChain',
         'savePromptGroup', 'saveDocumentButtons', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument',
         'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'importPrompts', 'importBundledPrompts', 'writePromptBundle',
         'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage'];
@@ -247,7 +241,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveChain', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -269,7 +263,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'savePagePlan' => $this->savePagePlan($settings, $body),
                 'savePrompts' => $this->savePrompts($settings, $body),
                 'saveTexts' => $this->saveTexts($body),
-                'saveWorkflowPrompts', 'resetWorkflowPrompts' => $this->saveWorkflowPrompts($settings, $body, $cmd === 'resetWorkflowPrompts'),
+                'saveChain' => $this->saveChain($body),
                 'savePromptGroup' => $this->savePromptGroup($settings, $body),
                 'saveGeneral' => $this->saveGeneral($settings, $body),
                 'refreshIliasHelp' => ['success', sprintf($this->txt('editor_help_refresh_result'), ilLearningPageAssistantHelp::countActivePages())],
@@ -550,6 +544,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         return ['version' => 1, 'prompts' => $prompts, 'school_prompts' => $schoolPrompts, 'levels' => ilLearningPageAssistantPlugin::levels(),
             'level_prompt' => trim(ilLearningPageAssistantPlugin::storedPrompt('level_prompt')), 'assignments' => $assignments,
+            'chains' => self::chainData($titlesByField),
             'page_plans' => ilLearningPageAssistantPagePlans::exportData(), 'page_plan_active' => ilLearningPageAssistantPagePlans::active(),
             'page_checks' => ilLearningPageAssistantChecks::exportData(),
             'texts' => self::contentTexts(),
@@ -558,6 +553,169 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                 'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
             ]];
+    }
+
+    /**
+     * The chain editor of the tab "Funktionen": every chain of ilLearningPageAssistantChains with its elements in
+     * order. An element can be moved, removed and given a condition; a select adds a prompt, a text of the prompt set,
+     * data of this chain or another chain. The list is sent as JSON (field chain_elements).
+     */
+    private function renderChains(Closure $e, Closure $t, string $box, string $action, string $token, array $labels): string
+    {
+        $texts = array_keys(self::contentTexts());
+        $chainName = fn(string $chain): string => $this->txt('chain_' . $chain);
+        $elementLabel = function (array $element) use ($labels, $chainName): string {
+            return match ($element['type']) {
+                ilLearningPageAssistantChains::TYPE_DATA => $this->txt('chain_data') . ': ' . $this->txt('chain_data_' . $element['ref']),
+                ilLearningPageAssistantChains::TYPE_CHAIN => $this->txt('chain_insert') . ': ' . $chainName($element['ref']),
+                default => $labels[$element['ref']] ?? $element['ref'],
+            };
+        };
+        $groups = [];
+        foreach (ilLearningPageAssistantChains::CHAINS as $chain => $definition) {
+            $elements = ilLearningPageAssistantChains::elements($chain);
+            $list = array_map(static fn(array $element): array => $element + ['label' => $elementLabel($element)], $elements);
+            $options = '<optgroup label="' . $t('chain_add_prompts') . '">';
+            foreach ($labels as $field => $label) {
+                $options .= '<option value="text:' . $e($field) . '">' . $e($label) . '</option>';
+            }
+            $options .= '</optgroup><optgroup label="' . $t('chain_add_texts') . '">';
+            foreach ($texts as $keyword) {
+                $options .= '<option value="text:' . $e($keyword) . '">' . $e($keyword) . '</option>';
+            }
+            $options .= '</optgroup><optgroup label="' . $t('chain_data') . '">';
+            foreach ($definition['data'] ?? [] as $slot) {
+                $options .= '<option value="data:' . $e($slot) . '">' . $t('chain_data_' . $slot) . '</option>';
+            }
+            $options .= '</optgroup><optgroup label="' . $t('chain_insert') . '">';
+            foreach (array_keys(ilLearningPageAssistantChains::CHAINS) as $other) {
+                if ($other !== $chain) {
+                    $options .= '<option value="chain:' . $e($other) . '">' . $e($chainName($other)) . '</option>';
+                }
+            }
+            $options .= '</optgroup>';
+            $switches = implode('', array_map(fn(string $switch): string => '<option value="' . $e($switch) . '">'
+                . $e($switch . ' – ' . $this->txt('chain_if_' . $switch)) . '</option>', $definition['if'] ?? []));
+            $json = $e((string) json_encode($list, JSON_UNESCAPED_UNICODE));
+            $count = count($elements);
+            $groups[$definition['group']] = ($groups[$definition['group']] ?? '') . <<<HTML
+                <details class="form-group xlpa-chain" style="{$box}">
+                    <summary>{$e($chainName($chain))} <small>({$count}) <code>{$e($chain)}</code></small></summary>
+                    <form method="post" action="{$action}" data-chain-form>
+                        <input type="hidden" name="csrf" value="{$token}">
+                        <input type="hidden" name="chain" value="{$e($chain)}">
+                        <input type="hidden" name="chain_elements" value="{$json}">
+                        <datalist id="xlpa-if-{$e($chain)}">{$switches}</datalist>
+                        <ol class="xlpa-chain-list" data-if-list="xlpa-if-{$e($chain)}" style="padding-left:1.5rem"></ol>
+                        <div class="form-inline" style="margin:.5rem 0">
+                            <select class="form-control" data-chain-add style="max-width:28rem">{$options}</select>
+                            <button class="btn btn-default" type="button" data-chain-add-button>{$t('chain_add')}</button>
+                        </div>
+                        <button class="btn btn-primary" name="cmd[saveChain]" type="submit">{$t('config_save')}</button>
+                    </form>
+                </details>
+                HTML;
+        }
+        $html = '';
+        foreach ($groups as $group => $forms) {
+            $html .= '<h3>' . $t('chain_group_' . $group) . '</h3>' . $forms;
+        }
+        $labelsUp = $e($this->txt('chain_up'));
+        $labelsDown = $e($this->txt('chain_down'));
+        $labelsRemove = $e($this->txt('chain_remove'));
+        $labelsIf = $e($this->txt('chain_condition'));
+        return <<<HTML
+            <p>{$t('chain_info')}</p>
+            {$html}
+            <script>
+            (() => {
+                const render = (form) => {
+                    const list = form.querySelector('.xlpa-chain-list');
+                    const field = form.querySelector('input[name="chain_elements"]');
+                    const items = JSON.parse(field.value || '[]');
+                    list.textContent = '';
+                    items.forEach((item, index) => {
+                        const row = document.createElement('li');
+                        row.style.margin = '.25rem 0';
+                        const label = document.createElement('span');
+                        label.textContent = item.label || item.ref;
+                        label.style.marginRight = '.5rem';
+                        const condition = document.createElement('input');
+                        condition.className = 'form-control input-sm';
+                        condition.style.cssText = 'display:inline-block;width:12rem;margin-right:.5rem';
+                        condition.placeholder = '{$labelsIf}';
+                        condition.title = '{$labelsIf}';
+                        condition.value = item.if || '';
+                        condition.setAttribute('list', list.dataset.ifList);
+                        condition.addEventListener('input', () => { item.if = condition.value; field.value = JSON.stringify(items); });
+                        const button = (text, title, action) => {
+                            const element = document.createElement('button');
+                            element.type = 'button';
+                            element.className = 'btn btn-link btn-xs';
+                            element.textContent = text;
+                            element.title = title;
+                            element.addEventListener('click', () => { action(); field.value = JSON.stringify(items); render(form); });
+                            return element;
+                        };
+                        row.append(label, condition,
+                            button('↑', '{$labelsUp}', () => { if (index > 0) [items[index - 1], items[index]] = [items[index], items[index - 1]]; }),
+                            button('↓', '{$labelsDown}', () => { if (index < items.length - 1) [items[index + 1], items[index]] = [items[index], items[index + 1]]; }),
+                            button('✕', '{$labelsRemove}', () => { items.splice(index, 1); }));
+                        list.append(row);
+                    });
+                };
+                document.querySelectorAll('form[data-chain-form]').forEach((form) => {
+                    render(form);
+                    form.querySelector('[data-chain-add-button]').addEventListener('click', () => {
+                        const select = form.querySelector('[data-chain-add]');
+                        const [type, ref] = select.value.split(':');
+                        const field = form.querySelector('input[name="chain_elements"]');
+                        const items = JSON.parse(field.value || '[]');
+                        items.push({type, ref, if: '', label: select.options[select.selectedIndex].text});
+                        field.value = JSON.stringify(items);
+                        render(form);
+                    });
+                });
+            })();
+            </script>
+            HTML;
+    }
+
+    /**
+     * Saves the elements of one chain. Texts must exist in the prompt set of the source language (or be a school
+     * prompt), data and switches must be those the chain offers. Losing a prompt that sets the form of the AI's answer
+     * is allowed, with a warning.
+     */
+    private function saveChain(array $body): array
+    {
+        $chain = is_string($body['chain'] ?? null) ? $body['chain'] : '';
+        $definition = ilLearningPageAssistantChains::CHAINS[$chain] ?? null;
+        $elements = json_decode(is_string($body['chain_elements'] ?? null) ? $body['chain_elements'] : '', true);
+        if ($definition === null || !is_array($elements) || !array_is_list($elements)) {
+            return ['failure', $this->txt('config_session_invalid')];
+        }
+        $source = ilLearningPageAssistantPromptStore::sourceLanguage();
+        try {
+            $clean = ilLearningPageAssistantChains::validated($chain, $elements);
+        } catch (InvalidArgumentException) {
+            return ['failure', $this->txt('chain_invalid')];
+        }
+        foreach ($clean as $element) {
+            $known = match ($element['type']) {
+                ilLearningPageAssistantChains::TYPE_DATA => in_array($element['ref'], $definition['data'] ?? [], true),
+                ilLearningPageAssistantChains::TYPE_CHAIN => true,
+                default => ilLearningPageAssistantPromptStore::has($element['ref'], $source)
+                    || (preg_match('/^school_prompt_([1-9][0-9]*)$/D', $element['ref'], $match) === 1
+                        && ilLearningPageAssistantDocuments::get((int) $match[1], 0) !== null),
+            };
+            $switches = array_map(static fn(string $switch): string => ltrim($switch, '!'), array_filter(explode(',', $element['if'])));
+            if (!$known || array_diff($switches, $definition['if'] ?? [])) {
+                return ['failure', sprintf($this->txt('chain_unknown_element'), $element['ref'] . ($element['if'] !== '' ? ' [' . $element['if'] . ']' : ''))];
+            }
+        }
+        $lost = ilLearningPageAssistantChains::lostFormatPrompts(ilLearningPageAssistantChains::elements($chain), $clean);
+        ilLearningPageAssistantChains::save($chain, $clean);
+        return ['success', $this->txt('chain_saved') . ($lost ? ' ' . sprintf($this->txt('chain_format_lost'), implode(', ', $lost)) : '')];
     }
 
     /**
@@ -592,7 +750,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private static function assignmentSettings(): array
     {
         return [
-            ...array_map(static fn(string $key): string => 'workflow_prompts_' . $key, array_keys(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS)),
             ...array_map(static fn(string $key): string => 'prompt_group_' . $key, array_keys(self::promptGroups())),
         ];
     }
@@ -705,7 +862,14 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if (count($existing) + count(array_diff_key($school, $byTitle)) > ilLearningPageAssistantDocuments::MAX_PER_OWNER) {
             return $invalid;
         }
-        $assignments = $data['assignments'] ?? [];
+        // Files of earlier versions also hold the functions of the tab "Funktionen" ("workflow_prompts_…"); the chains
+        // have taken their place, so those entries are ignored.
+        $assignments = is_array($data['assignments'] ?? null) ? array_filter($data['assignments'],
+            static fn(string $key): bool => !str_starts_with($key, 'workflow_prompts_'), ARRAY_FILTER_USE_KEY) : ($data['assignments'] ?? []);
+        $chains = $data['chains'] ?? [];
+        if (!is_array($chains)) {
+            return $invalid;
+        }
         $general = $data['general'] ?? [];
         if (!is_array($assignments) || array_diff(array_keys($assignments), self::assignmentSettings())
             || !is_array($general) || array_diff(array_keys($general), ['learner_chat_enabled', 'pattern_enabled'])) {
@@ -794,7 +958,35 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if (array_key_exists('page_check_packages', $data)) {
             ilLearningPageAssistantChecks::importPackages($data['page_check_packages']);
         }
+        // The chains last, once the school prompts they name by title exist. A chain the file describes wrongly is
+        // left as it is.
+        $schools = array_map(static fn(array $ids): int => $ids[0], $byTitle);
+        foreach ($chains as $chain => $elements) {
+            if (!is_string($chain) || !isset(ilLearningPageAssistantChains::CHAINS[$chain]) || !is_array($elements)) {
+                continue;
+            }
+            try {
+                ilLearningPageAssistantChains::save($chain, ilLearningPageAssistantPromptSeed::resolveSchools($elements, $schools));
+            } catch (InvalidArgumentException) {
+                ilLearningPageAssistantLog::warning('Prompt import: chain ' . $chain . ' left as it was');
+            }
+        }
         return true;
+    }
+
+    /**
+     * The chains for the prompt file, with school prompts named by their title so that another installation finds them.
+     *
+     * @param array<string, string> $titlesByField titles of the school prompts by field ("school_prompt_<id>")
+     */
+    private static function chainData(array $titlesByField): array
+    {
+        $chains = [];
+        foreach (ilLearningPageAssistantChains::exportData() as $chain => $elements) {
+            $chains[$chain] = array_map(static fn(array $element): array => isset($titlesByField[$element['ref']])
+                ? ['type' => 'school', 'title' => $titlesByField[$element['ref']], 'if' => $element['if']] : $element, $elements);
+        }
+        return $chains;
     }
 
     private function changePattern(string $cmd, ilSetting $settings, array $body): array
@@ -2146,23 +2338,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             HTML;
     }
 
-    private function saveWorkflowPrompts(ilSetting $settings, array $body, bool $reset): array
-    {
-        $workflow = $body['workflow'] ?? null;
-        $selected = $body['workflow_prompts'] ?? [];
-        if (!is_string($workflow) || !isset(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS[$workflow])
-            || !$this->isPromptSelection($selected)) {
-            return ['failure', $this->txt('config_workflow_selection_invalid')];
-        }
-        $selected = array_merge($selected, $this->hiddenPromptFields(
-            ilLearningPageAssistantPlugin::workflowFields($workflow, $settings),
-            $settings
-        ));
-        $value = $reset ? '' : json_encode(ilLearningPageAssistantPlugin::orderedWorkflowFields($workflow, $selected), JSON_THROW_ON_ERROR);
-        $settings->set('workflow_prompts_' . $workflow, $value);
-        return ['success', $this->txt('config_workflow_selection_saved')];
-    }
-
     private function isPromptSelection(mixed $selected): bool
     {
         return is_array($selected) && array_is_list($selected)
@@ -2542,8 +2717,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $promptLimit = self::PROMPT_LIMIT;
         $sections = [];
         $sections['connection'] = $section === 'connection' ? $this->renderConnections($e, $t, $box, $action, $token, $settings) : '';
-        $workflowForms = '';
-        $optimizationForms = '';
         $groupForms = '';
         if ($section === 'buttons') {
             $primaryLabels = array_intersect_key($labels, array_flip(self::STANDARD_PROMPTS))
@@ -2580,44 +2753,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                     </details>
                     HTML;
             }
-            $workflows = array_keys(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS);
-            foreach ([...self::OPTIMIZATION_WORKFLOWS, ...array_diff($workflows, self::OPTIMIZATION_WORKFLOWS)] as $workflow) {
-                $selected = array_values(array_intersect(ilLearningPageAssistantPlugin::workflowFields($workflow, $settings), array_keys($labels)));
-                $required = ilLearningPageAssistantPlugin::REQUIRED_WORKFLOW_PROMPTS[$workflow] ?? [];
-                $selectedLabels = array_map(static fn(string $field): string => $e($labels[$field]), $selected);
-                $selectionSummary = implode(' · ', $selectedLabels);
-                $choices = $assignmentChoices($selected, $required);
-                $label = $t('config_prompt_workflow_' . $workflow);
-                $selectionCount = $e(sprintf($this->txt('config_workflow_selection_count'), count($selected)));
-                $form = <<<HTML
-                    <details class="form-group" style="{$box}">
-                        <summary>{$label} ({$selectionCount})</summary>
-                        <p class="help-block">{$selectionSummary}</p>
-                        <form method="post" action="{$action}">
-                            <input type="hidden" name="csrf" value="{$token}">
-                            <input type="hidden" name="workflow" value="{$workflow}">
-                            {$choices}
-                            <button class="btn btn-primary" name="cmd[saveWorkflowPrompts]" type="submit">{$t('config_save')}</button>
-                            <button class="btn btn-default" name="cmd[resetWorkflowPrompts]" type="submit">{$t('config_workflow_reset')}</button>
-                        </form>
-                    </details>
-                    HTML;
-                if (in_array($workflow, self::OPTIMIZATION_WORKFLOWS, true)) {
-                    $optimizationForms .= $form;
-                } else {
-                    $workflowForms .= $form;
-                }
-            }
         }
+        $chainEditor = $section === 'buttons' ? $this->renderChains($e, $t, $box, $action, $token, $labels) : '';
         $sections['buttons'] = <<<HTML
             <h2>{$t('config_tab_assignments')}</h2>
-            <h3>{$t('config_optimization_functions_heading')}</h3>
-            <p>{$t('config_workflow_assignment_info')}</p>
-            {$optimizationForms}
-            <details class="form-group">
-                <summary>{$t('config_prompt_workflow_assignment_heading')}</summary>
-                {$workflowForms}
-            </details>
+            {$chainEditor}
             <details class="form-group">
                 <summary>{$t('config_prompt_group_assignment_heading')}</summary>
                 <p>{$t('config_prompt_group_assignment_info')}</p>

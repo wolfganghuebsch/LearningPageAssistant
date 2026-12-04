@@ -229,14 +229,12 @@ class ilLearningPageAssistantChecks
     }
 
     /**
-     * The instructions for the chosen checks (kind "check"): the general rules (prompt "page_check_prompt"), then every
-     * chosen check with its key, name and prompt (the label is the language variable ai_label_page_check). Unknown or
-     * switched off checks are left out; returns '' if none remains.
+     * The chosen checks (kind "check") for the chain "page_check": each with its key, name and prompt (label
+     * ai_label_page_check of the prompt set). Unknown or switched off checks are left out; '' if none remains.
      */
-    public static function instructions(array $keys): string
+    public static function chosenChecks(array $keys): string
     {
-        $chosen = self::chosen($keys, 'check');
-        return $chosen ? ilLearningPageAssistantPlugin::prompt('page_check_prompt') . "\n\n" . implode("\n\n", $chosen) : '';
+        return implode("\n\n", self::chosen($keys, 'check'));
     }
 
     /**

@@ -276,7 +276,7 @@ final class ilLearningPageAssistantDocuments
     public static function checklistRequest(string $title, string $text): array
     {
         return [
-            'instructions' => ilLearningPageAssistantPlugin::prompt('school_checklist_prompt'),
+            'instructions' => ilLearningPageAssistantChains::build('school_checklist'),
             'input' => json_encode(['titel' => $title, 'dokument' => mb_substr($text, 0, 300000)], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ];
     }

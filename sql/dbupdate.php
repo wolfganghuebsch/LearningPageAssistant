@@ -174,3 +174,11 @@ $ilDB->manipulate("DELETE FROM settings WHERE module = 'xlpa' AND keyword = 'pro
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ?>
+<#20>
+<?php
+// The prompt chains: which texts go to the AI in which order, for each function, arranged in the administration
+// (table xlpa_chain). Filled from the section "chains" of the prompt file; the functions of earlier versions keep the
+// prompts the administration had chosen for them.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::fillChains($ilDB);
+?>

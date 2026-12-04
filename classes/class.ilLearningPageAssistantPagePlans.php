@@ -160,21 +160,15 @@ class ilLearningPageAssistantPagePlans
     }
 
     /**
-     * The instructions of the page plan request for a page plan: the prompts of the workflow "pdf_page_plan" with the
-     * prompt of this page plan in place of the standard one.
+     * What the page plan changes in the chain "import_pdf_plan": a page plan other than the standard one puts its own
+     * prompt in place of "pdf_page_plan_prompt".
+     *
+     * @return array<string, string>
      */
-    public static function instructions(string $key): string
+    public static function overrides(string $key): array
     {
         $plan = self::get($key) ?? self::get(self::STANDARD);
-        // Every page plan also gets the prompt for worksheets that are mainly one picture with questions
-        // ("picture_sheet_prompt"), so that the very first AI step already treats them as such.
-        $pictureSheet = "\n" . ilLearningPageAssistantPlugin::prompt('picture_sheet_prompt');
-        if ($plan['key'] === self::STANDARD) {
-            return ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan') . $pictureSheet;
-        }
-        // The history records the prompt of this page plan in the version that applied.
-        ilLearningPageAssistantTrace::prompt(self::promptField($plan['key']), $plan['prompt']);
-        return ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan', ['pdf_page_plan_prompt' => $plan['prompt']]) . $pictureSheet;
+        return $plan['key'] === self::STANDARD ? [] : ['pdf_page_plan_prompt' => $plan['prompt']];
     }
 
     /** The page plans for the AI that picks one: key, name and purpose of each (labels are language variables). */

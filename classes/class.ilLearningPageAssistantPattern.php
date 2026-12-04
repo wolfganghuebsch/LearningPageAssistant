@@ -869,14 +869,16 @@ final class ilLearningPageAssistantPattern
     }
 
     /**
-     * The pattern pages for the AI: the prompt on how to use them, then the chosen pattern page (or, when the AI
-     * picks, every existing one) under its label. With more than one the prompt of the choice follows, which says
-     * how to pick the fitting one.
+     * The pattern pages for the AI, each as its outline under its label: the chosen pattern page, or, when the AI
+     * picks, every existing one. How the AI uses them is said by the prompts of the chain (sample_page_application_prompt,
+     * and sample_page_choice_prompt when there are several); see ilLearningPageAssistantChains.
+     *
+     * @return list<string>
      */
-    public static function promptBlock(int $pageId = 0, string $planKey = ''): string
+    public static function outlines(int $pageId = 0, string $planKey = ''): array
     {
         if (!self::enabled()) {
-            return '';
+            return [];
         }
         $outlines = [];
         // Only the pattern page that applies to this page goes along (see forPage()); only without one all of them,
@@ -897,14 +899,7 @@ final class ilLearningPageAssistantPattern
                     . "\n" . implode("\n", $lines);
             }
         }
-        if (!$outlines) {
-            return '';
-        }
-        $instructions = ilLearningPageAssistantPlugin::prompt('sample_page_application_prompt');
-        if (count($outlines) > 1) {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('sample_page_choice_prompt');
-        }
-        return "\n" . $instructions . "\n" . implode("\n\n", $outlines);
+        return $outlines;
     }
 
     /**

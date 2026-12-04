@@ -76,6 +76,108 @@ final class ilLearningPageAssistantPromptSeed
     }
 
     /**
+     * The functions of earlier versions (tab "Funktionen"): the prompts each used by default and those it always
+     * appended. Read once, to turn the stored choices of the administration into chains.
+     */
+    private const OLD_WORKFLOWS = [
+        'word_import' => [['import_prompt', 'word_rebuild_prompt', 'import_response_format_prompt', 'visual_emphasis_prompt'], ['import_response_format_prompt']],
+        'pdf_text_import' => [['import_prompt', 'pdf_cleanup_prompt', 'import_response_format_prompt', 'visual_emphasis_prompt'], ['import_response_format_prompt']],
+        'pdf_page_plan' => [['import_prompt', 'pdf_page_plan_prompt', 'visual_emphasis_prompt'], ['pdf_page_plan_prompt']],
+        'teaching_draft_review' => [['draft_review_prompt', 'source_fidelity_review_prompt'], []],
+        'pdf_fidelity_review' => [['draft_review_prompt', 'source_fidelity_review_prompt'], []],
+        'page_optimization' => [['optimization_response_format_prompt', 'page_optimization_prompt', 'question_logic_prompt', 'visual_emphasis_prompt'], ['optimization_response_format_prompt']],
+        'perspective_own' => [['perspective_own_prompt'], []],
+        'perspective_colleague' => [['perspective_colleague_prompt'], []],
+        'perspective_learner' => [['perspective_learner_prompt'], []],
+        'combined_perspectives' => [['combined_perspectives_prompt'], []],
+        'learner_chat' => [['learner_chat_prompt', 'learner_chat_response_prompt'], ['learner_chat_response_prompt']],
+    ];
+
+    /**
+     * Fills the chains once (database update 20) from the section "chains" of the prompt file of the source language.
+     * A function of earlier versions whose prompts the administration had chosen keeps that choice, in the order the
+     * plugin used. School prompts named by title in the file are found by their title; one that does not exist yet is
+     * left out (an empty installation gets them when the prompt file is applied after the installation).
+     */
+    public static function fillChains(ilDBInterface $db, ?string $pluginDirectory = null): void
+    {
+        $pluginDirectory ??= dirname(__DIR__);
+        ilLearningPageAssistantChains::createTable($db);
+        if ($db->fetchAssoc($db->query('SELECT chain FROM ' . ilLearningPageAssistantChains::TABLE))) {
+            return;
+        }
+        $old = self::oldSettings($db);
+        $data = self::bundle($pluginDirectory, self::sourceLanguage($db));
+        $schools = [];
+        if ($db->tableExists('xlpa_docs')) {
+            $result = $db->query('SELECT id, title FROM xlpa_docs WHERE usr_id = 0');
+            while ($row = $db->fetchAssoc($result)) {
+                $schools[mb_strtolower(trim((string) $row['title']))] = (int) $row['id'];
+            }
+        }
+        foreach (is_array($data['chains'] ?? null) ? $data['chains'] : [] as $chain => $elements) {
+            if (!is_string($chain) || !isset(ilLearningPageAssistantChains::CHAINS[$chain]) || !is_array($elements)) {
+                continue;
+            }
+            $stored = json_decode($old['workflow_prompts_' . $chain] ?? '', true);
+            $list = isset(self::OLD_WORKFLOWS[$chain]) && is_array($stored) && array_is_list($stored)
+                ? self::oldWorkflow($chain, array_values(array_filter($stored, 'is_string')), $old)
+                : self::resolveSchools($elements, $schools);
+            try {
+                ilLearningPageAssistantChains::insert($db, $chain, ilLearningPageAssistantChains::validated($chain, $list));
+            } catch (InvalidArgumentException) {
+                // A chain the file describes wrongly is left empty; the administration sees and fills it.
+            }
+        }
+        ilLearningPageAssistantChains::reset();
+    }
+
+    /**
+     * Elements of a chain from the prompt file, with school prompts named by title turned into references by id.
+     *
+     * @param array<string, int> $schools ids of the school prompts by lower-case title
+     * @return list<array{type: string, ref: string, if: string}>
+     */
+    public static function resolveSchools(array $elements, array $schools): array
+    {
+        $list = [];
+        foreach ($elements as $element) {
+            if (!is_array($element)) {
+                continue;
+            }
+            if (($element['type'] ?? '') === 'school') {
+                $id = $schools[mb_strtolower(trim((string) ($element['title'] ?? '')))] ?? 0;
+                if ($id > 0) {
+                    $list[] = ['type' => ilLearningPageAssistantChains::TYPE_TEXT, 'ref' => 'school_prompt_' . $id, 'if' => (string) ($element['if'] ?? '')];
+                }
+                continue;
+            }
+            $list[] = ['type' => (string) ($element['type'] ?? ''), 'ref' => (string) ($element['ref'] ?? ''), 'if' => (string) ($element['if'] ?? '')];
+        }
+        return $list;
+    }
+
+    /**
+     * The prompts of a function of earlier versions as the plugin used them: a prompt of the old layout without own
+     * text stood for its successor, the prompts the function always needed were added, and the order was that of the
+     * function's defaults, then of all prompts, then the school prompts.
+     *
+     * @param list<string> $selected
+     * @return list<array{type: string, ref: string, if: string}>
+     */
+    private static function oldWorkflow(string $workflow, array $selected, array $old): array
+    {
+        [$defaults, $required] = self::OLD_WORKFLOWS[$workflow];
+        $selected = array_map(static fn(string $field): string => isset(ilLearningPageAssistantPlugin::CONSOLIDATED_PROMPTS[$field])
+            && trim($old[$field] ?? '') === '' ? ilLearningPageAssistantPlugin::CONSOLIDATED_PROMPTS[$field] : $field, $selected);
+        $selected = [...$selected, ...$required];
+        $schools = array_filter($selected, static fn(string $field): bool => preg_match('/^school_prompt_[1-9][0-9]*$/D', $field) === 1);
+        $order = array_unique([...$defaults, ...ilLearningPageAssistantPlugin::PROMPT_FIELDS, ...$schools]);
+        return array_values(array_map(static fn(string $field): array => ['type' => ilLearningPageAssistantChains::TYPE_TEXT, 'ref' => $field, 'if' => ''],
+            array_filter($order, static fn(string $field): bool => in_array($field, $selected, true))));
+    }
+
+    /**
      * The prompt file of a language in the plugin directory, or an empty array.
      *
      * @return array<string, mixed>

@@ -5,6 +5,7 @@ declare(strict_types=1);
 // Classes added after the autoloader of the installation was last built.
 require_once __DIR__ . '/class.ilLearningPageAssistantPromptStore.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantPromptSeed.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantChains.php';
 
 class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 {
@@ -190,28 +191,6 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'saved_page_insert_Information', 'saved_page_insert_Mnemonic', 'saved_page_insert_Example', 'saved_page_insert_Attention',
     ];
 
-    public const WORKFLOW_PROMPTS = [
-        'word_import' => ['import_prompt', 'word_rebuild_prompt', 'import_response_format_prompt', 'visual_emphasis_prompt'],
-        'pdf_text_import' => ['import_prompt', 'pdf_cleanup_prompt', 'import_response_format_prompt', 'visual_emphasis_prompt'],
-        'pdf_page_plan' => ['import_prompt', 'pdf_page_plan_prompt', 'visual_emphasis_prompt'],
-        'teaching_draft_review' => ['draft_review_prompt', 'source_fidelity_review_prompt'],
-        'pdf_fidelity_review' => ['draft_review_prompt', 'source_fidelity_review_prompt'],
-        'page_optimization' => ['optimization_response_format_prompt', 'page_optimization_prompt', 'question_logic_prompt', 'visual_emphasis_prompt'],
-        'perspective_own' => ['perspective_own_prompt'],
-        'perspective_colleague' => ['perspective_colleague_prompt'],
-        'perspective_learner' => ['perspective_learner_prompt'],
-        'combined_perspectives' => ['combined_perspectives_prompt'],
-        'learner_chat' => ['learner_chat_prompt', 'learner_chat_response_prompt'],
-    ];
-
-    public const REQUIRED_WORKFLOW_PROMPTS = [
-        'word_import' => ['import_response_format_prompt'],
-        'pdf_text_import' => ['import_response_format_prompt'],
-        'pdf_page_plan' => ['pdf_page_plan_prompt'],
-        'page_optimization' => ['optimization_response_format_prompt'],
-        'learner_chat' => ['learner_chat_response_prompt'],
-    ];
-
     public const CONSOLIDATED_PROMPTS = [
         'import_design_prompt' => 'import_prompt',
         'school_guidelines_scope_prompt' => 'page_guidelines_prompt',
@@ -248,45 +227,6 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     {
         return isset(self::CONSOLIDATED_PROMPTS[$field]) && self::customPrompt($field, $settings) === ''
             ? self::CONSOLIDATED_PROMPTS[$field] : $field;
-    }
-
-    public static function workflowFields(string $workflow, ilSetting $settings): array
-    {
-        $defaults = self::WORKFLOW_PROMPTS[$workflow];
-        $stored = json_decode($settings->get('workflow_prompts_' . $workflow, ''), true);
-        if (!is_array($stored) || !array_is_list($stored)) {
-            return $defaults;
-        }
-        $selected = array_map(static fn(string $field): string => self::activePromptField($field, $settings),
-            array_filter($stored, 'is_string'));
-        return self::orderedWorkflowFields($workflow, $selected);
-    }
-
-    public static function orderedWorkflowFields(string $workflow, array $selected): array
-    {
-        $defaults = self::WORKFLOW_PROMPTS[$workflow];
-        $selected = [...$selected, ...(self::REQUIRED_WORKFLOW_PROMPTS[$workflow] ?? [])];
-        $schoolPrompts = array_filter($selected, static fn(mixed $field): bool => is_string($field)
-            && preg_match('/^school_prompt_[1-9][0-9]*$/D', $field) === 1);
-        $available = array_unique([...$defaults, ...self::PROMPT_FIELDS, ...$schoolPrompts]);
-        return array_values(array_filter($available, static fn(string $field): bool => in_array($field, $selected, true)));
-    }
-
-    public static function workflowPrompt(string $workflow, array $overrides = []): string
-    {
-        $fields = self::workflowFields($workflow, self::settings());
-        $parts = [];
-        foreach ($fields as $field) {
-            if (str_starts_with($field, 'school_prompt_')) {
-                $document = ilLearningPageAssistantDocuments::get((int) substr($field, strlen('school_prompt_')), 0);
-                if ($document !== null && ($document['prompt'] !== '' || $document['checklist'] !== '')) {
-                    $parts[] = ilLearningPageAssistantDocuments::promptBlock($document);
-                }
-                continue;
-            }
-            $parts[] = $overrides[$field] ?? self::prompt($field);
-        }
-        return implode("\n", $parts);
     }
 
     /**

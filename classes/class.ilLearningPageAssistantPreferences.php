@@ -90,16 +90,14 @@ final class ilLearningPageAssistantPreferences
         }
     }
 
-    /** Preferences as part of the instructions for the model. */
-    public static function promptBlock(int $userId): string
+    /** The preferences of a user as a list for the chain (data "preferences"); '' without any. */
+    public static function items(int $userId): string
     {
         $items = self::all($userId);
         if (!$items) {
             return '';
         }
-        ilLearningPageAssistantTrace::prompt('personal preferences', implode("
-", array_column($items, 'text')));
-        return "\n" . ilLearningPageAssistantPlugin::prompt('personal_preferences_scope_prompt') . "\n- "
-            . implode("\n- ", array_column($items, 'text'));
+        ilLearningPageAssistantTrace::prompt('personal preferences', implode("\n", array_column($items, 'text')));
+        return '- ' . implode("\n- ", array_column($items, 'text'));
     }
 }

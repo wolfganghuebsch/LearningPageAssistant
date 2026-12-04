@@ -959,30 +959,14 @@ config_prompt_task_conversion_scope_info#:#Controls the AI instructions for this
 config_prompt_image_question_context#:#Image question page context
 config_prompt_image_question_context_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 question_type_cloze#:#Fill in the blank
-config_prompt_workflow_overview#:#Which prompts belong to each workflow?
-config_prompt_workflow_context#:#Imports and page optimisation also use the school guidelines and the enabled sample page. Each selected perspective contributes its own purpose to page optimisation.
-config_prompt_workflow_word_import#:#Word import
-config_prompt_workflow_pdf_text_import#:#PDF text import
-config_prompt_workflow_pdf_page_plan#:#PDF page plan
-config_prompt_workflow_teaching_draft_review#:#Draft review
-config_prompt_workflow_pdf_fidelity_review#:#Source fidelity of the import
-config_prompt_workflow_page_optimization#:#Page optimisation
 config_tab_buttons#:#Buttons
 config_workflow_selection_invalid#:#The prompt selection is invalid.
 config_workflow_selection_saved#:#The prompt assignments were saved.
 config_workflow_required#:#Required for the response format
-config_workflow_reset#:#Restore default assignments
-config_workflow_assignment_info#:#Select the prompts for each function. You can assign a prompt to several functions. Edit the text in the Prompts tab.
 config_prompt_group_user#:#Users
 config_prompt_group_learner#:#Learners
 config_prompt_group_teacher#:#School leadership
 config_prompt_group_teaching_design#:#Learning design
-config_prompt_workflow_perspective_own#:#Optimize from the page author perspective
-config_prompt_workflow_perspective_colleague#:#Optimize using school guidelines
-config_prompt_workflow_perspective_learner#:#Optimize from the learner perspective
-config_prompt_workflow_combined_perspectives#:#All perspectives
-config_prompt_workflow_learner_chat#:#Learner chat
-config_workflow_selection_count#:#%d selected
 config_tab_assignments#:#Functions
 config_tab_info#:#Info
 config_tab_trace#:#History
@@ -1081,7 +1065,6 @@ config_import_prompts_invalid#:#The prompt file is invalid or incompatible. Chec
 config_prompt_title_required#:#Enter a name for the new prompt.
 config_prompt_group_assignment_heading#:#Assign prompts to areas
 config_prompt_group_assignment_info#:#A prompt can belong to several areas. This assignment classifies the prompt library. Choose which prompts run automatically under Workflows.
-config_prompt_workflow_assignment_heading#:#Other workflows
 config_prompt_menu_assignment_heading#:#Selection menus for custom prompts
 config_prompt_custom_heading#:#Custom and supplied school prompts
 config_prompt_defaults_heading#:#Plugin default prompts
@@ -1095,7 +1078,6 @@ config_prompt_advanced_info#:#Edit the guidelines for presentation, reviews and 
 config_prompt_optional_features#:#Learning activities
 config_prompt_source_fidelity_review#:#Check source fidelity
 config_prompt_source_fidelity_review_info#:#Compares the draft with the source for missing content or unsupported changes.
-config_optimization_functions_heading#:#Standard prompts of the areas (own view, school guidelines, learner view)
 config_prompt_worksheet_fill_scope#:#Scope for filling gaps in worksheets
 config_prompt_worksheet_template_scope#:#Scope of "Apply pattern page"
 config_prompt_draft_request#:#Introduction of the draft request
@@ -1406,3 +1388,110 @@ config_texts_group_school#:#School prompts of the plugin
 config_texts_group_school_info#:#Name and text of the school prompts the plugin creates.
 config_texts_group_pattern#:#Example pattern pages
 config_texts_group_pattern_info#:#Content of the example pattern pages the plugin creates, and their purposes.
+chain_word_import#:#Word import (base prompts)
+chain_pdf_text_import#:#PDF text import (base prompts)
+chain_pdf_page_plan#:#PDF page plan (base prompts)
+chain_import_word#:#Import from Word
+chain_import_pdf_text#:#Import from PDF (text cleanup)
+chain_import_pdf_plan#:#Import from PDF (page plan)
+chain_page_plan_choice#:#Choose page plan
+chain_level_assessment#:#Assess target level
+chain_block_classification#:#Classify blocks
+chain_block_split#:#Split blocks
+chain_teaching_draft_review#:#Draft review (base prompts)
+chain_pdf_fidelity_review#:#Source fidelity (base prompts)
+chain_review_draft#:#Review draft
+chain_review_pdf#:#Check source fidelity
+chain_review_revision#:#Revise after review
+chain_audit#:#Check page (audit)
+chain_page_optimization#:#Page optimisation (base prompts)
+chain_perspective_own#:#User perspective (base prompts)
+chain_perspective_colleague#:#School guidelines (base prompts)
+chain_perspective_learner#:#Learner perspective (base prompts)
+chain_combined_perspectives#:#All perspectives (base prompts)
+chain_optimize_own#:#Optimise: user perspective
+chain_optimize_colleague#:#Optimise: school guidelines
+chain_optimize_learner#:#Optimise: learner perspective
+chain_optimize_auto#:#Optimise automatically
+chain_optimize_request#:#Optimise by own request / general polish
+chain_optimize_interactive#:#Make interactive
+chain_optimize_block_selftest#:#Building block self-test
+chain_optimize_block_quiz#:#Building block ILIAS questions
+chain_optimize_block_tasks#:#Building block tasks as questions
+chain_optimize_block_hints#:#Building block hints
+chain_optimize_block_challenge#:#Building block additional task
+chain_optimize_block_flashcards#:#Building block flashcards
+chain_optimize_block_glossary#:#Building block glossary
+chain_optimize_block_starter#:#Building block starter
+chain_optimize_block_checklist#:#Building block self-assessment checklist
+chain_optimize_fix#:#Correction round of the optimisation
+chain_optimize_plan#:#Optimisation plan
+chain_image_question#:#Image question
+chain_page_check#:#Check (check list)
+chain_solution_detect#:#Detect model solution
+chain_solution_create#:#Create model solution
+chain_logic_check#:#Logic check
+chain_level_adapt#:#Adapt level
+chain_help_answer#:#Answer ILIAS help
+chain_page_chat#:#Chat about the page
+chain_initial_page#:#Draft first page
+chain_initial_page_request#:#First page: request
+chain_text_revision#:#Revise text (import)
+chain_saved_page_revision#:#Revise saved page
+chain_proposal_interpretation#:#Interpret editor proposal
+chain_answer_identification#:#Identify answers
+chain_graphic_dialog#:#Graphic: dialogue
+chain_graphic_check#:#Graphic: check
+chain_graphic_insert#:#Graphic: insert
+chain_school_checklist#:#Derive check list from document
+chain_learner_chat#:#Learner chat
+chain_data_pattern#:#Pattern pages (outline)
+chain_data_preferences#:#Personal preferences
+chain_data_documents#:#Chosen school and own prompts
+chain_data_emphasis#:#Strengthened aspects
+chain_data_chain_steps#:#Perspectives of the automatic run
+chain_data_page_plans#:#Page plans to choose from
+chain_data_checks#:#Chosen checks
+chain_data_level#:#Target level
+chain_data_level_description#:#Description of the target level
+chain_data_perspective_instructions#:#Prompt of the chosen perspective
+chain_if_pattern#:#there is a pattern page
+chain_if_patterns_several#:#the AI picks one of several pattern pages
+chain_if_preferences#:#there are personal preferences
+chain_if_documents#:#a prompt is chosen
+chain_if_emphasis#:#aspects were strengthened
+chain_if_template#:#"Apply pattern page"
+chain_if_fill#:#"Add missing information"
+chain_if_multi_upload#:#several uploads to one page
+chain_if_level#:#a target level is chosen
+chain_if_request#:#the teacher wrote a request
+chain_if_polish#:#polish
+chain_if_import_page#:#the page after its import is known
+chain_if_visible_page#:#visible learning module page
+chain_if_source_comparison#:#comparison with the original
+chain_if_additions#:#check only new questions
+chain_if_editor_help#:#question about the page editor
+chain_if_optimize#:#optimise page
+chain_if_interactive#:#interactive
+chain_if_perspective#:#a perspective is chosen
+chain_add#:#Add
+chain_add_prompts#:#Prompts
+chain_add_texts#:#Texts
+chain_data#:#Data
+chain_insert#:#Chain
+chain_up#:#up
+chain_down#:#down
+chain_remove#:#remove
+chain_condition#:#Condition
+chain_invalid#:#The chain is invalid.
+chain_unknown_element#:#Unknown element or switch: %s
+chain_saved#:#The chain was saved.
+chain_format_lost#:#Note: without %s the plugin may not be able to read the answer of the AI.
+chain_empty#:#The prompt chain "%s" is empty. Please fill it in the administration under "Functions".
+chain_group_import#:#Import
+chain_group_optimize#:#Optimise
+chain_group_blocks#:#Building blocks
+chain_group_check#:#Check
+chain_group_chat#:#Chat and help
+chain_group_other#:#Other
+chain_info#:#Each function of the plugin sends the AI the texts of its chain, in this order. An element is a prompt or text, data the plugin inserts, or another chain. A condition (switches separated by commas, "!" negates) makes an element apply only when it holds. The chains apply to all languages; the texts come from the prompt set of each language.

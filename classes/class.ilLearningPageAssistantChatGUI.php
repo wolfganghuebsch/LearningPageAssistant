@@ -222,7 +222,7 @@ class ilLearningPageAssistantChatGUI
                 '_phase' => 'proposal_interpretation',
                 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 500,
                 'text' => ['format' => ['type' => 'json_object']],
-                'instructions' => ilLearningPageAssistantPlugin::prompt('editor_proposal_interpretation_prompt'),
+                'instructions' => ilLearningPageAssistantChains::build('proposal_interpretation'),
                 'input' => json_encode(['proposal' => $proposal, 'answer' => $answer], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ], 20);
             $result = json_decode($text, true);
@@ -261,7 +261,7 @@ class ilLearningPageAssistantChatGUI
                 '_phase' => 'answer_identification',
                 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 1800,
                 'text' => ['format' => ['type' => 'json_object']],
-                'instructions' => ilLearningPageAssistantPlugin::prompt('identify_answers_prompt'),
+                'instructions' => ilLearningPageAssistantChains::build('answer_identification'),
                 'input' => json_encode([
                     'blocks' => $blocks,
                     // The parts of the page around solutions, answers and tasks (language variable vocab_solution_context_terms).
@@ -325,14 +325,11 @@ class ilLearningPageAssistantChatGUI
             static fn(array $source): array => ['title' => $source['title'], 'text' => $source['text']],
             $sources
         );
-        $instructions = $draftMode ? ilLearningPageAssistantPlugin::prompt('initial_page_prompt')
-            : ilLearningPageAssistantPlugin::prompt('help_answer_prompt');
-        if ($explainMode) {
-            $instructions = ilLearningPageAssistantPlugin::prompt('page_chat_prompt');
-            if ($editorHelp) {
-                $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('editor_help_followup_prompt');
-            }
-        }
+        $instructions = match (true) {
+            $explainMode => ilLearningPageAssistantChains::build('page_chat', ['editor_help' => $editorHelp]),
+            $draftMode => ilLearningPageAssistantChains::build('initial_page'),
+            default => ilLearningPageAssistantChains::build('help_answer'),
+        };
         $page = $body['page'] ?? '';
         $input = ['frage' => $question, 'hilfe' => $context];
         $candidates = [];
@@ -426,8 +423,7 @@ class ilLearningPageAssistantChatGUI
                     ];
                 }
             }
-            $instructions = ilLearningPageAssistantPlugin::prompt('block_classification_prompt')
-                . "\n" . ilLearningPageAssistantPlugin::prompt('callout_style_guidance_prompt');
+            $instructions = ilLearningPageAssistantChains::build('block_classification');
             $input = ['abschnitte' => $sections];
             $pdfRebuild = false;
             if ($rebuildMode) {
@@ -452,8 +448,7 @@ class ilLearningPageAssistantChatGUI
                     }
                 }
                 // The import follows the administration only; the teacher's own preferences come in after it.
-                $instructions = ilLearningPageAssistantPlugin::workflowPrompt($pdfRebuild ? 'pdf_text_import' : 'word_import')
-                    . self::importDesignPrompt();
+                $instructions = ilLearningPageAssistantChains::build($pdfRebuild ? 'import_pdf_text' : 'import_word', self::designData(0));
             }
             if ($reviseMode) {
                 $revision = $body['revision'] ?? null;
@@ -485,46 +480,32 @@ class ilLearningPageAssistantChatGUI
                     $input['editor_actions'] = ilLearningPageAssistantEditorCatalog::operations();
                     $input['editor_elements'] = ilLearningPageAssistantEditorCatalog::describeInsertionTypes($editorTypes);
                 }
-                $instructions = ilLearningPageAssistantPlugin::prompt('draft_text_revision_prompt');
-                if ($savedRevision) {
-                    $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('saved_page_text_revision_prompt');
-                    $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('editor_action_selection_prompt');
-                    $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('move_page_media_prompt');
-                    $instructions .= ilLearningPageAssistantPreferences::promptBlock($DIC->user()->getId())
-                        . "\n" . ilLearningPageAssistantPlugin::prompt('recognise_preferences_prompt');
-                    if ($optimizePage) {
-                        $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('inline_page_optimization_prompt');
-                        if ($perspective === 'interactive') {
-                            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('inline_interactivity_prompt');
-                        }
-                        if ($perspective !== null) {
-                            $instructions .= "\n" . ilLearningPageAssistantPlugin::content('ai_label_revision_perspective') . ' '
-                                . ilLearningPageAssistantPlugin::prompt('perspective_' . $perspective . '_prompt')
-                                . "\n" . ilLearningPageAssistantPlugin::prompt('apply_perspective_edits_prompt');
-                        }
-                    }
-                }
+                $instructions = $savedRevision
+                    ? ilLearningPageAssistantChains::build('saved_page_revision', [
+                        'preferences' => ilLearningPageAssistantPreferences::items($DIC->user()->getId()),
+                        'optimize' => $optimizePage,
+                        'interactive' => $perspective === 'interactive',
+                        'perspective' => $perspective !== null,
+                        'perspective_instructions' => $perspective !== null ? ilLearningPageAssistantPlugin::prompt('perspective_' . $perspective . '_prompt') : '',
+                    ])
+                    : ilLearningPageAssistantChains::build('text_revision');
             }
             if ($auditMode) {
-                $settings = ilLearningPageAssistantPlugin::settings();
-                $instructions = ilLearningPageAssistantPlugin::prompt('page_audit_workflow_prompt')
-                    . "\n" . ilLearningPageAssistantPlugin::prompt('audit_prompt')
-                    . "\n" . ilLearningPageAssistantPlugin::prompt('quality_prompt')
-                    . "\n" . ilLearningPageAssistantPlugin::prompt('callout_style_guidance_prompt');
+                $sourceComparison = false;
                 if ($savedPageAudit) {
                     $input = ['sichtbare_lernmodulseite' => $pageText];
-                    $instructions .= "\n" . ilLearningPageAssistantPlugin::customPrompt('visible_page_audit_prompt', $settings);
                 } elseif (!$structuredPageAudit) {
                     $pending = ilSession::get('xlpa_word_draft');
                     if (isset($pending['originalText'])) {
                         $input['originaltext_zum_abgleich'] = $pending['originalText'];
                         $input['urspruengliche_beispieltabellen'] = $pending['originalNestedTables'] ?? [];
-                        $instructions .= "\n" . ilLearningPageAssistantPlugin::customPrompt('source_comparison_audit_prompt', $settings);
+                        $sourceComparison = true;
                     }
                     $input['importhinweis'] = !empty($pending['draft']['images'])
                         ? ilLearningPageAssistantPlugin::text('word_images_partially_imported')
                         : ilLearningPageAssistantPlugin::text('word_images_linked_locally');
                 }
+                $instructions = ilLearningPageAssistantChains::build('audit', ['visible_page' => $savedPageAudit, 'source_comparison' => $sourceComparison]);
             }
         }
         if ($explainMode) {
@@ -562,15 +543,10 @@ class ilLearningPageAssistantChatGUI
         if ($draftMode || $explainMode || $wordReview) {
             $input['antwortformat'] = 'JSON';
         }
-        if (!$rebuildMode && ($draftMode || $reviseMode || $auditMode)) {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::customPrompt('school_guidelines_scope_prompt', ilLearningPageAssistantPlugin::settings()) . "\n"
-                . ilLearningPageAssistantPlugin::learningPageGuidelines(ilLearningPageAssistantPlugin::settings());
-        }
         if (!empty($assessLevel)) {
             // The level prompt and the levels of the administration; the AI has to choose one of them.
             $levels = ilLearningPageAssistantPlugin::levels();
-            $instructions = ilLearningPageAssistantPlugin::prompt('level_prompt')
-                . "\n" . ilLearningPageAssistantPlugin::prompt('target_level_response_prompt');
+            $instructions = ilLearningPageAssistantChains::build('level_assessment');
             $input['niveaustufen'] = $levels;
             $input['sprache_der_oberflaeche'] = ilLearningPageAssistantPlugin::content('saved_page_level_language');
         }
@@ -590,7 +566,7 @@ class ilLearningPageAssistantChatGUI
             },
             'instructions' => $instructions,
             // A draft request is the configured prompt followed by the teacher's request.
-            'input' => $draftMode ? ilLearningPageAssistantPlugin::prompt('draft_request_prompt') . "\n" . $question
+            'input' => $draftMode ? ilLearningPageAssistantChains::build('initial_page_request') . "\n" . $question
                 : json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'store' => false,
             'reasoning' => ['effort' => 'low'],
@@ -931,13 +907,8 @@ class ilLearningPageAssistantChatGUI
     {
         $revisionRequest = $originalRequest;
         $revisionRequest['max_output_tokens'] = max(6000, $originalRequest['max_output_tokens']);
-        $revisionRequest['instructions'] .= "\n" . ilLearningPageAssistantPlugin::prompt('revise_after_review_prompt');
+        $revisionRequest['instructions'] .= "\n" . ilLearningPageAssistantChains::build('review_revision');
         $revisionRequest['_phase'] = 'review_revision';
-        $settings = ilLearningPageAssistantPlugin::settings();
-        $workflow = $pdfCleanup ? 'pdf_fidelity_review' : 'teaching_draft_review';
-        $legacyField = $pdfCleanup ? 'pdf_fidelity_review_prompt' : 'teaching_review_prompt';
-        $customReview = in_array($legacyField, ilLearningPageAssistantPlugin::workflowFields($workflow, $settings), true)
-            ? '' : ilLearningPageAssistantPlugin::customPrompt($legacyField, $settings);
 
         // Bound paid API requests and publish only a proposal that has passed both checks.
         for ($round = 0; $round <= $maxRevisions; $round++) {
@@ -963,11 +934,9 @@ class ilLearningPageAssistantChatGUI
                         'additionalProperties' => false,
                     ],
                 ]],
-                'instructions' => ilLearningPageAssistantPlugin::workflowPrompt($workflow)
-                    . "\n" . $customReview
-                    // The configured prompt names the language of the findings; "{language}" is the user interface language.
-                    . "\n" . str_replace('{language}', ilLearningPageAssistantPlugin::content('saved_page_level_language'),
-                        ilLearningPageAssistantPlugin::prompt('review_findings_language_prompt')),
+                // The chain names the language of the findings; "{language}" is the language of the user interface.
+                'instructions' => ilLearningPageAssistantChains::build($pdfCleanup ? 'review_pdf' : 'review_draft', [], [],
+                    ['{language}' => ilLearningPageAssistantPlugin::content('saved_page_level_language')]),
                 'input' => json_encode([
                     'review_scope' => $pdfCleanup ? 'source_fidelity_only' : 'full_draft',
                     'source_and_request' => $originalRequest['input'],
@@ -1205,15 +1174,15 @@ class ilLearningPageAssistantChatGUI
     }
 
     /**
-     * The AI page plan (trial) in place of the text cleanup: the AI sees the pages and orders the numbered text pieces;
-     * the page is built from the original pieces (see ilLearningPageAssistantPagePlan).
+     * The pattern page data for a chain: the outlines of the pattern pages that apply (to a page, or to an import with
+     * its page plan) and the switches "pattern" (there is one) and "patterns_several" (the AI picks one of several).
+     *
+     * @return array{pattern: string, patterns_several: bool}
      */
-    private static function importDesignPrompt(string $pagePlan = ''): string
+    private static function designData(int $pageId, string $pagePlan = ''): array
     {
-        return "\n" . ilLearningPageAssistantPlugin::content('ai_label_school_design_guidelines') . "\n"
-            . ilLearningPageAssistantPlugin::learningPageGuidelines(ilLearningPageAssistantPlugin::settings())
-            . ilLearningPageAssistantPattern::promptBlock(0, $pagePlan)
-            . "\n" . ilLearningPageAssistantPlugin::customPrompt('import_design_prompt', ilLearningPageAssistantPlugin::settings());
+        $outlines = ilLearningPageAssistantPattern::outlines($pageId, $pagePlan);
+        return ['pattern' => implode("\n\n", $outlines), 'patterns_several' => count($outlines) > 1];
     }
 
     /**
@@ -1271,8 +1240,7 @@ class ilLearningPageAssistantChatGUI
                 '_phase' => 'level',
                 'store' => false,
                 'max_output_tokens' => 1200,
-                'instructions' => ilLearningPageAssistantPlugin::prompt('level_prompt')
-                    . "\n" . ilLearningPageAssistantPlugin::prompt('target_level_response_prompt'),
+                'instructions' => ilLearningPageAssistantChains::build('level_assessment'),
                 'input' => json_encode([
                     'seitentitel' => (string) ($draft['title'] ?? ''),
                     'abschnitte' => array_slice($blocks, 0, 200),
@@ -1322,8 +1290,7 @@ class ilLearningPageAssistantChatGUI
         try {
             $answer = json_decode($this->requestModel([
                 '_phase' => 'page_plan_choice',
-                'instructions' => ilLearningPageAssistantPlugin::prompt('page_plan_choice_prompt')
-                    . "\n" . ilLearningPageAssistantPagePlans::choiceList(),
+                'instructions' => ilLearningPageAssistantChains::build('page_plan_choice', ['page_plans' => ilLearningPageAssistantPagePlans::choiceList()]),
                 'input' => $input,
                 'text' => ['format' => [
                     'type' => 'json_schema', 'name' => 'page_plan_choice', 'strict' => true,
@@ -1362,8 +1329,8 @@ class ilLearningPageAssistantChatGUI
             $raw = $this->requestModel([
                 '_phase' => 'page_plan',
                 '_model' => ilLearningPageAssistantPlugin::planModel(),
-                'instructions' => ilLearningPageAssistantPagePlans::instructions($pagePlan)
-                    . self::importDesignPrompt($pagePlan),
+                'instructions' => ilLearningPageAssistantChains::build('import_pdf_plan', self::designData(0, $pagePlan),
+                    ilLearningPageAssistantPagePlans::overrides($pagePlan)),
                 'input' => ilLearningPageAssistantPagePlan::input($plan),
                 'text' => ['format' => ilLearningPageAssistantPagePlan::format()],
                 'reasoning' => ['effort' => 'medium'],
@@ -1632,8 +1599,7 @@ class ilLearningPageAssistantChatGUI
                         'additionalProperties' => false,
                     ],
                 ]],
-                'instructions' => ilLearningPageAssistantPlugin::prompt('block_split_prompt')
-                    . "\n" . ilLearningPageAssistantPlugin::prompt('callout_style_guidance_prompt'),
+                'instructions' => ilLearningPageAssistantChains::build('block_split'),
                 'input' => json_encode(['absaetze' => $candidates], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ], 45, false, true), true);
         } catch (Throwable) {
@@ -1747,18 +1713,15 @@ class ilLearningPageAssistantChatGUI
         if (!$elements || count($elements) > 300) {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('saved_page_no_editable_text')]);
         }
-        $settings = ilLearningPageAssistantPlugin::settings();
-        $instructions = ilLearningPageAssistantPlugin::workflowPrompt('page_optimization')
-            . "\n"
-            . ilLearningPageAssistantPlugin::learningPageGuidelines($settings)
-            . ilLearningPageAssistantPattern::promptBlock($pageId)
-            . ilLearningPageAssistantPreferences::promptBlock($DIC->user()->getId());
+        // The instructions come from the chain of the button (ilLearningPageAssistantChains, tab "Ketten" of the
+        // administration). The code only collects the data and switches of this run.
         $requireTask = false;
         $fillMissing = false;
+        $overrides = [];
+        $emphasisTitles = [];
+        $documents = '';
         if ($perspective !== null) {
             $personal = in_array($perspective, self::PERSONAL_BASE_BUTTONS, true) ? self::personalBasePrompt($perspective) : '';
-            $field = 'perspective_' . $perspective . '_prompt';
-            $workflow = 'perspective_' . $perspective;
             // The parts of the perspective the teacher ticked in the list of "Check" take the place of its whole
             // standard prompt (see ilLearningPageAssistantChecks); assigned prompts of the school still apply.
             $aspects = array_values(array_filter(is_array($body['aspects'] ?? null) ? $body['aspects'] : [], 'is_string'));
@@ -1768,20 +1731,13 @@ class ilLearningPageAssistantChatGUI
                     $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_check_none_chosen')]);
                 }
                 // Parts the teacher strengthened under "Individuell optimieren": the AI goes about them more thoroughly.
-                $emphasis = array_values(array_intersect($aspects,
-                    array_filter(is_array($body['emphasis'] ?? null) ? $body['emphasis'] : [], 'is_string')));
-                if ($emphasis) {
-                    $titles = [];
-                    foreach ($emphasis as $key) {
-                        $titles[] = (string) (ilLearningPageAssistantChecks::get($key)['title'] ?? $key);
-                    }
-                    $personal .= "\n" . ilLearningPageAssistantPlugin::prompt('aspect_emphasis_prompt') . ' ' . implode('; ', $titles);
+                foreach (array_intersect($aspects, array_filter(is_array($body['emphasis'] ?? null) ? $body['emphasis'] : [], 'is_string')) as $key) {
+                    $emphasisTitles[] = (string) (ilLearningPageAssistantChecks::get($key)['title'] ?? $key);
                 }
             }
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::text(str_starts_with($perspective, 'block_') ? 'ai_label_building_block_prompt' : 'ai_label_perspective_prompts') . ' '
-                . (isset(ilLearningPageAssistantPlugin::WORKFLOW_PROMPTS[$workflow])
-                    ? ilLearningPageAssistantPlugin::workflowPrompt($workflow, $personal !== '' ? [$field => $personal] : [])
-                    : ($personal !== '' ? $personal : ilLearningPageAssistantPlugin::prompt($field)));
+            if ($personal !== '') {
+                $overrides['perspective_' . $perspective . '_prompt'] = $personal;
+            }
         }
         // A chosen named prompt of the school or of the teacher, assigned to this button.
         if (is_int($body['document'] ?? null) && $perspective !== null) {
@@ -1790,18 +1746,16 @@ class ilLearningPageAssistantChatGUI
                 || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
                 $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
             }
-            $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
+            $documents .= ilLearningPageAssistantDocuments::promptBlock($document);
             $multiUpload = ilLearningPageAssistantDocuments::isMultiUploadEntry($document['id']);
             $requireTask = ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
             $fillMissing = ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
-            // "Musterseite anwenden": the frame of the pattern page, with the situation the sheet already has in it.
+            // "Musterseite anwenden" on a page made of several uploads: the AI orders them into one page and gets the
+            // list of uploads in the input ("uploads").
             if ($requireTask) {
-                $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('worksheet_template_scope_prompt');
-                // A page made of several uploads: the AI orders them into one page (prompt "multi_upload_prompt") and
-                // gets the list of uploads in the input ("uploads").
                 $uploads = self::pageUploads($pageId);
                 if (count($uploads) > 1) {
-                    $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('multi_upload_prompt');
+                    $multiUpload = true;
                 } else {
                     $uploads = [];
                 }
@@ -1819,88 +1773,63 @@ class ilLearningPageAssistantChatGUI
                     || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
                     $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
                 }
-                $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
+                $documents .= ilLearningPageAssistantDocuments::promptBlock($document);
                 $fillMissing = $fillMissing || ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
                 $multiUpload = $multiUpload || ilLearningPageAssistantDocuments::isMultiUploadEntry($document['id']);
             }
         }
-        // "Mehrere Uploads zu einer Seite ordnen" chosen under "Individuell optimieren": the prompt "multi_upload_prompt"
-        // and the list of uploads of the page (if the import recorded it).
+        // "Mehrere Uploads zu einer Seite ordnen": the list of uploads of the page (if the import recorded it).
         if ($multiUpload && $uploads === []) {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('multi_upload_prompt');
             $uploads = self::pageUploads($pageId);
         }
-        if ($chain) {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::workflowPrompt('combined_perspectives');
-            foreach ($chain as $step) {
-                $name = $step['perspective'];
-                $personal = self::personalBasePrompt($name);
-                $instructions .= "\n" . ilLearningPageAssistantPlugin::content('label_perspective_' . $name) . ': '
-                    . ilLearningPageAssistantPlugin::workflowPrompt(
-                        'perspective_' . $name,
-                        $personal !== '' ? ['perspective_' . $name . '_prompt' => $personal] : []
-                    );
-                if (is_int($step['document'] ?? null)) {
-                    $document = ilLearningPageAssistantDocuments::get($step['document'], ($step['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
-                    if ($document === null || !in_array($name, $document['buttons'], true)
-                        || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
-                        $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
-                    }
-                    $instructions .= ilLearningPageAssistantDocuments::promptBlock($document);
-                    $requireTask = $requireTask || ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
-                    $fillMissing = $fillMissing || ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
+        // The automatic mode: each base perspective of the run with its own chain, name and chosen prompt.
+        $chainSteps = [];
+        foreach ($chain as $step) {
+            $name = $step['perspective'];
+            $personal = self::personalBasePrompt($name);
+            $text = ilLearningPageAssistantPlugin::content('label_perspective_' . $name) . ': '
+                . ilLearningPageAssistantChains::build('perspective_' . $name, [],
+                    $personal !== '' ? ['perspective_' . $name . '_prompt' => $personal] : []);
+            if (is_int($step['document'] ?? null)) {
+                $document = ilLearningPageAssistantDocuments::get($step['document'], ($step['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
+                if ($document === null || !in_array($name, $document['buttons'], true)
+                    || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
+                    $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
                 }
+                $text .= ilLearningPageAssistantDocuments::promptBlock($document);
+                $requireTask = $requireTask || ilLearningPageAssistantDocuments::isWorksheetPatternEntry($document['id']);
+                $fillMissing = $fillMissing || ilLearningPageAssistantDocuments::isWorksheetFillEntry($document['id']);
             }
+            $chainSteps[] = $text;
         }
-        if ($chain || in_array($perspective, ['own', 'colleague', 'learner'], true)) {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt($fillMissing ? 'worksheet_fill_scope_prompt' : 'base_perspective_scope_prompt');
-        }
-        if ($perspective === null && !$chain) {
-            // Questions the teacher pastes into the chat become ILIAS questions, in the teacher's words.
-            $quiz = ilLearningPageAssistantPlugin::prompt('block_quiz_format_prompt');
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('teacher_supplied_questions_prompt') . "\n"
-                . $quiz . "\n" . ilLearningPageAssistantPlugin::prompt('teacher_questions_format_only_prompt');
-        }
-        if ($perspective === 'block_tasks') {
-            // Here the tasks of the page themselves become questions; everything else stays.
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('block_tasks_format_prompt')
-                . "
-" . ilLearningPageAssistantPlugin::prompt('task_conversion_scope_prompt');
-        } elseif (in_array($perspective, self::FORMATTED_BLOCKS, true)) {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('building_block_scope_prompt')
-                . ($request !== '' ? "\n" . ilLearningPageAssistantPlugin::prompt('draft_question_edits_prompt') : '')
-                . "\n" . ilLearningPageAssistantPlugin::prompt($perspective . '_format_prompt');
-        }
-        if ($perspective === 'interactive') {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('interactive_page_structure_prompt');
-        }
-        // With a target level, every didactic part (hints, transitions, starter, self-tests, checklist, glossary,
-        // flashcards, additional task, explanations) is scaled to it; the rule lives in the administration (didactic_level_prompt).
-        // Not for "Musterseite anwenden" and "Fehlende Infos ergänzen": they take the form of the pattern page and fill its gaps,
-        // as they did before this rule existed.
-        if ($level !== '' && !$requireTask && !$fillMissing) {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt');
-        }
-        // "Feinschliff": the same optimization once more, looking again for what can still be made better and more uniform.
-        // The rules of form that apply to every optimization (situation, quoted e-mail, head box, task boxes, no
-        // empty or doubled parts) are a prompt of the administration: the AI follows them, the code does not repair.
-        $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('page_form_rules_prompt');
-        // "Feinschliff": the page right after its import (ILIAS history) goes with it, as the original to compare with;
-        // what the AI checks for inner consistency is a prompt of the administration as well.
+        // "Feinschliff": the page right after its import (ILIAS history) goes with it, as the original to compare with.
         $importElements = [];
         if ($polish) {
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('polish_prompt');
             $imported = ilLearningPageAssistantPageLevel::importContent($pageId);
             $importDocument = new DOMDocument();
             if ($imported !== null && $importDocument->loadXML($imported, LIBXML_NONET)) {
                 self::takeSolutionPart($importDocument);
                 $importElements = ilLearningPageAssistantOptimizer::elements($importDocument);
             }
-            if ($importElements) {
-                $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('polish_original_prompt');
-            }
-            $instructions .= "\n" . ilLearningPageAssistantPlugin::prompt('polish_consistency_prompt');
         }
+        $preferences = ilLearningPageAssistantPreferences::items($DIC->user()->getId());
+        $instructions = ilLearningPageAssistantChains::build(match (true) {
+            $chain !== [] => 'optimize_auto',
+            $perspective === null => 'optimize_request',
+            default => 'optimize_' . $perspective,
+        }, self::designData($pageId) + [
+            'preferences' => $preferences,
+            'documents' => $documents,
+            'emphasis' => implode('; ', $emphasisTitles),
+            'chain_steps' => implode("\n", $chainSteps),
+            'template' => $requireTask,
+            'fill' => $fillMissing,
+            'multi_upload' => $multiUpload,
+            'level' => $level !== '',
+            'request' => $request !== '',
+            'polish' => $polish,
+            'import_page' => $importElements !== [],
+        ], $overrides);
         $input = [
             'seitenname' => $snapshot['draft']['title'],
             'zielniveau' => $level,
@@ -1928,7 +1857,7 @@ class ilLearningPageAssistantChatGUI
             $payload['input'] = json_encode($input + [
                 'dein_vorschlag' => $proposal,
                 'pruefung' => array_column($issues, 'text'),
-                'hinweis' => "\n" . ilLearningPageAssistantPlugin::prompt('fix_page_review_findings_prompt'),
+                'hinweis' => "\n" . ilLearningPageAssistantChains::build('optimize_fix'),
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             try {
                 $payload['_phase'] = 'block_fix';
@@ -2316,7 +2245,7 @@ class ilLearningPageAssistantChatGUI
             '_phase' => 'optimize_plan', 'store' => false, 'max_output_tokens' => 2000,
             'reasoning' => ['effort' => 'low'],
             'text' => ['format' => ['type' => 'json_object']],
-            'instructions' => ilLearningPageAssistantPlugin::prompt('optimize_plan_prompt'),
+            'instructions' => ilLearningPageAssistantChains::build('optimize_plan'),
             'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'zielniveau' => (string) ($body['targetLevel'] ?? ''),
                 'hat_loesungsteil' => $solutions, 'seite' => array_slice($page, 0, 150), 'eintraege' => $options],
                 JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
@@ -2415,13 +2344,12 @@ class ilLearningPageAssistantChatGUI
             }
             $page[] = $entry;
         }
-        $field = $create ? 'page_solution_create_prompt' : 'page_solution_detect_prompt';
         $payload = [
             '_phase' => $create ? 'page_solution_create' : 'page_solution_detect', 'store' => false,
             'max_output_tokens' => $create ? 12000 : 4000,
             'reasoning' => ['effort' => 'medium'],
             'text' => ['format' => ['type' => 'json_object']],
-            'instructions' => ilLearningPageAssistantPlugin::prompt($field),
+            'instructions' => ilLearningPageAssistantChains::build($create ? 'solution_create' : 'solution_detect'),
             'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'seite' => $page], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ];
         $result = json_decode($this->requestModel($payload, 170, false), true);
@@ -2744,8 +2672,9 @@ class ilLearningPageAssistantChatGUI
             $document = clone $document;
         }
         $keys = array_values(array_filter(is_array($body['checks'] ?? null) ? $body['checks'] : [], 'is_string'));
-        $instructions = ilLearningPageAssistantChecks::instructions($keys);
-        if ($instructions === '') {
+        $checks = ilLearningPageAssistantChecks::chosenChecks($keys);
+        $instructions = $checks === '' ? '' : ilLearningPageAssistantChains::build('page_check', ['checks' => $checks]);
+        if ($checks === '') {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('ws_check_none_chosen')]);
         }
         // Only elements with text of the page itself: questions, pictures and the like are not text of the page.
@@ -3031,7 +2960,7 @@ class ilLearningPageAssistantChatGUI
             '_phase' => 'level_adapt', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 16000,
             'reasoning' => ['effort' => 'low'],
             'text' => ['format' => ['type' => 'json_object']],
-            'instructions' => ilLearningPageAssistantPlugin::prompt('level_adapt_prompt') . "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt'),
+            'instructions' => ilLearningPageAssistantChains::build('level_adapt'),
             'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'zielniveau' => $level,
                 'zielniveau_beschreibung' => ilLearningPageAssistantPlugin::levelPrompt($level), 'absaetze' => $units],
                 JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
@@ -3144,12 +3073,11 @@ class ilLearningPageAssistantChatGUI
             unset($entry['verdacht']);
             return $entry;
         }, ilLearningPageAssistantOptimizer::describe(ilLearningPageAssistantOptimizer::elements($draft)));
-        $focus = $additions ? "\n" . ilLearningPageAssistantPlugin::prompt('review_new_questions_prompt') : '';
         $payload = [
             '_phase' => 'logic_review', 'store' => false, 'max_output_tokens' => 3000,
             'reasoning' => ['effort' => 'low'],
             'text' => ['format' => ['type' => 'json_object']],
-            'instructions' => ilLearningPageAssistantPlugin::prompt('page_logic_review_prompt') . "\n" . ilLearningPageAssistantPlugin::prompt('logic_review_truncation_prompt') . $focus,
+            'instructions' => ilLearningPageAssistantChains::build('logic_check', ['additions' => (bool) $additions]),
             'input' => json_encode(['seitenname' => $snapshot['draft']['title'], 'seite' => $page],
                 JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ];
@@ -3341,8 +3269,7 @@ class ilLearningPageAssistantChatGUI
                 '_phase' => 'graphic', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 20000,
                 'reasoning' => ['effort' => 'low'],
                 'text' => ['format' => ['type' => 'json_object']],
-                'instructions' => ilLearningPageAssistantPlugin::prompt('graphic_dialog_prompt') . "\n"
-                    . ilLearningPageAssistantPlugin::prompt('graphic_style_prompt'),
+                'instructions' => ilLearningPageAssistantChains::build('graphic_dialog'),
                 'input' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n" . json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ], 170), true);
         } catch (Throwable $error) {
@@ -3419,8 +3346,7 @@ class ilLearningPageAssistantChatGUI
                 '_phase' => 'graphic_check', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 20000,
                 'reasoning' => ['effort' => 'medium'],
                 'text' => ['format' => ['type' => 'json_object']],
-                'instructions' => ilLearningPageAssistantPlugin::prompt('graphic_check_prompt') . "\n"
-                    . ilLearningPageAssistantPlugin::prompt('graphic_style_prompt'),
+                'instructions' => ilLearningPageAssistantChains::build('graphic_check'),
                 'input' => [['role' => 'user', 'content' => [
                     ['type' => 'input_text', 'text' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n"
                         . json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)],
@@ -3486,7 +3412,7 @@ class ilLearningPageAssistantChatGUI
                 '_phase' => 'graphic_insert', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 4000,
                 'reasoning' => ['effort' => 'low'],
                 'text' => ['format' => ['type' => 'json_object']],
-                'instructions' => ilLearningPageAssistantPlugin::prompt('graphic_insert_prompt') . "\n" . ilLearningPageAssistantPlugin::prompt('didactic_level_prompt'),
+                'instructions' => ilLearningPageAssistantChains::build('graphic_insert'),
                 'input' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n" . json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             ], 120, false, true), true);
         } catch (Throwable $error) {
@@ -3614,18 +3540,17 @@ class ilLearningPageAssistantChatGUI
         }
         if ($action === 'imagemap_suggest') {
             $level = is_string($body['targetLevel'] ?? null) ? mb_substr(trim($body['targetLevel']), 0, 200) : '';
-            $base = self::personalBasePrompt('block_imagemap') ?: ilLearningPageAssistantPlugin::prompt('perspective_block_imagemap_prompt');
+            $personal = self::personalBasePrompt('block_imagemap');
             $context = [];
             foreach (ilLearningPageAssistantOptimizer::elements($document) as $element) {
                 if ($element['text'] !== '') {
                     $context[] = $element['text'];
                 }
             }
-            $instructions = ilLearningPageAssistantPlugin::prompt('image_question_format_prompt')
-                . ($level !== '' ? ilLearningPageAssistantPlugin::content('ai_label_target_level') . ' ' . $level . ' – '
-                    . ilLearningPageAssistantPlugin::levelPrompt($level) . ' ' : '')
-                . ilLearningPageAssistantPlugin::content('ai_label_building_block_prompt') . ' "' . str_replace('"', "'", $base) . '" '
-                . ilLearningPageAssistantPlugin::prompt('image_question_context_prompt');
+            $instructions = ilLearningPageAssistantChains::build('image_question', [
+                'level' => $level,
+                'level_description' => $level !== '' ? ilLearningPageAssistantPlugin::levelPrompt($level) : '',
+            ], $personal !== '' ? ['perspective_block_imagemap_prompt' => $personal] : []);
             // The labels of the input are language variables (ai_label_*); the marker is required by JSON mode.
             $input = [['role' => 'user', 'content' => [
                 ['type' => 'input_text', 'text' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n"
@@ -4972,7 +4897,7 @@ class ilLearningPageAssistantChatGUI
             'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 1500,
             'reasoning' => ['effort' => 'low'],
             'text' => ['format' => ['type' => 'json_object']],
-            'instructions' => ilLearningPageAssistantPlugin::workflowPrompt('learner_chat'),
+            'instructions' => ilLearningPageAssistantChains::build('learner_chat'),
             'input' => json_encode(['seite' => ilLMObject::_lookupTitle($pageId), 'seitentext' => mb_strcut($pageText, 0, 16000),
                 'gespraech' => $conversation, 'frage' => $question], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
         ], 35);

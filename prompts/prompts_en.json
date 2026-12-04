@@ -880,5 +880,2141 @@
         "ws_perspective_learner_request": "Optimize the page from the learners' point of view.",
         "ws_perspective_own_request": "Optimize the page from my point of view as the responsible teacher.",
         "ws_polish_request": "Polish the whole page: uniform, clear and nicely designed, without losing content."
+    },
+    "chains": {
+        "word_import": [
+            {
+                "type": "text",
+                "ref": "import_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "word_rebuild_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "import_response_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "visual_emphasis_prompt",
+                "if": ""
+            }
+        ],
+        "pdf_text_import": [
+            {
+                "type": "text",
+                "ref": "import_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "pdf_cleanup_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "import_response_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "visual_emphasis_prompt",
+                "if": ""
+            }
+        ],
+        "pdf_page_plan": [
+            {
+                "type": "text",
+                "ref": "import_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "pdf_page_plan_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "visual_emphasis_prompt",
+                "if": ""
+            }
+        ],
+        "teaching_draft_review": [
+            {
+                "type": "text",
+                "ref": "draft_review_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "source_fidelity_review_prompt",
+                "if": ""
+            }
+        ],
+        "pdf_fidelity_review": [
+            {
+                "type": "text",
+                "ref": "draft_review_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "source_fidelity_review_prompt",
+                "if": ""
+            }
+        ],
+        "page_optimization": [
+            {
+                "type": "text",
+                "ref": "optimization_response_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_optimization_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "question_logic_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "visual_emphasis_prompt",
+                "if": ""
+            }
+        ],
+        "perspective_own": [
+            {
+                "type": "text",
+                "ref": "perspective_own_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "visual_emphasis_prompt",
+                "if": ""
+            }
+        ],
+        "perspective_colleague": [
+            {
+                "type": "text",
+                "ref": "perspective_colleague_prompt",
+                "if": ""
+            }
+        ],
+        "perspective_learner": [
+            {
+                "type": "text",
+                "ref": "perspective_learner_prompt",
+                "if": ""
+            },
+            {
+                "type": "school",
+                "title": "Transitions and personal address",
+                "if": ""
+            }
+        ],
+        "combined_perspectives": [
+            {
+                "type": "text",
+                "ref": "combined_perspectives_prompt",
+                "if": ""
+            }
+        ],
+        "learner_chat": [
+            {
+                "type": "text",
+                "ref": "learner_chat_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "learner_chat_response_prompt",
+                "if": ""
+            }
+        ],
+        "import_word": [
+            {
+                "type": "chain",
+                "ref": "word_import",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_school_design_guidelines",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "import_design_prompt",
+                "if": ""
+            }
+        ],
+        "import_pdf_text": [
+            {
+                "type": "chain",
+                "ref": "pdf_text_import",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_school_design_guidelines",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "import_design_prompt",
+                "if": ""
+            }
+        ],
+        "import_pdf_plan": [
+            {
+                "type": "chain",
+                "ref": "pdf_page_plan",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "picture_sheet_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_school_design_guidelines",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "import_design_prompt",
+                "if": ""
+            }
+        ],
+        "page_plan_choice": [
+            {
+                "type": "text",
+                "ref": "page_plan_choice_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "page_plans",
+                "if": ""
+            }
+        ],
+        "level_assessment": [
+            {
+                "type": "text",
+                "ref": "level_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "target_level_response_prompt",
+                "if": ""
+            }
+        ],
+        "block_classification": [
+            {
+                "type": "text",
+                "ref": "block_classification_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "callout_style_guidance_prompt",
+                "if": ""
+            }
+        ],
+        "block_split": [
+            {
+                "type": "text",
+                "ref": "block_split_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "callout_style_guidance_prompt",
+                "if": ""
+            }
+        ],
+        "review_draft": [
+            {
+                "type": "chain",
+                "ref": "teaching_draft_review",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "teaching_review_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "review_findings_language_prompt",
+                "if": ""
+            }
+        ],
+        "review_pdf": [
+            {
+                "type": "chain",
+                "ref": "pdf_fidelity_review",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "pdf_fidelity_review_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "review_findings_language_prompt",
+                "if": ""
+            }
+        ],
+        "review_revision": [
+            {
+                "type": "text",
+                "ref": "revise_after_review_prompt",
+                "if": ""
+            }
+        ],
+        "audit": [
+            {
+                "type": "text",
+                "ref": "page_audit_workflow_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "audit_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "quality_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "callout_style_guidance_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "visible_page_audit_prompt",
+                "if": "visible_page"
+            },
+            {
+                "type": "text",
+                "ref": "source_comparison_audit_prompt",
+                "if": "source_comparison"
+            },
+            {
+                "type": "text",
+                "ref": "school_guidelines_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            }
+        ],
+        "optimize_own": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_perspective_prompts",
+                "if": ""
+            },
+            {
+                "type": "chain",
+                "ref": "perspective_own",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "aspect_emphasis_prompt",
+                "if": "emphasis"
+            },
+            {
+                "type": "data",
+                "ref": "emphasis",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "worksheet_template_scope_prompt",
+                "if": "template"
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "worksheet_fill_scope_prompt",
+                "if": "fill"
+            },
+            {
+                "type": "text",
+                "ref": "base_perspective_scope_prompt",
+                "if": "!fill"
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_colleague": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_perspective_prompts",
+                "if": ""
+            },
+            {
+                "type": "chain",
+                "ref": "perspective_colleague",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "aspect_emphasis_prompt",
+                "if": "emphasis"
+            },
+            {
+                "type": "data",
+                "ref": "emphasis",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "worksheet_template_scope_prompt",
+                "if": "template"
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "worksheet_fill_scope_prompt",
+                "if": "fill"
+            },
+            {
+                "type": "text",
+                "ref": "base_perspective_scope_prompt",
+                "if": "!fill"
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_learner": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_perspective_prompts",
+                "if": ""
+            },
+            {
+                "type": "chain",
+                "ref": "perspective_learner",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "aspect_emphasis_prompt",
+                "if": "emphasis"
+            },
+            {
+                "type": "data",
+                "ref": "emphasis",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "worksheet_template_scope_prompt",
+                "if": "template"
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "worksheet_fill_scope_prompt",
+                "if": "fill"
+            },
+            {
+                "type": "text",
+                "ref": "base_perspective_scope_prompt",
+                "if": "!fill"
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_auto": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "chain",
+                "ref": "combined_perspectives",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "chain_steps",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "worksheet_fill_scope_prompt",
+                "if": "fill"
+            },
+            {
+                "type": "text",
+                "ref": "base_perspective_scope_prompt",
+                "if": "!fill"
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_request": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "teacher_supplied_questions_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "block_quiz_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "teacher_questions_format_only_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_interactive": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_perspective_prompts",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_interactive_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "interactive_page_structure_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_selftest": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_selftest_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "building_block_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "draft_question_edits_prompt",
+                "if": "request"
+            },
+            {
+                "type": "text",
+                "ref": "block_selftest_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_quiz": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_quiz_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "building_block_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "draft_question_edits_prompt",
+                "if": "request"
+            },
+            {
+                "type": "text",
+                "ref": "block_quiz_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_tasks": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_tasks_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "block_tasks_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "task_conversion_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_hints": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_hints_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "building_block_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "draft_question_edits_prompt",
+                "if": "request"
+            },
+            {
+                "type": "text",
+                "ref": "block_hints_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_challenge": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_challenge_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "building_block_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "draft_question_edits_prompt",
+                "if": "request"
+            },
+            {
+                "type": "text",
+                "ref": "block_challenge_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_flashcards": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_flashcards_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "building_block_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "draft_question_edits_prompt",
+                "if": "request"
+            },
+            {
+                "type": "text",
+                "ref": "block_flashcards_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_glossary": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_glossary_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "building_block_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "draft_question_edits_prompt",
+                "if": "request"
+            },
+            {
+                "type": "text",
+                "ref": "block_glossary_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_starter": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_starter_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "building_block_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "draft_question_edits_prompt",
+                "if": "request"
+            },
+            {
+                "type": "text",
+                "ref": "block_starter_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_block_checklist": [
+            {
+                "type": "chain",
+                "ref": "page_optimization",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_application_prompt",
+                "if": "pattern"
+            },
+            {
+                "type": "text",
+                "ref": "sample_page_choice_prompt",
+                "if": "patterns_several"
+            },
+            {
+                "type": "data",
+                "ref": "pattern",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_checklist_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "documents",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "multi_upload_prompt",
+                "if": "multi_upload"
+            },
+            {
+                "type": "text",
+                "ref": "building_block_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "draft_question_edits_prompt",
+                "if": "request"
+            },
+            {
+                "type": "text",
+                "ref": "block_checklist_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": "level,!template,!fill"
+            },
+            {
+                "type": "text",
+                "ref": "page_form_rules_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "polish_prompt",
+                "if": "polish"
+            },
+            {
+                "type": "text",
+                "ref": "polish_original_prompt",
+                "if": "polish,import_page"
+            },
+            {
+                "type": "text",
+                "ref": "polish_consistency_prompt",
+                "if": "polish"
+            }
+        ],
+        "optimize_fix": [
+            {
+                "type": "text",
+                "ref": "fix_page_review_findings_prompt",
+                "if": ""
+            }
+        ],
+        "optimize_plan": [
+            {
+                "type": "text",
+                "ref": "optimize_plan_prompt",
+                "if": ""
+            }
+        ],
+        "image_question": [
+            {
+                "type": "text",
+                "ref": "image_question_format_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_target_level",
+                "if": "level"
+            },
+            {
+                "type": "data",
+                "ref": "level",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "level_description",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_building_block_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "perspective_block_imagemap_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "image_question_context_prompt",
+                "if": ""
+            }
+        ],
+        "page_check": [
+            {
+                "type": "text",
+                "ref": "page_check_prompt",
+                "if": ""
+            },
+            {
+                "type": "data",
+                "ref": "checks",
+                "if": ""
+            }
+        ],
+        "solution_detect": [
+            {
+                "type": "text",
+                "ref": "page_solution_detect_prompt",
+                "if": ""
+            }
+        ],
+        "solution_create": [
+            {
+                "type": "text",
+                "ref": "page_solution_create_prompt",
+                "if": ""
+            }
+        ],
+        "logic_check": [
+            {
+                "type": "text",
+                "ref": "page_logic_review_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "logic_review_truncation_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "review_new_questions_prompt",
+                "if": "additions"
+            }
+        ],
+        "level_adapt": [
+            {
+                "type": "text",
+                "ref": "level_adapt_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": ""
+            }
+        ],
+        "help_answer": [
+            {
+                "type": "text",
+                "ref": "help_answer_prompt",
+                "if": ""
+            }
+        ],
+        "page_chat": [
+            {
+                "type": "text",
+                "ref": "page_chat_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "editor_help_followup_prompt",
+                "if": "editor_help"
+            }
+        ],
+        "initial_page": [
+            {
+                "type": "text",
+                "ref": "initial_page_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "school_guidelines_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            }
+        ],
+        "initial_page_request": [
+            {
+                "type": "text",
+                "ref": "draft_request_prompt",
+                "if": ""
+            }
+        ],
+        "text_revision": [
+            {
+                "type": "text",
+                "ref": "draft_text_revision_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "school_guidelines_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            }
+        ],
+        "saved_page_revision": [
+            {
+                "type": "text",
+                "ref": "draft_text_revision_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "saved_page_text_revision_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "editor_action_selection_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "move_page_media_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "personal_preferences_scope_prompt",
+                "if": "preferences"
+            },
+            {
+                "type": "data",
+                "ref": "preferences",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "recognise_preferences_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "inline_page_optimization_prompt",
+                "if": "optimize"
+            },
+            {
+                "type": "text",
+                "ref": "inline_interactivity_prompt",
+                "if": "optimize,interactive"
+            },
+            {
+                "type": "text",
+                "ref": "ai_label_revision_perspective",
+                "if": "optimize,perspective"
+            },
+            {
+                "type": "data",
+                "ref": "perspective_instructions",
+                "if": "optimize,perspective"
+            },
+            {
+                "type": "text",
+                "ref": "apply_perspective_edits_prompt",
+                "if": "optimize,perspective"
+            },
+            {
+                "type": "text",
+                "ref": "school_guidelines_scope_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "page_guidelines_prompt",
+                "if": ""
+            }
+        ],
+        "proposal_interpretation": [
+            {
+                "type": "text",
+                "ref": "editor_proposal_interpretation_prompt",
+                "if": ""
+            }
+        ],
+        "answer_identification": [
+            {
+                "type": "text",
+                "ref": "identify_answers_prompt",
+                "if": ""
+            }
+        ],
+        "graphic_dialog": [
+            {
+                "type": "text",
+                "ref": "graphic_dialog_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "graphic_style_prompt",
+                "if": ""
+            }
+        ],
+        "graphic_check": [
+            {
+                "type": "text",
+                "ref": "graphic_check_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "graphic_style_prompt",
+                "if": ""
+            }
+        ],
+        "graphic_insert": [
+            {
+                "type": "text",
+                "ref": "graphic_insert_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
+                "ref": "didactic_level_prompt",
+                "if": ""
+            }
+        ],
+        "school_checklist": [
+            {
+                "type": "text",
+                "ref": "school_checklist_prompt",
+                "if": ""
+            }
+        ]
     }
 }
