@@ -486,6 +486,7 @@ final class ilLearningPageAssistantOptimizer
             // original in the same place: otherwise the original would come back as well and stand twice on the page.
             if ($issue['kind'] === 'number' || $elements[$id]['kind'] === 'text') {
                 $best = null;
+                $bestLine = null;
                 $score = $issue['kind'] === 'number' ? 30.0 : 60.0;
                 foreach ($blocks as $index => $block) {
                     if ($block['type'] !== 'text') {
@@ -493,8 +494,26 @@ final class ilLearningPageAssistantOptimizer
                     }
                     similar_text(self::compact($block['text']), self::compact($elements[$id]['text']), $percent);
                     if ($percent > $score) {
-                        [$best, $score] = [$index, $percent];
+                        [$best, $bestLine, $score] = [$index, null, $percent];
                     }
+                    // A box that holds several original paragraphs (a task with its parts a), b) …): only the line
+                    // that rewords this element gives way, the other lines stay.
+                    $lines = preg_split('/\R/u', $block['text']) ?: [];
+                    if (count($lines) > 1) {
+                        foreach ($lines as $number => $line) {
+                            similar_text(self::compact($line), self::compact($elements[$id]['text']), $percent);
+                            if ($percent > $score) {
+                                [$best, $bestLine, $score] = [$index, $number, $percent];
+                            }
+                        }
+                    }
+                }
+                if ($best !== null && $bestLine !== null) {
+                    $lines = preg_split('/\R/u', $blocks[$best]['text']) ?: [];
+                    $lines[$bestLine] = $elements[$id]['text'];
+                    $blocks[$best]['text'] = implode("\n", $lines);
+                    $notes[] = ilLearningPageAssistantPlugin::text('opt_restored', mb_strimwidth(self::plain($elements[$id]['text']), 0, 70, '…'));
+                    continue;
                 }
                 if ($best !== null) {
                     $blocks[$best] = ['type' => 'keep', 'id' => $id];
@@ -1207,10 +1226,24 @@ final class ilLearningPageAssistantOptimizer
                 // Gaps to fill in mark invented content.
                 || preg_match('/…|\.{3}|_{3,}/u', $block['text']) === 1;
         };
+        // "Musterseite anwenden" writes the situation when the sheet has none (worksheet_template_scope_prompt): the
+        // first new text in a box Information may stay; it is the only content the AI may add there.
+        $situation = -1;
+        if ($template) {
+            foreach ($blocks as $index => $block) {
+                // Running text, no "label: value" lines and no placeholders: those belong to the head box.
+                if ($block['type'] === 'text' && $block['style'] === 'Information' && !$isFrame($block) && $inventedText($block)
+                    && preg_match('/…|\.{3}/u', $block['text']) !== 1
+                    && !array_filter(preg_split('/\R/u', $block['text']) ?: [], static fn(string $line): bool => $labelLines(trim($line)))) {
+                    $situation = $index;
+                    break;
+                }
+            }
+        }
         $result = [];
         $removed = 0;
         foreach ($blocks as $index => $block) {
-            if ($invented($block) || $inventedText($block)) {
+            if ($index !== $situation && ($invented($block) || $inventedText($block))) {
                 $removed++;
                 continue;
             }
@@ -1219,10 +1252,11 @@ final class ilLearningPageAssistantOptimizer
             }
             // A new heading followed only by removed additions (up to the next other block) goes with them. The title
             // of the page (level 1) stays: it heads the whole page, not the removed addition below it.
-            if ($block['type'] === 'heading' && (int) ($block['level'] ?? 0) > 1) {
+            if ($block['type'] === 'heading' && (int) ($block['level'] ?? 0) > 1
+                && !isset($ownLines[mb_strtolower(trim(preg_replace('/\s+/u', ' ', $block['text']) ?? $block['text']))])) {
                 $next = $index + 1;
                 $dropped = 0;
-                while (isset($blocks[$next]) && ($invented($blocks[$next]) || $inventedText($blocks[$next]))) {
+                while (isset($blocks[$next]) && $next !== $situation && ($invented($blocks[$next]) || $inventedText($blocks[$next]))) {
                     $next++;
                     $dropped++;
                 }
