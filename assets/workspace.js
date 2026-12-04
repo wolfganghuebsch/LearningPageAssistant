@@ -450,7 +450,9 @@
         zone.innerHTML = `<img src="${escapeHtml(document.querySelector(".lpa-logo").src)}" alt="">
             <h3></h3><p class="lpa-drop-hint"></p>
             <label class="lpa-rights"><input type="checkbox"> <span></span></label>
-            <label class="btn btn-primary lpa-choose"><span></span><input type="file" accept=".pdf,.docx" hidden></label>`;
+            <label class="btn btn-primary lpa-choose"><span></span><input type="file" accept=".pdf,.docx" hidden></label>
+            <form class="lpa-ilias-pick"><p></p><div class="lpa-ilias-search"><input type="search" class="form-control input-sm">
+            <button type="submit" class="btn btn-default btn-sm"></button></div><ul class="lpa-ilias-results"></ul></form>`;
         zone.querySelector("h3").textContent = t("ws_drop_title");
         zone.querySelector(".lpa-drop-hint").textContent = t("ws_drop_hint");
         zone.querySelector(".lpa-rights span").textContent = t("ws_rights");
@@ -471,6 +473,39 @@
             const file = fileInput.files[0];
             fileInput.value = "";
             if (file) importFile(file, rights.checked);
+        });
+        // "Aus ILIAS wählen": PDF and Word files of the repository that the user may read, found by the search of ILIAS.
+        const pick = zone.querySelector(".lpa-ilias-pick");
+        const query = pick.querySelector("input");
+        const results = pick.querySelector(".lpa-ilias-results");
+        pick.querySelector("p").textContent = t("ws_ilias_pick");
+        query.placeholder = t("ws_ilias_search_placeholder");
+        query.setAttribute("aria-label", t("ws_ilias_search_placeholder"));
+        pick.querySelector("button").textContent = t("ws_ilias_search");
+        pick.addEventListener("submit", async event => {
+            event.preventDefault();
+            if (busy || query.value.trim().length < 2) return;
+            results.replaceChildren(Object.assign(document.createElement("li"), { textContent: t("ws_ilias_searching") }));
+            try {
+                const { files } = await request({ action: "ilias_files", query: query.value.trim() });
+                results.replaceChildren(...(files.length ? files.map(file => {
+                    const item = document.createElement("li");
+                    const take = button(file.title, "btn-link lpa-ilias-file", () => {
+                        if (!rights.checked) {
+                            rights.focus();
+                            zone.classList.add("lpa-drop-rights");
+                            return;
+                        }
+                        importFile({ ref: file.ref, name: file.name }, true);
+                    });
+                    const details = document.createElement("small");
+                    details.textContent = [file.name, file.place].filter(Boolean).join(" · ");
+                    item.append(take, details);
+                    return item;
+                }) : [Object.assign(document.createElement("li"), { textContent: t("ws_ilias_none") })]));
+            } catch (error) {
+                results.replaceChildren(Object.assign(document.createElement("li"), { textContent: error.message }));
+            }
         });
         for (const type of ["dragenter", "dragover"]) {
             zone.addEventListener(type, event => {
@@ -505,6 +540,7 @@
         setStatus(t(append ? "ws_append_title" : "ws_preview_empty"), "empty");
     }
 
+    /* file: a file of the computer, or a file of ILIAS ({ ref, name }, see showDropZone()). */
     function importFile(file, rightsConfirmed) {
         if (!/\.(pdf|docx)$/iu.test(file.name)) return;
         message("user", file.name);
@@ -512,7 +548,8 @@
             const payload = new FormData();
             payload.append("target", String(config.refId));
             payload.append("anchorId", String(config.pageId));
-            payload.append("document", file);
+            if (file.ref) payload.append("iliasRef", String(file.ref));
+            else payload.append("document", file);
             payload.append("rights_confirmed", rightsConfirmed ? "1" : "0");
             const result = await request(payload);
             importState.token = result.token;

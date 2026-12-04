@@ -1504,3 +1504,9 @@ config_prompt_request_feasibility_info#:#Gilt für Aufträge aus dem Chat und f�
 ws_save_as_prompt_offer#:#Willst du diesen Wunsch auch auf anderen Seiten nutzen? Dann speichere ihn als eigenen Prompt.
 ws_save_as_prompt#:#Als meinen Prompt speichern
 ws_prompt_saved#:#„%s“ steht jetzt unter „Meine Prompts“. Für eine andere Seite kreuzt du ihn unter „Individuell optimieren“ an.
+ws_ilias_pick#:#Oder eine Datei aus ILIAS wählen:
+ws_ilias_search_placeholder#:#Titel oder Schlagwort der Datei
+ws_ilias_search#:#Suchen
+ws_ilias_searching#:#Ich suche …
+ws_ilias_none#:#Keine PDF- oder Word-Datei gefunden, die du lesen darfst.
+ws_ilias_search_failed#:#Die Suche in ILIAS hat nicht geklappt.

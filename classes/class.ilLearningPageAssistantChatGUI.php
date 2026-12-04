@@ -212,6 +212,9 @@ class ilLearningPageAssistantChatGUI
         if (in_array($action, ['docs_list', 'docs_update', 'docs_rebuild', 'docs_delete', 'docs_copy', 'docs_create'], true)) {
             $this->ownDocumentsCommand($action, $body);
         }
+        if ($action === 'ilias_files') {
+            $this->iliasFiles($body);
+        }
         if ($action === 'interpret_editor_proposal') {
             $proposal = $body['proposal'] ?? null;
             $answer = $body['answer'] ?? null;
@@ -1116,12 +1119,18 @@ class ilLearningPageAssistantChatGUI
         if (($body['rights_confirmed'] ?? null) !== '1') {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('rights_required')]);
         }
+        // The document comes from the computer (upload "document") or is a file object of ILIAS ("iliasRef", see
+        // iliasFiles()) that the user may read.
         $upload = $request->getUploadedFiles()['document'] ?? null;
-        $name = $upload instanceof \Psr\Http\Message\UploadedFileInterface ? (string) $upload->getClientFilename() : '';
+        $iliasRef = filter_var($body['iliasRef'] ?? null, FILTER_VALIDATE_INT);
+        $iliasFile = $iliasRef ? self::readableIliasFile($iliasRef) : null;
+        $name = $iliasFile !== null ? $iliasFile->getFileName()
+            : ($upload instanceof \Psr\Http\Message\UploadedFileInterface ? (string) $upload->getClientFilename() : '');
         $format = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        if (!$upload instanceof \Psr\Http\Message\UploadedFileInterface
-            || !in_array($format, ['docx', 'pdf'], true) || $upload->getError() !== UPLOAD_ERR_OK
-            || $upload->getSize() === null || $upload->getSize() > 4 * 1024 * 1024) {
+        $size = $iliasFile !== null ? $iliasFile->getFileSize()
+            : ($upload instanceof \Psr\Http\Message\UploadedFileInterface && $upload->getError() === UPLOAD_ERR_OK ? $upload->getSize() : null);
+        if (($iliasFile === null && !$upload instanceof \Psr\Http\Message\UploadedFileInterface)
+            || !in_array($format, ['docx', 'pdf'], true) || $size === null || $size > 4 * 1024 * 1024) {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('document_upload_required')]);
         }
         $temporary = tempnam(sys_get_temp_dir(), 'xlpa-word-');
@@ -1129,7 +1138,11 @@ class ilLearningPageAssistantChatGUI
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_preparation_failed')]);
         }
         try {
-            $upload->moveTo($temporary);
+            if ($iliasFile !== null) {
+                self::copyIliasFile($iliasFile, $temporary);
+            } else {
+                $upload->moveTo($temporary);
+            }
             $title = trim((string) preg_replace('/[\x00-\x1F]/u', '', pathinfo(str_replace('\\', '/', $name), PATHINFO_FILENAME)));
             $title = mb_substr($title ?: strtoupper($format), 0, 120);
             if ($format === 'pdf') {
@@ -4029,6 +4042,91 @@ class ilLearningPageAssistantChatGUI
             }
         }
         $this->respond(200, self::documentLists($DIC->user()->getId()));
+    }
+
+    /** The file types an ILIAS file must have to be imported or appended (as for an upload from the computer). */
+    private const ILIAS_FILE_FORMATS = ['pdf', 'docx'];
+
+    /**
+     * "Aus ILIAS wählen": files of the repository the user may read, found by the search of ILIAS (title, description,
+     * keywords of the file objects), PDF and Word only, at most 20. With full-text search (Lucene) switched on in
+     * ILIAS, its own search finds more; this uses the search every installation has.
+     */
+    private function iliasFiles(array $body): never
+    {
+        global $DIC;
+        $query = is_string($body['query'] ?? null) ? trim(mb_substr($body['query'], 0, 100)) : '';
+        if (mb_strlen($query) < 2) {
+            $this->respond(200, ['files' => []]);
+        }
+        $files = [];
+        try {
+            $parser = new ilQueryParser($query);
+            $parser->setCombination(ilQueryParser::QP_COMBINATION_AND);
+            $parser->parse();
+            if (!$parser->validate()) {
+                $this->respond(200, ['files' => []]);
+            }
+            $result = new ilSearchResult($DIC->user()->getId());
+            $titles = ilObjectSearchFactory::_getObjectSearchInstance($parser);
+            $titles->setFilter(['file']);
+            $result->mergeEntries($titles->performSearch());
+            $keywords = ilObjectSearchFactory::_getMetaDataSearchInstance($parser);
+            $keywords->setMode('keyword');
+            $keywords->setFilter(['file']);
+            $result->mergeEntries($keywords->performSearch());
+            // Only what the user may read; readableIliasFile() checks it again for every file.
+            if (method_exists($result, 'setRequiredPermission')) {
+                $result->setRequiredPermission('read');
+            }
+            $result->filter(ROOT_FOLDER_ID, true);
+            foreach ($result->getResults() as $entry) {
+                $file = self::readableIliasFile((int) $entry['ref_id']);
+                if ($file === null || !in_array(strtolower($file->getFileExtension()), self::ILIAS_FILE_FORMATS, true)) {
+                    continue;
+                }
+                $parent = (int) $DIC->repositoryTree()->getParentId((int) $entry['ref_id']);
+                $files[] = ['ref' => (int) $entry['ref_id'], 'title' => $file->getTitle(), 'name' => $file->getFileName(),
+                    'size' => $file->getFileSize(), 'place' => $parent > 0 ? ilObject::_lookupTitle(ilObject::_lookupObjId($parent)) : ''];
+                if (count($files) >= 20) {
+                    break;
+                }
+            }
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant ilias_files: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('ws_ilias_search_failed')]);
+        }
+        $this->respond(200, ['files' => $files]);
+    }
+
+    /** The file object of ILIAS behind a reference, if the user may read it and it is not in the trash; else null. */
+    private static function readableIliasFile(int $refId): ?ilObjFile
+    {
+        global $DIC;
+        if ($refId <= 0 || ilObject::_lookupType($refId, true) !== 'file' || $DIC->repositoryTree()->isDeleted($refId)
+            || !$DIC->access()->checkAccess('read', '', $refId)) {
+            return null;
+        }
+        try {
+            return new ilObjFile($refId);
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /** Copies the current version of an ILIAS file (resource storage) to a path of the server. */
+    private static function copyIliasFile(ilObjFile $file, string $path): void
+    {
+        global $DIC;
+        $identification = $DIC->resourceStorage()->manage()->find($file->getResourceId());
+        if ($identification === null) {
+            throw new RuntimeException('resource ' . $file->getResourceId() . ' not found');
+        }
+        $stream = $DIC->resourceStorage()->consume()->stream($identification)->getStream();
+        $stream->rewind();
+        if (file_put_contents($path, $stream->getContents()) === false) {
+            throw new RuntimeException('copy of resource failed');
+        }
     }
 
     private function ownDocumentsCommand(string $action, array $body): never
