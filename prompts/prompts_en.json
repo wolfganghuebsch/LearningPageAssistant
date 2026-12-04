@@ -270,7 +270,7 @@
             "title": "Informational text with questions",
             "description": "A longer factual or informational text (often with subheadings, terms and explanations) accompanied by only a few questions or tasks, usually at the beginning or end. The text is the main part of the worksheet.",
             "prompt": "Specific rules for this type of sheet (they take precedence over the general rules above):\n- The information text is material: all its paragraphs have role material and in uses the task identifiers of all questions about the text.\n- Text subheadings are heading level 2, and subordinate headings level 3. Each paragraph remains a separate paragraph; do not turn running text into lists.\n- A definition or central mnemonic sentence highlighted on the sheet (box, frame or entire sentence in bold) has box Mnemonic; normal running text has box \"\".\n- A reading instruction such as “Read the text and answer the questions” is the instruction for the first question, not part of the text.\n- Questions following the text are separate tasks, each with its answer lines (answer).",
-            "pattern": ""
+            "pattern": "general"
         },
         {
             "key": "p8781cbd510",
@@ -291,7 +291,7 @@
             "title": "Poem or Literary Text",
             "description": "A poem, song lyrics, excerpt from a play or novel as the central material (verse or prose with author and title), together with prompts for analysis or interpretation; usually in German or literature classes.",
             "prompt": "Specific rules for this type of sheet (they take precedence over the general rules above):\n- A poem, song lyric or dramatic extract retains its verse structure: each stanza is a separate paragraph with role material, and each line is a separate entry in entries (a list of IDs per line), in the order of the sheet. Never combine lines into one entry, even when a line continues with a hyphen onto the next.\n- Verse numbers or line counters at the margin remain part of their verse at the end of the entry, or are skip if they count only every fifth line.\n- The author, title and year of the text are heading level 2 before the text; a source citation after the text is a separate paragraph with role material.\n- A prose extract (novel, narrative) retains its paragraphs; each paragraph is a paragraph with role material.\n- Reading prompts or tasks relating to the text follow after the text with their numbers. Example theses, interpretation examples or expected answers are solution when they answer the tasks; otherwise they are material.\n- Blank lines for students’ own ideas are answer for the last task.",
-            "pattern": ""
+            "pattern": "general"
         },
         {
             "key": "p6457237096",

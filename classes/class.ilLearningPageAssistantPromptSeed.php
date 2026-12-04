@@ -545,6 +545,50 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /**
+     * Page plans whose pages are info pages rather than worksheets get the pattern page "Design Infoseite" (general):
+     * a stored plan still without a pattern page of its own takes it, in every language.
+     *
+     * @param array<string, string> $patterns page plan key => pattern page key
+     */
+    public static function planPatterns(ilDBInterface $db, array $patterns): void
+    {
+        $source = self::sourceLanguage($db);
+        $rows = [];
+        $result = $db->query('SELECT lang, value, status, source_hash FROM ' . ilLearningPageAssistantPromptStore::TABLE
+            . ' WHERE keyword = ' . $db->quote('page_plans', 'text'));
+        while ($row = $db->fetchAssoc($result)) {
+            $rows[(string) $row['lang']] = $row;
+        }
+        $newSource = null;
+        foreach ([$source, ...array_diff(array_keys($rows), [$source])] as $language) {
+            $row = $rows[$language] ?? null;
+            $plans = $row !== null ? json_decode((string) $row['value'], true) : null;
+            if (!is_array($plans)) {
+                continue;
+            }
+            $changed = false;
+            foreach ($plans as &$plan) {
+                $key = is_array($plan) ? (string) ($plan['key'] ?? '') : '';
+                if (isset($patterns[$key]) && (string) ($plan['pattern'] ?? '') === '') {
+                    $plan['pattern'] = $patterns[$key];
+                    $changed = true;
+                }
+            }
+            unset($plan);
+            $value = (string) json_encode($plans, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+            if ($language === $source) {
+                $newSource = $changed ? $value : (string) $row['value'];
+            }
+            if (!$changed) {
+                continue;
+            }
+            $translated = $language !== $source && (string) $row['status'] === ilLearningPageAssistantPromptStore::STATUS_AUTO;
+            self::insert($db, $language, 'page_plans', $value, (string) $row['status'],
+                $translated && $newSource !== null ? hash('sha256', $newSource) : (string) $row['source_hash']);
+        }
+    }
+
     /** The check after "Musterseite anwenden" also looks for task numbers (rule T5), which a kept paragraph brings along. */
     public const TEMPLATE_CHECK_NUMBERS = [
         'template_check_prompt' => [

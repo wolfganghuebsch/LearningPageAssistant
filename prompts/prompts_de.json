@@ -270,7 +270,7 @@
             "title": "Informationstext mit Fragen",
             "description": "Ein längerer Sach- oder Infotext (oft mit Zwischenüberschriften, Begriffen und Erklärungen), zu dem nur wenige Fragen oder Aufgaben gehören, meist am Anfang oder Ende. Der Text ist der Hauptteil des Blatts.",
             "prompt": "Besonderheiten dieser Blattart (sie gehen den allgemeinen Regeln oben vor):\n- Der Infotext ist Material: alle seine Absätze haben role material und in uses die task-Kennungen aller Fragen zum Text.\n- Zwischenüberschriften des Textes sind heading level 2, Unterpunkte darunter level 3. Jeder Absatz bleibt ein eigener paragraph; zerlege den Text nicht in Listen, wenn er als Fließtext gesetzt ist.\n- Eine Definition oder ein zentraler Merksatz, der auf dem Blatt hervorgehoben ist (Kasten, Rahmen, Fettdruck des ganzen Satzes), bekommt box Mnemonic; normaler Fließtext hat box \"\".\n- Eine Leseanweisung wie „Lies den Text und beantworte die Aufgaben“ ist instruction der ersten Frage, nicht Teil des Textes.\n- Fragen nach dem Text sind je eine Aufgabe mit ihren Antwortzeilen (answer).",
-            "pattern": ""
+            "pattern": "general"
         },
         {
             "key": "p8781cbd510",
@@ -291,7 +291,7 @@
             "title": "Gedicht oder literarischer Text",
             "description": "Ein Gedicht, Liedtext, Dramen- oder Romanauszug als zentrales Material (Verse oder Prosa mit Autor und Titel), dazu Arbeitsimpulse zur Analyse oder Interpretation; meist im Deutsch- oder Literaturunterricht.",
             "prompt": "Besonderheiten dieser Blattart (sie gehen den allgemeinen Regeln oben vor):\n- Ein Gedicht, Liedtext oder Dramenauszug behält seine Verse: Jede Strophe ist ein eigener Bereich paragraph mit role material, und darin ist jeder Vers ein eigener Eintrag in entries (eine Liste von IDs pro Vers), in der Reihenfolge des Blatts. Fasse Verse nie zu einem Eintrag zusammen, auch nicht, wenn ein Vers mit Bindestrich auf den nächsten übergeht. uses nennt alle Aufgaben, die mit dem Text arbeiten.\n- Verszahlen oder Zeilenzähler am Rand bleiben als Teil ihres Verses am Ende des Eintrags oder sind skip, wenn sie nur jede fünfte Zeile zählen.\n- Autor, Titel und Jahr des Textes sind heading level 2 vor dem Text; eine Quellenangabe nach dem Text ist ein eigener paragraph mit role material.\n- Ein Prosaauszug (Roman, Erzählung) behält seine Absätze; jeder Absatz ist ein paragraph mit role material.\n- Arbeitsimpulse oder Aufgaben zum Text folgen nach dem Text mit ihren Nummern. Beispielthesen, Interpretationsbeispiele oder Erwartungshorizonte sind solution, wenn sie Antworten auf die Aufgaben sind, sonst material.\n- Freizeilen für eigene Ideen sind answer der letzten Aufgabe.",
-            "pattern": ""
+            "pattern": "general"
         },
         {
             "key": "p6457237096",

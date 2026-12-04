@@ -306,3 +306,10 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::PATTERN_FIRST);
 ?>
+<#36>
+<?php
+// "Informationstext mit Fragen" and "Gedicht oder literarischer Text" are info pages: their page plans get the
+// pattern page "Design Infoseite", unless the administration already chose one.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::planPatterns($ilDB, ['p73079ea66d' => 'general', 'p3542faf9cb' => 'general']);
+?>
