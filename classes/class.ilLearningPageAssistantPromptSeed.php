@@ -336,6 +336,14 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** The check after "Musterseite anwenden" also looks for task numbers (rule T5), which a kept paragraph brings along. */
+    public const TEMPLATE_CHECK_NUMBERS = [
+        'template_check_prompt' => [
+            'de' => [[' Ergänze, was fehlt,', ' Keine Aufgabe trägt eine Nummer: Einen nummerierten Aufgabenabsatz übernimmst du nicht mit keep, sondern schreibst ihn ohne Nummer. Ergänze, was fehlt,']],
+            'en' => [[' Add what is missing', ' No task carries a number: do not take over a numbered task paragraph with keep, write it without the number. Add what is missing']],
+        ],
+    ];
+
     /** Feinschliff keeps the placeholders of the parts the pattern page always requires. */
     public const POLISH_KEEPS_FRAME = [
         'polish_consistency_prompt' => [

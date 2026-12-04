@@ -248,3 +248,9 @@ ilLearningPageAssistantPromptSeed::addChains($ilDB, ['template_check']);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::POLISH_KEEPS_FRAME);
 ilLearningPageAssistantDocuments::fillEntryToColleague($ilDB);
 ?>
+<#28>
+<?php
+// The check after "Musterseite anwenden" also makes sure that no task carries a number (rule T5).
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::TEMPLATE_CHECK_NUMBERS);
+?>
