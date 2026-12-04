@@ -459,7 +459,7 @@ final class ilLearningPageAssistantSavedPage
                 $content = $document->createElement('PageContent');
                 $paragraph = $content->appendChild($document->createElement('Paragraph'));
                 $paragraph->setAttribute('Characteristic', 'Standard');
-                $paragraph->setAttribute('Language', 'de');
+                $paragraph->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
                 ilLearningPageAssistantLearningModule::appendLabeledText($paragraph, $part['text'], $nativeSuperscripts);
                 $previous->parentNode->insertBefore($content, $previous->nextSibling);
                 $previous = $content;
@@ -503,7 +503,7 @@ final class ilLearningPageAssistantSavedPage
                     $content = $document->createElement('PageContent');
                     $target = $content->appendChild($document->createElement('Paragraph'));
                     $target->setAttribute('Characteristic', $paragraph->getAttribute('Characteristic') ?: 'Standard');
-                    $target->setAttribute('Language', $paragraph->getAttribute('Language') ?: 'de');
+                    $target->setAttribute('Language', $paragraph->getAttribute('Language') ?: ilLearningPageAssistantContentLanguage::attribute());
                     $previous->parentNode->insertBefore($content, $previous->nextSibling);
                     $previous = $content;
                 }
@@ -533,7 +533,7 @@ final class ilLearningPageAssistantSavedPage
                     $content = $document->createElement('PageContent');
                     $target = $content->appendChild($document->createElement('Paragraph'));
                     $target->setAttribute('Characteristic', $paragraph->getAttribute('Characteristic') ?: 'Standard');
-                    $target->setAttribute('Language', $paragraph->getAttribute('Language') ?: 'de');
+                    $target->setAttribute('Language', $paragraph->getAttribute('Language') ?: ilLearningPageAssistantContentLanguage::attribute());
                     $previous->parentNode->insertBefore($content, $previous->nextSibling);
                     $previous = $content;
                 }
@@ -556,7 +556,7 @@ final class ilLearningPageAssistantSavedPage
                     $heading = $document->createElement('PageContent');
                     $paragraph = $heading->appendChild($document->createElement('Paragraph'));
                     $paragraph->setAttribute('Characteristic', 'Headline3');
-                    $paragraph->setAttribute('Language', 'de');
+                    $paragraph->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
                     $paragraph->appendChild($document->createTextNode($insert['text']));
                     $nodes[] = $heading;
                 }
@@ -570,7 +570,7 @@ final class ilLearningPageAssistantSavedPage
                         $content = $tab->appendChild($document->createElement('PageContent'));
                         $paragraph = $content->appendChild($document->createElement('Paragraph'));
                         $paragraph->setAttribute('Characteristic', 'Standard');
-                        $paragraph->setAttribute('Language', 'de');
+                        $paragraph->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
                         ilLearningPageAssistantLearningModule::appendLabeledText($paragraph, $line, $nativeSuperscripts);
                     }
                     $tab->appendChild($document->createElement('TabCaption'))->appendChild($document->createTextNode($item['caption']));
@@ -590,7 +590,7 @@ final class ilLearningPageAssistantSavedPage
                 $content = $section->appendChild($document->createElement('PageContent'));
                 $paragraph = $content->appendChild($document->createElement('Paragraph'));
                 $paragraph->setAttribute('Characteristic', 'Standard');
-                $paragraph->setAttribute('Language', 'de');
+                $paragraph->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
                 ilLearningPageAssistantLearningModule::appendLabeledText($paragraph, $line, $nativeSuperscripts);
             }
             $document->documentElement->insertBefore($wrapper, $anchor->nextSibling);
@@ -623,7 +623,7 @@ final class ilLearningPageAssistantSavedPage
                 $tab->appendChild($answerNode);
             }
             $tab->appendChild($document->createElement('TabCaption'))->appendChild(
-                $document->createTextNode($heading === null ? ilLearningPageAssistantPlugin::content('saved_page_solution_caption')
+                $document->createTextNode($heading === null ? ilLearningPageAssistantPlugin::pageText('saved_page_solution_caption')
                     : (self::solutionCaption($blocks[$heading]['text']) ?? rtrim($blocks[$heading]['text'], ': ')))
             );
             if ($label !== null) {
@@ -817,7 +817,7 @@ final class ilLearningPageAssistantSavedPage
             foreach (array_filter($lines) as $line) {
                 $paragraph = $section->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Paragraph'));
                 $paragraph->setAttribute('Characteristic', 'Standard');
-                $paragraph->setAttribute('Language', 'de');
+                $paragraph->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
                 $paragraph->appendChild($document->createTextNode($line));
             }
             $question->parentNode->replaceChild($section, $question);

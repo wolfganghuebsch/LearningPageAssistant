@@ -6,11 +6,19 @@ final class ilLearningPageAssistantPdf
 {
     private const LIST_MARKER = '/^(?:\d{1,3}[.)]|[a-zA-Z][.)]|[•▪◦●■–-])(?:\h|$)/u';
 
+    /** Setting of the Tesseract language packs for the text recognition of scanned pages, e.g. "deu+eng+fra". */
+    public const OCR_SETTING = 'ocr_languages';
+
     /**
-     * Tesseract language packs for the text recognition of scanned pages (German and English).
-     * Further packs can be added with "+", e.g. "deu+eng+fra", if they are installed on the server.
+     * The Tesseract language packs the text recognition uses, as the administration set them (tab "Allgemein");
+     * German and English unless set. Worksheets in other languages need their pack, e.g. "fra" for French.
      */
-    private const OCR_LANGUAGES = 'deu+eng';
+    public static function ocrLanguages(): string
+    {
+        $value = (string) preg_replace('/[^a-z_+]/', '', strtolower((string) ilLearningPageAssistantPlugin::settings()->get(self::OCR_SETTING, '')));
+        $value = trim((string) preg_replace('/\++/', '+', $value), '+');
+        return $value !== '' ? $value : 'deu+eng';
+    }
 
     /**
      * A caption: a figure, table or chart label with a number, e.g. "Abb. 2" or "Tabelle 1"
@@ -182,7 +190,7 @@ final class ilLearningPageAssistantPdf
         $small = $directory . '/figure-small';
         self::runTool(['pdftoppm', '-f', (string) $page, '-l', (string) $page, '-scale-to', '1100', '-gray', '-png', '-singlefile', $path, $small],
             $output, max(1, min(8, (int) floor($deadline - microtime(true)))));
-        self::runTool(['tesseract', $small . '.png', 'stdout', '-l', self::OCR_LANGUAGES, 'tsv'], $output, max(1, min(12, (int) floor($deadline - microtime(true)))));
+        self::runTool(['tesseract', $small . '.png', 'stdout', '-l', self::ocrLanguages(), 'tsv'], $output, max(1, min(12, (int) floor($deadline - microtime(true)))));
         $image = @imagecreatefrompng($small . '.png');
         @unlink($small . '.png');
         if ($image === false) {
@@ -299,7 +307,7 @@ final class ilLearningPageAssistantPdf
         if ($remaining < 1) {
             throw new RuntimeException('PDF OCR time limit exceeded');
         }
-        self::runTool(['tesseract', $image . '.png', 'stdout', '-l', self::OCR_LANGUAGES], $output, min(12, $remaining));
+        self::runTool(['tesseract', $image . '.png', 'stdout', '-l', self::ocrLanguages()], $output, min(12, $remaining));
         unlink($image . '.png');
         return trim(file_get_contents($output));
     }
@@ -1025,7 +1033,7 @@ final class ilLearningPageAssistantPdf
                     }
                 }
                 if (!$placed) {
-                    $result[] = ['text' => '[' . ilLearningPageAssistantPlugin::content('pdf_qr_link') . '](' . $links[$id] . ')',
+                    $result[] = ['text' => '[' . ilLearningPageAssistantPlugin::pageText('pdf_qr_link') . '](' . $links[$id] . ')',
                         'heading' => 0, 'callout' => '', 'imageIds' => []] + (isset($block['task']) ? ['task' => $block['task']] : []);
                 }
             }
@@ -1171,7 +1179,7 @@ final class ilLearningPageAssistantPdf
         self::runTool(['pdftoppm', '-f', (string) $number, '-l', (string) $number, '-scale-to', '2200', '-gray', '-png', '-singlefile',
             $path, $image], $directory . '/plan-ocr.log', max(1, min(10, (int) floor($deadline - microtime(true)))));
         $size = @getimagesize($image . '.png');
-        self::runTool(['tesseract', $image . '.png', $image, '-l', self::OCR_LANGUAGES, 'tsv'], $directory . '/plan-ocr.log',
+        self::runTool(['tesseract', $image . '.png', $image, '-l', self::ocrLanguages(), 'tsv'], $directory . '/plan-ocr.log',
             max(1, min(25, (int) floor($deadline - microtime(true)))));
         @unlink($image . '.png');
         if ($size === false || !is_file($image . '.tsv')) {
@@ -1851,7 +1859,7 @@ final class ilLearningPageAssistantPdf
                 '-H', (string) (int) ceil(($box['y1'] - $box['y0'] + 2 * $padding) * $scale),
                 '-gray', '-png', '-singlefile', $path, $image], $directory . '/region.log', 5);
             $multiline = $box['y1'] - $box['y0'] > 2.4 * $bodySize;
-            self::runTool(['tesseract', $image . '.png', 'stdout', '-l', self::OCR_LANGUAGES, '--psm', $multiline ? '6' : '7', 'tsv'],
+            self::runTool(['tesseract', $image . '.png', 'stdout', '-l', self::ocrLanguages(), '--psm', $multiline ? '6' : '7', 'tsv'],
                 $directory . '/region.tsv', 5);
         } catch (RuntimeException) {
             return null;

@@ -829,7 +829,7 @@ class ilLearningPageAssistantLearningModule
             $number++;
             $caption = trim(preg_replace('/\s+/u', ' ', $object->getElementsByTagName('Caption')->item(0)?->textContent ?? '') ?? '');
             // An image without a caption is named by its position, e.g. "Bild 2" (language variable image_fallback_label).
-            $label = $caption !== '' ? $caption : ilLearningPageAssistantPlugin::content('image_fallback_label', $number);
+            $label = $caption !== '' ? $caption : ilLearningPageAssistantPlugin::pageText('image_fallback_label', $number);
             $images[$id] = ['mob' => $id, 'label' => mb_strimwidth($label, 0, 80, '…'), 'src' => $src];
         }
         return $images;
@@ -887,7 +887,7 @@ class ilLearningPageAssistantLearningModule
     ): int {
         $rootId = $tree->getRootId();
         $chapter = new ilStructureObject($module);
-        $chapter->setTitle(trim($title) !== '' ? mb_substr(trim($title), 0, 200) : ilLearningPageAssistantPlugin::content('import_chapter'));
+        $chapter->setTitle(trim($title) !== '' ? mb_substr(trim($title), 0, 200) : ilLearningPageAssistantPlugin::pageText('import_chapter'));
         $chapter->setLMId($module->getId());
         $chapter->create();
         $created = $chapter;
@@ -948,7 +948,7 @@ class ilLearningPageAssistantLearningModule
             $content = $parent->appendChild($document->createElement('PageContent'));
             $paragraph = $content->appendChild($document->createElement('Paragraph'));
             $paragraph->setAttribute('Characteristic', $style);
-            $paragraph->setAttribute('Language', 'de');
+            $paragraph->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
             self::appendParagraphText($paragraph, $line);
             if ($marked !== '') {
                 // The whole text in an inline style of the content style (a solution in colour, as on the sheet).
@@ -1068,7 +1068,7 @@ class ilLearningPageAssistantLearningModule
             if (isset($block['rows'])) {
                 $content = $target->appendChild($document->createElement('PageContent'));
                 $table = $content->appendChild($document->createElement('Table'));
-                $table->setAttribute('Language', 'de');
+                $table->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
                 $table->setAttribute('DataTable', 'y');
                 // A table to fill in (most cells below the header are empty) takes the full width, so there is room to write.
                 $cells = array_merge([], ...array_slice($block['rows'], max(1, (int) ($block['headerRows'] ?? 0))));
@@ -1120,7 +1120,7 @@ class ilLearningPageAssistantLearningModule
                     $tabs->setAttribute('Behavior', 'AllClosed');
                     $solutionTab = $tabs->appendChild($document->createElement('Tab'));
                     $solutionCaption = $document->createElement('TabCaption');
-                    $solutionCaption->appendChild($document->createTextNode(ilLearningPageAssistantPlugin::content('saved_page_solution_caption')));
+                    $solutionCaption->appendChild($document->createTextNode(ilLearningPageAssistantPlugin::pageText('saved_page_solution_caption')));
                 }
                 foreach (preg_split('/\R/u', $block['text'], -1, PREG_SPLIT_NO_EMPTY) as $line) {
                     $addParagraph($solutionTab, $line, 'Standard');
@@ -1446,7 +1446,7 @@ class ilLearningPageAssistantLearningModule
                 }
                 if (!preg_match($labelled, $text)) {
                     // A caption without a label gets the figure label of the user's language, e.g. "Abb. ".
-                    $text = ilLearningPageAssistantPlugin::content('figure_caption_prefix') . ' ' . $text;
+                    $text = ilLearningPageAssistantPlugin::pageText('figure_caption_prefix') . ' ' . $text;
                 }
                 $caption = $document->createElement('Caption');
                 $caption->setAttribute('Align', 'bottom');
@@ -1918,7 +1918,7 @@ class ilLearningPageAssistantLearningModule
             $module->createLMTree();
 
             $chapter = new ilStructureObject($module);
-            $chapter->setTitle(ilLearningPageAssistantPlugin::content('introductory_chapter_title'));
+            $chapter->setTitle(ilLearningPageAssistantPlugin::pageText('introductory_chapter_title'));
             $chapter->setLMId($module->getId());
             $chapter->create();
             ilLMObject::putInTree($chapter, $module->getLMTree()->getRootId(), ilTree::POS_LAST_NODE);

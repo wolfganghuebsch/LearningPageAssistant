@@ -777,7 +777,7 @@ final class ilLearningPageAssistantOptimizer
             $content = $parent->appendChild($document->createElement('PageContent'));
             $node = $content->appendChild($document->createElement('Paragraph'));
             $node->setAttribute('Characteristic', $style);
-            $node->setAttribute('Language', 'de');
+            $node->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
             ilLearningPageAssistantLearningModule::appendLabeledText($node, $line);
         };
         $lines = static fn(string $text): array => preg_split('/\R/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
@@ -815,12 +815,12 @@ final class ilLearningPageAssistantOptimizer
                     $paragraph($parent, preg_match('/\A[\s_]*_{4,}[\s_]*\z/u', $line) ? '…' : $line, 'Standard');
                 }
             } elseif ($block['type'] === 'checklist') {
-                $title = ilLearningPageAssistantPlugin::content('page_checklist_title');
+                $title = ilLearningPageAssistantPlugin::pageText('page_checklist_title');
                 $paragraph($root, $title, 'Headline2');
                 $table = $root->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Table'));
-                $table->setAttribute('Language', 'de');
+                $table->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
                 $table->setAttribute('DataTable', 'y');
-                $headers = array_map(static fn(string $key): string => ilLearningPageAssistantPlugin::content('checklist_' . $key),
+                $headers = array_map(static fn(string $key): string => ilLearningPageAssistantPlugin::pageText('checklist_' . $key),
                     ['criterion', 'confident', 'with_help', 'practice']);
                 $rows = [$headers, ...array_map(static fn(string $item): array => [$item, '☐', '☐', '☐'], $block['items'])];
                 foreach ($rows as $index => $row) {
@@ -841,7 +841,7 @@ final class ilLearningPageAssistantOptimizer
                 $tabs->setAttribute('Type', 'VerticalAccordion');
                 $tabs->setAttribute('Behavior', 'AllClosed');
                 $entries = $block['type'] === 'solution'
-                    ? [['caption' => $block['caption'] !== '' ? $block['caption'] : ilLearningPageAssistantPlugin::content('saved_page_solution_caption'), 'ids' => $block['ids']]]
+                    ? [['caption' => $block['caption'] !== '' ? $block['caption'] : ilLearningPageAssistantPlugin::pageText('saved_page_solution_caption'), 'ids' => $block['ids']]]
                     : $block['items'];
                 foreach ($entries as $entry) {
                     $tab = $tabs->appendChild($document->createElement('Tab'));
@@ -1196,7 +1196,7 @@ final class ilLearningPageAssistantOptimizer
         foreach ($lines as $line) {
             $node = $section->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Paragraph'));
             $node->setAttribute('Characteristic', 'Standard');
-            $node->setAttribute('Language', 'de');
+            $node->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
             ilLearningPageAssistantLearningModule::appendLabeledText($node, $line);
         }
         return $content;
@@ -1511,7 +1511,7 @@ final class ilLearningPageAssistantOptimizer
         if ($perspective === 'block_checklist') {
             $kept = array_map(static fn(string $id): array => ['type' => 'keep', 'id' => $id], array_keys($elements));
             $checklists = array_filter($blocks, static fn(array $block): bool => $block['type'] === 'checklist');
-            $title = self::compact(ilLearningPageAssistantPlugin::content('page_checklist_title'));
+            $title = self::compact(ilLearningPageAssistantPlugin::pageText('page_checklist_title'));
             foreach ($elements as $element) {
                 if (($element['heading'] ?? 0) > 0 && self::compact($element['text']) === $title) {
                     return $kept;

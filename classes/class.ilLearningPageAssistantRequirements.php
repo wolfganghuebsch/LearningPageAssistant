@@ -27,11 +27,6 @@ final class ilLearningPageAssistantRequirements
         'zbarimg' => ['zbar-tools', 'requirements_purpose_qr', false],
     ];
 
-    /** Tesseract language packs the OCR uses (see ilLearningPageAssistantPdf::OCR_LANGUAGES): code => package. */
-    private const OCR_LANGUAGES = [
-        'deu' => 'tesseract-ocr-deu',
-        'eng' => 'tesseract-ocr-eng',
-    ];
 
     /** PHP extensions the plugin uses: extension => language variable of its purpose. */
     private const PHP_EXTENSIONS = [
@@ -67,7 +62,10 @@ final class ilLearningPageAssistantRequirements
         }
         $installed = self::ocrLanguages();
         $languages = [];
-        foreach (self::OCR_LANGUAGES as $code => $package) {
+        // The language packs the OCR is set to use (ilLearningPageAssistantPdf::ocrLanguages()); Debian names their
+        // packages "tesseract-ocr-<code>".
+        foreach (array_map(static fn(string $code): string => 'tesseract-ocr-' . str_replace('_', '-', $code),
+            array_combine($codes = explode('+', ilLearningPageAssistantPdf::ocrLanguages()), $codes)) as $code => $package) {
             $found = in_array($code, $installed, true);
             $languages[] = ['name' => $code, 'package' => $package, 'found' => $found];
             if (!$found) {

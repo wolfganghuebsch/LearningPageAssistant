@@ -1495,3 +1495,11 @@ chain_group_check#:#Prüfen
 chain_group_chat#:#Chat und Hilfe
 chain_group_other#:#Weitere
 chain_info#:#Jede Funktion des Plugins schickt der KI die Texte ihrer Kette, in dieser Reihenfolge. Ein Baustein ist ein Prompt oder Text, Daten, die das Plugin einsetzt, oder eine andere Kette. Eine Bedingung (Schalter, durch Komma getrennt, „!“ verneint) lässt einen Baustein nur gelten, wenn sie zutrifft. Die Ketten gelten für alle Sprachen; die Texte kommen aus dem Prompt-Satz der jeweiligen Sprache.
+config_ocr_languages#:#Sprachen der Texterkennung (OCR)
+config_ocr_languages_info#:#Tesseract-Sprachpakete für gescannte Seiten, mit „+“ verbunden, z. B. deu+eng+fra. Für Arbeitsblätter in weiteren Sprachen das passende Paket ergänzen; unter „Info“ steht, ob es auf dem Server installiert ist.
+chain_content_language_required#:#Diese Kette schreibt Inhalt der Lernseite und muss den Prompt „%s“ (Sprache der Seite) enthalten. Er lässt sich verschieben, aber nicht entfernen.
+config_prompt_content_language#:#Sprache der Lernseite
+config_prompt_content_language_info#:#Steht am Anfang jeder Kette, die Inhalt der Lernseite schreibt. {content_language} wird durch die Sprache der Seite ersetzt, damit z. B. ein französisches Arbeitsblatt französisch bleibt.
+config_prompt_content_language_detection#:#Sprache einer Vorlage erkennen
+config_prompt_content_language_detection_info#:#Bestimmt beim Import und beim ersten Bearbeiten einer Seite deren Sprache. Die Antwort muss JSON der Form {"language": "xx"} sein.
+chain_content_language_detection#:#Sprache der Seite erkennen

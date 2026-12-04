@@ -14,6 +14,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
 {
     /** Editable prompts, in the order of the workflow. */
     private const PROMPTS = [
+        'content_language_prompt' => ['config_prompt_content_language', 5],
+        'content_language_detection_prompt' => ['config_prompt_content_language_detection', 5],
         'sample_page_application_prompt' => ['config_prompt_sample_page_application', 7],
         'sample_page_choice_prompt' => ['config_prompt_sample_page_choice', 7],
         'personal_preferences_scope_prompt' => ['config_prompt_personal_preferences_scope', 7],
@@ -310,7 +312,21 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         // The tabs with texts of the prompt set get the language bar.
         $bar = in_array($section, ['buttons', 'prompts', 'levels', 'page_plans', 'checks', 'info'], true)
             ? $this->renderLanguageBar($e, $t, $e($ctrl->getFormAction($this)), $token, $language) : '';
-        $template->setContent($bar . $this->render($settings, $ctrl->getFormAction($this), $token, $section));
+        $template->setContent(self::protectPlaceholders($bar . $this->render($settings, $ctrl->getFormAction($this), $token, $section)));
+    }
+
+    /**
+     * The ILIAS template removes every "{name}" it does not know from the page, so placeholders of the prompts
+     * ({content_language}, {language}, …) would vanish from the forms and be lost on saving. Their braces are written
+     * as character references (in scripts as an escape of a JavaScript string), which the browser shows as "{".
+     */
+    private static function protectPlaceholders(string $html): string
+    {
+        $parts = preg_split('#(<script\b[^>]*>.*?</script>)#is', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$html];
+        foreach ($parts as $index => $part) {
+            $parts[$index] = (string) preg_replace('/\{(?=[A-Za-z0-9_.\-]+\})/', $index % 2 === 1 ? '\\u007b' : '&#123;', $part);
+        }
+        return implode('', $parts);
     }
 
     /** The language whose prompt set the administration shows: chosen in the language bar, otherwise that of the user. */
@@ -712,6 +728,10 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             if (!$known || array_diff($switches, $definition['if'] ?? [])) {
                 return ['failure', sprintf($this->txt('chain_unknown_element'), $element['ref'] . ($element['if'] !== '' ? ' [' . $element['if'] . ']' : ''))];
             }
+        }
+        // A chain that writes page content keeps the prompt on the language of the page.
+        if (in_array($chain, ilLearningPageAssistantChains::PAGE_CHAINS, true) && !ilLearningPageAssistantChains::hasContentLanguage($clean)) {
+            return ['failure', sprintf($this->txt('chain_content_language_required'), ilLearningPageAssistantChains::CONTENT_LANGUAGE_PROMPT)];
         }
         $lost = ilLearningPageAssistantChains::lostFormatPrompts(ilLearningPageAssistantChains::elements($chain), $clean);
         ilLearningPageAssistantChains::save($chain, $clean);
@@ -2573,6 +2593,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private function saveGeneral(ilSetting $settings, array $body): array
     {
         $settings->set('learner_chat_enabled', ($body['learner_chat_enabled'] ?? '') === '1' ? '1' : '0');
+        if (is_string($body['ocr_languages'] ?? null)) {
+            $settings->set(ilLearningPageAssistantPdf::OCR_SETTING, mb_substr(strtolower(trim($body['ocr_languages'])), 0, 100));
+        }
         return ['success', $this->txt('config_general_saved')];
     }
 
@@ -2829,6 +2852,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                     <label><input type="checkbox" name="learner_chat_enabled" value="1"{$learnerChecked}> {$t('config_learner_chat')}</label>
                 </div>
                 <p class="help-block">{$t('config_learner_chat_info')}</p>
+                <div class="form-group">
+                    <label for="xlpa-ocr-languages">{$t('config_ocr_languages')}</label>
+                    <input class="form-control" id="xlpa-ocr-languages" name="ocr_languages" value="{$e(ilLearningPageAssistantPdf::ocrLanguages())}" style="max-width:20rem">
+                    <p class="help-block">{$t('config_ocr_languages_info')}</p>
+                </div>
                 <button class="btn btn-primary" name="cmd[saveGeneral]" type="submit">{$t('config_save')}</button>
             </form>
             HTML;

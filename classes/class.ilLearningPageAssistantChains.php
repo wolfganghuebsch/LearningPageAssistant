@@ -96,6 +96,7 @@ final class ilLearningPageAssistantChains
         'graphic_check' => ['group' => 'other'],
         'graphic_insert' => ['group' => 'other'],
         'school_checklist' => ['group' => 'other'],
+        'content_language_detection' => ['group' => 'other'],
         'learner_chat' => ['group' => 'other'],
     ];
 
@@ -108,6 +109,32 @@ final class ilLearningPageAssistantChains
         'target_level_response_prompt', 'learner_chat_response_prompt', 'block_classification_prompt',
         'page_check_prompt', 'image_question_format_prompt',
     ];
+
+    /**
+     * Chains that write the content of a learning page. Each must contain the prompt "content_language_prompt", which
+     * tells the AI to write in the language of the page (placeholder {content_language}); it can be moved, not removed.
+     */
+    public const PAGE_CHAINS = [
+        'import_word', 'import_pdf_text', 'import_pdf_plan', 'text_revision', 'saved_page_revision',
+        'optimize_own', 'optimize_colleague', 'optimize_learner', 'optimize_auto', 'optimize_request', 'optimize_interactive',
+        'optimize_block_selftest', 'optimize_block_quiz', 'optimize_block_tasks', 'optimize_block_hints',
+        'optimize_block_challenge', 'optimize_block_flashcards', 'optimize_block_glossary', 'optimize_block_starter',
+        'optimize_block_checklist', 'image_question', 'solution_create', 'page_check', 'level_adapt', 'graphic_insert',
+    ];
+
+    /** The prompt every chain of PAGE_CHAINS contains. */
+    public const CONTENT_LANGUAGE_PROMPT = 'content_language_prompt';
+
+    /** Whether a list of elements contains the prompt on the language of the page. */
+    public static function hasContentLanguage(array $elements): bool
+    {
+        foreach ($elements as $element) {
+            if (($element['type'] ?? '') === self::TYPE_TEXT && ($element['ref'] ?? '') === self::CONTENT_LANGUAGE_PROMPT) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     /** Deepest nesting of chains in chains (protects against a chain that contains itself). */
     private const MAX_DEPTH = 4;
@@ -148,7 +175,9 @@ final class ilLearningPageAssistantChains
         }
         $parts = self::parts($chain, $data, $overrides, 0);
         $text = implode("\n", array_filter(array_map('trim', $parts), static fn(string $part): bool => $part !== ''));
-        return $replace ? strtr($text, $replace) : $text;
+        // The language of the page's content, for prompts that name it (see ilLearningPageAssistantContentLanguage).
+        $replace += ['{content_language}' => ilLearningPageAssistantContentLanguage::name(ilLearningPageAssistantContentLanguage::attribute())];
+        return strtr($text, $replace);
     }
 
     /** @return list<string> */

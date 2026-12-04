@@ -182,3 +182,12 @@ ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::fillChains($ilDB);
 ?>
+<#21>
+<?php
+// The language of the learning page: recorded per page; the prompts that find it and that tell the AI to write in it,
+// and the prompt at the start of every chain that writes page content.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPageLevel::addLanguageColumn($ilDB);
+ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['content_language_prompt', 'content_language_detection_prompt']);
+ilLearningPageAssistantPromptSeed::addContentLanguage($ilDB);
+?>

@@ -1495,3 +1495,11 @@ chain_group_check#:#Check
 chain_group_chat#:#Chat and help
 chain_group_other#:#Other
 chain_info#:#Each function of the plugin sends the AI the texts of its chain, in this order. An element is a prompt or text, data the plugin inserts, or another chain. A condition (switches separated by commas, "!" negates) makes an element apply only when it holds. The chains apply to all languages; the texts come from the prompt set of each language.
+config_ocr_languages#:#Languages of the text recognition (OCR)
+config_ocr_languages_info#:#Tesseract language packs for scanned pages, joined with "+", e.g. deu+eng+fra. Add the pack for worksheets in further languages; "Info" shows whether it is installed on the server.
+chain_content_language_required#:#This chain writes the content of the learning page and must contain the prompt "%s" (language of the page). It can be moved, not removed.
+config_prompt_content_language#:#Language of the learning page
+config_prompt_content_language_info#:#Stands at the start of every chain that writes content of the learning page. {content_language} is replaced by the language of the page, so that e.g. a French worksheet stays French.
+config_prompt_content_language_detection#:#Detect the language of a source
+config_prompt_content_language_detection_info#:#Determines the language of a page on import and on its first edit. The answer must be JSON of the form {"language": "xx"}.
+chain_content_language_detection#:#Detect the language of the page

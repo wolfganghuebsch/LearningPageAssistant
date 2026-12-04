@@ -117,14 +117,14 @@ final class ilLearningPageAssistantPromptStore
     }
 
     /**
-     * The text of a keyword in the set of the current language. If it is missing there, it is translated from the
-     * source language (if switched on); null if the source language has no text either.
+     * The text of a keyword in the set of the current language (or of the given one). If it is missing there, it is
+     * translated from the source language (if switched on); null if the source language has no text either.
      *
      * @throws ilLearningPageAssistantPromptMissingException if the translation fails
      */
-    public static function get(string $keyword): ?string
+    public static function get(string $keyword, ?string $language = null): ?string
     {
-        $language = self::language();
+        $language = $language !== null ? self::normalize($language) : self::language();
         $row = self::rows($language)[$keyword] ?? null;
         if ($row !== null) {
             return $row['value'];

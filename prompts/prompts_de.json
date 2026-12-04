@@ -109,7 +109,9 @@
         "multi_upload_prompt": "Die Seite stammt aus mehreren hochgeladenen Dateien. In der Eingabe steht unter „uploads“ jede Datei in der Reihenfolge, in der sie auf die Seite kam, mit ihrem Dateinamen und dem Anfang ihres ersten Textes (beginnt_mit); daran erkennst du, wo auf der Seite der Inhalt jeder Datei beginnt. Mach daraus eine einzige, zusammenhängende Lernseite. Bestimme zuerst für jede Datei ihre Rolle: Situation oder Auftrag aus dem Betrieb (etwa eine Mitteilung, E-Mail, ein Brief, ein Fall), Arbeitsaufträge, Material zum Lesen oder Nachschlagen (etwa ein Artikel, Gesetzestext, Auszug, eine Tabelle, ein Bild) oder Arbeitsmaterial, das bearbeitet oder ausgefüllt wird. Eine Datei kann mehrere Rollen haben. Dann: 1. Es gibt genau eine Handlungssituation. Steht in einer Datei schon eine, übernimm sie im Wortlaut; sonst schreibe eine kurze, realistische aus dem Zusammenhang aller Dateien, mit Rolle der Lernenden, Anlass und Ziel. 2. Alle Arbeitsaufträge aller Dateien stehen gesammelt unter „Arbeitsauftrag“, in einer sinnvollen Reihenfolge, durchgehend nummeriert, jede Aufgabe mit Überschrift und eigenem Kasten. Verweise wie „der beigefügte Artikel“ oder „die Tabelle“ nennen das passende Material mit seiner Nummer (M1, M2 …). 3. Jedes Material steht genau einmal unter „Materialien“, mit einer Überschrift „M1 – Titel“, im Wortlaut der Datei, mit seiner Quelle, wenn die Datei eine nennt. Arbeitsmaterial steht dort ebenfalls als eigenes Material. 4. Was nur zur Verwaltung der Datei gehört, fällt weg: Briefköpfe, Schul- und Firmenlogos, Felder für Klasse, Datum, Name oder Fach, leere Formularfelder und Ankreuzkästchen ohne Inhalt, Seitenzahlen, Dateinamen. 5. Nichts steht doppelt, auch wenn mehrere Dateien denselben Inhalt haben. 6. Außer der Handlungssituation erfinde nichts; alle fachlichen Inhalte kommen aus den Dateien.",
         "picture_sheet_prompt": "Bild-Arbeitsblatt: Prüfe zuerst, ob das Blatt vor allem aus einem großen Bild (Cartoon, Foto, Zeichnung, Grafik; mehr als etwa ein Drittel der Seite) und wenigen Fragen oder Aufträgen dazu besteht. Nur dann gilt: 1. Das große Bild ist die Handlungssituation: ein image-Bereich mit role intro direkt unter dem Titel, ohne Kasten. Text, der im Bild steht (Sprechblasen, Beschriftungen, Signatur), gehört zum Bild und ist skip. 2. Jede nummerierte Frage oder jeder Auftrag ist ein eigener paragraph mit role instruction, in der Reihenfolge des Blatts; verwende hier nicht den Typ list, denn die Nummer steht schon im Text, und eine Liste würde sie verdoppeln. Fragen, die zum Bild gehören, bekommen dieselbe task-Kennung wie ihre Nummer. 3. Eine Fuß- oder Quellenzeile des Blatts (etwa Herausgeber, Ausgabe, Nummer des Arbeitsblatts, Internetadresse) ist ein paragraph mit role material direkt unter dem Bild; sie ist die Quellenangabe und nie skip. Bloße Seitenzahlen sind skip. 4. Lege keine weiteren Kästen, Abschnitte oder Überschriften an, die das Blatt nicht hat. Trifft das nicht zu, ignoriere diesen Absatz.",
         "polish_original_prompt": "Unter seite_nach_import steht die Seite, wie sie direkt nach dem Import war, im selben Format wie die Seite. Gleiche die jetzige Seite damit ab: Jede Aufgabe, die dort eine Überschrift hat (etwa „1 Before you watch“, „2 While you watch“, „Aufgabe 3“), beginnt auch jetzt mit dieser Überschrift, mit derselben Nummer, und hat darunter ihren eigenen Aufgabenkasten. Eine Aufgabenüberschrift steht nie als Textzeile in einem Kasten. Fehlt eine Aufgabe oder ihre Überschrift, setze sie wieder an ihre Stelle. Teilaufgaben (a), b) …) und nummerierte Zeilen stehen bei ihrer Aufgabe, in der Reihenfolge und im Wortlaut der Seite nach dem Import.",
-        "polish_consistency_prompt": "Prüfe die Seite wie ein Mensch, der sie zum ersten Mal sieht, auf innere Stimmigkeit, und behebe jede Unstimmigkeit: 1. Aufgaben erkennen: Eine Zeile wie „1 Before you watch“, „2 While you watch“ oder „Aufgabe 3: …“ ist die Überschrift einer Aufgabe. Jede Aufgabe steht als eigene Aufgabe da: ihre Überschrift als Überschrift, darunter ihr eigener Aufgabenkasten mit Arbeitsauftrag und Teilaufgaben. Mehrere Aufgaben stehen nie als Fließtext in einem gemeinsamen Kasten. 2. Gleiche Muster gleich: Alle Aufgabenüberschriften haben dieselbe Ebene und Form, alle Aufgaben denselben Kasten, alle Teilaufgaben dieselbe Kennzeichnung. 3. Nummerierung: Die Aufgaben sind lückenlos nummeriert (nicht 1, a), 3); Teilaufgaben a), b) gehören zu einer nummerierten Aufgabe. 4. Platzhalter: Steht irgendwo nur „…“, fülle ihn passend oder entferne ihn. 5. Schreiblinien „____“ vom Papier entfallen auf der digitalen Seite. 6. Verweise: Was die Seite über Aufgaben, Material oder Lösungen sagt, passt zu den tatsächlichen Nummern und Buchstaben."
+        "polish_consistency_prompt": "Prüfe die Seite wie ein Mensch, der sie zum ersten Mal sieht, auf innere Stimmigkeit, und behebe jede Unstimmigkeit: 1. Aufgaben erkennen: Eine Zeile wie „1 Before you watch“, „2 While you watch“ oder „Aufgabe 3: …“ ist die Überschrift einer Aufgabe. Jede Aufgabe steht als eigene Aufgabe da: ihre Überschrift als Überschrift, darunter ihr eigener Aufgabenkasten mit Arbeitsauftrag und Teilaufgaben. Mehrere Aufgaben stehen nie als Fließtext in einem gemeinsamen Kasten. 2. Gleiche Muster gleich: Alle Aufgabenüberschriften haben dieselbe Ebene und Form, alle Aufgaben denselben Kasten, alle Teilaufgaben dieselbe Kennzeichnung. 3. Nummerierung: Die Aufgaben sind lückenlos nummeriert (nicht 1, a), 3); Teilaufgaben a), b) gehören zu einer nummerierten Aufgabe. 4. Platzhalter: Steht irgendwo nur „…“, fülle ihn passend oder entferne ihn. 5. Schreiblinien „____“ vom Papier entfallen auf der digitalen Seite. 6. Verweise: Was die Seite über Aufgaben, Material oder Lösungen sagt, passt zu den tatsächlichen Nummern und Buchstaben.",
+        "content_language_prompt": "Sprache der Lernseite: {content_language}. Schreibe alles, was auf die Seite kommt (Überschriften, Erklärungen, Aufgaben, Hinweise, Lösungen, Rückmeldungen, Bildbeschreibungen), in dieser Sprache, auch wenn diese Anweisungen in einer anderen Sprache stehen. Übersetze vorhandenen Inhalt nicht. Teile, die in der Vorlage bewusst in einer anderen Sprache stehen (z. B. Vokabeln, Zitate, Beispielsätze im Fremdsprachenunterricht), bleiben in ihrer Sprache.",
+        "content_language_detection_prompt": "Bestimme die Sprache, in der der beigefügte Text die Lernenden anspricht (Arbeitsanweisungen und Erklärungen). Einzelne Wörter, Vokabeln oder Zitate in anderen Sprachen zählen nicht. Antworte nur mit JSON in der Form {\"language\": \"xx\"}, wobei xx der zweibuchstabige Sprachcode nach ISO 639-1 ist (z. B. de, en, fr). Ist keine Sprache erkennbar, antworte {\"language\": \"\"}."
     },
     "school_prompts": [
         {
@@ -848,6 +850,11 @@
         ],
         "import_word": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "word_import",
                 "if": ""
@@ -885,6 +892,11 @@
         ],
         "import_pdf_text": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "pdf_text_import",
                 "if": ""
@@ -921,6 +933,11 @@
             }
         ],
         "import_pdf_plan": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "chain",
                 "ref": "pdf_page_plan",
@@ -1095,6 +1112,11 @@
         ],
         "optimize_own": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -1201,6 +1223,11 @@
             }
         ],
         "optimize_colleague": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "chain",
                 "ref": "page_optimization",
@@ -1309,6 +1336,11 @@
         ],
         "optimize_learner": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -1416,6 +1448,11 @@
         ],
         "optimize_auto": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -1498,6 +1535,11 @@
         ],
         "optimize_request": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -1574,6 +1616,11 @@
             }
         ],
         "optimize_interactive": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "chain",
                 "ref": "page_optimization",
@@ -1661,6 +1708,11 @@
             }
         ],
         "optimize_block_selftest": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "chain",
                 "ref": "page_optimization",
@@ -1759,6 +1811,11 @@
         ],
         "optimize_block_quiz": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -1856,6 +1913,11 @@
         ],
         "optimize_block_tasks": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -1947,6 +2009,11 @@
             }
         ],
         "optimize_block_hints": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "chain",
                 "ref": "page_optimization",
@@ -2045,6 +2112,11 @@
         ],
         "optimize_block_challenge": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -2141,6 +2213,11 @@
             }
         ],
         "optimize_block_flashcards": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "chain",
                 "ref": "page_optimization",
@@ -2239,6 +2316,11 @@
         ],
         "optimize_block_glossary": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -2336,6 +2418,11 @@
         ],
         "optimize_block_starter": [
             {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
                 "type": "chain",
                 "ref": "page_optimization",
                 "if": ""
@@ -2432,6 +2519,11 @@
             }
         ],
         "optimize_block_checklist": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "chain",
                 "ref": "page_optimization",
@@ -2545,6 +2637,11 @@
         "image_question": [
             {
                 "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
                 "ref": "image_question_format_prompt",
                 "if": ""
             },
@@ -2582,6 +2679,11 @@
         "page_check": [
             {
                 "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
                 "ref": "page_check_prompt",
                 "if": ""
             },
@@ -2599,6 +2701,11 @@
             }
         ],
         "solution_create": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "text",
                 "ref": "page_solution_create_prompt",
@@ -2623,6 +2730,11 @@
             }
         ],
         "level_adapt": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "text",
                 "ref": "level_adapt_prompt",
@@ -2680,6 +2792,11 @@
         "text_revision": [
             {
                 "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
                 "ref": "draft_text_revision_prompt",
                 "if": ""
             },
@@ -2695,6 +2812,11 @@
             }
         ],
         "saved_page_revision": [
+            {
+                "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
             {
                 "type": "text",
                 "ref": "draft_text_revision_prompt",
@@ -2807,6 +2929,11 @@
         "graphic_insert": [
             {
                 "type": "text",
+                "ref": "content_language_prompt",
+                "if": ""
+            },
+            {
+                "type": "text",
                 "ref": "graphic_insert_prompt",
                 "if": ""
             },
@@ -2820,6 +2947,13 @@
             {
                 "type": "text",
                 "ref": "school_checklist_prompt",
+                "if": ""
+            }
+        ],
+        "content_language_detection": [
+            {
+                "type": "text",
+                "ref": "content_language_detection_prompt",
                 "if": ""
             }
         ]

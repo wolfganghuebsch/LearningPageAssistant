@@ -76,6 +76,69 @@ final class ilLearningPageAssistantPromptSeed
     }
 
     /**
+     * Adds prompts of the prompt file that the database lacks (a new version brought them): in the source language as
+     * set by the administration, in the other languages of the files as translations of it. Stored prompts stay.
+     *
+     * @param list<string> $keywords
+     */
+    public static function addPrompts(ilDBInterface $db, array $keywords, ?string $pluginDirectory = null): void
+    {
+        $pluginDirectory ??= dirname(__DIR__);
+        $source = self::sourceLanguage($db);
+        $pick = static function (array $data) use ($keywords): array {
+            $prompts = is_array($data['prompts'] ?? null) ? $data['prompts'] : [];
+            return array_filter(array_intersect_key($prompts, array_flip($keywords)), 'is_string');
+        };
+        $sourcePrompts = $pick(self::bundle($pluginDirectory, $source));
+        foreach (array_unique([$source, ...self::fileLanguages($pluginDirectory)]) as $language) {
+            foreach ($pick(self::bundle($pluginDirectory, $language)) as $keyword => $value) {
+                $exists = $db->fetchAssoc($db->query('SELECT keyword FROM ' . ilLearningPageAssistantPromptStore::TABLE
+                    . ' WHERE lang = ' . $db->quote($language, 'text') . ' AND keyword = ' . $db->quote($keyword, 'text')));
+                if ($exists || ($language !== $source && !isset($sourcePrompts[$keyword]))) {
+                    continue;
+                }
+                $language === $source
+                    ? self::insert($db, $language, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_MANUAL, '')
+                    : self::insert($db, $language, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_AUTO,
+                        hash('sha256', $sourcePrompts[$keyword]));
+            }
+        }
+    }
+
+    /**
+     * Brings the chains of an earlier version to the language of the page: the chain "content_language_detection"
+     * from the prompt file, and the prompt "content_language_prompt" at the start of every chain that writes page
+     * content and lacks it. Chains the administration arranged keep their order otherwise.
+     */
+    public static function addContentLanguage(ilDBInterface $db, ?string $pluginDirectory = null): void
+    {
+        $pluginDirectory ??= dirname(__DIR__);
+        ilLearningPageAssistantChains::createTable($db);
+        $chains = [];
+        $result = $db->query('SELECT chain, pos, type, ref, cond FROM ' . ilLearningPageAssistantChains::TABLE);
+        while ($row = $db->fetchAssoc($result)) {
+            $chains[(string) $row['chain']][(int) $row['pos']] = ['type' => (string) $row['type'],
+                'ref' => (string) $row['ref'], 'if' => (string) ($row['cond'] ?? '')];
+        }
+        $data = self::bundle($pluginDirectory, self::sourceLanguage($db));
+        if (!isset($chains['content_language_detection']) && is_array($data['chains']['content_language_detection'] ?? null)) {
+            ilLearningPageAssistantChains::insert($db, 'content_language_detection',
+                ilLearningPageAssistantChains::validated('content_language_detection', $data['chains']['content_language_detection']));
+        }
+        foreach (ilLearningPageAssistantChains::PAGE_CHAINS as $chain) {
+            $elements = $chains[$chain] ?? null;
+            if ($elements === null || in_array(ilLearningPageAssistantChains::CONTENT_LANGUAGE_PROMPT, array_column($elements, 'ref'), true)) {
+                continue;
+            }
+            ksort($elements);
+            array_unshift($elements, ['type' => ilLearningPageAssistantChains::TYPE_TEXT,
+                'ref' => ilLearningPageAssistantChains::CONTENT_LANGUAGE_PROMPT, 'if' => '']);
+            $db->manipulate('DELETE FROM ' . ilLearningPageAssistantChains::TABLE . ' WHERE chain = ' . $db->quote($chain, 'text'));
+            ilLearningPageAssistantChains::insert($db, $chain, array_values($elements));
+        }
+    }
+
+    /**
      * The functions of earlier versions (tab "Funktionen"): the prompts each used by default and those it always
      * appended. Read once, to turn the stored choices of the administration into chains.
      */

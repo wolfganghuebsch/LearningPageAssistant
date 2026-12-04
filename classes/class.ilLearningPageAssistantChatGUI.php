@@ -429,6 +429,9 @@ class ilLearningPageAssistantChatGUI
             if ($rebuildMode) {
                 $settings = ilLearningPageAssistantPlugin::settings();
                 $pendingImport = ilSession::get('xlpa_word_draft');
+                if (is_array($pendingImport)) {
+                    self::importLanguage($pendingImport);
+                }
                 $input['bildbeschriftungen'] = array_filter(array_map(
                     static fn(array $image): string => (string) ($image['alt'] ?? ''),
                     $pendingImport['draft']['media'] ?? []
@@ -1321,6 +1324,7 @@ class ilLearningPageAssistantChatGUI
     {
         $plan = $pending['draft']['plan'];
         $single = $pending['draft']['single'][0] ?? [];
+        self::importLanguage($pending);
         // Many pages take a capable model several minutes.
         @set_time_limit(420);
         // The page plan of the administration, or the one the AI picks for this document (see choosePagePlan).
@@ -1409,7 +1413,31 @@ class ilLearningPageAssistantChatGUI
         if ($requireVersion && (!is_string($body['version'] ?? null) || !hash_equals($snapshot['version'], $body['version']))) {
             $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('saved_page_changed')]);
         }
+        // Work on the page (not just opening it) writes in the language of the page's content.
+        if ($requireVersion) {
+            ilLearningPageAssistantContentLanguage::forPage($pageId);
+        }
         return $snapshot;
+    }
+
+    /**
+     * The language of the document of an import (see ilLearningPageAssistantContentLanguage), found once from its
+     * read text and kept with the pending import; set as the language of the content of this request.
+     */
+    private static function importLanguage(array &$pending): string
+    {
+        if (!isset($pending['contentLanguage'])) {
+            $text = [];
+            foreach ($pending['draft']['single'] ?? [] as $page) {
+                foreach ($page['blocks'] ?? [] as $block) {
+                    $text[] = trim((string) ($block['text'] ?? ''));
+                }
+            }
+            $pending['contentLanguage'] = ilLearningPageAssistantContentLanguage::detect(implode("\n", array_filter($text)));
+            ilSession::set('xlpa_word_draft', $pending);
+        }
+        ilLearningPageAssistantContentLanguage::use((string) $pending['contentLanguage']);
+        return (string) $pending['contentLanguage'];
     }
 
     private function savedPageCommand(string $action, array $body): never
@@ -1926,8 +1954,8 @@ class ilLearningPageAssistantChatGUI
             $blocks = ilLearningPageAssistantOptimizer::ensureWorksheetTask(
                 $blocks,
                 $elements,
-                ilLearningPageAssistantPlugin::content('worksheet_task_heading'),
-                ilLearningPageAssistantPlugin::content('worksheet_materials_heading')
+                ilLearningPageAssistantPlugin::pageText('worksheet_task_heading'),
+                ilLearningPageAssistantPlugin::pageText('worksheet_materials_heading')
             );
         }
         $summary = ilLearningPageAssistantOptimizer::summary($blocks, $elements);
@@ -2358,7 +2386,7 @@ class ilLearningPageAssistantChatGUI
         // The heading of the solution part is made the first time something goes there.
         $part = static function () use (&$heading, $document, $root): void {
             if ($heading === null) {
-                $heading = self::solutionParagraph($document, ilLearningPageAssistantPlugin::content('page_plan_solution_heading'), 'Headline1');
+                $heading = self::solutionParagraph($document, ilLearningPageAssistantPlugin::pageText('page_plan_solution_heading'), 'Headline1');
                 $root->appendChild($heading);
             }
         };
@@ -2400,7 +2428,7 @@ class ilLearningPageAssistantChatGUI
             if ($name === '') {
                 return;
             }
-            $group = self::solutionParagraph($document, ilLearningPageAssistantPlugin::content('page_plan_solution_for', $name), 'Headline3');
+            $group = self::solutionParagraph($document, ilLearningPageAssistantPlugin::pageText('page_plan_solution_for', $name), 'Headline3');
             $text = trim((string) preg_replace('/\s+/u', ' ', $group->textContent));
             if ($text !== $lastGroup) {
                 $root->appendChild($group);
@@ -2639,7 +2667,7 @@ class ilLearningPageAssistantChatGUI
         $text = mb_strtolower(trim((string) preg_replace('/[\s:]+$/u', '', $text)));
         $words = array_map(static fn(string $word): string => mb_strtolower(trim($word)),
             explode('|', ilLearningPageAssistantPlugin::content('page_plan_solution_words')));
-        return $text === mb_strtolower(ilLearningPageAssistantPlugin::content('page_plan_solution_heading')) || in_array($text, $words, true);
+        return $text === mb_strtolower(ilLearningPageAssistantPlugin::pageText('page_plan_solution_heading')) || in_array($text, $words, true);
     }
 
     /** A paragraph of the solution part (heading or text) as a page element of its own. */
@@ -2648,7 +2676,7 @@ class ilLearningPageAssistantChatGUI
         $content = $document->createElement('PageContent');
         $paragraph = $content->appendChild($document->createElement('Paragraph'));
         $paragraph->setAttribute('Characteristic', $style);
-        $paragraph->setAttribute('Language', 'de');
+        $paragraph->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
         ilLearningPageAssistantLearningModule::appendLabeledText($paragraph, $line);
         return $content;
     }
@@ -3446,7 +3474,7 @@ class ilLearningPageAssistantChatGUI
             $section = $content->appendChild($document->createElement('Section'));
             $section->setAttribute('Characteristic', $explanation['box']);
             $paragraph = $section->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Paragraph'));
-            $paragraph->setAttribute('Language', 'de');
+            $paragraph->setAttribute('Language', ilLearningPageAssistantContentLanguage::attribute());
             $paragraph->setAttribute('Characteristic', 'Standard');
             self::setMarkedText($paragraph, $explanation['text']);
             $media = $section->appendChild($document->createElement('PageContent'));
@@ -3497,7 +3525,7 @@ class ilLearningPageAssistantChatGUI
             // The title names the graphic in the media lists of ILIAS (language variable graphic_title: name and date).
             $name = 'grafik-' . date('Ymd-His') . '.svg';
             $object = new ilObjMediaObject();
-            $object->setTitle(ilLearningPageAssistantPlugin::content('graphic_title', $title, date('d.m.Y H:i')));
+            $object->setTitle(ilLearningPageAssistantPlugin::pageText('graphic_title', $title, date('d.m.Y H:i')));
             $object->create();
             $object->createDirectory();
             $item = $object->addMediaItemFromLocalFile('Standard', $file, $name);
@@ -3742,7 +3770,7 @@ class ilLearningPageAssistantChatGUI
             }
             // The "Kann-Liste": its heading (page_checklist_title) and the table below it.
             if ($child?->tagName === 'Paragraph' && $child->getAttribute('Characteristic') === 'Headline2'
-                && $text === trim(ilLearningPageAssistantPlugin::content('page_checklist_title'))) {
+                && $text === trim(ilLearningPageAssistantPlugin::pageText('page_checklist_title'))) {
                 $groups[] = ['label' => $short($text), 'indexes' => [$index], 'solution' => false, 'parts' => 1, 'block' => 'block_checklist'];
                 $open = array_key_last($groups);
                 continue;
@@ -3821,7 +3849,7 @@ class ilLearningPageAssistantChatGUI
             if ($group['block'] !== 'block_challenge') {
                 continue;
             }
-            $prefix = preg_quote(trim(sprintf(ilLearningPageAssistantPlugin::content('page_plan_solution_for'), '')), '/');
+            $prefix = preg_quote(trim(sprintf(ilLearningPageAssistantPlugin::pageText('page_plan_solution_for'), '')), '/');
             $position = -1;
             $inside = false;
             foreach ($document->documentElement->childNodes as $node) {
@@ -4920,6 +4948,10 @@ class ilLearningPageAssistantChatGUI
             $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('document_preview_expired')]);
         }
         $append = ($body['append'] ?? false) === true;
+        // The page is written in the language of the document; a page that gets material appended keeps its own.
+        $language = $append && ilLearningPageAssistantPageLevel::pageLanguage((int) $pageId) !== ''
+            ? ilLearningPageAssistantPageLevel::pageLanguage((int) $pageId) : self::importLanguage($pending);
+        ilLearningPageAssistantContentLanguage::use($language);
         ilLearningPageAssistantLearningModule::ensurePageObject((int) $pending['target'], (int) $pageId);
         $before = (new ilLMPage($pageId))->getXMLContent();
         try {
@@ -4931,6 +4963,9 @@ class ilLearningPageAssistantChatGUI
             ilLearningPageAssistantLog::error('Learning Page Assistant: filling page failed: ' . $error::class
                 . ' in ' . basename($error->getFile()) . ':' . $error->getLine());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('import_save_failed')]);
+        }
+        if ($language !== '') {
+            ilLearningPageAssistantPageLevel::setPageLanguage((int) $pageId, $language);
         }
         // The page plan of the import, for the pattern page of later optimisations (a page that gets material appended keeps its own).
         if (!$append && is_string($pending['draft']['pagePlan'] ?? null)) {

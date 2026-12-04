@@ -77,6 +77,46 @@ final class ilLearningPageAssistantPageLevel
         }
     }
 
+    /** Adds the column of the language of the page's content; called by the database update of the plugin. */
+    public static function addLanguageColumn(ilDBInterface $db): void
+    {
+        if ($db->tableExists(self::TABLE) && !$db->tableColumnExists(self::TABLE, 'content_lang')) {
+            $db->addTableColumn(self::TABLE, 'content_lang', ['type' => 'text', 'length' => 12, 'notnull' => false]);
+        }
+    }
+
+    /**
+     * Records the language of a page's content (an ISO 639-1 code, see ilLearningPageAssistantContentLanguage).
+     * A page without a row gets one.
+     */
+    public static function setPageLanguage(int $pageId, string $language): void
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'content_lang')) {
+            return;
+        }
+        $value = ['content_lang' => ['text', mb_substr($language, 0, 12)]];
+        if (self::rowExists($db, $pageId)) {
+            $db->update(self::TABLE, $value, ['page_id' => ['integer', $pageId]]);
+            return;
+        }
+        $db->insert(self::TABLE, ['page_id' => ['integer', $pageId], 'level' => ['text', ''], 'source' => ['text', self::SOURCE_AI],
+            'usr_id' => ['integer', $DIC->user()->getId()], 'updated' => ['integer', time()], 'steps' => ['clob', '[]']] + $value);
+    }
+
+    /** The language of a page's content as recorded, or ''. */
+    public static function pageLanguage(int $pageId): string
+    {
+        global $DIC;
+        $db = $DIC->database();
+        if ($pageId <= 0 || !$db->tableExists(self::TABLE) || !$db->tableColumnExists(self::TABLE, 'content_lang')) {
+            return '';
+        }
+        $row = $db->fetchAssoc($db->queryF('SELECT content_lang FROM ' . self::TABLE . ' WHERE page_id = %s', ['integer'], [$pageId]));
+        return is_array($row) ? (string) ($row['content_lang'] ?? '') : '';
+    }
+
     /**
      * Records the pattern page the teacher chose for a page in the chat (key of ilLearningPageAssistantPattern), or ''
      * to follow the page plan again. It takes the place of the pattern page of the page plan for this page only.

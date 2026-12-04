@@ -6,6 +6,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/class.ilLearningPageAssistantPromptStore.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantPromptSeed.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantChains.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantContentLanguage.php';
 
 class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 {
@@ -52,6 +53,8 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 
     /** Every prompt of the plugin; each language has its own text in the prompt set (ilLearningPageAssistantPromptStore). */
     public const PROMPT_FIELDS = [
+        'content_language_prompt',
+        'content_language_detection_prompt',
         'sample_page_application_prompt',
         'sample_page_choice_prompt',
         'personal_preferences_scope_prompt',
@@ -450,6 +453,26 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         if ($text === null) {
             throw new ilLearningPageAssistantPromptMissingException(self::text('prompt_missing', $key,
                 ilLearningPageAssistantPromptStore::language()));
+        }
+        return $values ? vsprintf($text, $values) : $text;
+    }
+
+    /**
+     * A text of the prompt set that the plugin writes onto a learning page (a heading, a caption, a chapter title), in
+     * the language of the page's content (ilLearningPageAssistantContentLanguage), not that of the user. Missing in
+     * that language, it is translated from the source language first.
+     *
+     * @throws ilLearningPageAssistantPromptMissingException
+     */
+    public static function pageText(string $key, string|int ...$values): string
+    {
+        $language = ilLearningPageAssistantContentLanguage::current();
+        if ($language === '') {
+            return self::content($key, ...$values);
+        }
+        $text = ilLearningPageAssistantPromptStore::get($key, $language);
+        if ($text === null) {
+            throw new ilLearningPageAssistantPromptMissingException(self::text('prompt_missing', $key, $language));
         }
         return $values ? vsprintf($text, $values) : $text;
     }

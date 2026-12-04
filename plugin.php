@@ -1,7 +1,7 @@
 <?php
 
 $id = 'xlpa';
-$version = '1.9.4';
+$version = '1.9.5';
 $ilias_min_version = '10.0';
 $ilias_max_version = '10.999';
 $supports_cli_setup = true;
