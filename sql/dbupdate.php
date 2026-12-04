@@ -343,3 +343,9 @@ ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_request', 'd
     ['type' => ilLearningPageAssistantChains::TYPE_TEXT, 'ref' => 'request_feasibility_prompt', 'if' => 'request']);
 ilLearningPageAssistantPromptSeed::removeFromChains($ilDB, 'personal_additions');
 ?>
+<#40>
+<?php
+// The task text of an own prompt ("ws_own_prompt_request") is a text of the prompt set; update 39 did not take it yet.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+?>
