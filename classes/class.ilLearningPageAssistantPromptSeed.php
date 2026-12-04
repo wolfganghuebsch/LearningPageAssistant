@@ -493,6 +493,42 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** Motivating boxes follow the target level; how, says the central prompt of the levels, not each prompt. */
+    public const MOTIVATION_BY_LEVEL = [
+        'didactic_level_prompt' => [
+            'de' => [
+                ['gestufte Hilfen, Überleitungen, Einstieg, Selbsttests und Quizfragen,',
+                    'gestufte Hilfen, Überleitungen, Einstieg, motivierende Kästen, Selbsttests und Quizfragen,'],
+                ['Zusatzaufgaben bleiben nah an der Aufgabe.',
+                    'Zusatzaufgaben bleiben nah an der Aufgabe. Motivierende Kästen sind kurz, warm und konkret, ein Gedanke in einfachen Wörtern (etwa „Geschafft! Sie können jetzt die drei Aggregatzustände nennen.“).'],
+                ['Selbsttests verbinden Wissen und Anwendung.',
+                    'Selbsttests verbinden Wissen und Anwendung. Motivierende Kästen sind sachlich-ermutigend und knüpfen an den Beruf an (etwa „Damit können Sie im Betrieb begründen, warum …“).'],
+                ['Glossar und Lernkarten setzen Fachsprache voraus.',
+                    'Glossar und Lernkarten setzen Fachsprache voraus. Motivierende Kästen sind knapp und sachlich oder entfallen.'],
+            ],
+            'en' => [
+                ['graduated hints, transitions, introductions, self-tests and quiz questions,',
+                    'graduated hints, transitions, introductions, motivating boxes, self-tests and quiz questions,'],
+                ['additional tasks stay closely related to the original task.',
+                    'additional tasks stay closely related to the original task. Motivating boxes are short, warm and concrete, one thought in simple words (for example “Done! You can now name the three states of matter.”).'],
+                ['self-tests combine knowledge and application.',
+                    'self-tests combine knowledge and application. Motivating boxes are factual and encouraging and link to the job (for example “With this you can explain at work why …”).'],
+                ['the glossary and flashcards presuppose subject-specific terminology.',
+                    'the glossary and flashcards presuppose subject-specific terminology. Motivating boxes are brief and factual or are left out.'],
+            ],
+        ],
+        'learner_motivation_prompt' => [
+            'de' => [
+                ['Richte den Ton nach dem Zielniveau: bei jüngeren Lernenden spielerisch, bei Jugendlichen und Erwachsenen sachlich-ermutigend, nie kindlich.',
+                    'Sprache und Ton richten sich nach dem Zielniveau.'],
+            ],
+            'en' => [
+                ['Set the tone by the target level: playful for younger learners, factual and encouraging for adolescents and adults, never childish.',
+                    'Language and tone follow the target level.'],
+            ],
+        ],
+    ];
+
     /** "Feinschliff" looks at clean boxes, text remnants of the paper and language; box functions are the pattern's. */
     public const POLISH_REMNANTS = [
         'polish_prompt' => [

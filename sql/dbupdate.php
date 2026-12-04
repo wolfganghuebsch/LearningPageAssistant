@@ -387,3 +387,10 @@ ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ?>
+<#47>
+<?php
+// Motivating boxes follow the target level: the prompt of the levels says how for each group of levels, the prompt
+// "Motivierende Elemente einfügen" only points to the target level.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::MOTIVATION_BY_LEVEL);
+?>
