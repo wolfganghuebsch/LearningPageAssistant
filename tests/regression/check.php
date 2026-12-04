@@ -221,7 +221,8 @@ function xlpa_rules(array $source, string $xml, bool $optimized): array
 
     $tasksMissing = [];
     foreach ($source['tasks'] as $task) {
-        if (xlpa_coverage($task, $pageWords) < 0.7) {
+        // An optimisation may make a task clearer ("Arbeitsaufträge eindeutig"): not all of its words need to stay.
+        if (xlpa_coverage($task, $pageWords) < ($optimized ? 0.5 : 0.7)) {
             $tasksMissing[] = mb_strimwidth($task, 0, 50, '…');
         }
     }
