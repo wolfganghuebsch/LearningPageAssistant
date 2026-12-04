@@ -1083,12 +1083,29 @@ final class ilLearningPageAssistantOptimizer
         $seen = [];
         $result = [];
         foreach ($blocks as $block) {
-            if ($block['type'] === 'text' || $block['type'] === 'keep') {
-                $text = self::compact($block['type'] === 'keep' ? $elements[$block['id']]['text'] : (string) $block['text']);
-                if (mb_strlen($text) > 25 && isset($seen[$text]) && ($block['type'] === 'text' || $elements[$block['id']]['heading'] === 0)) {
+            if ($block['type'] === 'keep' || $block['type'] === 'text') {
+                $lines = preg_split('/\R/u', $block['type'] === 'keep' ? $elements[$block['id']]['text'] : (string) $block['text']) ?: [];
+                $whole = self::compact(implode("\n", $lines));
+                if (mb_strlen($whole) > 25 && isset($seen[$whole]) && ($block['type'] === 'text' || $elements[$block['id']]['heading'] === 0)) {
                     continue;
                 }
-                $seen[$text] = true;
+                $kept = [];
+                foreach ($lines as $line) {
+                    $key = self::compact($line);
+                    // A line the AI wrote a second time (within the block or elsewhere on the page) goes.
+                    if ($block['type'] === 'text' && mb_strlen($key) > 25 && isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                    $kept[] = $line;
+                }
+                $seen[$whole] = true;
+                if ($block['type'] === 'text') {
+                    if ($kept === []) {
+                        continue;
+                    }
+                    $block['text'] = implode("\n", $kept);
+                }
             }
             $heading = $block['type'] === 'heading' ? (string) $block['text']
                 : ($block['type'] === 'keep' && $elements[$block['id']]['heading'] > 0 ? $elements[$block['id']]['text'] : null);
