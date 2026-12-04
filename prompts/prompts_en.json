@@ -361,14 +361,6 @@
             "prompt": "Check whether the sequence of the page follows the planned learning pathway: introduction, information, tasks, consolidation. Correct obvious breaks, such as a task appearing before the material it requires. Change the order only if the learning pathway would otherwise not work."
         },
         {
-            "key": "own_ideas",
-            "kind": "own",
-            "title": "Content ideas",
-            "category": "",
-            "active": true,
-            "prompt": "Check the page as a whole from the point of view of the responsible teacher: do tasks and material fit the confirmed target level, and do they meet the general standards of good learning material? These include a clear link to action and practice, complete and understandable material, tasks with a recognizable result, different levels of demand from reproducing to judging, offers for faster and slower learners, and a review of what was learned. Derive from this what would enrich the page in content. For this part, name up to three concrete ideas in ideas, each in one sentence with the place where it fits and the reason. Do not change the page for this and do not write any of these ideas onto the page yourself."
-        },
-        {
             "key": "colleague_tasks",
             "kind": "colleague",
             "title": "Make task instructions unambiguous",
