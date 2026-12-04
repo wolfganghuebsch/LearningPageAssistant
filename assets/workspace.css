@@ -280,23 +280,21 @@ body.lpa {
 }
 
 .lpa-drop {
-    overflow-y: auto;
-    display: grid;
-    justify-items: center;
-    /* Centered while it fits; when it is longer, it starts at the top and scrolls instead of being cut off. */
-    align-content: safe center;
-    gap: 0.75rem;
-    height: calc(100% - 3rem);
-    margin: 1.5rem;
-    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    height: calc(100% - 2rem);
+    margin: 1rem;
+    padding: 1rem 1.25rem;
     border: 2px dashed #9fb2c6;
     border-radius: 12px;
     text-align: center;
 }
 
-.lpa-drop > img {
-    width: 4rem;
-    height: 4rem;
+.lpa-drop .lpa-drop-logo {
+    width: 2.5rem;
+    height: 2.5rem;
     opacity: 0.8;
 }
 
@@ -1167,8 +1165,9 @@ body.lpa-prefs-active .lpa-preview {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
+    align-self: stretch;
     gap: 0.25rem 1.5rem;
-    margin-top: 0.75rem;
+    margin-top: 0.25rem;
     padding-bottom: 0.5rem;
     border-bottom: 1px solid #d5dde5;
 }
@@ -1182,12 +1181,24 @@ body.lpa-prefs-active .lpa-preview {
     cursor: default;
 }
 .lpa-source-panel {
+    /* The chosen way takes the rest of the upload area and scrolls inside it. */
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
     width: 100%;
-    max-width: 32rem;
-    margin: 0.75rem auto 0;
+    max-width: 40rem;
+    margin-top: 0.25rem;
     text-align: left;
 }
-.lpa-source-panel[data-source="file"] {
+.lpa-source-panel[hidden] {
+    display: none;
+}
+.lpa-source-panel[data-source="file"]:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
     text-align: center;
 }
 /* "Datei aus Magazin": the tree of the ILIAS UI (c-tree) brings its own look; only the icons of the search results
@@ -1208,11 +1219,6 @@ body.lpa-prefs-active .lpa-preview {
 }
 .lpa-ilias-file:hover {
     text-decoration: underline;
-}
-/* The tree scrolls inside the upload area instead of running out of it. */
-.lpa-source-panel[data-source="repository"] {
-    max-height: 18rem;
-    overflow-y: auto;
 }
 .lpa-ilias-search {
     display: flex;

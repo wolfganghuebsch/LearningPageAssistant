@@ -447,11 +447,12 @@
         importState.append = append;
         const zone = document.createElement("div");
         zone.className = "lpa-drop";
-        zone.innerHTML = `<img src="${escapeHtml(document.querySelector(".lpa-logo").src)}" alt="">
-            <h3></h3><p class="lpa-drop-hint"></p>
-            <label class="lpa-rights"><input type="checkbox"> <span></span></label>
+        // Compact: the rights and the three ways on top, the room below for the chosen way (the tree needs it).
+        zone.innerHTML = `<label class="lpa-rights"><input type="checkbox"> <span></span></label>
             <div class="lpa-source-tabs" role="tablist"></div>
             <div class="lpa-source-panel" data-source="file" role="tabpanel">
+                <img class="lpa-drop-logo" src="${escapeHtml(document.querySelector(".lpa-logo").src)}" alt="">
+                <h3></h3><p class="lpa-drop-hint"></p>
                 <label class="btn btn-primary lpa-choose"><span></span><input type="file" accept=".pdf,.docx" hidden></label></div>
             <div class="lpa-source-panel" data-source="repository" role="tabpanel" hidden><ul class="c-tree lpa-ilias-tree" role="tree"></ul></div>
             <form class="lpa-source-panel lpa-ilias-pick" data-source="search" role="tabpanel" hidden>
