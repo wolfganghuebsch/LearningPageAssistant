@@ -326,6 +326,41 @@ final class ilLearningPageAssistantPagePlan
      * first page stays; on further pages a head repeats the first one and is left out, except for a new heading
      * (such as "Lösung").
      */
+    /**
+     * A table that runs over a page break of the PDF comes as two tables: the end of one page and the start of the next.
+     * Two tables that follow each other directly, with the same number of columns, in the same task, the first ending
+     * on an earlier page than the second begins, become one again; a header row the second repeats goes.
+     */
+    private static function joinPageBreakTables(array $blocks): array
+    {
+        $normal = static fn(array $row): string => mb_strtolower((string) preg_replace('/\s+/u', ' ',
+            str_replace(['[str]', '[/str]'], '', implode('|', $row))));
+        $result = [];
+        foreach ($blocks as $block) {
+            $last = count($result) - 1;
+            $previous = $result[$last] ?? null;
+            if ($previous === null || !isset($previous['rows'], $block['rows'], $previous['_pages'], $block['_pages'])
+                || count($previous['rows'][0]) !== count($block['rows'][0]) || ($previous['task'] ?? null) !== ($block['task'] ?? null)
+                || $previous['_pages'][1] >= $block['_pages'][0]) {
+                $result[] = $block;
+                continue;
+            }
+            $rows = $block['rows'];
+            $cells = $block['_cells'] ?? [];
+            if ((int) ($previous['headerRows'] ?? 0) > 0 && $normal($rows[0]) === $normal($previous['rows'][0])) {
+                array_shift($rows);
+                array_shift($cells);
+            }
+            $previous['rows'] = [...$previous['rows'], ...$rows];
+            $previous['_cells'] = [...($previous['_cells'] ?? []), ...$cells];
+            $previous['_pages'] = [$previous['_pages'][0], $block['_pages'][1]];
+            $previous['imageIds'] = [...$previous['imageIds'], ...$block['imageIds']];
+            $previous['text'] = implode("\n", array_map(static fn(array $row): string => implode(' | ', $row), $previous['rows']));
+            $result[$last] = $previous;
+        }
+        return $result;
+    }
+
     private static function arrangeHead(array $blocks): array
     {
         $first = [];
@@ -553,8 +588,10 @@ final class ilLearningPageAssistantPagePlan
                 }
                 $width = max(array_map('count', $rows));
                 $rows = array_map(static fn(array $row): array => array_pad($row, $width, ''), $rows);
+                $pages = array_map(static fn(string $id): int => (int) $fragments[$id]['page'], $all);
                 $add(['text' => implode("\n", array_map(static fn(array $row): string => implode(' | ', $row), $rows)), 'rows' => $rows,
-                    'headerRows' => ilLearningPageAssistantLearningModule::looksLikeHeaderRow($rows) ? 1 : 0, '_cells' => $cellFonts] + $base, $all);
+                    'headerRows' => ilLearningPageAssistantLearningModule::looksLikeHeaderRow($rows) ? 1 : 0, '_cells' => $cellFonts,
+                    '_pages' => [min($pages), max($pages)]] + $base, $all);
                 continue;
             }
             if ($type === 'note') {
@@ -643,7 +680,8 @@ final class ilLearningPageAssistantPagePlan
                     $text = preg_match('/^(?:\d{1,2}[.)]|[a-z][.)]|[ivx]{1,4}[.)])\h/u', $text)
                         ? $text : '• ' . ltrim((string) preg_replace('/^[^\p{L}\p{N}„"\'(\[]+/u', '', $text));
                 }
-                $add(['text' => $text,
+                // A heading is bold anyway: bold marks of the PDF do not stay in it.
+                $add(['text' => $type === 'heading' ? trim(str_replace(['[str]', '[/str]'], '', $text)) : $text,
                     'heading' => $type === 'heading' ? max(1, min(3, (int) ($region['level'] ?? 2))) : 0]
                     + ($type === 'list' ? ['listItem' => true] : [])
                     + ($role === 'head' ? ['head' => true] : [])
@@ -759,6 +797,7 @@ final class ilLearningPageAssistantPagePlan
             return null;
         }
         $result = self::pictureRows($result, $plan['images']);
+        $result = self::joinPageBreakTables($result);
         // Solutions get a part of their own under the heading "Lösungen": a second copy of the sheet with its answers,
         // a solution part that the sheet already has at its end, or else the answers filled in on the sheet itself
         // (see moveFilledAnswers).
@@ -772,7 +811,7 @@ final class ilLearningPageAssistantPagePlan
         $result = $parted;
         // The notes of the answer detector are not part of the draft.
         $result = array_map(static function (array $block): array {
-            unset($block['_fonts'], $block['_role'], $block['_cells']);
+            unset($block['_fonts'], $block['_role'], $block['_cells'], $block['_pages']);
             return $block;
         }, $result);
         $result = self::arrangeHead($result);
