@@ -11,7 +11,7 @@ declare(strict_types=1);
  *   import        new page in the test module, page plan of the AI for the worksheet (like "Neu aufbauen")
  *   place         the result put into the page (like "In die Seite übernehmen")
  *   template      "Musterseite anwenden"        (Schulische Vorgaben with the pattern entry of the administration)
- *   fill          "Fehlende Infos ergänzen"     (Anwendersicht with the fill entry of the administration)
+ *   fill          "Fehlende Infos ergänzen"     (Schulische Vorgaben with the fill entry of the administration)
  *   auto_plan     "Automatisch optimieren", the plan of the AI (what it would do)
  *   auto_own, auto_colleague, auto_learner   its steps, each with the parts the AI chose for that perspective
  *   indiv_learner "Individuell optimieren": Schülersicht with "Überleitungen und persönliche Ansprache" and
@@ -117,7 +117,7 @@ switch ($step) {
         $optimize(['perspective' => 'colleague', 'document' => (int) ilLearningPageAssistantPlugin::settings()->get('worksheet_pattern_school_entry', '0'),
             'documentScope' => 'school']);
     case 'fill':
-        $optimize(['perspective' => 'own', 'document' => (int) ilLearningPageAssistantPlugin::settings()->get('worksheet_fill_school_entry', '0'),
+        $optimize(['perspective' => 'colleague', 'document' => (int) ilLearningPageAssistantPlugin::settings()->get('worksheet_fill_school_entry', '0'),
             'documentScope' => 'school']);
     case 'auto_plan':
         $body = $base() + ['action' => 'optimize_plan', 'targetLevel' => $level] + ($state['token'] !== null ? ['token' => $state['token']] : []);

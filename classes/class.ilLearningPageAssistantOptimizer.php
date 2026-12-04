@@ -1190,15 +1190,16 @@ final class ilLearningPageAssistantOptimizer
             if ($blockLines && !array_diff_key(array_flip($blockLines), $ownLines)) {
                 return false;
             }
+            // Mostly the page's own text (a rewording, also of bulleted "term: explanation" lines) is no invention.
+            $pairs = self::wordPairs($block['text']);
+            if (count($pairs) >= 3 && count(array_filter($pairs, static fn(string $pair): bool => isset($present[$pair]))) / count($pairs) >= 0.5) {
+                return false;
+            }
             // A new overview block made only of "label: value" lines is never added: the page stays true to its
             // source. Only the teacher's explicit choice to fill in missing parts adds one (see $isCompletion above).
             // An overview of the source stays, because repair() puts the original back.
             if ($labelLines($block['text'])) {
                 return true;
-            }
-            $pairs = self::wordPairs($block['text']);
-            if (count($pairs) >= 3 && count(array_filter($pairs, static fn(string $pair): bool => isset($present[$pair]))) / count($pairs) >= 0.5) {
-                return false;
             }
             $words = preg_match_all('/\S+/u', $block['text']);
             $sentences = preg_match_all('/[.!?](?:\s|$)/u', $block['text']);
