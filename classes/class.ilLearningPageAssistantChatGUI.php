@@ -9,6 +9,7 @@ require_once __DIR__ . '/class.ilLearningPageAssistantDocuments.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantFeedback.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantPattern.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantPagePlan.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantImportTest.php';
 
 /**
  * @ilCtrl_IsCalledBy ilLearningPageAssistantChatGUI: ilUIPluginRouterGUI
@@ -217,6 +218,9 @@ class ilLearningPageAssistantChatGUI
         }
         if ($action === 'ilias_browse') {
             $this->iliasBrowse($body);
+        }
+        if ($action === 'import_test_list' || $action === 'import_test') {
+            $this->importTest($action, $body);
         }
         if ($action === 'interpret_editor_proposal') {
             $proposal = $body['proposal'] ?? null;
@@ -1343,11 +1347,17 @@ class ilLearningPageAssistantChatGUI
         return [$key,mb_substr(trim((string) ($answer['reason'] ?? '')), 0, 400)];
     }
 
-    private function respondWithPagePlan(array $pending, string $token): never
+    /**
+     * The draft of a PDF from the page plan of the AI: the page plan (kind of sheet) is chosen, the AI plans the regions
+     * and the draft is built from them (see ilLearningPageAssistantPagePlan). Used by the import and the import test.
+     *
+     * @return array{0: ?array, 1: string, 2: string, 3: ?string, 4: mixed} draft (null on failure), page plan, its
+     *         reason, the error, the answer of the AI
+     */
+    private function pagePlanDraft(array $plan, array $single): array
     {
-        $plan = $pending['draft']['plan'];
-        $single = $pending['draft']['single'][0] ?? [];
-        self::importLanguage($pending);
+        $draft = null;
+        $reason = null;
         // Many pages take a capable model several minutes.
         @set_time_limit(420);
         // The page plan of the administration, or the one the AI picks for this document (see choosePagePlan).
@@ -1377,6 +1387,67 @@ class ilLearningPageAssistantChatGUI
             'answer' => $answer ?? ($raw ?? null), 'error' => $reason ?? null,
             'blocks' => $draft['blocks'] ?? null, 'restored' => $draft['restored'] ?? null,
         ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        return [$draft, $pagePlan, $pagePlanReason, $reason, $answer ?? ($raw ?? null)];
+    }
+
+    /**
+     * Import test of the administration (see ilLearningPageAssistantImportTest): "import_test_list" names the PDF
+     * worksheets of the test collection, "import_test" imports one of them like the workspace does, creates no page,
+     * compares the draft with the original and keeps everything in the data directory.
+     */
+    private function importTest(string $action, array $body): never
+    {
+        global $DIC;
+        if (!$DIC->rbac()->system()->checkAccess('write', SYSTEM_FOLDER_ID)) {
+            $this->respond(403, ['error' => 'administrators only']);
+        }
+        if ($action === 'import_test_list') {
+            $this->respond(200, ['files' => ilLearningPageAssistantImportTest::files()]);
+        }
+        $name = is_string($body['file'] ?? null) ? $body['file'] : '';
+        $path = ilLearningPageAssistantImportTest::path($name);
+        if ($path === null) {
+            $this->respond(404, ['error' => 'unknown file']);
+        }
+        $started = microtime(true);
+        try {
+            $read = ilLearningPageAssistantPdf::readText($path, pathinfo($name, PATHINFO_FILENAME));
+        } catch (Throwable $error) {
+            $read = null;
+            $readError = $error->getMessage();
+        }
+        $plan = $read['plan'] ?? null;
+        if (!is_array($plan)) {
+            $comparison = ['ok' => false, 'error' => $readError ?? 'no text or no page plan'];
+            @file_put_contents(ilLearningPageAssistantImportTest::resultFile($name), json_encode(['file' => $name, 'comparison' => $comparison],
+                JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+            $this->respond(200, ['file' => $name, 'comparison' => $comparison]);
+        }
+        $single = $read['single'][0] ?? [];
+        ilLearningPageAssistantContentLanguage::use(ilLearningPageAssistantContentLanguage::detect(implode("\n",
+            array_map(static fn(array $block): string => trim((string) ($block['text'] ?? '')), $single['blocks'] ?? []))));
+        [$draft, $pagePlan, $pagePlanReason, $reason, $answer] = $this->pagePlanDraft($plan, $single);
+        $comparison = ilLearningPageAssistantImportTest::compare($plan, $answer, $draft)
+            + ['pagePlan' => $pagePlan, 'error' => $reason, 'seconds' => round(microtime(true) - $started, 1)];
+        if ($draft !== null) {
+            $draft = self::asInOriginal($draft,
+                ilLearningPageAssistantPattern::boxesTasks(ilLearningPageAssistantPattern::forPage(0, $pagePlan)['key']));
+        }
+        @file_put_contents(ilLearningPageAssistantImportTest::resultFile($name), json_encode([
+            'file' => $name, 'time' => date('c'), 'model' => ilLearningPageAssistantPlugin::planModel(),
+            'pagePlan' => $pagePlan, 'pagePlanReason' => $pagePlanReason, 'comparison' => $comparison,
+            'blocks' => $draft['blocks'] ?? null, 'answer' => $answer,
+            'fragments' => $plan['fragments'], 'images' => $plan['images'],
+        ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+        $this->respond(200, ['file' => $name, 'comparison' => $comparison, 'blocks' => $draft['blocks'] ?? null]);
+    }
+
+    private function respondWithPagePlan(array $pending, string $token): never
+    {
+        $plan = $pending['draft']['plan'];
+        $single = $pending['draft']['single'][0] ?? [];
+        self::importLanguage($pending);
+        [$draft, $pagePlan, $pagePlanReason, $reason] = $this->pagePlanDraft($plan, $single);
         if (empty($draft)) {
             $pending['draft']['pdfCleanupStarted'] = false;
             ilSession::set('xlpa_word_draft', $pending);
