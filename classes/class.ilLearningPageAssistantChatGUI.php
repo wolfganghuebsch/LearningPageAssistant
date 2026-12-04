@@ -1392,8 +1392,9 @@ class ilLearningPageAssistantChatGUI
 
     /**
      * Import test of the administration (see ilLearningPageAssistantImportTest): "import_test_list" names the PDF
-     * worksheets of the test collection, "import_test" imports one of them like the workspace does, creates no page,
-     * compares the draft with the original and keeps everything in the data directory.
+     * worksheets of the test collection, or with "containerRef" the PDF files in that part of the repository;
+     * "import_test" imports one of them ("file", or "iliasRef" for a file of the repository) like the workspace does,
+     * creates no page, compares the draft with the original and keeps everything in the data directory.
      */
     private function importTest(string $action, array $body): never
     {
@@ -1402,10 +1403,34 @@ class ilLearningPageAssistantChatGUI
             $this->respond(403, ['error' => 'administrators only']);
         }
         if ($action === 'import_test_list') {
-            $this->respond(200, ['files' => ilLearningPageAssistantImportTest::files()]);
+            $container = filter_var($body['containerRef'] ?? null, FILTER_VALIDATE_INT);
+            if (!$container) {
+                $this->respond(200, ['files' => ilLearningPageAssistantImportTest::files()]);
+            }
+            $files = [];
+            foreach ($DIC->repositoryTree()->getSubTree($DIC->repositoryTree()->getNodeData($container), true, ['file']) as $node) {
+                $file = self::readableIliasFile((int) $node['child']);
+                if ($file !== null && strtolower($file->getFileExtension()) === 'pdf') {
+                    $files[] = ['ref' => (int) $node['child'], 'name' => $file->getFileName(), 'title' => (string) $node['title']];
+                }
+            }
+            $this->respond(200, ['files' => $files]);
         }
-        $name = is_string($body['file'] ?? null) ? $body['file'] : '';
-        $path = ilLearningPageAssistantImportTest::path($name);
+        $iliasRef = filter_var($body['iliasRef'] ?? null, FILTER_VALIDATE_INT);
+        $temporary = null;
+        if ($iliasRef) {
+            $iliasFile = self::readableIliasFile($iliasRef);
+            if ($iliasFile === null || strtolower($iliasFile->getFileExtension()) !== 'pdf') {
+                $this->respond(404, ['error' => 'unknown file']);
+            }
+            $name = 'ref' . $iliasRef . '_' . $iliasFile->getFileName();
+            $temporary = tempnam(sys_get_temp_dir(), 'xlpa-test-');
+            self::copyIliasFile($iliasFile, (string) $temporary);
+            $path = (string) $temporary;
+        } else {
+            $name = is_string($body['file'] ?? null) ? $body['file'] : '';
+            $path = ilLearningPageAssistantImportTest::path($name);
+        }
         if ($path === null) {
             $this->respond(404, ['error' => 'unknown file']);
         }
@@ -1415,6 +1440,10 @@ class ilLearningPageAssistantChatGUI
         } catch (Throwable $error) {
             $read = null;
             $readError = $error->getMessage();
+        } finally {
+            if ($temporary !== null && is_file($temporary)) {
+                unlink($temporary);
+            }
         }
         $plan = $read['plan'] ?? null;
         if (!is_array($plan)) {
