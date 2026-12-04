@@ -1880,7 +1880,11 @@ class ilLearningPageAssistantChatGUI
         $payload['_phase'] = 'block_conversion';
         $proposal = json_decode($this->requestModel($payload, 170), true);
         $blocks = ilLearningPageAssistantOptimizer::blocks($proposal, $elements, $perspective === 'block_checklist');
-        $issues = ilLearningPageAssistantOptimizer::issues($blocks, $elements);
+        // "Feinschliff" may take away text remnants of the paper (Optimizer::withoutRemnants()).
+        $issuesOf = static fn(array $blocks): array => $polish
+            ? ilLearningPageAssistantOptimizer::withoutRemnants(ilLearningPageAssistantOptimizer::issues($blocks, $elements), $elements)
+            : ilLearningPageAssistantOptimizer::issues($blocks, $elements);
+        $issues = $issuesOf($blocks);
         // The automatic mode leaves the corrections to the plugin's own repair, which takes seconds instead of minutes.
         // "Musterseite anwenden" always gets the round: the AI checks its page against the parts the pattern requires.
         if ($blocks && ($issues || $requireTask) && empty($body['quick']) && !in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)) {
@@ -1896,7 +1900,7 @@ class ilLearningPageAssistantChatGUI
                 $payload['_phase'] = 'block_fix';
                 $second = json_decode($this->requestModel($payload, 170, false, true), true);
                 $secondBlocks = ilLearningPageAssistantOptimizer::blocks($second, $elements);
-                $secondIssues = ilLearningPageAssistantOptimizer::issues($secondBlocks, $elements);
+                $secondIssues = $issuesOf($secondBlocks);
                 if ($secondBlocks && count($secondIssues) <= count($issues)) {
                     [$proposal, $blocks, $issues] = [$second, $secondBlocks, $secondIssues];
                 }
@@ -1934,7 +1938,7 @@ class ilLearningPageAssistantChatGUI
         // A building block keeps every original element it did not replace; otherwise the usual check of what is covered.
         $issues = in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)
             ? ilLearningPageAssistantOptimizer::untouched($blocks, $elements)
-            : ilLearningPageAssistantOptimizer::issues($blocks, $elements);
+            : $issuesOf($blocks);
         [$blocks, $notes] = ilLearningPageAssistantOptimizer::repair($blocks, $elements, $issues, in_array($perspective ?? '', self::FORMATTED_BLOCKS, true));
         // Nothing stands twice: the name of the page stands above it in ILIAS, and a paragraph written twice goes.
         $blocks = ilLearningPageAssistantOptimizer::withoutRepeats($blocks, $elements, $snapshot['draft']['title']);

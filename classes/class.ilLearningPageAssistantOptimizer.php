@@ -471,6 +471,21 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
+     * "Feinschliff" may take away text remnants of the paper: a missing short line that is no heading, no part of a
+     * task and holds no sentence (fewer than four words of four letters or more) is not put back. The teacher sees it
+     * in the summary as removed and decides with saving.
+     */
+    public static function withoutRemnants(array $issues, array $elements): array
+    {
+        $taskOf = self::taskParts($elements);
+        return array_values(array_filter($issues, static function (array $issue) use ($elements, $taskOf): bool {
+            $element = $elements[$issue['id']] ?? null;
+            return $issue['kind'] !== 'missing' || $element === null || $element['kind'] !== 'text' || $element['heading'] > 0
+                || isset($taskOf[$issue['id']]) || preg_match_all('/\p{L}{4,}/u', $element['text']) >= 4;
+        }));
+    }
+
+    /**
      * Puts missing elements back near their old position; a text block that changed numbers gives way to the original.
      * Returns the blocks and short notes for the teacher about every repair.
      */

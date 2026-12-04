@@ -319,3 +319,9 @@ ilLearningPageAssistantPromptSeed::planPatterns($ilDB, ['p73079ea66d' => 'genera
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::OUTLINE_LINES);
 ?>
+<#38>
+<?php
+// "Feinschliff" looks at clean boxes, text remnants of the paper and language.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::POLISH_REMNANTS);
+?>
