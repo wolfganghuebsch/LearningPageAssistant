@@ -5,7 +5,6 @@ Learning Page Assistant (Lernseiten-Assistent) is an ILIAS plugin for turning Wo
 ## What it does
 
 - Import DOCX and PDF into a learning-module page, including supported images, tables, lists and formulas. Scanned PDFs can be processed with OCR.
-- Take the file from the computer, from the ILIAS repository ("Datei aus Magazin", a tree of the categories, courses, groups and folders the teacher may read) or from the ILIAS search ("Datei suchen"). Only PDF and Word files the teacher may read are offered.
 - Review a page from the author or learner perspective, or apply school guidelines. Learner review offers light and thorough revisions.
 - Use an administrator-managed sample page as a layout reference. The school presets can structure an existing worksheet or suggest content for missing fields such as the learning objective, working arrangement, scenario and task.
 - Add activities from the chat, including self-check accordions, ILIAS questions, image-map questions, hints, flashcards, a glossary, a starter and a self-assessment checklist. Multiple activities can be selected and applied to one draft.
@@ -27,7 +26,7 @@ On an existing installation, run the ILIAS plugin update as needed and reload pl
 - ILIAS 10 with PHP cURL, DOM, mbstring and ZIP support.
 - PDF processing uses Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`, `pdftohtml`), Tesseract, Imagick, the `timeout` command and PHP `proc_open`. Tesseract needs the language packs set under **Configure → General** (default German and English, e.g. `deu+eng+fra` for French worksheets).
 - Optional QR recognition uses `zbarimg` (Debian and Ubuntu package `zbar-tools`).
-- Set `XLPA_CONFIG_KEY` to a 64-character hexadecimal value for encrypted API key storage (the older name `SCHULASSISTENZ_CONFIG_KEY` is still read).
+- API keys are stored encrypted. The key for this comes from the environment variable `XLPA_CONFIG_KEY` (64 hexadecimal characters; the older name `SCHULASSISTENZ_CONFIG_KEY` is still read) or, without it, from the file `xlpa_config.key` that the plugin creates in the ILIAS data directory. Keep that file in backups: without it the API keys have to be entered again.
 
 The repository contains the plugin. ILIAS, the command-line tools and the configured AI service are supplied by the deployment.
 
