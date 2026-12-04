@@ -661,7 +661,8 @@ class ilLearningPageAssistantChatGUI
             }
             $pending['originalText'] ??= $pending['draft']['single'][0]['text'];
             $pending['originalNestedTables'] ??= array_values(array_filter(array_column($pending['draft']['single'][0]['blocks'], 'nestedTables')));
-            $pending['draft']['single'] = [self::asInOriginal($draft)];
+            $pending['draft']['single'] = [self::asInOriginal($draft, ilLearningPageAssistantPattern::boxesTasks(
+                ilLearningPageAssistantPattern::forPage(0, (string) ($pending['draft']['pagePlan'] ?? ''))['key']))];
             // The target level of the page is suggested right away; the teacher can change it in the chat.
             $pending['draft']['level'] = $this->assessImportLevel($draft);
             if ($pdfRebuild) {
@@ -1193,7 +1194,7 @@ class ilLearningPageAssistantChatGUI
      * as worksheets usually show them ("solutionText"). Hiding them in an accordion is a change of the fine-tuning,
      * not of the import.
      */
-    private static function asInOriginal(array $draft): array
+    private static function asInOriginal(array $draft, bool $taskBoxes = false): array
     {
         foreach ($draft['blocks'] ?? [] as $index => $block) {
             if (!empty($block['solution'])) {
@@ -1202,6 +1203,10 @@ class ilLearningPageAssistantChatGUI
             unset($draft['blocks'][$index]['solution']);
             // The writer leaves numbers and labels of tasks as they are (no T5 in the import).
             $draft['blocks'][$index]['asOriginal'] = true;
+            // The box style of the tasks comes from the pattern page (Pattern::boxesTasks()), not from the original.
+            if ($taskBoxes && isset($block['task'])) {
+                $draft['blocks'][$index]['taskBox'] = true;
+            }
         }
         // The head of a paper sheet comes again on every page (class, learning field, title). A learning page is one
         // page: the head stands once at the top. Only headings and boxes outside tasks that repeat word for word are
@@ -1364,7 +1369,8 @@ class ilLearningPageAssistantChatGUI
             $this->respond(409, ['error' => ilLearningPageAssistantPlugin::text('worksheet_changed')]);
         }
         $current['originalText'] ??= $single['text'] ?? '';
-        $current['draft']['single'] = [self::asInOriginal($draft)];
+        $current['draft']['single'] = [self::asInOriginal($draft,
+            ilLearningPageAssistantPattern::boxesTasks(ilLearningPageAssistantPattern::forPage(0, $pagePlan)['key']))];
         // The target level of the page is suggested right away; the teacher can change it in the chat.
         $current['draft']['level'] = $this->assessImportLevel($draft);
         // The page plan is kept with the page, so that its optimisations apply the matching pattern page.

@@ -802,6 +802,34 @@ final class ilLearningPageAssistantPattern
         return self::exists($kind) ? self::outlineOf(self::xml($kind)) : [];
     }
 
+    /**
+     * Whether a pattern page sets work orders in task boxes (a block of style Interaction, the ILIAS style for a work
+     * order). The import takes this over for the tasks it finds, so that the pattern decides and not the original.
+     * Without a decided pattern page (AUTO) it counts when every pattern page does so.
+     */
+    public static function boxesTasks(string $key): bool
+    {
+        $keys = $key === self::AUTO ? array_column(self::all(), 'key') : [$key];
+        if (!self::enabled() || $keys === []) {
+            return false;
+        }
+        foreach ($keys as $kind) {
+            $document = new DOMDocument('1.0', 'UTF-8');
+            $xml = self::xml($kind);
+            if ($xml === '' || !@$document->loadXML($xml, LIBXML_NONET)) {
+                return false;
+            }
+            $found = false;
+            foreach ($document->getElementsByTagName('Section') as $section) {
+                $found = $found || $section->getAttribute('Characteristic') === 'Interaction';
+            }
+            if (!$found) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** One line per element of a page: its kind, its style and its text. */
     private static function outlineOf(string $xml): array
     {
