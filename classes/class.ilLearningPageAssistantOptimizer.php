@@ -1506,13 +1506,26 @@ final class ilLearningPageAssistantOptimizer
         if (self::label($elements[$id])) {
             return true;
         }
-        // A short abbreviated head line ("LF : 2") written out on the page ("Lernfeld 2"): the letters of the
-        // abbreviation stand in that order in the word, which is followed by the same number.
-        if (preg_match('/\A\h*(\p{L}{1,4})\.?\h*[:.]?\h*(\d{1,3}[a-z]?)\h*\z/u', self::plain($text), $short)) {
-            $letters = mb_str_split(mb_strtolower($short[1]));
-            $pattern = '/(?<!\p{L})' . preg_quote($letters[0], '/') . implode('', array_map(static fn(string $letter): string
-                => '\p{L}*?' . preg_quote($letter, '/'), array_slice($letters, 1))) . '\p{L}*\h*:?\h*' . preg_quote($short[2], '/') . '(?![\p{L}\p{N}])/u';
-            if (preg_match($pattern, mb_strtolower(self::pageText($blocks, $elements))) === 1) {
+        // A short abbreviated head line ("LF : 2", "LF 5/ LS 4a") written out on the page ("Lernfeld 5, Lernsituation
+        // 4a"): for each part, the letters of the abbreviation stand in that order in a word followed by the same number.
+        $parts = array_map('trim', preg_split('/\h*[\/,;]\h*/u', self::plain($text)) ?: []);
+        $shorts = [];
+        foreach ($parts as $part) {
+            if (!preg_match('/\A(\p{L}{1,4})\.?\h*[:.]?\h*(\d{1,3}[a-z]?)\z/u', $part, $short)) {
+                $shorts = [];
+                break;
+            }
+            $shorts[] = $short;
+        }
+        if ($shorts) {
+            $page = mb_strtolower(self::pageText($blocks, $elements));
+            $written = static function (array $short) use ($page): bool {
+                $letters = mb_str_split(mb_strtolower($short[1]));
+                $pattern = '/(?<!\p{L})' . preg_quote($letters[0], '/') . implode('', array_map(static fn(string $letter): string
+                    => '\p{L}*?' . preg_quote($letter, '/'), array_slice($letters, 1))) . '\p{L}*\h*:?\h*' . preg_quote($short[2], '/') . '(?![\p{L}\p{N}])/u';
+                return preg_match($pattern, $page) === 1;
+            };
+            if (count(array_filter($shorts, $written)) === count($shorts)) {
                 return true;
             }
         }
