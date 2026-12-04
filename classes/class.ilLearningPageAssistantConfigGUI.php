@@ -453,7 +453,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'page' => ['saved_page_solution_caption', 'page_fallback_title',
             'image_fallback_label', 'import_chapter', 'introductory_chapter_title', 'graphic_title', 'pdf_qr_link',
             'page_checklist_title', 'checklist_', 'page_plan_solution_heading', 'page_plan_solution_for'],
-        'school' => ['worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_', 'learner_review_light_',
+        'school' => ['worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_', 'gender_language_school_', 'learner_review_light_',
             'learner_review_deep_', 'school_transitions_'],
         'pattern' => ['pattern_'],
     ];

@@ -373,3 +373,10 @@ if ($ilDB->tableExists(ilLearningPageAssistantChains::TABLE)) {
     $ilDB->manipulate('DELETE FROM ' . ilLearningPageAssistantChains::TABLE . ' WHERE chain = ' . $ilDB->quote('prompt_workshop', 'text'));
 }
 ?>
+<#45>
+<?php
+// A prompt of the school "Sprache gendern" under "Schulische Vorgaben" (texts gender_language_school_*); the school
+// prompts are created from these texts when they are next listed.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+?>

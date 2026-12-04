@@ -891,7 +891,9 @@
         "pattern_worksheet_m3_yoghurt_amount": "3 kg",
         "pattern_worksheet_m3_coffee_amount": "5 kg",
         "pattern_worksheet_m3_pizza_amount": "2 kg",
-        "ws_own_prompt_request": "Apply the own prompt “%s” to the whole page."
+        "ws_own_prompt_request": "Apply the own prompt “%s” to the whole page.",
+        "gender_language_school_title": "Gender-fair language",
+        "gender_language_school_prompt": "Word all texts of the page that address or name learners, teachers or other groups of people in a gender-fair way. Prefer neutral forms (learners, teachers, trainees, specialist) and, where there are none, pair forms (customers, both women and men). Do not use special characters such as the gender asterisk, colon or underscore. Change only the terms for people and what grammatically belongs to them; subject content, tasks, numbers, names, quotations and sources stay unchanged. A named person keeps their gender."
     },
     "chains": {
         "word_import": [

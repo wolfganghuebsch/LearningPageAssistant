@@ -698,7 +698,9 @@
         "pattern_worksheet_m3_yoghurt_amount": "3 kg",
         "pattern_worksheet_m3_coffee_amount": "5 kg",
         "pattern_worksheet_m3_pizza_amount": "2 kg",
-        "ws_own_prompt_request": "Wende den eigenen Prompt „%s“ auf die ganze Seite an."
+        "ws_own_prompt_request": "Wende den eigenen Prompt „%s“ auf die ganze Seite an.",
+        "gender_language_school_title": "Sprache gendern",
+        "gender_language_school_prompt": "Formuliere alle Texte der Seite geschlechtergerecht, die Lernende, Lehrkräfte oder andere Personengruppen ansprechen oder bezeichnen. Nutze vorrangig neutrale Formen (Lernende, Lehrkräfte, Auszubildende, Fachkraft) und, wo es keine gibt, Paarformen (Kundinnen und Kunden). Verwende keine Sonderzeichen wie Gendersternchen, Doppelpunkt oder Unterstrich. Ändere nur die Personenbezeichnungen und was grammatisch dazugehört; Fachinhalt, Aufgaben, Zahlen, Namen, Zitate und Quellen bleiben unverändert. Eine Person mit Namen behält ihr Geschlecht."
     },
     "chains": {
         "word_import": [

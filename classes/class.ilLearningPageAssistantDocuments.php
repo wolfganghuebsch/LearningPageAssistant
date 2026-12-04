@@ -19,6 +19,8 @@ final class ilLearningPageAssistantDocuments
         self::WORKSHEET_FILL_ENTRY => ['worksheet_fill_school', 'colleague'],
         // "Mehrere Uploads zu einer Seite ordnen", to be ticked under "Individuell optimieren".
         self::MULTI_UPLOAD_ENTRY => ['multi_upload_school', 'colleague'],
+        // "Sprache gendern", to be ticked under "Individuell optimieren" (Schulische Vorgaben).
+        'gender_language_school_entry' => ['gender_language_school', 'colleague'],
         'learner_review_light_entry' => ['learner_review_light', 'learner'],
         'learner_review_deep_entry' => ['learner_review_deep', 'learner'],
     ];

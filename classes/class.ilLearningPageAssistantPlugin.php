@@ -428,7 +428,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     public const CONTENT_KEY_PREFIXES = [
         'ai_label_', 'label_perspective_', 'optimization_', 'review_', 'outline_', 'checklist_',
         'pattern_worksheet_', 'pattern_general_', 'pattern_default_use_', 'page_plan_solution_',
-        'school_transitions_', 'worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_',
+        'school_transitions_', 'worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_', 'gender_language_school_',
         'learner_review_light_', 'learner_review_deep_',
     ];
 
