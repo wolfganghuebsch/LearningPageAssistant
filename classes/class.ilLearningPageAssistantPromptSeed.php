@@ -392,6 +392,16 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** The reasons of the plan name a place of the page as the teacher sees it, not by its internal id ("p:14"). */
+    public const PLAN_PLACES_READABLE = [
+        'optimize_plan_prompt' => [
+            'de' => [['Schreibe zu jedem gewählten Eintrag eine Begründung in einem kurzen Satz, die eine konkrete Stelle der Seite nennt.',
+                'Schreibe zu jedem gewählten Eintrag eine Begründung in einem kurzen Satz, die eine konkrete Stelle der Seite nennt. Nenne die Stelle so, wie die Lehrkraft sie sieht: mit ihrer Überschrift oder den ersten Wörtern des Absatzes in Anführungszeichen, nie mit einer ID wie „p:14“.']],
+            'en' => [['For each selected entry, write a justification in one short sentence that refers to a specific place on the page.',
+                'For each selected entry, write a justification in one short sentence that refers to a specific place on the page. Name the place as the teacher sees it: by its heading or the first words of the paragraph in quotation marks, never by an ID such as "p:14".']],
+        ],
+    ];
+
     /** The check after "Musterseite anwenden" also looks for task numbers (rule T5), which a kept paragraph brings along. */
     public const TEMPLATE_CHECK_NUMBERS = [
         'template_check_prompt' => [

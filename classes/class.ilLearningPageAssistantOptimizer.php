@@ -1501,6 +1501,26 @@ final class ilLearningPageAssistantOptimizer
         return array_values(array_unique($matches[0]));
     }
 
+    /**
+     * A text for the teacher with the internal ids of page elements ("p:14") replaced by what the teacher sees: the
+     * first words of a text in quotation marks, otherwise the kind of element (an image, a table …).
+     */
+    public static function readablePlaces(string $text, array $elements): string
+    {
+        return (string) preg_replace_callback('/\b(p:\d+)\b/u', static function (array $match) use ($elements): string {
+            $element = $elements[$match[1]] ?? null;
+            if ($element === null) {
+                return $match[1];
+            }
+            $plain = trim((string) preg_replace('/\s+/u', ' ', self::plain($element['text'])));
+            if ($element['kind'] === 'text' && $plain !== '') {
+                $words = preg_split('/\s+/u', $plain) ?: [];
+                return ilLearningPageAssistantPlugin::text('place_quote', implode(' ', array_slice($words, 0, 6)) . (count($words) > 6 ? ' …' : ''));
+            }
+            return ilLearningPageAssistantPlugin::text('opt_kind_' . (in_array($element['kind'], ['media', 'table', 'accordion', 'question'], true) ? $element['kind'] : 'other'));
+        }, $text);
+    }
+
     /** A text without the task numbers at the start of its lines ("2. …", "Aufgabe 3: …"), which rule T5 removes. */
     private static function withoutTaskNumbers(string $text): string
     {

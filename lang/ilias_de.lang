@@ -322,6 +322,7 @@ opt_kind_media#:#eine Abbildung
 opt_kind_table#:#eine Tabelle
 opt_kind_accordion#:#ein Akkordeon
 opt_kind_other#:#ein Seitenelement
+place_quote#:#„%s“
 ws_opt_notes#:#Vom Plugin korrigiert:
 opt_title#:#Seitentitel: „%s“ → „%s“
 ws_history_last#:#Letzte Änderung zurücknehmen

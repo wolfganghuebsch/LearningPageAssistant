@@ -267,3 +267,9 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::HEAD_BOX_RESULT);
 ?>
+<#31>
+<?php
+// The reasons of the optimisation plan name places of the page by heading or first words, not by id ("p:14").
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::PLAN_PLACES_READABLE);
+?>

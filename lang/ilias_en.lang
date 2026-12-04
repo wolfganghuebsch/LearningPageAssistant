@@ -322,6 +322,7 @@ opt_kind_media#:#an image
 opt_kind_table#:#a table
 opt_kind_accordion#:#an accordion
 opt_kind_other#:#a page element
+place_quote#:#“%s”
 ws_opt_notes#:#Corrected by the plugin:
 opt_title#:#Page title: "%s" → "%s"
 ws_history_last#:#Undo last change

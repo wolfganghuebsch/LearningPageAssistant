@@ -2187,8 +2187,9 @@ class ilLearningPageAssistantChatGUI
         }
         $document = clone $document;
         $solutions = self::takeSolutionPart($document) !== [];
+        $elements = ilLearningPageAssistantOptimizer::elements($document);
         $page = [];
-        foreach (ilLearningPageAssistantOptimizer::describe(ilLearningPageAssistantOptimizer::elements($document)) as $entry) {
+        foreach (ilLearningPageAssistantOptimizer::describe($elements) as $entry) {
             unset($entry['verdacht']);
             $page[] = $entry;
         }
@@ -2219,7 +2220,8 @@ class ilLearningPageAssistantChatGUI
         foreach (is_array($result['chosen'] ?? null) ? $result['chosen'] : [] as $item) {
             $key = is_array($item) && is_string($item['key'] ?? null) ? $item['key'] : '';
             if (in_array($key, $known, true) && !isset($chosen[$key])) {
-                $chosen[$key] = ['key' => $key, 'reason' => mb_strimwidth(trim((string) ($item['reason'] ?? '')), 0, 240, '…')];
+                $reason = ilLearningPageAssistantOptimizer::readablePlaces(trim((string) ($item['reason'] ?? '')), $elements);
+                $chosen[$key] = ['key' => $key, 'reason' => mb_strimwidth($reason, 0, 240, '…')];
             }
         }
         // The model solutions stay in their order and last, as in every run.
