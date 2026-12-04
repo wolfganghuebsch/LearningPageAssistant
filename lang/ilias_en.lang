@@ -337,7 +337,7 @@ ws_document_prompt#:#without standard
 docs_heading#:#School prompts
 docs_info#:#Named prompts that teachers can choose under the ticked buttons. A prompt can have a file, such as a guideline or a list of operators; the AI derives a checklist from it once. Teachers see these prompts under "My prompts" and can copy and change them.
 docs_own_heading#:#My prompts
-docs_own_info#:#Visible only to you. You find them under “Optimize individually” and tick them there for a page. Let the AI develop them in the chat or write them yourself.
+docs_own_info#:#Visible only to you. You find them under “Optimize individually” and tick them there for a page. The easiest way to make one is the chat: write your wish, and if you like the draft, click “Save as my prompt”.
 docs_title#:#Name
 docs_checklist#:#Checklist
 docs_source#:#Source
@@ -382,7 +382,7 @@ ws_document_prompt_learner#:#Prompt
 ws_document_prompt_interactive#:#Prompt
 prompts_intro_base#:#1. The prompts of the school (right) apply to everyone. You can read and copy them.
 prompts_intro_choice#:#2. Your own prompts (left) come on top: you tick them under “Optimize individually” for a page.
-prompts_intro_own#:#3. With “Develop with the AI” a prompt is made in a conversation. The AI also tells you what a learning page cannot do, such as colors.
+prompts_intro_own#:#3. The easiest way to make an own prompt is the chat: write your wish, and if you like the result, keep it with “Save as my prompt”. The AI tells you right away what a learning page cannot do, such as colors.
 docs_selectable#:#selectable under %s
 ws_document_button#:#Button "%s"
 base_fixed#:#the same for everybody, cannot be changed
@@ -1498,26 +1498,10 @@ config_prompt_accordion_question_rules_info#:#Applies to self-test and flashcard
 ws_tools_blocks#:#Choose building blocks …
 ws_own_prompts_heading#:#My prompts
 own_prompt_addition_title#:#My addition: %s
-docs_workshop_button#:#Develop with the AI
-docs_workshop_improve#:#Develop further with the AI
-ws_workshop_start#:#Tell me what your prompt should do on a learning page, for example: “Explain all technical terms in a mnemonic at the end of each section.” I ask if something is unclear and tell you if a learning page cannot do something.
-ws_workshop_improve_start#:#What should change in this prompt?
-ws_workshop_working#:#I am working on the prompt …
-ws_workshop_cancel#:#Cancel
-ws_workshop_cancelled#:#All right, I saved nothing.
-ws_workshop_try#:#Save and try on this page
-ws_workshop_save#:#Only save
-ws_workshop_proposal#:#Proposal “%s”:
-ws_workshop_change_hint#:#If you want to change something, write it below.
-ws_workshop_saved#:#“%s” is now under “My prompts”. For a page, tick it under “Optimize individually”.
-ws_workshop_failed#:#The AI could not develop the prompt just now.
-config_prompt_prompt_workshop#:#Prompt workshop (“Develop with the AI”)
-config_prompt_prompt_workshop_info#:#Applies to “Develop with the AI” under “My prompts”: how the AI develops an own prompt with the teacher in the chat, what a learning page can and cannot do, and the format of its answer.
 config_prompt_own_prompt_scope#:#Own prompt of the teacher
 config_prompt_own_prompt_scope_info#:#Stands before the own prompt the teacher ticked under “Optimize individually”.
 config_prompt_request_feasibility#:#Report wishes that cannot be done
 config_prompt_request_feasibility_info#:#Applies to tasks from the chat and to own prompts: what the blocks of a learning page cannot do (such as colors) the AI leaves out and names to the teacher with an alternative.
-chain_prompt_workshop#:#Prompt workshop: conversation
-config_trace_phase_prompt_workshop#:#Prompt workshop
-ws_workshop_testing#:#I am trying “%s” on this page …
-ws_workshop_test_turn#:#I tried the prompt on this page. Did it work?
+ws_save_as_prompt_offer#:#Do you want to use this wish on other pages too? Then save it as your own prompt.
+ws_save_as_prompt#:#Save as my prompt
+ws_prompt_saved#:#“%s” is now under “My prompts”. For another page, tick it under “Optimize individually”.

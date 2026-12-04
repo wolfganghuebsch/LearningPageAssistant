@@ -493,38 +493,6 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
-    /** After a try the workshop sees the page as it is now; the changes tell how it was before. */
-    public const WORKSHOP_TEST_AFTER = [
-        'prompt_workshop_prompt' => [
-            'de' => [
-                ['6. Liegt ein test vor (das Ergebnis, nachdem die Lehrkraft den Prompt an der Seite ausprobiert hat: geaendert, aenderungen, hinweise), bewerte ihn:',
-                    '6. Liegt ein test vor (das Ergebnis, nachdem die Lehrkraft den Prompt an der Seite ausprobiert hat: geaendert, aenderungen, hinweise), zeigt seite die Seite nach dem Versuch; wie sie vorher war, verraten die aenderungen („… wird Beispiel“ heißt: dieser Teil hatte vorher einen anderen Kastenstil). Bewerte den Versuch an den aenderungen:'],
-            ],
-            'en' => [
-                ['6. If there is a test (the result after the teacher tried the prompt on the page: geaendert, aenderungen, hinweise), assess it:',
-                    '6. If there is a test (the result after the teacher tried the prompt on the page: geaendert, aenderungen, hinweise), seite shows the page after the try; how it was before is told by aenderungen (“… becomes Example” means: this part had another box style before). Assess the try by the aenderungen:'],
-            ],
-        ],
-    ];
-
-    /** The prompt workshop knows the page, the school's requirements and the result of a try. */
-    public const WORKSHOP_CONTEXT = [
-        'prompt_workshop_prompt' => [
-            'de' => [
-                ['Du bekommst das bisherige Gespräch (gespraech) und gegebenenfalls den letzten Entwurf (entwurf mit titel und prompt).',
-                    'Du bekommst das bisherige Gespräch (gespraech), gegebenenfalls den letzten Entwurf (entwurf mit titel und prompt), die Gestaltungsregeln der Schule (gestaltungsregeln) und, wenn eine Seite offen ist, die aktuelle Seite (seite: ihre Teile mit Art, Kastenstil und Text), die Namen ihrer Kastenstile, wie die Lehrkraft sie sieht (kastenstile), und ihre Musterseite (musterseite).'],
-                ['4. Wünscht die Lehrkraft eine Änderung, ändere den letzten Entwurf und behalte alles andere.',
-                    '4. Prüfe vor jedem Vorschlag an der Seite und den Vorgaben, ob der Wunsch schon erfüllt ist oder schon geregelt wird. Ist das so, sage es der Lehrkraft mit der Stelle, an der sie es sieht, statt einen Prompt zu schreiben, der nichts ändert. Ein Prompt widerspricht nie den Gestaltungsregeln oder der Musterseite. Nenne Kastenstile mit ihren Namen aus kastenstile. 5. Wünscht die Lehrkraft eine Änderung, ändere den letzten Entwurf und behalte alles andere. 6. Liegt ein test vor (das Ergebnis, nachdem die Lehrkraft den Prompt an der Seite ausprobiert hat: geaendert, aenderungen, hinweise), bewerte ihn: Hat der Prompt nichts oder etwas anderes bewirkt als gewünscht, erkläre kurz, woran es lag, und schlage einen verbesserten Prompt vor. Hat er gewirkt, bestätige das knapp und lass titel und prompt leer.'],
-            ],
-            'en' => [
-                ['You get the conversation so far (gespraech) and, if there is one, the last draft (entwurf with titel and prompt).',
-                    'You get the conversation so far (gespraech), if there is one the last draft (entwurf with titel and prompt), the design rules of the school (gestaltungsregeln) and, when a page is open, the current page (seite: its parts with kind, box style and text), the names of its box styles as the teacher sees them (kastenstile), and its pattern page (musterseite).'],
-                ['4. If the teacher wants a change, change the last draft and keep everything else.',
-                    '4. Before every proposal, check the page and the requirements: is the wish already fulfilled or already regulated? If so, tell the teacher where they can see it instead of writing a prompt that changes nothing. A prompt never contradicts the design rules or the pattern page. Name box styles by their names in kastenstile. 5. If the teacher wants a change, change the last draft and keep everything else. 6. If there is a test (the result after the teacher tried the prompt on the page: geaendert, aenderungen, hinweise), assess it: if the prompt did nothing or something other than wanted, explain briefly why and propose an improved prompt. If it worked, confirm that briefly and leave titel and prompt empty.'],
-            ],
-        ],
-    ];
-
     /** "Feinschliff" looks at clean boxes, text remnants of the paper and language; box functions are the pattern's. */
     public const POLISH_REMNANTS = [
         'polish_prompt' => [

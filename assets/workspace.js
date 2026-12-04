@@ -1982,10 +1982,24 @@
         }).then(applied);
     }
 
+    /* Keeps a wish from the chat as an own prompt ("Meine Prompts"); its title is the beginning of the wish. */
+    function saveAsPrompt(text) {
+        const title = text.length > 60 ? text.slice(0, 57).trimEnd() + " …" : text;
+        run(t("ws_working"), async () => {
+            const result = await request({ action: "docs_create", title, prompt: text });
+            renderDocuments(result);
+            message("assistant", t("ws_prompt_saved", title), [], [title]);
+        });
+    }
+
     function improve(requestText, perspective, level, documentId = "") {
         run(t("ws_working"), async () => {
             const result = await improveRequest(requestText, perspective, level, documentId);
             showDraft(result);
+            // A wish from the chat that changed the page can be kept as an own prompt, for other pages.
+            if (result.changed && requestText && !perspective) {
+                message("assistant", t("ws_save_as_prompt_offer"), [[t("ws_save_as_prompt"), () => saveAsPrompt(requestText), false]]);
+            }
             // The logic check follows new questions (building blocks) only, and never a correction it asked for itself.
             if (result.changed && isBlock(perspective) && !requestText) {
                 const indicator = working(t("ws_logic_working"));
@@ -2118,100 +2132,6 @@
                 item.insertBefore(image, item.querySelector(".lpa-message-buttons"));
                 log.scrollTop = log.scrollHeight;
             }
-        });
-    }
-
-    /*
-     * "Mit der KI entwickeln" (Meine Prompts): the AI develops an own prompt with the teacher in the chat, says what a
-     * learning page cannot do and writes the prompt (see ilLearningPageAssistantChatGUI::promptWorkshop()). While the
-     * dialog runs, every message of the teacher goes to it. The result is saved as an own prompt, a given one
-     * (existing) is changed; "save and try" runs it on this page right away.
-     */
-    let workshopDialog = null;
-
-    function startWorkshop(existing = null) {
-        setPrefsOpen(false);
-        if (graphicDialog) graphicDialog = null;
-        workshopDialog = { turns: [], draft: existing ? { title: existing.title, prompt: existing.prompt } : null, id: existing?.id ?? null,
-            checklist: existing?.checklist ?? "" };
-        message("user", existing ? t("docs_workshop_improve") + ": " + existing.title : t("docs_workshop_button"));
-        message("assistant", t(existing ? "ws_workshop_improve_start" : "ws_workshop_start"), [[t("ws_workshop_cancel"), endWorkshop, false]]);
-        awaitAnswer(true);
-    }
-
-    function endWorkshop() {
-        workshopDialog = null;
-        awaitAnswer(false);
-        message("assistant", t("ws_workshop_cancelled"));
-    }
-
-    /* test: the result of trying the prompt on this page, which the AI assesses (see saveWorkshop()). */
-    function workshopTurn(text, test = null) {
-        awaitAnswer(false);
-        workshopDialog.turns.push({ role: "teacher", text });
-        // Old buttons of the dialog would act on an earlier draft.
-        log.querySelectorAll(".lpa-workshop .lpa-message-buttons").forEach(row => row.remove());
-        run(t("ws_workshop_working"), async () => {
-            let result;
-            try {
-                // The AI sees this page (its draft, if one is open), so that it can tell what is already there.
-                result = await request({ action: "prompt_workshop", dialog: workshopDialog.turns, draft: workshopDialog.draft ?? undefined,
-                    target: config.refId, pageId: config.pageId, token: draftToken || undefined, test: test ?? undefined });
-            } catch (error) {
-                // A failed turn is not part of the dialog; the teacher can simply write again.
-                workshopDialog?.turns.pop();
-                throw error;
-            }
-            workshopDialog.turns.push({ role: "assistant", text: result.reply + (result.prompt ? "\n" + result.prompt : "") });
-            if (result.prompt) workshopDialog.draft = { title: result.title || t("own_prompt_default_title"), prompt: result.prompt };
-            const answers = result.options ?? [];
-            const buttons = [
-                ...(result.prompt ? [[t("ws_workshop_try"), () => saveWorkshop(true), true], [t("ws_workshop_save"), () => saveWorkshop(false), false]] : []),
-                ...answers.map((answer, index) => [answer, () => { message("user", answer); workshopTurn(answer); }, !result.prompt && index === 0]),
-                [t("ws_workshop_cancel"), endWorkshop, false]
-            ];
-            const text = result.prompt ? result.reply + "\n\n" + t("ws_workshop_proposal", workshopDialog.draft.title) + "\n" + result.prompt
-                + "\n\n" + t("ws_workshop_change_hint") : result.reply;
-            const item = message("assistant", text, buttons, result.prompt ? [workshopDialog.draft.title] : []);
-            item.classList.add("lpa-workshop");
-            remember("assistant", text);
-            awaitAnswer(true);
-        });
-    }
-
-    /*
-     * Saves the developed prompt as an own prompt (a new one, or the one the dialog started from). try: run it on this
-     * page right away; the dialog goes on, and the AI assesses the result (did it change what was meant?).
-     */
-    function saveWorkshop(tryIt) {
-        const dialog = workshopDialog;
-        const draft = dialog?.draft;
-        if (!draft) return;
-        if (!tryIt) {
-            workshopDialog = null;
-            awaitAnswer(false);
-        }
-        let test = null;
-        run(t("ws_working"), async () => {
-            const result = await request(dialog.id ? { action: "docs_update", id: dialog.id, title: draft.title, prompt: draft.prompt, checklist: dialog.checklist }
-                : { action: "docs_create", title: draft.title, prompt: draft.prompt });
-            renderDocuments(result);
-            message("assistant", t("ws_workshop_saved", draft.title), [], [draft.title]);
-            const saved = (result.items ?? []).find(item => dialog.id ? item.id === dialog.id : item.title === draft.title && item.prompt === draft.prompt);
-            if (!tryIt || !saved) return;
-            // Later saves of this dialog change the same prompt.
-            dialog.id = saved.id;
-            const indicator = working(t("ws_workshop_testing", draft.title));
-            try {
-                const outcome = await improveRequest("", OWN_PROMPT, storedLevel(), "own:" + saved.id);
-                showDraft(outcome);
-                test = { changed: !!outcome.changed, summary: outcome.summary ?? [], ideas: outcome.ideas ?? "" };
-            } finally {
-                indicator.remove();
-            }
-        }).then(() => {
-            // The AI assesses the try, unless the teacher ended the dialog meanwhile.
-            if (test && workshopDialog === dialog) workshopTurn(t("ws_workshop_test_turn"), test);
         });
     }
 
@@ -2988,9 +2908,6 @@
             row.append(button(t("prefs_save"), "btn-default btn-sm", () => documents("docs_update", {
                 id: item.id, title: name.value, prompt: prompt.value, checklist: checklist ? checklist.value : ""
             })));
-            // The AI develops the prompt further in the chat.
-            row.append(button(t("docs_workshop_improve"), "btn-default btn-sm", () => startWorkshop({ id: item.id, title: name.value, prompt: prompt.value,
-                checklist: checklist ? checklist.value : "" })));
             if (item.source) row.append(button(t("docs_rebuild"), "btn-default btn-sm", () => documents("docs_rebuild", { id: item.id })));
             row.append(copyButton(() => prompt.value));
             row.append(button(t("docs_delete"), "btn-link btn-sm", () => documents("docs_delete", { id: item.id })));
@@ -2998,8 +2915,8 @@
         }
         if (!items.length) list.append(make("p", "lpa-prefs-info", t("docs_own_empty")));
 
-        // A new own prompt: developed with the AI in the chat, or written by hand (optionally with a document for a checklist).
-        const workshop = button(t("docs_workshop_button"), "btn-primary btn-sm lpa-workshop-start", () => startWorkshop());
+        // A new own prompt written by hand (optionally with a document for a checklist); a wish from the chat is saved
+        // under its draft ("Als meinen Prompt speichern", see improve()).
         const createCard = make("details", "lpa-card lpa-card-new");
         createCard.append(make("summary", "", "+ " + t("docs_new")));
         const create = make("div", "lpa-docs-upload lpa-card-body");
@@ -3027,7 +2944,7 @@
                 }
             }));
 
-        documentsSection.append(make("h3", "", t("docs_own_heading")), make("p", "lpa-prefs-info", t("docs_own_info")), workshop, createCard, list);
+        documentsSection.append(make("h3", "", t("docs_own_heading")), make("p", "lpa-prefs-info", t("docs_own_info")), createCard, list);
         schoolBox.append(make("h3", "", t("docs_school_heading")), make("p", "lpa-prefs-info", t("docs_school_info")), schoolList);
         renderLevels(result.levels ?? [], result.levelPrompt ?? "", copyButton);
     }
@@ -3086,11 +3003,6 @@
         // While the graphic dialog runs, every message belongs to it (see startGraphic()).
         if (graphicDialog) {
             graphicTurn(text);
-            return;
-        }
-        // While an own prompt is developed, every message belongs to that dialog (see startWorkshop()).
-        if (workshopDialog) {
-            workshopTurn(text);
             return;
         }
         const intent = await chatIntent(text);

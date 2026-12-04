@@ -328,13 +328,12 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 <#39>
 <?php
 // "Meine Prompts": own prompts run on their own under "Individuell optimieren" (chain "optimize_request" with the
-// prompt as data "documents"); a wish a learning page cannot do (e.g. colours) is named to the teacher; the AI
-// develops own prompts in the chat (chain "prompt_workshop"). The additions to the prompts of the buttons become own
-// prompts (when the teacher next opens the workspace), so the chains no longer take "personal_additions".
+// prompt as data "documents"); a wish a learning page cannot do (e.g. colours) is named to the teacher. The additions
+// to the prompts of the buttons become own prompts (when the teacher next opens the workspace), so the chains no
+// longer take "personal_additions".
 class_exists(ilLearningPageAssistantPlugin::class);
-ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['own_prompt_scope_prompt', 'request_feasibility_prompt', 'prompt_workshop_prompt']);
+ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['own_prompt_scope_prompt', 'request_feasibility_prompt']);
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
-ilLearningPageAssistantPromptSeed::addChains($ilDB, ['prompt_workshop']);
 ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_request', 'preferences',
     ['type' => ilLearningPageAssistantChains::TYPE_TEXT, 'ref' => 'own_prompt_scope_prompt', 'if' => 'documents']);
 ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_request', 'own_prompt_scope_prompt',
@@ -358,13 +357,19 @@ ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ?>
 <#42>
 <?php
-// The prompt workshop knows the current page, the requirements of the school and the result of a try on the page.
-class_exists(ilLearningPageAssistantPlugin::class);
-ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::WORKSHOP_CONTEXT);
+// A prompt workshop of an earlier version (see update 44).
 ?>
 <#43>
 <?php
-// After a try the prompt workshop sees the page as it is now; it assesses the try by the list of changes.
+// A prompt workshop of an earlier version (see update 44).
+?>
+<#44>
+<?php
+// The prompt workshop of updates 39, 42 and 43 goes: an own prompt is made in the chat ("Als meinen Prompt speichern"
+// under a draft of a wish).
 class_exists(ilLearningPageAssistantPlugin::class);
-ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::WORKSHOP_TEST_AFTER);
+ilLearningPageAssistantPromptSeed::removeTexts($ilDB, ['prompt_workshop_prompt']);
+if ($ilDB->tableExists(ilLearningPageAssistantChains::TABLE)) {
+    $ilDB->manipulate('DELETE FROM ' . ilLearningPageAssistantChains::TABLE . ' WHERE chain = ' . $ilDB->quote('prompt_workshop', 'text'));
+}
 ?>

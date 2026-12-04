@@ -337,7 +337,7 @@ ws_document_prompt#:#ohne Vorgabe
 docs_heading#:#Prompts der Schule
 docs_info#:#Benannte Prompts, die Lehrkräfte unter den angekreuzten Schaltflächen auswählen können. Ein Prompt kann eine Datei haben, etwa die Leitlinie SchuCu-BBS oder eine Operatorenliste; die KI erstellt daraus einmalig einen Prüfkatalog. Lehrkräfte sehen diese Prompts unter „Meine Prompts“ und können sie als eigenen Prompt kopieren und ändern.
 docs_own_heading#:#Meine Prompts
-docs_own_info#:#Nur für dich sichtbar. Du findest sie unter „Individuell optimieren“ und kreuzt sie dort für eine Seite an. Lass sie im Chat von der KI entwickeln oder schreib sie selbst.
+docs_own_info#:#Nur für dich sichtbar. Du findest sie unter „Individuell optimieren“ und kreuzt sie dort für eine Seite an. Am einfachsten entsteht ein Prompt im Chat: Schreib deinen Wunsch, und wenn dir der Entwurf gefällt, klick auf „Als meinen Prompt speichern“.
 docs_title#:#Name
 docs_checklist#:#Prüfkatalog
 docs_source#:#Quelle
@@ -382,7 +382,7 @@ ws_document_prompt_learner#:#Prompt
 ws_document_prompt_interactive#:#Prompt
 prompts_intro_base#:#1. Die Prompts der Schule (rechts) gelten für alle. Du kannst sie lesen und kopieren.
 prompts_intro_choice#:#2. Deine eigenen Prompts (links) kommen hinzu: Du kreuzt sie unter „Individuell optimieren“ für eine Seite an.
-prompts_intro_own#:#3. Mit „Mit der KI entwickeln“ entsteht ein Prompt im Gespräch. Die KI sagt dir auch, was eine Lernseite nicht kann, etwa Farben.
+prompts_intro_own#:#3. Am einfachsten entsteht ein eigener Prompt im Chat: Schreib deinen Wunsch, und wenn dir das Ergebnis gefällt, speichere ihn mit „Als meinen Prompt speichern“. Was eine Lernseite nicht kann, etwa Farben, sagt dir die KI dabei direkt.
 docs_selectable#:#wählbar unter %s
 ws_document_button#:#Schaltfläche „%s“
 base_fixed#:#für alle gleich, nicht änderbar
@@ -1498,26 +1498,10 @@ config_prompt_accordion_question_rules_info#:#Gilt für Selbsttest und Lernkarte
 ws_tools_blocks#:#Bausteine auswählen …
 ws_own_prompts_heading#:#Meine Prompts
 own_prompt_addition_title#:#Meine Ergänzung: %s
-docs_workshop_button#:#Mit der KI entwickeln
-docs_workshop_improve#:#Mit der KI weiterentwickeln
-ws_workshop_start#:#Beschreibe mir, was dein Prompt auf einer Lernseite bewirken soll, zum Beispiel: „Erkläre alle Fachbegriffe in einem Merksatz am Ende jedes Abschnitts.“ Ich frage nach, wenn etwas unklar ist, und sage dir, falls eine Lernseite etwas nicht kann.
-ws_workshop_improve_start#:#Was soll an diesem Prompt anders werden?
-ws_workshop_working#:#Ich arbeite am Prompt …
-ws_workshop_cancel#:#Abbrechen
-ws_workshop_cancelled#:#In Ordnung, ich habe nichts gespeichert.
-ws_workshop_try#:#Speichern und an dieser Seite ausprobieren
-ws_workshop_save#:#Nur speichern
-ws_workshop_proposal#:#Vorschlag „%s“:
-ws_workshop_change_hint#:#Wenn du etwas ändern willst, schreib es mir unten.
-ws_workshop_saved#:#„%s“ steht jetzt unter „Meine Prompts“. Für eine Seite kreuzt du ihn unter „Individuell optimieren“ an.
-ws_workshop_failed#:#Die KI konnte den Prompt gerade nicht entwickeln.
-config_prompt_prompt_workshop#:#Prompt-Werkstatt („Mit der KI entwickeln“)
-config_prompt_prompt_workshop_info#:#Gilt für „Mit der KI entwickeln“ unter „Meine Prompts“: wie die KI im Chat mit der Lehrkraft einen eigenen Prompt entwickelt, was eine Lernseite kann und was nicht, und in welchem Format sie antwortet.
 config_prompt_own_prompt_scope#:#Eigener Prompt der Lehrkraft
 config_prompt_own_prompt_scope_info#:#Steht vor dem eigenen Prompt, den die Lehrkraft unter „Individuell optimieren“ angekreuzt hat.
 config_prompt_request_feasibility#:#Nicht umsetzbare Wünsche melden
 config_prompt_request_feasibility_info#:#Gilt für Aufträge aus dem Chat und für eigene Prompts: Was sich mit den Blöcken einer Lernseite nicht umsetzen lässt (etwa Farben), lässt die KI weg und nennt es der Lehrkraft mit einer Alternative.
-chain_prompt_workshop#:#Prompt-Werkstatt: Gespräch
-config_trace_phase_prompt_workshop#:#Prompt-Werkstatt
-ws_workshop_testing#:#Ich probiere „%s“ an dieser Seite aus …
-ws_workshop_test_turn#:#Ich habe den Prompt an dieser Seite ausprobiert. Hat er gewirkt?
+ws_save_as_prompt_offer#:#Willst du diesen Wunsch auch auf anderen Seiten nutzen? Dann speichere ihn als eigenen Prompt.
+ws_save_as_prompt#:#Als meinen Prompt speichern
+ws_prompt_saved#:#„%s“ steht jetzt unter „Meine Prompts“. Für eine andere Seite kreuzt du ihn unter „Individuell optimieren“ an.
