@@ -231,3 +231,9 @@ ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_block_selfte
 ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_block_flashcards', 'block_flashcards_format_prompt', $accordionRules);
 ilLearningPageAssistantPromptSeed::personalAdditions($ilDB);
 ?>
+<#26>
+<?php
+// Applying a sample page keeps every heading and subtitle of the page.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::SAMPLE_PAGE_KEEPS_HEADINGS);
+?>

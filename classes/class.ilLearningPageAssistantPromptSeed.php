@@ -326,6 +326,16 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** Applying a sample page keeps every heading and subtitle of the page (a subtitle was dropped, regression db2724). */
+    public const SAMPLE_PAGE_KEEPS_HEADINGS = [
+        'sample_page_application_prompt' => [
+            'de' => [[' Übernimm weder den Inhalt der Musterseite noch eine feste Abfolge ihrer Abschnitte.',
+                ' Übernimm weder den Inhalt der Musterseite noch eine feste Abfolge ihrer Abschnitte. Alle Überschriften und Untertitel der aktuellen Seite bleiben erhalten.']],
+            'en' => [[' Do not adopt either the content of the sample page or a fixed sequence of its sections.',
+                ' Do not adopt either the content of the sample page or a fixed sequence of its sections. All headings and subtitles of the current page stay.']],
+        ],
+    ];
+
     /** The user preference holding a teacher's additions to the base prompt of a button (+ button). */
     public const PERSONAL_ADDITIONS_PREF = 'xlpa_add_';
     /** Chains that hold a base prompt a teacher can supplement: the additions follow the prompt. */
@@ -518,7 +528,8 @@ final class ilLearningPageAssistantPromptSeed
                 $value = (string) $row['value'];
                 $changed = false;
                 foreach ($languages[$language] ?? [] as [$old, $new]) {
-                    if (str_contains($value, $old)) {
+                    // A change that adds to a sentence keeps the old one: it applies only once.
+                    if (str_contains($value, $old) && ($new === '' || !str_contains($value, $new))) {
                         $value = str_replace($old, $new, $value);
                         $changed = true;
                     }
