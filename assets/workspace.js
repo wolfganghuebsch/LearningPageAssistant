@@ -453,7 +453,7 @@
             <div class="lpa-source-tabs" role="tablist"></div>
             <div class="lpa-source-panel" data-source="file" role="tabpanel">
                 <label class="btn btn-primary lpa-choose"><span></span><input type="file" accept=".pdf,.docx" hidden></label></div>
-            <div class="lpa-source-panel" data-source="repository" role="tabpanel" hidden><ul class="lpa-ilias-tree" role="tree"></ul></div>
+            <div class="lpa-source-panel" data-source="repository" role="tabpanel" hidden><ul class="c-tree lpa-ilias-tree" role="tree"></ul></div>
             <form class="lpa-source-panel lpa-ilias-pick" data-source="search" role="tabpanel" hidden>
                 <div class="lpa-ilias-search"><input type="search" class="form-control input-sm">
                 <button type="submit" class="btn btn-default btn-sm"></button></div><ul class="lpa-ilias-results"></ul></form>`;
@@ -481,6 +481,7 @@
         // A file of ILIAS (repository or search): PDF and Word files the user may read; a click imports it like an upload.
         const empty = text => Object.assign(document.createElement("li"), { textContent: text });
         const icon = source => Object.assign(document.createElement("img"), { src: source || "", alt: "", className: "lpa-ilias-icon" });
+        // A file found by the search: its title, file name and place.
         const fileItem = file => {
             const item = document.createElement("li");
             const take = button(file.title, "btn-link lpa-ilias-file", () => {
@@ -492,9 +493,9 @@
                 importFile({ ref: file.ref, name: file.name }, true);
             });
             if (file.icon) take.prepend(icon(file.icon));
-            const details = document.createElement("small");
-            details.textContent = [file.name, file.place].filter(Boolean).join(" · ");
-            item.append(take, details);
+            const small = document.createElement("small");
+            small.textContent = [file.name, file.place].filter(Boolean).join(" · ");
+            item.append(take, small);
             return item;
         };
 
@@ -522,37 +523,61 @@
             tabs.append(tab);
         }
 
-        // "Datei aus Magazin": the repository as a tree, as in the file dialog of ILIAS. A container opens on a click
-        // (its children are loaded then); a file is taken on a click.
+        // "Datei aus Magazin": the repository as a tree of the ILIAS UI (classes c-tree…, styled by ILIAS), as in the file
+        // dialog of ILIAS. A container opens on a click (its children are loaded then); a file is taken on a click.
         const tree = zone.querySelector(".lpa-ilias-tree");
-        const containerNode = folder => {
+        const treeNode = (entry, onActivate) => {
             const item = document.createElement("li");
+            item.className = "c-tree__node c-tree__node--simple";
             item.setAttribute("role", "treeitem");
-            item.setAttribute("aria-expanded", "false");
+            const line = document.createElement("span");
+            line.className = "c-tree__node__line";
+            line.tabIndex = 0;
+            const label = document.createElement("span");
+            label.className = "c-tree__node__label";
+            if (entry.icon) label.append(Object.assign(document.createElement("img"), { src: entry.icon, alt: "", className: "icon small" }));
+            label.append(document.createTextNode(" " + entry.title));
+            line.append(label);
+            line.addEventListener("click", onActivate);
+            line.addEventListener("keydown", event => {
+                if (event.key !== "Enter" && event.key !== " ") return;
+                event.preventDefault();
+                onActivate();
+            });
+            item.append(line);
+            return { item, line };
+        };
+        const fileNode = file => treeNode(file, () => {
+            if (!rights.checked) {
+                rights.focus();
+                zone.classList.add("lpa-drop-rights");
+                return;
+            }
+            importFile({ ref: file.ref, name: file.name }, true);
+        }).item;
+        const containerNode = folder => {
             const children = document.createElement("ul");
             children.setAttribute("role", "group");
-            children.hidden = true;
             let loaded = false;
-            const toggle = button("", "btn-link lpa-ilias-node", async () => {
-                const expand = children.hidden;
-                children.hidden = !expand;
-                item.setAttribute("aria-expanded", String(expand));
+            const node = treeNode(folder, async () => {
+                const expand = node.item.getAttribute("aria-expanded") !== "true";
+                node.item.setAttribute("aria-expanded", String(expand));
                 if (!expand || loaded) return;
                 loaded = true;
                 children.replaceChildren(empty(t("ws_ilias_searching")));
                 try {
                     const result = await request({ action: "ilias_browse", ref: folder.ref });
-                    children.replaceChildren(...result.folders.map(folder => containerNode(folder).item), ...result.files.map(fileItem));
+                    children.replaceChildren(...result.folders.map(child => containerNode(child).item), ...result.files.map(fileNode));
                     if (!result.folders.length && !result.files.length) children.append(empty(t("ws_ilias_folder_empty")));
                 } catch (error) {
                     loaded = false;
                     children.replaceChildren(empty(error.message));
                 }
             });
-            toggle.append(Object.assign(document.createElement("span"), { className: "lpa-ilias-caret", ariaHidden: "true" }), icon(folder.icon),
-                document.createTextNode(folder.title));
-            item.append(toggle, children);
-            return { item, toggle };
+            node.item.classList.add("expandable");
+            node.item.setAttribute("aria-expanded", "false");
+            node.item.append(children);
+            return node;
         };
         async function browse() {
             tree.replaceChildren(empty(t("ws_ilias_searching")));
@@ -560,7 +585,7 @@
                 const result = await request({ action: "ilias_browse" });
                 const root = containerNode(result.node);
                 tree.replaceChildren(root.item);
-                root.toggle.click();
+                root.line.click();
             } catch (error) {
                 tree.replaceChildren(empty(error.message));
             }

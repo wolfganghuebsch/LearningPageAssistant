@@ -280,9 +280,11 @@ body.lpa {
 }
 
 .lpa-drop {
+    overflow-y: auto;
     display: grid;
     justify-items: center;
-    align-content: center;
+    /* Centered while it fits; when it is longer, it starts at the top and scrolls instead of being cut off. */
+    align-content: safe center;
     gap: 0.75rem;
     height: calc(100% - 3rem);
     margin: 1.5rem;
@@ -292,7 +294,7 @@ body.lpa {
     text-align: center;
 }
 
-.lpa-drop img {
+.lpa-drop > img {
     width: 4rem;
     height: 4rem;
     opacity: 0.8;
@@ -1188,44 +1190,29 @@ body.lpa-prefs-active .lpa-preview {
 .lpa-source-panel[data-source="file"] {
     text-align: center;
 }
-/* "Datei aus Magazin" as a tree with the icons of ILIAS. */
-.lpa-ilias-tree,
-.lpa-ilias-tree ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
+/* "Datei aus Magazin": the tree of the ILIAS UI (c-tree) brings its own look; only the icons of the search results
+   need a size here. */
+.lpa-ilias-icon {
+    width: 1.1rem;
+    height: 1.1rem;
 }
-.lpa-ilias-tree ul {
-    padding-left: 1.25rem;
-}
-.lpa-ilias-tree li {
-    padding: 0.1rem 0;
-}
-.lpa-ilias-tree .lpa-ilias-node,
 .lpa-ilias-file {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
     padding: 0;
     color: inherit;
+    text-decoration: none;
     white-space: normal;
     text-align: left;
 }
-.lpa-ilias-caret::before {
-    content: "›";
-    display: inline-block;
-    width: 0.8rem;
-    transition: transform 0.15s;
+.lpa-ilias-file:hover {
+    text-decoration: underline;
 }
-.lpa-ilias-tree [aria-expanded="true"] > .lpa-ilias-node .lpa-ilias-caret::before {
-    transform: rotate(90deg);
-}
-.lpa-ilias-icon {
-    width: 1.1rem;
-    height: 1.1rem;
-}
-.lpa-ilias-tree .lpa-ilias-file {
-    margin-left: 1.15rem;
+/* The tree scrolls inside the upload area instead of running out of it. */
+.lpa-source-panel[data-source="repository"] {
+    max-height: 18rem;
+    overflow-y: auto;
 }
 .lpa-ilias-search {
     display: flex;
