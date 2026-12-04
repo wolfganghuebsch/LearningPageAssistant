@@ -481,8 +481,6 @@ config_level_name#:#Name
 config_level_prompt#:#Prompt of the level
 config_level_new#:#New level
 config_levels_saved#:#The levels have been saved.
-config_levels_reset#:#Restore the suggestion of the plugin
-config_levels_reset_done#:#The suggestion of the plugin for analysis prompt and levels applies again.
 config_level_too_long#:#A name may have at most %d characters, a prompt at most %d characters.
 config_level_duplicate#:#The level "%s" appears twice.
 config_level_none#:#There has to be at least one level.
@@ -496,7 +494,6 @@ config_level_missing#:#This level no longer exists. Please reload the page.
 config_level_name_missing#:#Please give the level a name.
 config_level_add#:#Add level
 config_level_delete#:#Delete
-config_levels_reset_info#:#Resets the analysis prompt and all levels to the suggestion of the plugin.
 ws_append_button#:#Append material (PDF/Word)
 ws_append_title#:#Append material to this page
 ws_append_hint#:#The material is read, prepared and inserted after the existing content. The existing content stays unchanged.
@@ -1326,10 +1323,10 @@ config_log_clear#:#Clear log
 config_log_clear_confirm#:#Really delete all log entries?
 config_log_cleared#:#The log has been cleared.
 config_export_prompts#:#Download prompts
-config_export_prompts_info#:#Save the current plugin and school prompts, checklists, and levels as a JSON file on your computer.
+config_export_prompts_info#:#Save the prompt set of the language chosen above (prompts, school prompts, check lists, page plans and target levels) as a JSON file on your computer.
 config_import_prompts#:#Import prompts
 config_import_prompts_file#:#Prompt file (JSON)
-config_import_prompts_info#:#Choose an exported prompt file. The import replaces included plugin prompts and the levels, updates matching school prompts by name, and creates new ones.
+config_import_prompts_info#:#Choose an exported prompt file. The import replaces the included prompts and the target levels in the set of the language chosen above, updates school prompts with the same name and creates new ones.
 config_import_prompts_saved#:#The prompts were imported.
 config_import_prompts_invalid#:#The prompt file is invalid or incompatible. Check its format and size and look for duplicate names.
 config_prompt_title_required#:#Enter a name for the new prompt.
@@ -1522,19 +1519,18 @@ requirements_purpose_text#:#Processing of texts and pages
 requirements_purpose_word#:#Import of Word files
 requirements_purpose_images#:#Processing of images
 pdf_tools_missing#:#Programs for the PDF import are missing on the server (%s). Ask the administration to install them; the info tab of the plugin administration shows the command.
-config_import_bundled_info#:#The plugin brings a tested set of prompts, school prompts, levels and assignments. As long as you do not change a prompt, it applies in the language of each user anyway. The import replaces prompts, levels and assignments with the bundled state in the chosen language; school prompts with the same title are overwritten, others are kept.
+config_import_bundled_info#:#The repository contains an export of the prompt sets (prompts, school prompts, target levels, page plans, checks and assignments). The import replaces the set of the language chosen above with the file in the language chosen here; school prompts with the same title are overwritten, new ones are created.
 config_import_bundled_language#:#Language
 config_import_bundled#:#Import bundled prompts
-config_import_bundled_confirm#:#Prompts, levels and assignments are replaced by the bundled state. Continue?
+config_import_bundled_confirm#:#The prompt set of the chosen language will be replaced by the file. Continue?
 default_prompt_translation_prompt#:#You translate prompts of an AI assistant for learning pages in ILIAS from the language "{source}" into the language "{target}". The input is a JSON object of ids and texts. Answer with a JSON object with exactly the same ids and the translation as value. Translate faithfully and with subject accuracy, the way an experienced teacher of the target language would phrase the instruction. Keep the structure, paragraphs, lists, placeholders in curly braces, JSON examples with their keys, ILIAS style names (such as Interaction, Mnemonic) and ILIAS terms. Render examples, forms of address and labels such as "task" or "solution" in the usual form of the target language.
 config_prompt_prompt_translation#:#Translation of the bundled prompts
 config_prompt_prompt_translation_info#:#Translates prompts changed on saving for the bundled English prompt file. {source} and {target} are replaced by the language codes. Leave empty to use the default prompt.
-config_prompt_bundle_info#:#When prompts, school prompts, levels and assignments are saved, the plugin writes them as prompt files into the ILIAS data directory and translates changes into English. The git hook of the repository copies both files into the plugin before each push. Here you can also have the files rewritten without a change.
+config_prompt_bundle_info#:#On saving, the plugin writes all prompt sets of the database as files prompts_<language>.json into the ILIAS data directory. The Git hook of the repository copies them into the plugin before each push (export for GitHub). The plugin itself reads only the database. Here you can have the files written again without a change.
 config_prompt_bundle_write#:#Write prompt files now
-config_prompt_bundle_written#:#The prompt files were written and translated into English.
+config_prompt_bundle_written#:#The prompt files were written.
 config_prompt_bundle_updated#:#The prompt files for the repository are up to date.
 config_prompt_bundle_failed#:#The settings are saved, but the prompt files for the repository could not be written completely: %s Before the next push, run "Write prompt files now" under Info again.
-prompt_bundle_translation_incomplete#:#The AI did not translate the text "%s".
 prompt_bundle_failed_general#:#Unexpected error (%s).
 config_tab_page_plans#:#Page plans
 config_page_plans_info#:#A page plan tells the AI how to lay out the pages of a PDF file as a learning page on import. Different kinds of documents (worksheet with solutions, information text, test …) can have page plans of their own. The first page plan is the standard; its prompt is the same as "PDF page plan" under Prompts.
@@ -1800,3 +1796,20 @@ multi_upload_school_title#:#Order several uploads into one page
 config_prompt_picture_sheet#:#Picture worksheet (one large picture with questions)
 config_prompt_picture_sheet_info#:#Runs in the first AI step of the PDF import (page plan) with every page plan. Recognises sheets that mainly consist of one large picture such as a cartoon, photo or graphic and a few questions on it, and lays them out simply: picture at the top as the situation, questions below it, source below the picture.
 default_picture_sheet_prompt#:#Picture worksheet: first check whether the sheet mainly consists of one large picture (cartoon, photo, drawing, graphic; more than about a third of the page) and a few questions or tasks on it. Only then: 1. The large picture is the situation: an image area with role intro directly below the title, without a box. Text inside the picture (speech bubbles, labels, signature) belongs to the picture and is skip. 2. Every numbered question or task is a paragraph of its own with role instruction, in the order of the sheet; do not use the type list here, because the number is already in the text and a list would double it. Questions on the picture get the task identifier of their number. 3. A footer or source line of the sheet (such as publisher, issue, number of the worksheet, web address) is a paragraph with role material directly below the picture; it is the source and never skip. Bare page numbers are skip. 4. Create no further boxes, sections or headings that the sheet does not have. If this does not apply, ignore this paragraph.
+prompt_missing#:#The prompt “%s” is missing in the prompt set of the language “%s”. Please add it in the administration of the Learning Page Assistant.
+prompt_translation_failed#:#The prompt “%s” is missing in the language “%s” and could not be translated automatically. Please try again later or have the prompt translated in the administration.
+prompt_translation_unavailable#:#There is no prompt set for the language “%s” yet, and automatic translation is not possible (AI connection or translation prompt missing). Please inform the administration.
+config_language_label#:#Prompt set of the language
+config_language_info#:#Each language has its own prompt set in the database; users get the set of their ILIAS language. If a prompt is missing there, the AI translates it from the source language when it is first used. If a prompt of the source language changes, it is marked as outdated in the other languages until you have it translated again.
+config_language_source#:#source language
+config_language_summary#:#Missing: %d · translated automatically: %d · outdated: %d
+config_language_translate_set#:#Translate missing and outdated texts
+config_language_make_source#:#Make this the source language
+config_language_retranslate#:#translate again
+config_language_state_auto#:#translated automatically
+config_language_state_outdated#:#outdated
+config_language_state_missing#:#missing
+config_language_translated#:#%d texts were translated.
+config_language_is_source#:#This language is the source language; the others are translated from it.
+config_language_empty#:#This language has no prompt set yet.
+config_language_source_set#:#The source language has changed. From now on the other languages are translated from it.

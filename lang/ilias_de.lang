@@ -481,8 +481,6 @@ config_level_name#:#Name
 config_level_prompt#:#Prompt der Niveaustufe
 config_level_new#:#Neue Niveaustufe
 config_levels_saved#:#Die Niveaustufen wurden gespeichert.
-config_levels_reset#:#Vorschlag des Plugins wiederherstellen
-config_levels_reset_done#:#Der Vorschlag des Plugins für Analyse-Prompt und Niveaustufen gilt wieder.
 config_level_too_long#:#Ein Name darf höchstens %d Zeichen, ein Prompt höchstens %d Zeichen lang sein.
 config_level_duplicate#:#Die Niveaustufe „%s“ steht doppelt in der Liste.
 config_level_none#:#Es muss mindestens eine Niveaustufe geben.
@@ -496,7 +494,6 @@ config_level_missing#:#Diese Niveaustufe gibt es nicht mehr. Lade die Seite bitt
 config_level_name_missing#:#Bitte gib der Niveaustufe einen Namen.
 config_level_add#:#Niveaustufe hinzufügen
 config_level_delete#:#Löschen
-config_levels_reset_info#:#Setzt Analyse-Prompt und alle Niveaustufen auf den Vorschlag des Plugins zurück.
 ws_append_button#:#Material anhängen (PDF/Word)
 ws_append_title#:#Material an diese Seite anhängen
 ws_append_hint#:#Das Material wird ausgelesen, aufbereitet und nach dem vorhandenen Inhalt eingefügt. Der bisherige Inhalt bleibt unverändert.
@@ -1326,10 +1323,10 @@ config_log_clear#:#Log leeren
 config_log_clear_confirm#:#Wirklich alle Log-Einträge löschen?
 config_log_cleared#:#Das Log wurde geleert.
 config_export_prompts#:#Prompts herunterladen
-config_export_prompts_info#:#Speichere die aktuellen Plugin- und Schul-Prompts, Prüfkataloge und Niveaustufen als JSON-Datei auf deinem Computer.
+config_export_prompts_info#:#Speichere den Prompt-Satz der oben gewählten Sprache (Prompts, Schul-Prompts, Prüfkataloge, Seitenpläne und Niveaustufen) als JSON-Datei auf deinem Computer.
 config_import_prompts#:#Prompts importieren
 config_import_prompts_file#:#Prompt-Datei (JSON)
-config_import_prompts_info#:#Wähle eine exportierte Prompt-Datei. Der Import ersetzt enthaltene Plugin-Prompts und die Niveaustufen, aktualisiert gleichnamige Schul-Prompts und legt neue an.
+config_import_prompts_info#:#Wähle eine exportierte Prompt-Datei. Der Import ersetzt im Satz der oben gewählten Sprache die enthaltenen Prompts und die Niveaustufen, aktualisiert gleichnamige Schul-Prompts und legt neue an.
 config_import_prompts_saved#:#Die Prompts wurden importiert.
 config_import_prompts_invalid#:#Die Prompt-Datei ist ungültig oder inkompatibel. Prüfe das Format, die Dateigröße und doppelte Namen.
 config_prompt_title_required#:#Gib dem neuen Prompt einen Namen.
@@ -1522,19 +1519,18 @@ requirements_purpose_text#:#Verarbeitung von Texten und Seiten
 requirements_purpose_word#:#Import von Word-Dateien
 requirements_purpose_images#:#Verarbeitung von Bildern
 pdf_tools_missing#:#Auf dem Server fehlen Programme für den PDF-Import (%s). Bitte die Administration, sie zu installieren; die Info-Seite der Plugin-Administration zeigt den Befehl dafür.
-config_import_bundled_info#:#Das Plugin bringt einen erprobten Satz an Prompts, Schulprompts, Niveaustufen und Zuordnungen mit. Solange du einen Prompt nicht änderst, gilt er ohnehin in der Sprache des jeweiligen Benutzers. Der Import ersetzt Prompts, Niveaustufen und Zuordnungen durch den mitgelieferten Stand in der gewählten Sprache; Schulprompts mit gleichem Titel werden überschrieben, weitere bleiben erhalten.
+config_import_bundled_info#:#Das Repository enthält einen Export der Prompt-Sätze (Prompts, Schulprompts, Niveaustufen, Seitenpläne, Prüfungen und Zuordnungen). Der Import ersetzt den Satz der oben gewählten Sprache durch den Stand der Datei in der hier gewählten Sprache; Schulprompts mit gleichem Titel werden überschrieben, neue angelegt.
 config_import_bundled_language#:#Sprache
 config_import_bundled#:#Mitgelieferte Prompts importieren
-config_import_bundled_confirm#:#Prompts, Niveaustufen und Zuordnungen werden durch den mitgelieferten Stand ersetzt. Fortfahren?
+config_import_bundled_confirm#:#Der Prompt-Satz der gewählten Sprache wird durch den Stand der Datei ersetzt. Fortfahren?
 default_prompt_translation_prompt#:#Du übersetzt Prompts eines KI-Assistenten für Lernseiten in ILIAS aus der Sprache „{source}“ in die Sprache „{target}“. Die Eingabe ist ein JSON-Objekt aus Kennungen und Texten. Antworte mit einem JSON-Objekt mit genau denselben Kennungen und der Übersetzung als Wert. Übersetze sinngemäß und fachlich genau, so wie eine erfahrene Lehrkraft der Zielsprache die Anweisung formulieren würde. Behalte Aufbau, Absätze, Aufzählungen, Platzhalter in geschweiften Klammern, JSON-Beispiele mit ihren Schlüsseln, Stilnamen von ILIAS (etwa Interaction, Mnemonic) und Fachbegriffe von ILIAS bei. Beispiele, Anredeformen und Bezeichnungen wie „Aufgabe“ oder „Lösung“ überträgst du in die übliche Form der Zielsprache.
 config_prompt_prompt_translation#:#Übersetzung der mitgelieferten Prompts
 config_prompt_prompt_translation_info#:#Übersetzt beim Speichern geänderte Prompts für die mitgelieferte englische Prompt-Datei. {source} und {target} werden durch die Sprachkürzel ersetzt. Ein leeres Feld verwendet den Standardprompt.
-config_prompt_bundle_info#:#Beim Speichern von Prompts, Schulprompts, Niveaustufen und Zuordnungen schreibt das Plugin sie als Prompt-Dateien in das Datenverzeichnis von ILIAS und übersetzt Änderungen ins Englische. Der Git-Hook des Repositorys übernimmt beide Dateien vor jedem Push in das Plugin. Hier kannst du die Dateien auch ohne Änderung neu schreiben lassen.
+config_prompt_bundle_info#:#Beim Speichern schreibt das Plugin alle Prompt-Sätze der Datenbank als Dateien prompts_<Sprache>.json in das Datenverzeichnis von ILIAS. Der Git-Hook des Repositorys übernimmt sie vor jedem Push in das Plugin (Export für GitHub). Das Plugin selbst liest nur die Datenbank. Hier kannst du die Dateien auch ohne Änderung neu schreiben lassen.
 config_prompt_bundle_write#:#Prompt-Dateien jetzt schreiben
-config_prompt_bundle_written#:#Die Prompt-Dateien wurden geschrieben und ins Englische übersetzt.
+config_prompt_bundle_written#:#Die Prompt-Dateien wurden geschrieben.
 config_prompt_bundle_updated#:#Die Prompt-Dateien für das Repository sind aktualisiert.
 config_prompt_bundle_failed#:#Die Einstellungen sind gespeichert, aber die Prompt-Dateien für das Repository konnten nicht vollständig geschrieben werden: %s Vor dem nächsten Push „Prompt-Dateien jetzt schreiben“ unter Info erneut ausführen.
-prompt_bundle_translation_incomplete#:#Die KI hat den Text „%s“ nicht übersetzt.
 prompt_bundle_failed_general#:#Unerwarteter Fehler (%s).
 config_tab_page_plans#:#Seitenpläne
 config_page_plans_info#:#Ein Seitenplan sagt der KI, wie sie die Seiten einer PDF-Datei beim Import als Lernseite anlegt. Für verschiedene Arten von Dokumenten (Arbeitsblatt mit Lösungen, Informationstext, Test …) kann es eigene Seitenpläne geben. Der erste Seitenplan ist der Standard; sein Prompt ist derselbe wie „PDF-Seitenplan“ unter Prompts.
@@ -1800,3 +1796,20 @@ multi_upload_school_title#:#Mehrere Uploads zu einer Seite ordnen
 config_prompt_picture_sheet#:#Bild-Arbeitsblatt (ein großes Bild mit Fragen)
 config_prompt_picture_sheet_info#:#Läuft im ersten KI-Schritt des PDF-Imports (Seitenplan) bei jedem Aufbau mit. Erkennt Blätter, die vor allem aus einem großen Bild wie Cartoon, Foto oder Grafik und wenigen Fragen dazu bestehen, und legt sie schlicht an: Bild oben als Situation, Fragen darunter, Quelle unter dem Bild.
 default_picture_sheet_prompt#:#Bild-Arbeitsblatt: Prüfe zuerst, ob das Blatt vor allem aus einem großen Bild (Cartoon, Foto, Zeichnung, Grafik; mehr als etwa ein Drittel der Seite) und wenigen Fragen oder Aufträgen dazu besteht. Nur dann gilt: 1. Das große Bild ist die Handlungssituation: ein image-Bereich mit role intro direkt unter dem Titel, ohne Kasten. Text, der im Bild steht (Sprechblasen, Beschriftungen, Signatur), gehört zum Bild und ist skip. 2. Jede nummerierte Frage oder jeder Auftrag ist ein eigener paragraph mit role instruction, in der Reihenfolge des Blatts; verwende hier nicht den Typ list, denn die Nummer steht schon im Text, und eine Liste würde sie verdoppeln. Fragen, die zum Bild gehören, bekommen dieselbe task-Kennung wie ihre Nummer. 3. Eine Fuß- oder Quellenzeile des Blatts (etwa Herausgeber, Ausgabe, Nummer des Arbeitsblatts, Internetadresse) ist ein paragraph mit role material direkt unter dem Bild; sie ist die Quellenangabe und nie skip. Bloße Seitenzahlen sind skip. 4. Lege keine weiteren Kästen, Abschnitte oder Überschriften an, die das Blatt nicht hat. Trifft das nicht zu, ignoriere diesen Absatz.
+prompt_missing#:#Der Prompt „%s“ fehlt im Prompt-Satz der Sprache „%s“. Bitte in der Administration des Lernseiten-Assistenten ergänzen.
+prompt_translation_failed#:#Der Prompt „%s“ fehlt in der Sprache „%s“ und konnte nicht automatisch übersetzt werden. Bitte später erneut versuchen oder den Prompt in der Administration übersetzen lassen.
+prompt_translation_unavailable#:#Für die Sprache „%s“ gibt es noch keinen Prompt-Satz, und die automatische Übersetzung ist nicht möglich (KI-Verbindung oder Übersetzungs-Prompt fehlt). Bitte die Administration informieren.
+config_language_label#:#Prompt-Satz der Sprache
+config_language_info#:#Jede Sprache hat ihren eigenen Prompt-Satz in der Datenbank; Benutzer erhalten den Satz ihrer ILIAS-Sprache. Fehlt dort ein Prompt, übersetzt die KI ihn beim ersten Gebrauch aus der Ausgangssprache. Ändert sich ein Prompt der Ausgangssprache, wird er in den anderen Sprachen als veraltet markiert, bis du ihn neu übersetzen lässt.
+config_language_source#:#Ausgangssprache
+config_language_summary#:#Fehlend: %d · automatisch übersetzt: %d · veraltet: %d
+config_language_translate_set#:#Fehlende und veraltete Texte übersetzen
+config_language_make_source#:#Zur Ausgangssprache machen
+config_language_retranslate#:#neu übersetzen
+config_language_state_auto#:#automatisch übersetzt
+config_language_state_outdated#:#veraltet
+config_language_state_missing#:#fehlt
+config_language_translated#:#%d Texte wurden übersetzt.
+config_language_is_source#:#Diese Sprache ist die Ausgangssprache; aus ihr wird übersetzt.
+config_language_empty#:#Diese Sprache hat noch keinen Prompt-Satz.
+config_language_source_set#:#Die Ausgangssprache ist geändert. Die anderen Sprachen werden ab jetzt aus ihr übersetzt.

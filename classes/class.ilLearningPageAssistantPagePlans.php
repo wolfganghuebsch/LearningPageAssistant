@@ -7,6 +7,7 @@ declare(strict_types=1);
  * page, each for a kind of document (a worksheet with solutions, an information text, a test …). The first one, the
  * standard page plan, is the prompt "pdf_page_plan_prompt" of the tab Prompts; further page plans keep their prompt
  * in "page_plan_prompt_<key>". Name, purpose and pattern page of every page plan are stored together in "page_plans".
+ * All of them are texts of the prompt set (ilLearningPageAssistantPromptStore): each language has its own.
  *
  * Every page plan names the pattern page (ilLearningPageAssistantPattern) that shapes the pages made with it. Without
  * an explicit choice it is the worksheet pattern page ("Design Arbeitsblatt"). In the chat a page plan is called
@@ -64,19 +65,10 @@ class ilLearningPageAssistantPagePlans
         $result = [];
         foreach ([$standard, ...$plans] as $entry) {
             $key = (string) $entry['key'];
-            $title = trim((string) ($entry['title'] ?? ''));
-            // The earlier default name of the standard page plan shared the word "Arbeitsblatt" with the design; it
-            // takes today's name of the language file ("Aufgabenblatt allgemein").
-            if ($key === self::STANDARD && in_array($title, ['Arbeitsblatt (Standard)', 'Worksheet (standard)', 'Worksheet (Standard)'], true)) {
-                $title = '';
-            }
-            $description = trim((string) ($entry['description'] ?? ''));
             $result[] = [
                 'key' => $key,
-                // The standard page plan has a name and purpose of the plugin until the administration gives others.
-                'title' => $title !== '' || $key !== self::STANDARD ? $title : ilLearningPageAssistantPlugin::text('page_plan_standard_title'),
-                'description' => $description !== '' || $key !== self::STANDARD
-                    ? $description : ilLearningPageAssistantPlugin::text('page_plan_standard_description'),
+                'title' => trim((string) ($entry['title'] ?? '')),
+                'description' => trim((string) ($entry['description'] ?? '')),
                 'prompt' => $key === self::STANDARD
                     ? ilLearningPageAssistantPlugin::prompt('pdf_page_plan_prompt')
                     : trim(ilLearningPageAssistantPlugin::storedPrompt(self::promptField($key))),
@@ -99,9 +91,8 @@ class ilLearningPageAssistantPagePlans
     }
 
     /**
-     * Stores name, purpose and prompt of a page plan; a new one gets a key of its own. Returns the key.
-     * The prompt of the standard page plan is stored empty while it equals the default, so that it keeps following
-     * the prompt files of the plugin.
+     * Stores name, purpose and prompt of a page plan in the prompt set of the current language; a new one gets a key
+     * of its own. Returns the key.
      */
     public static function save(string $key, string $title, string $description, string $prompt, ?string $pattern = null): string
     {
@@ -115,11 +106,7 @@ class ilLearningPageAssistantPagePlans
         } elseif (self::get($key) === null) {
             throw new RuntimeException('Unknown page plan: ' . $key);
         }
-        $prompt = trim($prompt);
-        if ($key === self::STANDARD && $prompt === ilLearningPageAssistantPlugin::defaultPrompt('pdf_page_plan_prompt')) {
-            $prompt = '';
-        }
-        ilLearningPageAssistantPlugin::storePrompt(self::promptField($key), $prompt);
+        ilLearningPageAssistantPlugin::storePrompt(self::promptField($key), trim($prompt));
         foreach ($plans as &$plan) {
             if ($plan['key'] === $key) {
                 $plan['title'] = mb_substr(trim($title), 0, self::TITLE_LIMIT);
@@ -146,7 +133,7 @@ class ilLearningPageAssistantPagePlans
         return true;
     }
 
-    /** Name and purpose of all page plans in one setting (stored in parts if long). */
+    /** Name and purpose of all page plans in one text of the prompt set. */
     private static function storeMeta(array $plans): void
     {
         ilLearningPageAssistantPlugin::storePrompt('page_plans', (string) json_encode(array_map(

@@ -145,3 +145,20 @@ ilLearningPageAssistantPageLevel::addPatternColumn($ilDB);
 ilLearningPageAssistantPattern::removeExtra($ilDB);
 ilLearningPageAssistantPageLevel::addPlanReasonColumns($ilDB);
 ?>
+<#16>
+<?php
+// The prompt sets: one per language in the table xlpa_prompt, the only source of prompts from now on. The prompts,
+// page plans, checks and target levels the installation used until now become the set of the source language; the
+// prompt files of the plugin give the sets of the other languages (see ilLearningPageAssistantPromptSeed).
+// The code of these steps runs in the directory of the ILIAS database component, so no paths of the plugin are used here.
+// The plugin class is known to the autoloader and loads the two new classes by their real path.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::migrate($ilDB);
+?>
+<#17>
+<?php
+// The first version of update 16 took the system language as the source language of the prompt sets, also where the
+// prompts were written in another language. The sets are filled again, with the language of the original prompt file.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::refill($ilDB);
+?>

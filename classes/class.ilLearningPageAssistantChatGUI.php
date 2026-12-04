@@ -31,6 +31,10 @@ class ilLearningPageAssistantChatGUI
 
         try {
             $this->handleCommand();
+        } catch (ilLearningPageAssistantPromptMissingException $error) {
+            // A prompt of the user's language is missing and could not be translated: the message says which one.
+            ilLearningPageAssistantLog::error('Learning Page Assistant: ' . $error->getMessage());
+            $this->respond(503, ['error' => $error->getMessage()]);
         } catch (Throwable $error) {
             // The full details of the error go to the plugin log (administration, tab "Log") and the ILIAS log.
             ilLearningPageAssistantLog::error('Learning Page Assistant: ' . $error::class . ': ' . $error->getMessage() . ' @ ' . $error->getFile() . ':' . $error->getLine());

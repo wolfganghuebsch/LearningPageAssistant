@@ -1,14 +1,11 @@
 #!/bin/sh
 # Takes the current prompt files from the development ILIAS into the repository before each push.
 #
-# The prompts are developed in the administration of a development ILIAS. On each save the plugin writes
-# prompts_de.json (the original) and prompts_en.json (its translation) into the ILIAS data directory
-# (see classes/class.ilLearningPageAssistantPromptBundle.php). This hook copies both files from the ILIAS container
-# into the folder "prompts". If they changed, it commits them and stops the push once: git cannot add a commit to a
-# push that has already started, so the push has to be repeated.
-#
-# The hook also refuses a push if prompts_en.json is not the translation of the current prompts_de.json: the English
-# file records the SHA-256 of the German file it was translated from ("source_sha256").
+# The prompts live in the database of ILIAS, one set per language (classes/class.ilLearningPageAssistantPromptStore.php).
+# Each time the administration changes a set, the plugin exports every set as prompts_<language>.json into the ILIAS
+# data directory (see classes/class.ilLearningPageAssistantPromptBundle.php). This hook copies these files from the
+# ILIAS container into the folder "prompts". If they changed, it commits them and stops the push once: git cannot add a
+# commit to a push that has already started, so the push has to be repeated.
 #
 # Enable once per clone:              git config core.hooksPath .githooks
 # Container (default shown):          git config xlpa.container schulassistenz-test-ilias-1
@@ -20,35 +17,23 @@ dir="$root/prompts"
 container=$(git config --get xlpa.container || echo schulassistenz-test-ilias-1)
 source_dir=$(git config --get xlpa.bundledir || echo /var/iliasdata/ilias/ilias/xlpa_prompt_bundle)
 
-if [ "$(git config --get xlpa.skipcopy)" != "true" ]; then
-    if command -v docker >/dev/null 2>&1 && docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null | grep -q true; then
-        mkdir -p "$dir"
-        for language in de en; do
-            # MSYS_NO_PATHCONV keeps Git Bash on Windows from rewriting the container path.
-            if MSYS_NO_PATHCONV=1 docker exec "$container" test -f "$source_dir/prompts_$language.json"; then
-                MSYS_NO_PATHCONV=1 docker exec "$container" cat "$source_dir/prompts_$language.json" > "$dir/prompts_$language.json.new" \
-                    && mv "$dir/prompts_$language.json.new" "$dir/prompts_$language.json"
-            fi
-        done
-    else
-        echo "pre-push: container $container is not running; the prompt files are not updated." >&2
-    fi
+if [ "$(git config --get xlpa.skipcopy)" = "true" ]; then
+    exit 0
+fi
+if ! command -v docker >/dev/null 2>&1 || ! docker inspect -f '{{.State.Running}}' "$container" 2>/dev/null | grep -q true; then
+    echo "pre-push: container $container is not running; the prompt files are not updated." >&2
+    exit 0
 fi
 
-[ -f "$dir/prompts_de.json" ] || exit 0
+mkdir -p "$dir"
+# MSYS_NO_PATHCONV keeps Git Bash on Windows from rewriting the container path.
+for file in $(MSYS_NO_PATHCONV=1 docker exec "$container" sh -c "ls '$source_dir' 2>/dev/null" | grep '^prompts_[a-z_]*\.json$'); do
+    MSYS_NO_PATHCONV=1 docker exec "$container" cat "$source_dir/$file" > "$dir/$file.new" && mv "$dir/$file.new" "$dir/$file"
+done
 
-current=$(sha256sum "$dir/prompts_de.json" | cut -d' ' -f1)
-recorded=$(sed -n 's/.*"source_sha256"[[:space:]]*:[[:space:]]*"\([0-9a-f]*\)".*/\1/p' "$dir/prompts_en.json" 2>/dev/null | head -n 1)
-if [ "$current" != "$recorded" ]; then
-    echo "pre-push: prompts/prompts_en.json is not the translation of the current prompts/prompts_de.json." >&2
-    echo "Open Configure -> Info in the plugin administration, click \"Write prompt files now\" and check the tab" >&2
-    echo "\"Log\" for translation errors. Then push again." >&2
-    exit 1
-fi
-
-git -C "$root" add prompts/prompts_de.json prompts/prompts_en.json
+git -C "$root" add prompts
 if ! git -C "$root" diff --cached --quiet -- prompts; then
-    git -C "$root" commit -q -m "Update bundled prompts" -- prompts/prompts_de.json prompts/prompts_en.json || exit 1
+    git -C "$root" commit -q -m "Export prompt sets" -- prompts || exit 1
     echo "pre-push: the prompt files changed and were committed. Run git push again to include them." >&2
     exit 1
 fi

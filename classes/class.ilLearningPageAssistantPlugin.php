@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+// Classes added after the autoloader of the installation was last built.
+require_once __DIR__ . '/class.ilLearningPageAssistantPromptStore.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantPromptSeed.php';
+
 class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 {
     /** Plugin ID. Plugin tables start with it (xlpa_â¦), as is customary for ILIAS plugins. */
@@ -45,7 +49,8 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         return new ilSetting($module);
     }
 
-    private const DEFAULT_PROMPT_FIELDS = [
+    /** Every prompt of the plugin; each language has its own text in the prompt set (ilLearningPageAssistantPromptStore). */
+    public const PROMPT_FIELDS = [
         'sample_page_application_prompt',
         'sample_page_choice_prompt',
         'personal_preferences_scope_prompt',
@@ -158,8 +163,8 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'quality_prompt',
     ];
 
-    /** Suggested target levels with a prompt each; the administration can change, add and remove them. */
-    private const DEFAULT_LEVEL_IDS = ['no_lower_secondary', 'lower_secondary', 'intermediate_secondary', 'upper_secondary_11', 'upper_secondary_12', 'upper_secondary_13', 'higher_education', 'higher_education_graduate', 'vocational_qualification'];
+    /** Target levels of the language files of earlier versions; read only once, when the prompt sets are first filled. */
+    public const DEFAULT_LEVEL_IDS = ['no_lower_secondary', 'lower_secondary', 'intermediate_secondary', 'upper_secondary_11', 'upper_secondary_12', 'upper_secondary_13', 'higher_education', 'higher_education_graduate', 'vocational_qualification'];
 
     public const LEVEL_LIMIT = 40;
     public const LEVEL_PROMPT_LIMIT = 2000;
@@ -220,54 +225,26 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'source_comparison_audit_prompt' => 'page_audit_workflow_prompt',
     ];
 
-    public static function customPrompt(string $field, ilSetting $settings): string
+    /** The text of a prompt as the administration stored it, or '' (no translation, no error). */
+    public static function customPrompt(string $field, ?ilSetting $settings = null): string
     {
-        return trim(self::storedPrompt($field, $settings));
+        return trim(self::storedPrompt($field));
     }
 
-    /** Bytes one ILIAS setting holds; a longer prompt is stored in parts (see storePrompt). */
-    private const SETTING_BYTES = 4000;
-
-    /** Most parts of one prompt: enough for PROMPT_LIMIT characters even with many multi-byte characters. */
-    private const PROMPT_PARTS = 8;
-
     /**
-     * The prompt the administration stored for a field, joined from its parts: the setting "<field>" and, for a long
-     * prompt, "<field>__2", "<field>__3" … An ILIAS setting holds only 4000 bytes and would cut a longer prompt.
+     * The text of a keyword of the prompt set in the language of the user, '' if the set has none. A text missing in
+     * that language is translated from the source language first (see ilLearningPageAssistantPromptStore).
+     * The parameter $settings is no longer used: prompts are not settings.
      */
     public static function storedPrompt(string $field, ?ilSetting $settings = null): string
     {
-        $settings ??= self::settings();
-        $value = (string) $settings->get($field, '');
-        for ($part = 2; $part <= self::PROMPT_PARTS; $part++) {
-            $more = (string) $settings->get($field . '__' . $part, '');
-            if ($more === '') {
-                break;
-            }
-            $value .= $more;
-        }
-        return $value;
+        return ilLearningPageAssistantPromptStore::get($field) ?? '';
     }
 
-    /** Stores the prompt of a field in parts of at most 4000 bytes, cut between characters; unused parts are removed. */
+    /** Stores the text of a keyword in the prompt set of the current language (see ilLearningPageAssistantPromptStore). */
     public static function storePrompt(string $field, string $value, ?ilSetting $settings = null): void
     {
-        $settings ??= self::settings();
-        $parts = [];
-        for ($offset = 0; $offset < strlen($value); $offset += strlen($parts[count($parts) - 1])) {
-            $parts[] = mb_strcut($value, $offset, self::SETTING_BYTES, 'UTF-8');
-        }
-        if (count($parts) > self::PROMPT_PARTS) {
-            throw new RuntimeException('Prompt too long to store: ' . $field);
-        }
-        $settings->set($field, $parts[0] ?? '');
-        for ($part = 2; $part <= self::PROMPT_PARTS; $part++) {
-            if (isset($parts[$part - 1])) {
-                $settings->set($field . '__' . $part, $parts[$part - 1]);
-            } else {
-                $settings->delete($field . '__' . $part);
-            }
-        }
+        ilLearningPageAssistantPromptStore::set($field, $value);
     }
 
     public static function activePromptField(string $field, ilSetting $settings): string
@@ -294,7 +271,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         $selected = [...$selected, ...(self::REQUIRED_WORKFLOW_PROMPTS[$workflow] ?? [])];
         $schoolPrompts = array_filter($selected, static fn(mixed $field): bool => is_string($field)
             && preg_match('/^school_prompt_[1-9][0-9]*$/D', $field) === 1);
-        $available = array_unique([...$defaults, ...self::DEFAULT_PROMPT_FIELDS, ...$schoolPrompts]);
+        $available = array_unique([...$defaults, ...self::PROMPT_FIELDS, ...$schoolPrompts]);
         return array_values(array_filter($available, static fn(string $field): bool => in_array($field, $selected, true)));
     }
 
@@ -316,137 +293,79 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     }
 
     /**
-     * The default of a prompt: the bundled prompt file in the language of the user (see bundledPrompts()), otherwise
-     * the language variable "default_<field>". A prompt the administration has not changed therefore follows the
-     * language of the user.
+     * The text of a prompt in the language of the user, from the prompt set of the database. A prompt missing in that
+     * language is translated from the source language; if that is impossible, the user is told which prompt is missing.
+     *
+     * @throws ilLearningPageAssistantPromptMissingException
      */
-    public static function defaultPrompt(string $field): string
-    {
-        $bundled = self::bundledPrompts();
-        $value = $field === 'level_prompt' ? ($bundled['level_prompt'] ?? null) : ($bundled['prompts'][$field] ?? null);
-        if (is_string($value) && trim($value) !== '') {
-            return trim($value);
-        }
-        if (!in_array($field, self::DEFAULT_PROMPT_FIELDS, true)) {
-            return '';
-        }
-        return str_replace('\n', "\n", self::text('default_' . $field));
-    }
-
-    /** Languages of the bundled prompt files, in the order they are tried after the language of the user. */
-    public const BUNDLED_PROMPT_FALLBACKS = ['en', 'de'];
-
-    /** The bundled prompt file of a language: prompts/prompts_<language>.json in the plugin directory. */
-    public static function bundledPromptFile(string $language): string
-    {
-        return dirname(__DIR__) . '/prompts/prompts_' . preg_replace('/[^a-z_]/', '', strtolower($language)) . '.json';
-    }
-
-    /**
-     * The bundled prompt set (format of the prompt export) in the given language, or in the language of the current
-     * user; if there is no file in that language, the first one of BUNDLED_PROMPT_FALLBACKS. Empty if there is none.
-     */
-    public static function bundledPrompts(?string $language = null): array
-    {
-        static $cache = [];
-        if ($language === null) {
-            global $DIC;
-            $language = isset($DIC['lng']) ? (string) $DIC->language()->getLangKey() : 'en';
-        }
-        if (!isset($cache[$language])) {
-            $cache[$language] = [];
-            foreach (array_unique([$language, ...self::BUNDLED_PROMPT_FALLBACKS]) as $candidate) {
-                $file = self::bundledPromptFile($candidate);
-                $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
-                if (is_array($data) && ($data['version'] ?? null) === 1) {
-                    $cache[$language] = $data;
-                    break;
-                }
-            }
-        }
-        return $cache[$language];
-    }
-
     public static function prompt(string $field): string
     {
-        $value = trim(self::storedPrompt($field));
-        $value = $value !== '' ? $value : self::defaultPrompt($field);
+        $value = ilLearningPageAssistantPromptStore::get($field);
+        if ($value === null) {
+            throw new ilLearningPageAssistantPromptMissingException(self::text('prompt_missing', $field,
+                ilLearningPageAssistantPromptStore::language()));
+        }
+        $value = trim($value);
         // The run history records which prompts a request used, in the version that applied.
         ilLearningPageAssistantTrace::prompt($field, $value);
         return $value;
     }
 
     /**
-     * Target levels of the administration, each with a prompt that describes the learners and how to write for them.
-     * The AI chooses one of them; teachers can choose any other in the chat. Stored one setting per field,
-     * so that long prompts fit; without stored levels the suggestion of the plugin applies.
+     * Target levels of the administration in the language of the user (keyword "levels" of the prompt set), each with
+     * a prompt that describes the learners and how to write for them. The AI chooses one of them; teachers can choose
+     * any other in the chat.
+     *
+     * @return list<array{name: string, description: string}>
      */
     public static function levels(): array
     {
-        $settings = self::settings();
-        $count = $settings->get('level_count', '');
-        $raw = [];
-        if ($count === '') {
-            // The first version kept "Name | description" lines in one field.
-            $legacy = trim($settings->get('level_list', ''));
-            foreach ($legacy !== '' ? preg_split('/\R/u', $legacy) ?: [] : [] as $line) {
-                $raw[] = array_map('trim', explode('|', $line, 2) + [1 => '']);
-            }
-            // Without own levels the bundled levels in the language of the user apply, else those of the language file.
-            foreach (!$raw && is_array(self::bundledPrompts()['levels'] ?? null) ? self::bundledPrompts()['levels'] : [] as $level) {
-                if (is_string($level['name'] ?? null) && is_string($level['description'] ?? null)) {
-                    $raw[] = [trim($level['name']), trim($level['description'])];
-                }
-            }
-            if (!$raw) {
-                foreach (self::DEFAULT_LEVEL_IDS as $id) {
-                    $raw[] = [
-                        self::text('level_default_' . $id . '_name'),
-                        self::text('level_default_' . $id . '_prompt'),
-                    ];
-                }
-            }
-        } else {
-            for ($i = 0; $i < min((int) $count, self::LEVEL_LIMIT); $i++) {
-                $raw[] = [trim($settings->get('level_name_' . $i, '')), trim($settings->get('level_prompt_' . $i, ''))];
-            }
-        }
+        return self::levelList(json_decode(self::storedPrompt('levels'), true));
+    }
+
+    /** @return list<array{name: string, description: string}> */
+    private static function levelList(mixed $stored): array
+    {
         $levels = [];
-        foreach ($raw as [$name, $prompt]) {
+        foreach (is_array($stored) ? $stored : [] as $level) {
+            $name = trim((string) ($level['name'] ?? ''));
             if ($name !== '' && mb_strlen($name) <= 120 && !isset($levels[mb_strtolower($name)])) {
-                $levels[mb_strtolower($name)] = ['name' => $name, 'description' => mb_substr($prompt, 0, self::LEVEL_PROMPT_LIMIT)];
+                $levels[mb_strtolower($name)] = ['name' => $name,
+                    'description' => mb_substr(trim((string) ($level['description'] ?? '')), 0, self::LEVEL_PROMPT_LIMIT)];
             }
         }
         return array_values(array_slice($levels, 0, self::LEVEL_LIMIT));
     }
 
-    /** @param list<array{0: string, 1: string}>|null $levels null restores the suggestion of the plugin. */
-    public static function saveLevels(?array $levels): void
+    /** @param list<array{0: string, 1: string}> $levels the levels of the current language of the prompt set */
+    public static function saveLevels(array $levels): void
     {
-        $settings = self::settings();
-        $old = (int) $settings->get('level_count', '0');
-        for ($i = 0; $i < max($old, self::LEVEL_LIMIT); $i++) {
-            $settings->delete('level_name_' . $i);
-            $settings->delete('level_prompt_' . $i);
-        }
-        $settings->set('level_list', '');
-        if ($levels === null) {
-            $settings->set('level_count', '');
-            return;
-        }
-        $levels = array_slice(array_values($levels), 0, self::LEVEL_LIMIT);
-        foreach ($levels as $i => [$name, $prompt]) {
-            $settings->set('level_name_' . $i, $name);
-            $settings->set('level_prompt_' . $i, $prompt);
-        }
-        $settings->set('level_count', (string) count($levels));
+        self::storePrompt('levels', (string) json_encode(array_map(
+            static fn(array $level): array => ['name' => $level[0], 'description' => $level[1]],
+            array_slice(array_values($levels), 0, self::LEVEL_LIMIT)
+        ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
-    /** The prompt of a level, case-insensitive; empty for a level typed freely in the chat. */
+    /**
+     * The prompt of a level, case-insensitive; empty for a level typed freely in the chat. A page keeps the name of its
+     * level in the language it was chosen in: a name of another language's set stands for the level at the same place.
+     */
     public static function levelPrompt(string $name): string
     {
-        foreach (self::levels() as $level) {
-            if (mb_strtolower($level['name']) === mb_strtolower(trim($name))) return $level['description'];
+        $levels = self::levels();
+        $wanted = mb_strtolower(trim($name));
+        foreach ($levels as $level) {
+            if (mb_strtolower($level['name']) === $wanted) {
+                return $level['description'];
+            }
+        }
+        foreach (ilLearningPageAssistantPromptStore::languages() as $language) {
+            $other = self::levelList(json_decode((string) ilLearningPageAssistantPromptStore::raw('levels', $language), true));
+            foreach ($other as $index => $level) {
+                if (mb_strtolower($level['name']) === $wanted && isset($levels[$index])) {
+                    return $levels[$index]['description'];
+                }
+            }
         }
         return '';
     }
@@ -483,10 +402,9 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         return rtrim(ilFileUtils::getDataDir(), '/') . '/xlpa_last_page_plan.json';
     }
 
-    public static function learningPageGuidelines(ilSetting $settings): string
+    public static function learningPageGuidelines(?ilSetting $settings = null): string
     {
-        $guidelines = trim(self::storedPrompt('page_guidelines_prompt', $settings));
-        return $guidelines === '' ? self::defaultPrompt('page_guidelines_prompt') : $guidelines;
+        return self::prompt('page_guidelines_prompt');
     }
 
     protected function init(): void
@@ -501,10 +419,10 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     }
 
     /**
-     * After the first installation (and once after the update that introduced bundled prompts), the school prompts,
-     * button assignments and general switches of the bundled prompt file in the system language are taken over.
-     * Prompts and levels are not stored: as defaults they keep following the language of each user.
-     * An installation that already has school prompts is left unchanged.
+     * After the first installation, the school prompts, button assignments and general switches of the prompt file of
+     * the system language are taken over. Prompts, levels, page plans and checks are already in the prompt sets of the
+     * database (ilLearningPageAssistantPromptSeed, database update 16). An installation that already has school prompts
+     * is left unchanged.
      */
     protected function afterUpdate(): void
     {
@@ -518,15 +436,14 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
                 return;
             }
             global $DIC;
-            $data = self::bundledPrompts((string) ($DIC->settings()->get('language') ?: 'en'));
+            $data = ilLearningPageAssistantPromptSeed::bundle(dirname(__DIR__), (string) ($DIC->settings()->get('language') ?: 'en'));
             if ($data === []) {
                 return;
             }
             $data['prompts'] = [];
-            unset($data['levels'], $data['level_prompt']);
+            unset($data['levels'], $data['level_prompt'], $data['page_plans'], $data['page_checks'], $data['page_check_packages']);
             ilLearningPageAssistantConfigGUI::applyPromptData($settings, $data);
         } catch (Throwable $error) {
-            global $DIC;
             ilLearningPageAssistantLog::warning('Learning Page Assistant: bundled prompts could not be installed: ' . $error->getMessage());
         }
     }

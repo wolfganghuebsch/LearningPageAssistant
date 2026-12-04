@@ -13,9 +13,9 @@ declare(strict_types=1);
  *    "Schülersicht"), e.g. "Nächster Schritt erkennbar". The chat lists these parts under their perspective; the parts
  *    the teacher ticks replace the whole standard prompt of the perspective in that run, which revises the page.
  *
- * Name, kind, category and switch of all entries are stored together in the setting "page_checks", the prompt of each
- * entry in "page_check_prompt_<key>". The plugin brings its own entries (DEFAULTS); their names and prompts are the
- * language variables default_page_check_<key>_title/_prompt until the administration changes them.
+ * Name, kind, category and switch of all entries are stored together in the text "page_checks" of the prompt set
+ * (ilLearningPageAssistantPromptStore), the prompt of each entry in "page_check_prompt_<key>"; each language has its own.
+ * The plugin's own entries (DEFAULTS) are entries like any other: their names and prompts are in the prompt set.
  */
 class ilLearningPageAssistantChecks
 {
@@ -63,16 +63,18 @@ class ilLearningPageAssistantChecks
         return is_string($kind) && in_array($kind, self::KINDS, true) ? $kind : 'check';
     }
 
-    /** The category of the plugin's own checks, in the language of the user. */
+    /**
+     * The category the chat lists first: that of the first check of the list (in the plugin's own list "General" or
+     * its translation). Categories are texts of the prompt set, like names and prompts.
+     */
     public static function generalCategory(): string
     {
-        return ilLearningPageAssistantPlugin::text('page_check_category_general');
-    }
-
-    /** The name and prompt the plugin brings for one of its entries. */
-    private static function defaultText(string $key, string $part): string
-    {
-        return str_replace('\n', "\n", ilLearningPageAssistantPlugin::text('default_page_check_' . $key . '_' . $part));
+        foreach (self::all() as $check) {
+            if ($check['kind'] === 'check' && $check['category'] !== '') {
+                return $check['category'];
+            }
+        }
+        return '';
     }
 
     /** The plugin's own entries the administration deleted; they do not come back with an update of the plugin. */
@@ -115,11 +117,10 @@ class ilLearningPageAssistantChecks
             $result[$key] = [
                 'key' => $key,
                 'kind' => $kind,
-                // The plugin's own entries keep their names and prompts of the plugin until the administration changes them.
-                'title' => $title !== '' || !$isDefault ? $title : self::defaultText($key, 'title'),
+                'title' => $title,
                 // A part of a perspective belongs to its perspective; the category only groups checks.
-                'category' => $kind !== 'check' ? '' : ($category !== '' ? $category : self::generalCategory()),
-                'prompt' => $prompt !== '' || !$isDefault ? $prompt : self::defaultText($key, 'prompt'),
+                'category' => $kind !== 'check' ? '' : $category,
+                'prompt' => $prompt,
                 'active' => ($entry['active'] ?? true) !== false,
             ];
         }
@@ -188,12 +189,8 @@ class ilLearningPageAssistantChecks
         } elseif (self::get($key) === null) {
             throw new RuntimeException('Unknown check: ' . $key);
         }
-        $prompt = trim($prompt);
         $isDefault = isset(self::DEFAULTS[$key]);
-        if ($isDefault && $prompt === self::defaultText($key, 'prompt')) {
-            $prompt = '';
-        }
-        ilLearningPageAssistantPlugin::storePrompt(self::promptField($key), $prompt);
+        ilLearningPageAssistantPlugin::storePrompt(self::promptField($key), trim($prompt));
         foreach ($checks as &$check) {
             if ($check['key'] === $key) {
                 $check['kind'] = $isDefault ? self::DEFAULTS[$key] : self::kind($kind);
@@ -222,20 +219,13 @@ class ilLearningPageAssistantChecks
         return true;
     }
 
-    /**
-     * Name, kind, category and switch of all entries in one setting. Names of the plugin's own entries that equal
-     * the plugin's text, and the category "General", are stored empty, so that they follow the language of the user.
-     */
+    /** Name, kind, category and switch of all entries in one text of the prompt set ("page_checks"). */
     private static function storeMeta(array $checks): void
     {
-        ilLearningPageAssistantPlugin::storePrompt('page_checks', (string) json_encode(array_map(static function (array $check): array {
-            $title = $check['title'];
-            if (isset(self::DEFAULTS[$check['key']]) && $title === self::defaultText($check['key'], 'title')) {
-                $title = '';
-            }
-            $category = $check['category'] === self::generalCategory() ? '' : $check['category'];
-            return ['key' => $check['key'], 'kind' => $check['kind'], 'title' => $title, 'category' => $category, 'active' => (bool) $check['active']];
-        }, $checks), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+        ilLearningPageAssistantPlugin::storePrompt('page_checks', (string) json_encode(array_map(static fn(array $check): array => [
+            'key' => $check['key'], 'kind' => $check['kind'], 'title' => $check['title'], 'category' => $check['category'],
+            'active' => (bool) $check['active'],
+        ], $checks), JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -316,9 +306,7 @@ class ilLearningPageAssistantChecks
         ilLearningPageAssistantPlugin::storePrompt('page_checks_removed',
             (string) json_encode(array_values(array_diff(array_keys(self::DEFAULTS), $keys))));
         foreach ($checks as $check) {
-            $prompt = trim($check['prompt']);
-            ilLearningPageAssistantPlugin::storePrompt(self::promptField($check['key']),
-                isset(self::DEFAULTS[$check['key']]) && $prompt === self::defaultText($check['key'], 'prompt') ? '' : $prompt);
+            ilLearningPageAssistantPlugin::storePrompt(self::promptField($check['key']), trim($check['prompt']));
         }
         self::storeMeta(array_map(static fn(array $check): array => [
             'key' => $check['key'], 'kind' => isset(self::DEFAULTS[$check['key']]) ? self::DEFAULTS[$check['key']] : self::kind($check['kind'] ?? null),

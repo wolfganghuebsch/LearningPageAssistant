@@ -199,7 +199,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     /** Commands that change the prompt set (prompts, school prompts, levels, assignments, general switches). */
     private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts',
         'savePromptGroup', 'saveDocumentButtons', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument',
-        'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'importPrompts', 'importBundledPrompts', 'writePromptBundle',
+        'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'importPrompts', 'importBundledPrompts', 'writePromptBundle',
         'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage'];
 
     public function performCommand(string $cmd): void
@@ -226,6 +226,12 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             ilSession::set('xlpa_config_csrf', $token);
         }
         $settings = ilLearningPageAssistantPlugin::settings();
+        // The administration edits the prompt set of one language at a time (see ilLearningPageAssistantPromptStore);
+        // it shows what is stored and never translates on its own.
+        $language = $this->promptLanguage();
+        ilLearningPageAssistantPromptStore::useLanguage($language);
+        ilLearningPageAssistantPromptStore::translateMissing(false);
+        $ctrl->setParameter($this, 'xlpa_lang', $language);
         // Each task of the administration has its own tab.
         $section = $DIC->http()->wrapper()->query()->has('xlpa_section')
             ? $DIC->http()->wrapper()->query()->retrieve('xlpa_section', $DIC->refinery()->kindlyTo()->string()) : 'general';
@@ -241,7 +247,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'resetLevels', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'retranslatePrompt', 'setSourceLanguage', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -250,6 +256,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 return;
             }
             $message = match ($cmd) {
+                'translatePromptSet' => $this->translatePromptSet($language),
+                'retranslatePrompt' => $this->retranslatePrompt($language, $body),
+                'setSourceLanguage' => $this->setSourceLanguage($language),
                 'exportPrompts' => $this->exportPrompts(),
                 'importPrompts' => $this->importPrompts($settings, $request->getUploadedFiles()['prompt_file'] ?? null),
                 'importBundledPrompts' => $this->importBundledPrompts($settings, $body),
@@ -268,7 +277,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'saveDocument', 'saveDocumentButtons', 'rebuildDocument', 'deleteDocument' => $this->changeDocument($cmd, $body),
                 'saveLevelPrompt' => $this->saveLevelPrompt($settings, $body),
                 'saveLevel', 'addLevel', 'deleteLevel' => $this->changeLevel($cmd, $body),
-                'resetLevels' => $this->resetLevels(),
                 'clearFeedback' => $this->clearFeedback(),
                 'clearLog' => $this->clearLog(),
                 'saveTrace' => $this->saveTrace($settings, $body),
@@ -303,7 +311,131 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 return;
             }
         }
-        $template->setContent($this->render($settings, $ctrl->getFormAction($this), $token, $section));
+        $e = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $t = fn(string $key): string => $e($this->txt($key));
+        // The tabs with texts of the prompt set get the language bar.
+        $bar = in_array($section, ['buttons', 'prompts', 'levels', 'page_plans', 'checks', 'info'], true)
+            ? $this->renderLanguageBar($e, $t, $e($ctrl->getFormAction($this)), $token, $language) : '';
+        $template->setContent($bar . $this->render($settings, $ctrl->getFormAction($this), $token, $section));
+    }
+
+    /** The language whose prompt set the administration shows: chosen in the language bar, otherwise that of the user. */
+    private function promptLanguage(): string
+    {
+        global $DIC;
+        $installed = array_map('strval', $DIC->language()->getInstalledLanguages());
+        $query = $DIC->http()->wrapper()->query();
+        $chosen = $query->has('xlpa_lang') ? $query->retrieve('xlpa_lang', $DIC->refinery()->kindlyTo()->string()) : '';
+        if (!in_array($chosen, $installed, true)) {
+            $chosen = (string) ilSession::get('xlpa_config_lang');
+        }
+        if (!in_array($chosen, $installed, true)) {
+            $chosen = (string) $DIC->language()->getLangKey();
+        }
+        ilSession::set('xlpa_config_lang', $chosen);
+        return $chosen;
+    }
+
+    /** Translates every missing or outdated text of a language from the source language (button of the language bar). */
+    private function translatePromptSet(string $language): array
+    {
+        if ($language === ilLearningPageAssistantPromptStore::sourceLanguage()) {
+            return ['failure', $this->txt('config_language_is_source')];
+        }
+        try {
+            $count = ilLearningPageAssistantPromptStore::translateSet($language);
+        } catch (ilLearningPageAssistantPromptMissingException $error) {
+            return ['failure', $error->getMessage()];
+        }
+        return ['success', sprintf($this->txt('config_language_translated'), $count)];
+    }
+
+    /** Translates one text again from the source language (button beside an automatically translated or outdated text). */
+    private function retranslatePrompt(string $language, array $body): array
+    {
+        $keyword = is_string($body['prompt_keyword'] ?? null) ? $body['prompt_keyword'] : '';
+        if ($language === ilLearningPageAssistantPromptStore::sourceLanguage()
+            || !ilLearningPageAssistantPromptStore::has($keyword, ilLearningPageAssistantPromptStore::sourceLanguage())) {
+            return ['failure', $this->txt('config_session_invalid')];
+        }
+        try {
+            ilLearningPageAssistantPromptStore::delete($keyword, $language);
+            ilLearningPageAssistantPromptStore::ensure([$keyword], $language);
+        } catch (ilLearningPageAssistantPromptMissingException $error) {
+            return ['failure', $error->getMessage()];
+        }
+        return ['success', sprintf($this->txt('config_language_translated'), 1)];
+    }
+
+    /** Makes the language of the administration the source language that the other sets are translated from. */
+    private function setSourceLanguage(string $language): array
+    {
+        if (ilLearningPageAssistantPromptStore::keywords($language) === []) {
+            return ['failure', $this->txt('config_language_empty')];
+        }
+        ilLearningPageAssistantPromptStore::setSourceLanguage($language);
+        return ['success', $this->txt('config_language_source_set')];
+    }
+
+    /**
+     * The bar above every tab: which language's prompt set is shown, which language is the source, and what is still
+     * missing, translated automatically or outdated in the shown language.
+     */
+    private function renderLanguageBar(Closure $e, Closure $t, string $action, string $token, string $language): string
+    {
+        global $DIC;
+        $lng = $DIC->language();
+        $source = ilLearningPageAssistantPromptStore::sourceLanguage();
+        $name = static function (string $key) use ($lng): string {
+            $name = $lng->txt('meta_l_' . $key);
+            return str_starts_with($name, '-') ? $key : $name;
+        };
+        $ctrl = $DIC->ctrl();
+        $options = '';
+        foreach ($lng->getInstalledLanguages() as $key) {
+            $key = (string) $key;
+            $ctrl->setParameter($this, 'xlpa_lang', $key);
+            $options .= '<option value="' . $e($ctrl->getLinkTarget($this, 'configure')) . '"' . ($key === $language ? ' selected' : '') . '>'
+                . $e($name($key)) . ($key === $source ? ' (' . $t('config_language_source') . ')' : '') . '</option>';
+        }
+        $ctrl->setParameter($this, 'xlpa_lang', $language);
+        $state = '';
+        if ($language !== $source) {
+            $counts = ilLearningPageAssistantPromptStore::summary($language);
+            $state = '<span style="margin-left:1rem">' . $e(sprintf($this->txt('config_language_summary'),
+                $counts['missing'], $counts['auto'], $counts['outdated'])) . '</span>'
+                . ' <button class="btn btn-default btn-sm" name="cmd[translatePromptSet]" type="submit">' . $t('config_language_translate_set') . '</button>'
+                . ' <button class="btn btn-link btn-sm" name="cmd[setSourceLanguage]" type="submit">' . $t('config_language_make_source') . '</button>';
+        }
+        return <<<HTML
+            <form method="post" action="{$action}" style="border:1px solid #d5dde6;border-radius:4px;padding:.5rem 1rem;margin-bottom:1rem;background:#f4f7fa">
+                <input type="hidden" name="csrf" value="{$token}">
+                <label for="xlpa-prompt-language" style="margin-right:.5rem">{$t('config_language_label')}</label>
+                <select id="xlpa-prompt-language" class="form-control" style="display:inline-block;width:auto" onchange="window.location.href=this.value">{$options}</select>
+                {$state}
+                <p class="help-block" style="margin:.25rem 0 0">{$t('config_language_info')}</p>
+            </form>
+            HTML;
+    }
+
+    /**
+     * The state of one text of the shown language beside its field: automatically translated, outdated or missing,
+     * with a button that translates it again from the source language. Nothing for the source language.
+     * It stands inside the form of the field (which carries the CSRF token).
+     */
+    private function promptState(Closure $t, string $keyword): string
+    {
+        $status = ilLearningPageAssistantPromptStore::status($keyword);
+        if (ilLearningPageAssistantPromptStore::language() === ilLearningPageAssistantPromptStore::sourceLanguage()
+            || $status === ilLearningPageAssistantPromptStore::STATUS_MANUAL) {
+            return '';
+        }
+        $colour = $status === ilLearningPageAssistantPromptStore::STATUS_AUTO ? '#8a6d3b' : '#a94442';
+        $button = ilLearningPageAssistantPromptStore::has($keyword, ilLearningPageAssistantPromptStore::sourceLanguage())
+            ? ' <input type="hidden" name="prompt_keyword" value="' . htmlspecialchars($keyword, ENT_QUOTES) . '">'
+              . '<button class="btn btn-link btn-xs" name="cmd[retranslatePrompt]" type="submit">' . $t('config_language_retranslate') . '</button>'
+            : '';
+        return '<span style="color:' . $colour . ';font-size:.9em;margin-left:.5rem">' . $t('config_language_state_' . $status) . '</span>' . $button;
     }
 
     /**
@@ -314,7 +446,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     {
         $prompts = [];
         foreach (array_keys(self::PROMPTS) as $field) {
-            $prompts[$field] = ilLearningPageAssistantPlugin::prompt($field);
+            $prompts[$field] = trim(ilLearningPageAssistantPlugin::storedPrompt($field));
         }
         $documents = ilLearningPageAssistantDocuments::forOwner(0);
         $schoolPrompts = array_map(
@@ -342,7 +474,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             }
         }
         return ['version' => 1, 'prompts' => $prompts, 'school_prompts' => $schoolPrompts, 'levels' => ilLearningPageAssistantPlugin::levels(),
-            'level_prompt' => ilLearningPageAssistantPlugin::prompt('level_prompt'), 'assignments' => $assignments,
+            'level_prompt' => trim(ilLearningPageAssistantPlugin::storedPrompt('level_prompt')), 'assignments' => $assignments,
             'page_plans' => ilLearningPageAssistantPagePlans::exportData(), 'page_plan_active' => ilLearningPageAssistantPagePlans::active(),
             'page_checks' => ilLearningPageAssistantChecks::exportData(),
             'page_check_packages' => ilLearningPageAssistantChecks::exportPackages(),
@@ -394,7 +526,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if (!in_array($language, self::bundledLanguages(), true)) {
             return ['failure', $this->txt('config_import_prompts_invalid')];
         }
-        $data = json_decode((string) file_get_contents(ilLearningPageAssistantPlugin::bundledPromptFile($language)), true);
+        $data = ilLearningPageAssistantPromptSeed::bundle(dirname(__DIR__), $language);
         return self::applyPromptData($settings, $data)
             ? ['success', $this->txt('config_import_prompts_saved')] : ['failure', $this->txt('config_import_prompts_invalid')];
     }
@@ -417,9 +549,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
 
     /**
      * Validates and applies the data of a prompt file (the format of exportPrompts(): prompts, school prompts, levels,
-     * assignments and general switches). Nothing is changed if the data is invalid.
-     * A prompt equal to the default prompt is stored empty, so that it keeps following the default, which depends on
-     * the language of the user.
+     * assignments and general switches). Nothing is changed if the data is invalid. Prompts, levels, page plans and
+     * checks go into the prompt set of the language chosen in the administration.
      */
     public static function applyPromptData(ilSetting $settings, mixed $data): bool
     {
@@ -520,8 +651,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             }
         }
         foreach ($prompts as $field => $value) {
-            $value = trim($value);
-            ilLearningPageAssistantPlugin::storePrompt($field, $value === ilLearningPageAssistantPlugin::defaultPrompt($field) ? '' : $value, $settings);
+            ilLearningPageAssistantPlugin::storePrompt($field, trim($value));
         }
         foreach ($school as $key => $document) {
             if (isset($byTitle[$key])) {
@@ -1296,8 +1426,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $options .= $option(ilLearningPageAssistantPagePlans::AUTO, $this->txt('config_page_plans_auto'), $active === ilLearningPageAssistantPagePlans::AUTO);
         }
         // The prompt with which the AI picks a page plan; it is only used with the automatic choice.
-        $choicePrompt = trim(ilLearningPageAssistantPlugin::storedPrompt('page_plan_choice_prompt'));
-        $choicePrompt = $e($choicePrompt !== '' ? $choicePrompt : ilLearningPageAssistantPlugin::defaultPrompt('page_plan_choice_prompt'));
+        $choicePrompt = $e(trim(ilLearningPageAssistantPlugin::storedPrompt('page_plan_choice_prompt')));
         return <<<HTML
             <h2>{$t('config_tab_page_plans')}</h2>
             <p class="help-block">{$t('config_page_plans_info')}</p>
@@ -1425,8 +1554,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $solutionPrompts = '';
         foreach (['page_solution_detect_prompt' => 'config_prompt_page_solution_detect',
             'page_solution_create_prompt' => 'config_prompt_page_solution_create'] as $field => $label) {
-            $value = trim(ilLearningPageAssistantPlugin::storedPrompt($field));
-            $value = $e($value !== '' ? $value : ilLearningPageAssistantPlugin::defaultPrompt($field));
+            $value = $e(trim(ilLearningPageAssistantPlugin::storedPrompt($field)));
             $solutionPrompts .= <<<HTML
                 <details style="margin-bottom:.5rem">
                     <summary>{$t($label)}</summary>
@@ -1452,8 +1580,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         // entries of this tab that fit the page now, and the prompt for an entry the teacher strengthens.
         $planPrompts = '';
         foreach (['optimize_plan_prompt' => 'config_prompt_optimize_plan', 'aspect_emphasis_prompt' => 'config_prompt_aspect_emphasis'] as $field => $label) {
-            $value = trim(ilLearningPageAssistantPlugin::storedPrompt($field));
-            $value = $e($value !== '' ? $value : ilLearningPageAssistantPlugin::defaultPrompt($field));
+            $value = $e(trim(ilLearningPageAssistantPlugin::storedPrompt($field)));
             $planPrompts .= <<<HTML
                 <details style="margin-top:.5rem">
                     <summary>{$t($label)}</summary>
@@ -1476,8 +1603,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             </section>
             HTML;
         // The general rules that apply to every check (what a replacement may be, the answer format).
-        $rules = trim(ilLearningPageAssistantPlugin::storedPrompt('page_check_prompt'));
-        $rules = $e($rules !== '' ? $rules : ilLearningPageAssistantPlugin::defaultPrompt('page_check_prompt'));
+        $rules = $e(trim(ilLearningPageAssistantPlugin::storedPrompt('page_check_prompt')));
         return <<<HTML
             <h2>{$t('config_tab_checks')}</h2>
             <p class="help-block">{$t('config_checks_info')}</p>
@@ -2027,8 +2153,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $values[$field] = trim($value);
         }
         foreach ($values as $field => $value) {
-            // Storing nothing keeps the default prompt, which can then improve with plugin updates.
-            ilLearningPageAssistantPlugin::storePrompt($field, $value === ilLearningPageAssistantPlugin::defaultPrompt($field) ? '' : $value, $settings);
+            ilLearningPageAssistantPlugin::storePrompt($field, $value);
         }
         if (!$values) {
             return ['failure', $this->txt('config_session_invalid')];
@@ -2117,7 +2242,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             return ['failure', sprintf($this->txt('config_prompt_too_long'), self::PROMPT_LIMIT)];
         }
         $analysis = trim($analysis);
-        ilLearningPageAssistantPlugin::storePrompt('level_prompt', $analysis === ilLearningPageAssistantPlugin::defaultPrompt('level_prompt') ? '' : $analysis, $settings);
+        ilLearningPageAssistantPlugin::storePrompt('level_prompt', $analysis);
         return ['success', $this->txt('config_level_prompt_saved')];
     }
 
@@ -2163,13 +2288,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         return ['success', sprintf($this->txt('config_level_saved'), $name)];
     }
 
-    private function resetLevels(): array
-    {
-        ilLearningPageAssistantPlugin::storePrompt('level_prompt', '');
-        ilLearningPageAssistantPlugin::saveLevels(null);
-        return ['success', $this->txt('config_levels_reset_done')];
-    }
-
     private function saveGeneral(ilSetting $settings, array $body): array
     {
         $settings->set('learner_chat_enabled', ($body['learner_chat_enabled'] ?? '') === '1' ? '1' : '0');
@@ -2198,16 +2316,19 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             if (!isset($labels[$field])) {
                 continue;
             }
-            $value = trim(ilLearningPageAssistantPlugin::storedPrompt($field, $settings));
-            $value = $e($value !== '' ? $value : ilLearningPageAssistantPlugin::defaultPrompt($field));
+            $value = $e(trim(ilLearningPageAssistantPlugin::storedPrompt($field)));
             $limit = self::PROMPT_LIMIT;
             $areas = implode(' · ', $promptAreas[$field] ?? []);
+            $status = ilLearningPageAssistantPromptStore::status($field);
+            $areas .= $status === ilLearningPageAssistantPromptStore::STATUS_MANUAL
+                || ilLearningPageAssistantPromptStore::language() === ilLearningPageAssistantPromptStore::sourceLanguage()
+                ? '' : ' · ' . $t('config_language_state_' . $status);
             $promptForms[$field] = <<<HTML
                 <details class="form-group">
                 <summary>{$t($label)} <small>{$areas}</small></summary>
                 <form method="post" action="{$action}" style="{$box}">
                     <input type="hidden" name="csrf" value="{$token}">
-                    <h4 style="{$boxHeading}"><label for="xlpa-{$field}" style="font-weight:600;margin:0">{$t($label)}</label></h4>
+                    <h4 style="{$boxHeading}"><label for="xlpa-{$field}" style="font-weight:600;margin:0">{$t($label)}</label>{$this->promptState($t, $field)}</h4>
                     <p class="help-block">{$t($label . '_info')}</p>
                     <div class="form-group">
                         <textarea class="form-control" id="xlpa-{$field}" name="{$field}" rows="{$rows}" maxlength="{$limit}">{$value}</textarea>
@@ -2310,7 +2431,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 </form>
                 HTML;
         }
-        $analysisPrompt = $e(ilLearningPageAssistantPlugin::prompt('level_prompt'));
+        $analysisPrompt = $e(trim(ilLearningPageAssistantPlugin::storedPrompt('level_prompt')));
         $promptLimit = self::PROMPT_LIMIT;
         $sections = [];
         $sections['connection'] = $section === 'connection' ? $this->renderConnections($e, $t, $box, $action, $token, $settings) : '';
@@ -2442,7 +2563,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             <form method="post" action="{$action}" style="{$box}">
                 <input type="hidden" name="csrf" value="{$token}">
                 <div class="form-group">
-                    <label for="xlpa-level_prompt">{$t('config_prompt_level')}</label>
+                    <label for="xlpa-level_prompt">{$t('config_prompt_level')}</label>{$this->promptState($t, 'level_prompt')}
                     <p class="help-block">{$t('config_prompt_level_info')}</p>
                     <textarea class="form-control" id="xlpa-level_prompt" name="level_prompt" rows="6" maxlength="{$promptLimit}">{$analysisPrompt}</textarea>
                 </div>
@@ -2451,11 +2572,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             <h3>{$t('config_level_list')}</h3>
             <p class="help-block">{$t('config_level_list_info')}</p>
             {$levelRows}
-            <form method="post" action="{$action}">
-                <input type="hidden" name="csrf" value="{$token}">
-                <button class="btn btn-default" name="cmd[resetLevels]" type="submit">{$t('config_levels_reset')}</button>
-                <span class="help-block" style="display:inline">{$t('config_levels_reset_info')}</span>
-            </form>
             HTML;
         $sections['general'] = <<<HTML
             <h2>{$t('config_tab_general')}</h2>
@@ -2537,7 +2653,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if ($languages === []) {
             return '';
         }
-        $current = $DIC->language()->getLangKey();
+        $current = ilLearningPageAssistantPromptStore::language();
         $options = '';
         foreach ($languages as $language) {
             $name = $DIC->language()->txt('meta_l_' . $language);
