@@ -4090,7 +4090,8 @@ class ilLearningPageAssistantChatGUI
                 }
                 $parent = (int) $DIC->repositoryTree()->getParentId((int) $entry['ref_id']);
                 $files[] = ['ref' => (int) $entry['ref_id'], 'title' => $file->getTitle(), 'name' => $file->getFileName(),
-                    'size' => $file->getFileSize(), 'place' => $parent > 0 ? ilObject::_lookupTitle(ilObject::_lookupObjId($parent)) : ''];
+                    'size' => $file->getFileSize(), 'place' => $parent > 0 ? ilObject::_lookupTitle(ilObject::_lookupObjId($parent)) : '',
+                    'icon' => (string) ilObject::_getIcon($file->getId(), 'small', 'file')];
                 if (count($files) >= 20) {
                     break;
                 }
@@ -4106,8 +4107,8 @@ class ilLearningPageAssistantChatGUI
     private const ILIAS_CONTAINERS = ['cat', 'crs', 'grp', 'fold'];
 
     /**
-     * "Magazin": a place of the repository (default: its root) with the way to it, the containers in it the user may
-     * read, and its PDF and Word files the user may read.
+     * "Datei aus Magazin": a place of the repository (default: its root) as a node of a tree, the containers in it the
+     * user may read, and its PDF and Word files the user may read; with the icons of ILIAS.
      */
     private function iliasBrowse(array $body): never
     {
@@ -4119,21 +4120,22 @@ class ilLearningPageAssistantChatGUI
             $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('ws_ilias_search_failed')]);
         }
         try {
-            $path = array_map(static fn(array $node): array => ['ref' => (int) $node['child'],
-                'title' => (int) $node['child'] === ROOT_FOLDER_ID ? ilLearningPageAssistantPlugin::text('ws_source_repository') : (string) $node['title']],
-                $tree->getPathFull($ref, ROOT_FOLDER_ID));
+            $icon = static fn(int $objId, string $type): string => (string) ilObject::_getIcon($objId, 'small', $type);
+            $node = ['ref' => $ref, 'title' => $ref === ROOT_FOLDER_ID ? ilLearningPageAssistantPlugin::text('ws_ilias_repository')
+                : ilObject::_lookupTitle(ilObject::_lookupObjId($ref)), 'icon' => $icon(ilObject::_lookupObjId($ref), $ref === ROOT_FOLDER_ID ? 'root' : ilObject::_lookupType($ref, true))];
             $folders = [];
             $files = [];
             foreach ($tree->getChilds($ref, 'title') as $child) {
                 $childRef = (int) $child['child'];
                 if (in_array($child['type'], self::ILIAS_CONTAINERS, true)) {
                     if ($DIC->access()->checkAccess('read', '', $childRef)) {
-                        $folders[] = ['ref' => $childRef, 'title' => (string) $child['title']];
+                        $folders[] = ['ref' => $childRef, 'title' => (string) $child['title'], 'icon' => $icon((int) $child['obj_id'], (string) $child['type'])];
                     }
                 } elseif ($child['type'] === 'file' && count($files) < 100) {
                     $file = self::readableIliasFile($childRef);
                     if ($file !== null && in_array(strtolower($file->getFileExtension()), self::ILIAS_FILE_FORMATS, true)) {
-                        $files[] = ['ref' => $childRef, 'title' => $file->getTitle(), 'name' => $file->getFileName(), 'size' => $file->getFileSize(), 'place' => ''];
+                        $files[] = ['ref' => $childRef, 'title' => $file->getTitle(), 'name' => $file->getFileName(), 'size' => $file->getFileSize(),
+                            'place' => '', 'icon' => $icon((int) $child['obj_id'], 'file')];
                     }
                 }
             }
@@ -4141,7 +4143,7 @@ class ilLearningPageAssistantChatGUI
             ilLearningPageAssistantLog::error('LearningPageAssistant ilias_browse: ' . $error::class . ' ' . $error->getMessage());
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('ws_ilias_search_failed')]);
         }
-        $this->respond(200, ['ref' => $ref, 'path' => $path, 'folders' => $folders, 'files' => $files]);
+        $this->respond(200, ['node' => $node, 'folders' => $folders, 'files' => $files]);
     }
 
     /** The file object of ILIAS behind a reference, if the user may read it and it is not in the trash; else null. */

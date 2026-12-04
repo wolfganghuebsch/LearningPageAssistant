@@ -1509,7 +1509,8 @@ ws_ilias_search#:#Suchen
 ws_ilias_searching#:#Ich suche …
 ws_ilias_none#:#Keine PDF- oder Word-Datei gefunden, die du lesen darfst.
 ws_ilias_search_failed#:#Die Suche in ILIAS hat nicht geklappt.
-ws_source_file#:#Datei
-ws_source_repository#:#Magazin
-ws_source_search#:#Suche
+ws_source_file#:#Neue Datei hochladen
+ws_source_repository#:#Datei aus Magazin
+ws_source_search#:#Datei suchen
 ws_ilias_folder_empty#:#Hier liegen keine Ordner und keine PDF- oder Word-Dateien, die du lesen darfst.
+ws_ilias_repository#:#Magazin

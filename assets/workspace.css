@@ -1160,26 +1160,24 @@ body.lpa-prefs-active .lpa-preview {
     content: " ▾";
 }
 
-/* The ways to the document as tabs: file of the computer, repository of ILIAS, search of ILIAS. */
+/* The ways to the document as links in a row, as in the file dialog of ILIAS: the chosen one plain, the others links. */
 .lpa-source-tabs {
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
-    gap: 0.25rem;
+    gap: 0.25rem 1.5rem;
     margin-top: 0.75rem;
+    padding-bottom: 0.5rem;
     border-bottom: 1px solid #d5dde5;
 }
 .lpa-source-tabs .lpa-source-tab {
-    padding: 0.35rem 0.8rem;
-    border: 1px solid transparent;
-    border-bottom: 0;
-    border-radius: 4px 4px 0 0;
-    text-decoration: none;
+    padding: 0;
+    text-decoration: underline;
 }
 .lpa-source-tabs .lpa-source-tab.active {
-    margin-bottom: -1px;
-    background: #fff;
-    border-color: #d5dde5;
-    font-weight: 600;
+    color: inherit;
+    text-decoration: none;
+    cursor: default;
 }
 .lpa-source-panel {
     width: 100%;
@@ -1190,15 +1188,44 @@ body.lpa-prefs-active .lpa-preview {
 .lpa-source-panel[data-source="file"] {
     text-align: center;
 }
-.lpa-ilias-path {
-    margin-bottom: 0.35rem;
-    font-size: 0.85rem;
-}
-.lpa-ilias-path .lpa-ilias-step,
-.lpa-ilias-results .lpa-ilias-folder {
+/* "Datei aus Magazin" as a tree with the icons of ILIAS. */
+.lpa-ilias-tree,
+.lpa-ilias-tree ul {
+    margin: 0;
     padding: 0;
+    list-style: none;
+}
+.lpa-ilias-tree ul {
+    padding-left: 1.25rem;
+}
+.lpa-ilias-tree li {
+    padding: 0.1rem 0;
+}
+.lpa-ilias-tree .lpa-ilias-node,
+.lpa-ilias-file {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0;
+    color: inherit;
     white-space: normal;
     text-align: left;
+}
+.lpa-ilias-caret::before {
+    content: "›";
+    display: inline-block;
+    width: 0.8rem;
+    transition: transform 0.15s;
+}
+.lpa-ilias-tree [aria-expanded="true"] > .lpa-ilias-node .lpa-ilias-caret::before {
+    transform: rotate(90deg);
+}
+.lpa-ilias-icon {
+    width: 1.1rem;
+    height: 1.1rem;
+}
+.lpa-ilias-tree .lpa-ilias-file {
+    margin-left: 1.15rem;
 }
 .lpa-ilias-search {
     display: flex;
