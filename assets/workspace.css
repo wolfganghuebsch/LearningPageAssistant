@@ -1118,3 +1118,44 @@ body.lpa-prefs-active .lpa-preview {
     white-space: normal;
     flex-shrink: 0;
 }
+
+/* "Didaktische Tools": the entries open below the button while the pointer is on it, the keyboard focus is in it or
+   after a click (touch screens), over the chat. */
+.lpa-tools {
+    position: relative;
+}
+.lpa-tools-menu {
+    display: none;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 20;
+    min-width: 14rem;
+    flex-direction: column;
+    gap: 0.15rem;
+    padding: 0.3rem;
+    background: #fff;
+    border: 1px solid #d5dde5;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+.lpa-tools:hover .lpa-tools-menu,
+.lpa-tools:focus-within .lpa-tools-menu,
+.lpa-tools.lpa-tools-open .lpa-tools-menu {
+    display: flex;
+}
+.lpa-tools-menu .lpa-tools-entry {
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+    font-size: 0.8rem;
+    padding: 0.3rem 0.5rem;
+    border: 0;
+}
+.lpa-tools-menu .lpa-tools-entry:hover,
+.lpa-tools-menu .lpa-tools-entry:focus {
+    background: #eef3f8;
+}
+.lpa-tools-toggle::after {
+    content: " ▾";
+}

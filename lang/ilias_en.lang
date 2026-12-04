@@ -1510,3 +1510,4 @@ chain_block_recognition#:#Recognise building blocks on the page
 chain_template_check#:#Check after “Apply sample page”
 config_prompt_accordion_question_rules#:#Questions in accordions (self-test, flashcards)
 config_prompt_accordion_question_rules_info#:#Applies to self-test and flashcards: how the question stands in the closed entry and what shows only when it is opened. Stands once here and belongs to both chains.
+ws_tools_blocks#:#Choose building blocks …

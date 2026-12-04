@@ -755,12 +755,35 @@
             cell.append(button(t("ws_individual_button"), "btn-default lpa-perspective", () => chooseIndividual()));
             group.append(cell);
         }
-        // "Didaktische Tools": interactive exercises, removing them and showing or hiding the solutions. Not every page
-        // needs them, so they have a button of their own instead of being part of "Optimieren".
+        // "Didaktische Tools": interactive exercises, a graphic, removing them and showing or hiding the solutions. Not
+        // every page needs them, so they have a button of their own; its entries open while the pointer is on it (or
+        // the keyboard focus is in it, or after a click on touch screens).
         {
             const cell = document.createElement("div");
-            cell.className = "lpa-perspective-cell lpa-cell-wide";
-            cell.append(button(t("ws_tools_button"), "btn-default lpa-perspective", () => chooseBlock()));
+            cell.className = "lpa-perspective-cell lpa-cell-wide lpa-tools";
+            const menu = document.createElement("div");
+            menu.className = "lpa-tools-menu";
+            menu.setAttribute("role", "menu");
+            const close = () => cell.classList.remove("lpa-tools-open");
+            const toggle = button(t("ws_tools_button"), "btn-default lpa-perspective lpa-tools-toggle",
+                () => cell.classList.toggle("lpa-tools-open"));
+            toggle.setAttribute("aria-haspopup", "menu");
+            const entries = [
+                [t("ws_tools_blocks"), () => chooseBlock()],
+                [t("ws_block_all"), () => optimize("interactive", documentChoice.interactive ?? "", true)],
+                [t("ws_graphic_button"), () => startGraphic()],
+                [t("ws_remove_interactive"), () => chooseRemoval()],
+                [t("ws_solutions_hide"), () => { message("user", t("ws_solutions_hide")); toggleSolutions("off"); }],
+                [t("ws_solutions_show"), () => { message("user", t("ws_solutions_show")); toggleSolutions("on"); }]
+            ];
+            for (const [label, handler] of entries) {
+                const entry = button(label, "btn-default lpa-tools-entry", () => { close(); handler(); });
+                entry.setAttribute("role", "menuitem");
+                menu.append(entry);
+            }
+            cell.addEventListener("mouseleave", close);
+            cell.addEventListener("focusout", event => { if (!cell.contains(event.relatedTarget)) close(); });
+            cell.append(toggle, menu);
             group.append(cell);
         }
         fillDocumentSelects();
@@ -1166,12 +1189,7 @@
     function showBlockChoices(present) {
         const selected = new Map();
         const item = message("assistant", t(present.size ? "ws_block_sync_question" : "ws_block_multi_question"), [
-            [t(present.size ? "ws_block_sync_apply" : "ws_block_apply_selected"), () => syncBlocks(selected, present), true],
-            [t("ws_block_all"), () => optimize("interactive", documentChoice.interactive ?? "", true), false],
-            [t("ws_graphic_button"), () => startGraphic(), false],
-            [t("ws_remove_interactive"), () => chooseRemoval(), false],
-            [t("ws_solutions_hide"), () => toggleSolutions("off"), false],
-            [t("ws_solutions_show"), () => toggleSolutions("on"), false]
+            [t(present.size ? "ws_block_sync_apply" : "ws_block_apply_selected"), () => syncBlocks(selected, present), true]
         ]);
         const actions = item.querySelector(".lpa-message-buttons");
         const apply = actions.querySelector("button");

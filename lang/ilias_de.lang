@@ -1510,3 +1510,4 @@ chain_block_recognition#:#Bausteine auf der Seite erkennen
 chain_template_check#:#Prüfung nach „Musterseite anwenden“
 config_prompt_accordion_question_rules#:#Fragen in Akkordeons (Selbsttest, Lernkarten)
 config_prompt_accordion_question_rules_info#:#Gilt für Selbsttest und Lernkarten: wie die Frage im geschlossenen Eintrag steht und was erst aufgeklappt zu sehen ist. Steht einmal hier und gehört zu beiden Ketten.
+ws_tools_blocks#:#Bausteine auswählen …
