@@ -336,8 +336,8 @@ ws_document_choice#:#Funktion
 ws_document_prompt#:#ohne Vorgabe
 docs_heading#:#Prompts der Schule
 docs_info#:#Benannte Prompts, die Lehrkräfte unter den angekreuzten Schaltflächen auswählen können. Ein Prompt kann eine Datei haben, etwa die Leitlinie SchuCu-BBS oder eine Operatorenliste; die KI erstellt daraus einmalig einen Prüfkatalog. Lehrkräfte sehen diese Prompts unter „Meine Prompts“ und können sie als eigenen Prompt kopieren und ändern.
-docs_own_heading#:#Eigene Prompts
-docs_own_info#:#Nur für dich sichtbar. Du wählst sie unter den angekreuzten Schaltflächen aus; sie gelten zusätzlich zum Prompt der Schaltfläche.
+docs_own_heading#:#Meine Prompts
+docs_own_info#:#Nur für dich sichtbar. Du findest sie unter „Individuell optimieren“ und kreuzt sie dort für eine Seite an. Lass sie im Chat von der KI entwickeln oder schreib sie selbst.
 docs_title#:#Name
 docs_checklist#:#Prüfkatalog
 docs_source#:#Quelle
@@ -362,7 +362,7 @@ docs_table_missing#:#Die Tabelle für Prompts fehlt. Bitte aktualisiere das Plug
 docs_prompt#:#Prompt
 docs_prompt_info#:#Was die KI zusätzlich zum Prompt der Schaltfläche tun soll. Bei einem Prompt mit Datei: wie der Prüfkatalog auf der Lernseite umgesetzt wird; leer bedeutet, dass Prüfangaben wie Operator oder Anforderungsbereich nicht für Lernende erscheinen.
 docs_school_heading#:#Prompts der Schule
-docs_school_info#:#Nur lesbar. Mit „Als meinen Prompt übernehmen“ legst du eine Kopie an, die du ändern kannst.
+docs_school_info#:#Nur lesbar: die Gestaltungsregeln, die Prompts der Schaltflächen und die benannten Prompts der Schule. Du kannst sie kopieren; einen benannten Prompt legst du mit „Als meinen Prompt übernehmen“ als eigenen an.
 docs_school_empty#:#Die Administration hat noch keine Prompts angelegt.
 docs_copy#:#Als meinen Prompt übernehmen
 docs_copy_of#:#Kopie eines Prompts der Schule
@@ -371,15 +371,8 @@ ws_document_prompt_own#:#Prompt
 ws_document_prompt_colleague#:#Prompt
 ws_document_school#:#Schule: %s
 ws_document_own#:#Mein Prompt: %s
-own_prompt_heading#:#Mein Prompt: meiner Sicht
-own_prompt_school#:#Prompt der Schule: meiner Sicht (aufklappen)
-own_prompt_info#:#Ergänzt den Prompt der Schule für die Schaltfläche „meiner Sicht“. Bleibt das Feld leer, gilt nur der Prompt der Schule.
-own_prompt_placeholder#:#z. B. Ich unterrichte Berufliche Informatik; bitte Aufgaben immer mit Bezug zur Ausbildungspraxis.
-own_prompt_save#:#Mein Prompt speichern
-own_prompt_too_long#:#Bitte verwende höchstens %d Zeichen.
 prefs_learned_heading#:#Gelernte Vorlieben
 docs_buttons#:#Wählbar unter
-docs_base_heading#:#Meine Prompt-Texte
 docs_new#:#Neuer Prompt
 docs_file_info#:#Optional: Aus einer Datei (PDF, Word oder Text) erstellt die KI einen Prüfkatalog. Ohne Datei genügt der Prompt.
 docs_name_buttons_required#:#Bitte gib einen Namen an und kreuze mindestens eine Schaltfläche an.
@@ -387,17 +380,12 @@ docs_prompt_required#:#Bitte schreibe einen Prompt oder wähle eine Datei.
 docs_no_source#:#Dieser Prompt hat keine Datei, aus der ein Prüfkatalog erstellt werden könnte.
 ws_document_prompt_learner#:#Prompt
 ws_document_prompt_interactive#:#Prompt
-prompts_intro_base#:#1. Prompt: Jede Schaltfläche (meiner Sicht, Kollegensicht, Schülersicht, Interaktiv machen) hat einen Auftrag an die KI, der immer gilt. Du bekommst eine Kopie des Prompts der Schule und kannst sie anpassen; die Kollegensicht bleibt für alle gleich.
-prompts_intro_choice#:#2. Prompt: Unter jeder Schaltfläche kannst du zusätzlich einen Prompt auswählen, etwa „BIF 2026“. Er ergänzt den Prompt. Steht dort „Prompt“, gilt nur dieser.
-prompts_intro_own#:#3. Eigene Prompts legst du links an. Mit den Häkchen bestimmst du, unter welchen Schaltflächen sie zur Auswahl stehen.
-docs_base_info#:#Der Prompt der Schule gilt immer. Deine Ergänzungen werden bei der jeweiligen Funktion daran angehängt.
+prompts_intro_base#:#1. Die Prompts der Schule (rechts) gelten für alle. Du kannst sie lesen und kopieren.
+prompts_intro_choice#:#2. Deine eigenen Prompts (links) kommen hinzu: Du kreuzt sie unter „Individuell optimieren“ für eine Seite an.
+prompts_intro_own#:#3. Mit „Mit der KI entwickeln“ entsteht ein Prompt im Gespräch. Die KI sagt dir auch, was eine Lernseite nicht kann, etwa Farben.
 docs_selectable#:#wählbar unter %s
 ws_document_button#:#Schaltfläche „%s“
-base_copy#:#nur Prompt der Schule
-base_adapted#:#mit deinen Ergänzungen
 base_fixed#:#für alle gleich, nicht änderbar
-base_reset#:#Ergänzungen löschen
-base_additions#:#Meine Ergänzungen
 prompt_copy#:#In die Zwischenablage kopieren
 prompt_copied#:#Kopiert ✓
 config_prompt_level#:#Prompt: Zielniveau-Analyse
@@ -627,9 +615,7 @@ config_effort_high#:#Hoch – gründlich, langsamer und teurer
 config_frame_media#:#Bilder, Fragen und Überleitungen in Lernmodulen hervorheben
 config_frame_media_info#:#Bilder bekommen einen dezenten Rahmen, ILIAS-Fragen einen eigenen Kasten mit farbigem Rand und Überleitungen (Textblöcke im Stil „Block“) einen sanft grauen, schwebenden Hintergrund ohne Rand. Das ändert nur die Darstellung in allen Lernmodulen, nicht den Inhalt der Seiten; ausgeschaltet sieht alles wieder aus wie vorher.
 ws_document_group_school#:#Systemvorgaben
-ws_document_group_own#:#Eigene Funktionen
 ws_document_base_school#:#Standard
-ws_document_base_own#:#Standard (mit meinen Ergänzungen)
 ws_style_Block#:#Überleitung
 design_title#:#Gestaltungsregeln der Schule
 design_fixed#:#gilt für alle Seiten · nur in der Administration änderbar
@@ -1220,7 +1206,6 @@ ws_check_change#:#„%s“ → „%s“
 ws_base_function_own#:#Lernziel und Lernweg schärfen
 ws_base_function_colleague#:#Ohne Einweisung einsetzbar machen
 ws_base_function_learner#:#Verständlichkeit für Lernende prüfen
-ws_base_function_personal#:#%s (mit meinen Ergänzungen)
 config_checks_kind#:#Art
 config_checks_kind_info#:#Eine Prüfung sucht nur kleine Fehler und schlägt kleine Ersetzungen vor. Ein Teil einer Sicht überarbeitet die Seite; im Chat steht er unter seiner Sicht, und die angehakten Teile ersetzen dort den ganzen Standard-Prompt der Sicht. Die Art der mitgelieferten Einträge ist fest.
 config_checks_kind_check#:#Prüfung (kleine Korrekturen)
@@ -1511,3 +1496,26 @@ chain_template_check#:#Prüfung nach „Musterseite anwenden“
 config_prompt_accordion_question_rules#:#Fragen in Akkordeons (Selbsttest, Lernkarten)
 config_prompt_accordion_question_rules_info#:#Gilt für Selbsttest und Lernkarten: wie die Frage im geschlossenen Eintrag steht und was erst aufgeklappt zu sehen ist. Steht einmal hier und gehört zu beiden Ketten.
 ws_tools_blocks#:#Bausteine auswählen …
+ws_own_prompts_heading#:#Meine Prompts
+own_prompt_addition_title#:#Meine Ergänzung: %s
+docs_workshop_button#:#Mit der KI entwickeln
+docs_workshop_improve#:#Mit der KI weiterentwickeln
+ws_workshop_start#:#Beschreibe mir, was dein Prompt auf einer Lernseite bewirken soll, zum Beispiel: „Erkläre alle Fachbegriffe in einem Merksatz am Ende jedes Abschnitts.“ Ich frage nach, wenn etwas unklar ist, und sage dir, falls eine Lernseite etwas nicht kann.
+ws_workshop_improve_start#:#Was soll an diesem Prompt anders werden?
+ws_workshop_working#:#Ich arbeite am Prompt …
+ws_workshop_cancel#:#Abbrechen
+ws_workshop_cancelled#:#In Ordnung, ich habe nichts gespeichert.
+ws_workshop_try#:#Speichern und an dieser Seite ausprobieren
+ws_workshop_save#:#Nur speichern
+ws_workshop_proposal#:#Vorschlag „%s“:
+ws_workshop_change_hint#:#Wenn du etwas ändern willst, schreib es mir unten.
+ws_workshop_saved#:#„%s“ steht jetzt unter „Meine Prompts“. Für eine Seite kreuzt du ihn unter „Individuell optimieren“ an.
+ws_workshop_failed#:#Die KI konnte den Prompt gerade nicht entwickeln.
+config_prompt_prompt_workshop#:#Prompt-Werkstatt („Mit der KI entwickeln“)
+config_prompt_prompt_workshop_info#:#Gilt für „Mit der KI entwickeln“ unter „Meine Prompts“: wie die KI im Chat mit der Lehrkraft einen eigenen Prompt entwickelt, was eine Lernseite kann und was nicht, und in welchem Format sie antwortet.
+config_prompt_own_prompt_scope#:#Eigener Prompt der Lehrkraft
+config_prompt_own_prompt_scope_info#:#Steht vor dem eigenen Prompt, den die Lehrkraft unter „Individuell optimieren“ angekreuzt hat.
+config_prompt_request_feasibility#:#Nicht umsetzbare Wünsche melden
+config_prompt_request_feasibility_info#:#Gilt für Aufträge aus dem Chat und für eigene Prompts: Was sich mit den Blöcken einer Lernseite nicht umsetzen lässt (etwa Farben), lässt die KI weg und nennt es der Lehrkraft mit einer Alternative.
+chain_prompt_workshop#:#Prompt-Werkstatt: Gespräch
+config_trace_phase_prompt_workshop#:#Prompt-Werkstatt

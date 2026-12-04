@@ -945,18 +945,14 @@
     function fillDocumentSelects() {
         for (const [perspective, select] of Object.entries(documentSelects)) {
             const documents = config.documents?.[perspective] ?? [];
-            // The names match the prompt boxes: the prompt of the button alone, or together with a standard.
-            // Grouped instead of a prefix before every name: the prompts of the school and the teacher's own prompts.
-            const groups = [["school", "ws_document_group_school"], ["own", "ws_document_group_own"]].map(([scope, key]) => {
-                const items = documents.filter(item => (item.scope === "own" ? "own" : "school") === scope);
-                if (!items.length) return null;
+            // The prompt of the button alone, or together with a named prompt of the school.
+            const groups = [];
+            if (documents.length) {
                 const group = document.createElement("optgroup");
-                group.label = t(key);
-                group.append(...items.map(item => new Option(item.title, item.scope + ":" + item.id)));
-                return group;
-            }).filter(Boolean);
-            // The first entry says whose base prompt applies: the school's or the teacher's own version.
-            const base = (config.personalBase ?? []).includes(perspective) ? "ws_document_base_own" : "ws_document_base_school";
+                group.label = t("ws_document_group_school");
+                group.append(...documents.map(item => new Option(item.title, item.scope + ":" + item.id)));
+                groups.push(group);
+            }
             // Under "make interactive" the solutions can also be shown or hidden directly (no AI, see toggleSolutions).
             if (perspective === "interactive") {
                 const actions = document.createElement("optgroup");
@@ -964,7 +960,7 @@
                 actions.append(new Option(t("ws_solutions_hide"), "action:off"), new Option(t("ws_solutions_show"), "action:on"));
                 groups.push(actions);
             }
-            select.replaceChildren(new Option(t(base), ""), ...groups);
+            select.replaceChildren(new Option(t("ws_document_base_school"), ""), ...groups);
             if (!documents.some(item => item.scope + ":" + item.id === documentChoice[perspective])) documentChoice[perspective] = "";
             select.value = documentChoice[perspective];
         }
@@ -1103,6 +1099,7 @@
         if (step.kind === "graphic") return t("ws_graphic_step");
         if (step.chain) return step.chain.map(entry => stepName(entry.perspective)).join(" + ");
         if (step.perspective) return stepName(step.perspective);
+        if (step.documentScope === "own") return promptLabel(OWN_PROMPT, "own:" + step.document);
         return "„" + step.request + "“";
     }
 
@@ -1442,12 +1439,12 @@
             choice(check.title, check.key);
         }
         // 3. The base perspectives with their parts, then the teacher's own text of the perspective and every named
-        //    prompt assigned to the button (school prompts, own prompts and prompt combinations), each a step of its own.
+        //    prompt of the school assigned to the button, each a step of its own.
         for (const perspective of CHAIN) {
             heading(t("ws_perspective_" + perspective), perspective);
             const parts = (config.checks ?? []).filter(entry => entry.kind === perspective && !offered.has(entry.key));
             for (const part of parts) choice(part.title, part.key, true);
-            const whole = (config.personalBase ?? []).includes(perspective) || !parts.length ? [""] : [];
+            const whole = !parts.length ? [""] : [];
             for (const documentId of [...whole, ...(config.documents?.[perspective] ?? []).map(entry => entry.scope + ":" + entry.id)]) {
                 const id = perspective + "|" + documentId;
                 const label = document.createElement("label");
@@ -1462,7 +1459,24 @@
                 target.append(label);
             }
         }
-        // 4. Model solutions, always at the bottom: they collect the solutions at the end of the page under "Lösungen".
+        // 4. The teacher's own prompts ("Meine Prompts"), each a step of its own; they are offered only here.
+        if (config.ownPrompts?.length) {
+            heading(t("ws_own_prompts_heading"), "own");
+            for (const own of config.ownPrompts) {
+                const documentId = "own:" + own.id;
+                const label = document.createElement("label");
+                label.className = "lpa-block-choice";
+                const checkbox = document.createElement("input");
+                checkbox.type = "checkbox";
+                checkbox.addEventListener("change", () => {
+                    checkbox.checked ? promptSteps.set(documentId, { block: OWN_PROMPT, document: documentId }) : promptSteps.delete(documentId);
+                    update();
+                });
+                label.append(checkbox, document.createTextNode(own.title));
+                target.append(label);
+            }
+        }
+        // 5. Model solutions, always at the bottom: they collect the solutions at the end of the page under "Lösungen".
         const solutions = MODEL_SOLUTION_MODES.filter(mode => !offered.has("solution_" + mode));
         if (solutions.length) {
             heading(t("ws_model_solution_heading"), "solution");
@@ -1547,8 +1561,12 @@
         templateButton.textContent = templateStep().label;
     }
 
-    /* The name of a step of the list: a perspective or a building block. */
-    const stepName = block => t(block.startsWith("block_") ? "ws_" + block : "ws_perspective_" + block);
+    /* An own prompt of the teacher ("Meine Prompts") as a step: it runs on its own, without a perspective. */
+    const OWN_PROMPT = "own_prompt";
+
+    /* The name of a step of the list: a perspective, a building block or an own prompt. */
+    const stepName = block => block === OWN_PROMPT ? t("ws_own_prompts_heading")
+        : t(block.startsWith("block_") ? "ws_" + block : "ws_perspective_" + block);
 
     /* The prompt of a step: the ticked parts of a perspective by name, otherwise the prompt chosen for it. */
     const stepLabel = ({ block, document, aspects, documents }) => [
@@ -1566,9 +1584,11 @@
     function mergeSteps(steps) {
         const merged = new Map();
         for (const step of steps) {
-            const current = merged.get(step.block);
+            // Own prompts run one by one, each as a request of its own.
+            const key = step.block === OWN_PROMPT ? OWN_PROMPT + "|" + step.document : step.block;
+            const current = merged.get(key);
             if (!current) {
-                merged.set(step.block, { ...step, documents: [] });
+                merged.set(key, { ...step, documents: [] });
                 continue;
             }
             if (step.document) {
@@ -1733,7 +1753,7 @@
                 : after ? () => run(t("ws_model_solution_working"), after) : null);
             return;
         }
-        if (selection.length === 1 && announce) {
+        if (selection.length === 1 && announce && selection[0].block !== OWN_PROMPT) {
             optimize(selection[0].block, selection[0].document);
             return;
         }
@@ -1746,7 +1766,7 @@
             improveSelected(selection, level, after);
             return;
         }
-        const first = selection[0].block;
+        const first = selection.find(({ block }) => block !== OWN_PROMPT)?.block ?? "own";
         chooseTargetLevel(t("ws_perspective_" + first + "_request"), first, { selection, after });
     }
 
@@ -1842,14 +1862,14 @@
      * teacher's own version of it. Building blocks keep "Standard".
      */
     function promptLabel(perspective, documentId) {
-        const item = documentId ? (config.documents?.[perspective] ?? []).find(entry => entry.scope + ":" + entry.id === documentId) : null;
-        if (item) return t(item.scope === "own" ? "ws_document_own" : "ws_document_school", item.title);
-        const personal = (config.personalBase ?? []).includes(perspective);
-        if (CHAIN.includes(perspective)) {
-            const name = t("ws_base_function_" + perspective);
-            return personal ? t("ws_base_function_personal", name) : name;
+        if (perspective === OWN_PROMPT) {
+            const own = (config.ownPrompts ?? []).find(entry => "own:" + entry.id === documentId);
+            return t("ws_document_own", own?.title ?? "");
         }
-        return t(personal ? "ws_document_base_own" : "ws_document_base_school");
+        const item = documentId ? (config.documents?.[perspective] ?? []).find(entry => entry.scope + ":" + entry.id === documentId) : null;
+        if (item) return t("ws_document_school", item.title);
+        if (CHAIN.includes(perspective)) return t("ws_base_function_" + perspective);
+        return t("ws_document_base_school");
     }
 
     /* The perspectives that "all one after another" runs, each with the prompt chosen below its button. */
@@ -1946,7 +1966,7 @@
         };
         return request({
             action: "optimize_page", target: config.refId, pageId: config.pageId, version: page.version,
-            token: draftToken || undefined, request: requestText, perspective: perspective || undefined,
+            token: draftToken || undefined, request: requestText, perspective: perspective && perspective !== OWN_PROMPT ? perspective : undefined,
             targetLevel: level || storedLevel() || undefined,
             document: documentId ? Number(documentId.split(":")[1]) : undefined,
             documentScope: documentId ? documentId.split(":")[0] : undefined,
@@ -2098,6 +2118,78 @@
                 item.insertBefore(image, item.querySelector(".lpa-message-buttons"));
                 log.scrollTop = log.scrollHeight;
             }
+        });
+    }
+
+    /*
+     * "Mit der KI entwickeln" (Meine Prompts): the AI develops an own prompt with the teacher in the chat, says what a
+     * learning page cannot do and writes the prompt (see ilLearningPageAssistantChatGUI::promptWorkshop()). While the
+     * dialog runs, every message of the teacher goes to it. The result is saved as an own prompt, a given one
+     * (existing) is changed; "save and try" runs it on this page right away.
+     */
+    let workshopDialog = null;
+
+    function startWorkshop(existing = null) {
+        setPrefsOpen(false);
+        if (graphicDialog) graphicDialog = null;
+        workshopDialog = { turns: [], draft: existing ? { title: existing.title, prompt: existing.prompt } : null, id: existing?.id ?? null,
+            checklist: existing?.checklist ?? "" };
+        message("user", existing ? t("docs_workshop_improve") + ": " + existing.title : t("docs_workshop_button"));
+        message("assistant", t(existing ? "ws_workshop_improve_start" : "ws_workshop_start"), [[t("ws_workshop_cancel"), endWorkshop, false]]);
+        awaitAnswer(true);
+    }
+
+    function endWorkshop() {
+        workshopDialog = null;
+        awaitAnswer(false);
+        message("assistant", t("ws_workshop_cancelled"));
+    }
+
+    function workshopTurn(text) {
+        awaitAnswer(false);
+        workshopDialog.turns.push({ role: "teacher", text });
+        // Old buttons of the dialog would act on an earlier draft.
+        log.querySelectorAll(".lpa-workshop .lpa-message-buttons").forEach(row => row.remove());
+        run(t("ws_workshop_working"), async () => {
+            let result;
+            try {
+                result = await request({ action: "prompt_workshop", dialog: workshopDialog.turns, draft: workshopDialog.draft ?? undefined });
+            } catch (error) {
+                // A failed turn is not part of the dialog; the teacher can simply write again.
+                workshopDialog?.turns.pop();
+                throw error;
+            }
+            workshopDialog.turns.push({ role: "assistant", text: result.reply + (result.prompt ? "\n" + result.prompt : "") });
+            if (result.prompt) workshopDialog.draft = { title: result.title || t("own_prompt_default_title"), prompt: result.prompt };
+            const answers = result.options ?? [];
+            const buttons = [
+                ...(result.prompt ? [[t("ws_workshop_try"), () => saveWorkshop(true), true], [t("ws_workshop_save"), () => saveWorkshop(false), false]] : []),
+                ...answers.map((answer, index) => [answer, () => { message("user", answer); workshopTurn(answer); }, !result.prompt && index === 0]),
+                [t("ws_workshop_cancel"), endWorkshop, false]
+            ];
+            const text = result.prompt ? result.reply + "\n\n" + t("ws_workshop_proposal", workshopDialog.draft.title) + "\n" + result.prompt
+                + "\n\n" + t("ws_workshop_change_hint") : result.reply;
+            const item = message("assistant", text, buttons, result.prompt ? [workshopDialog.draft.title] : []);
+            item.classList.add("lpa-workshop");
+            remember("assistant", text);
+            awaitAnswer(true);
+        });
+    }
+
+    /* Saves the developed prompt as an own prompt (a new one, or the one the dialog started from); try: run it on this page. */
+    function saveWorkshop(tryIt) {
+        const draft = workshopDialog?.draft;
+        if (!draft) return;
+        const { id, checklist } = workshopDialog;
+        workshopDialog = null;
+        awaitAnswer(false);
+        run(t("ws_working"), async () => {
+            const result = await request(id ? { action: "docs_update", id, title: draft.title, prompt: draft.prompt, checklist }
+                : { action: "docs_create", title: draft.title, prompt: draft.prompt });
+            renderDocuments(result);
+            message("assistant", t("ws_workshop_saved", draft.title), [], [draft.title]);
+            const saved = (result.items ?? []).find(item => id ? item.id === id : item.title === draft.title && item.prompt === draft.prompt);
+            if (tryIt && saved) setTimeout(() => optimizeSelected([{ block: OWN_PROMPT, document: "own:" + saved.id }]), 0);
         });
     }
 
@@ -2789,7 +2881,7 @@
         const items = result.items ?? [];
         const school = result.school ?? [];
         if (result.choices) config.documents = result.choices;
-        if (result.base) config.personalBase = Object.entries(result.base).filter(([, entry]) => entry.own).map(([name]) => name);
+        config.ownPrompts = items.map(item => ({ id: item.id, title: item.title }));
         fillDocumentSelects();
         documentsSection.replaceChildren();
         schoolBox.replaceChildren();
@@ -2829,86 +2921,41 @@
             return copy;
         };
         const buttonNames = buttons => t("docs_selectable", buttons.map(name => "„" + t("ws_perspective_" + name) + "“").join(", "));
-        // Checkboxes for the buttons under which an entry can be chosen.
-        const buttonBoxes = chosen => {
-            const box = make("div", "lpa-docs-buttons");
-            box.append(make("small", "", t("docs_buttons")));
-            const inputs = [];
-            for (const name of ["own", "colleague", "learner", "interactive", ...BLOCKS]) {
-                const label = make("label");
-                const input = document.createElement("input");
-                input.type = "checkbox";
-                input.value = name;
-                input.checked = chosen.includes(name);
-                inputs.push(input);
-                label.append(input, " " + t("ws_perspective_" + name));
-                box.append(label);
-            }
-            box.values = () => inputs.filter(input => input.checked).map(input => input.value);
-            return box;
+        // A read-only prompt of the school in a card: to read and to copy.
+        const readCard = (title, preview, text, extra = []) => {
+            const card = make("details", "lpa-card");
+            const head = make("summary");
+            head.append(make("strong", "", title), make("small", "lpa-card-preview", preview));
+            const body = make("div", "lpa-card-body");
+            body.append(make("pre", "", text), copyButton(text), ...extra);
+            card.append(head, body);
+            return card;
         };
 
-        // The fixed base prompts of the four buttons, read-only.
-        // Base prompts: a copy of the school's prompt that the teacher can adapt; the colleague view stays fixed.
-        const base = make("div", "lpa-cards");
-        // The design rules of the school apply to every page; they can only be read here.
-        if (result.design) {
-            const card = make("details", "lpa-card");
-            const head = make("summary");
-            head.append(make("strong", "", t("design_title")), make("small", "lpa-card-preview", t("design_fixed")));
-            const body = make("div", "lpa-card-body");
-            body.append(make("p", "lpa-prefs-info", t("design_info")), make("pre", "", result.design), copyButton(result.design));
-            card.append(head, body);
-            base.append(card);
-        }
-        for (const [name, entry] of Object.entries(result.base ?? {})) {
-            const card = make("details", "lpa-card");
-            const head = make("summary");
-            head.append(make("strong", "", t("ws_document_button", t("ws_perspective_" + name))),
-                make("small", "lpa-card-preview", t(!entry.editable ? "base_fixed" : entry.own ? "base_adapted" : "base_copy")));
-            const body = make("div", "lpa-card-body");
-            // The school's prompt always applies; the teacher's additions follow it.
-            body.append(make("pre", "", entry.school), copyButton(entry.school));
-            if (entry.editable) {
-                const area = field("textarea", entry.own, t("base_additions"), 4);
-                body.append(make("strong", "", t("base_additions")), area,
-                    button(t("ws_save"), "btn-default btn-sm", () => documents("base_prompt_save", { button: name, text: area.value })));
-                if (entry.own) {
-                    body.append(button(t("base_reset"), "btn-link btn-sm", () => documents("base_prompt_save", { button: name, text: "" })));
-                }
-            }
-            card.append(head, body);
-            base.append(card);
-        }
-
-        // Named prompts of the school: readable, taken over as own copy with one click.
+        // Right: the prompts of the school, read-only. The design rules, the prompts of the buttons and the named
+        // prompts; a named prompt can be taken over as an own copy.
         const schoolList = make("div", "lpa-cards");
-        for (const item of school) {
-            const row = make("div", "lpa-card");
-            const details = make("details");
-            const head = make("summary");
-            head.append(make("strong", "", item.title), make("small", "lpa-card-preview", buttonNames(item.buttons)));
-            details.append(head,
-                make("small", "", t("docs_prompt")), make("pre", "", item.prompt));
-            if (item.checklist) details.append(make("small", "", t("docs_checklist")), make("pre", "", item.checklist));
-            details.append(copyButton(item.prompt));
-            row.append(details, button(t("docs_copy"), "btn-default btn-sm", () => documents("docs_copy", { id: item.id })));
-            schoolList.append(row);
+        if (result.design) schoolList.append(readCard(t("design_title"), t("design_fixed"), result.design));
+        for (const [name, text] of Object.entries(result.base ?? {})) {
+            if (text) schoolList.append(readCard(t("ws_document_button", t("ws_perspective_" + name)), t("base_fixed"), text));
         }
-        if (!school.length) schoolList.append(make("p", "lpa-prefs-info", t("docs_school_empty")));
+        for (const item of school) {
+            const extra = item.checklist ? [make("small", "", t("docs_checklist")), make("pre", "", item.checklist)] : [];
+            schoolList.append(readCard(item.title, buttonNames(item.buttons), item.prompt,
+                [...extra, button(t("docs_copy"), "btn-default btn-sm", () => documents("docs_copy", { id: item.id }))]));
+        }
 
-        // Own named prompts: fully editable.
+        // Left: the teacher's own prompts, fully editable; they are offered under "Individuell optimieren".
         const list = make("div", "lpa-cards");
         for (const item of items) {
             const card = make("details", "lpa-card");
             const head = make("summary");
-            head.append(make("strong", "", item.title), make("small", "lpa-card-preview", buttonNames(item.buttons)));
+            head.append(make("strong", "", item.title));
             const row = make("div", "lpa-card-body");
             card.append(head, row);
             const name = field("input", item.title, t("docs_title"));
-            const boxes = buttonBoxes(item.buttons);
-            const prompt = field("textarea", item.prompt, t("docs_prompt"), 4);
-            row.append(make("small", "", t("docs_title")), name, boxes, make("small", "", t("docs_prompt")), prompt);
+            const prompt = field("textarea", item.prompt, t("docs_prompt"), 5);
+            row.append(make("small", "", t("docs_title")), name, make("small", "", t("docs_prompt")), prompt);
             let checklist = null;
             if (item.checklist || item.source) {
                 checklist = field("textarea", item.checklist, t("docs_checklist"), 6);
@@ -2917,9 +2964,11 @@
                 row.append(make("small", "", t("docs_copy_of")));
             }
             row.append(button(t("prefs_save"), "btn-default btn-sm", () => documents("docs_update", {
-                id: item.id, title: name.value, prompt: prompt.value, buttons: boxes.values(),
-                checklist: checklist ? checklist.value : ""
+                id: item.id, title: name.value, prompt: prompt.value, checklist: checklist ? checklist.value : ""
             })));
+            // The AI develops the prompt further in the chat.
+            row.append(button(t("docs_workshop_improve"), "btn-default btn-sm", () => startWorkshop({ id: item.id, title: name.value, prompt: prompt.value,
+                checklist: checklist ? checklist.value : "" })));
             if (item.source) row.append(button(t("docs_rebuild"), "btn-default btn-sm", () => documents("docs_rebuild", { id: item.id })));
             row.append(copyButton(() => prompt.value));
             row.append(button(t("docs_delete"), "btn-link btn-sm", () => documents("docs_delete", { id: item.id })));
@@ -2927,21 +2976,21 @@
         }
         if (!items.length) list.append(make("p", "lpa-prefs-info", t("docs_own_empty")));
 
-        // A new named prompt, with an optional document for a checklist.
+        // A new own prompt: developed with the AI in the chat, or written by hand (optionally with a document for a checklist).
+        const workshop = button(t("docs_workshop_button"), "btn-primary btn-sm lpa-workshop-start", () => startWorkshop());
         const createCard = make("details", "lpa-card lpa-card-new");
         createCard.append(make("summary", "", "+ " + t("docs_new")));
         const create = make("div", "lpa-docs-upload lpa-card-body");
         createCard.append(create);
         const newName = field("input", "", t("docs_title"));
         newName.placeholder = t("docs_title");
-        const newBoxes = buttonBoxes(["own"]);
         const newPrompt = field("textarea", "", t("docs_prompt"), 3);
         newPrompt.placeholder = t("docs_prompt");
         const file = document.createElement("input");
         file.type = "file";
         file.accept = ".pdf,.docx,.txt,.md";
         file.setAttribute("aria-label", t("docs_file"));
-        create.append(newName, newBoxes, newPrompt, make("small", "", t("docs_file_info")), file,
+        create.append(newName, newPrompt, make("small", "", t("docs_file_info")), file,
             button(t("docs_upload"), "btn-primary btn-sm", () => {
                 if (file.files?.[0]) {
                     const payload = new FormData();
@@ -2949,16 +2998,14 @@
                     payload.append("contextRef", String(config.refId));
                     payload.append("title", newName.value);
                     payload.append("prompt", newPrompt.value);
-                    payload.append("buttons", newBoxes.values().join(","));
                     payload.append("document", file.files[0]);
                     documents(null, payload);
                 } else if (newPrompt.value.trim()) {
-                    documents("docs_create", { title: newName.value, prompt: newPrompt.value, buttons: newBoxes.values() });
+                    documents("docs_create", { title: newName.value, prompt: newPrompt.value });
                 }
             }));
 
-        documentsSection.append(make("h3", "", t("docs_base_heading")), make("p", "lpa-prefs-info", t("docs_base_info")), base,
-            make("h3", "", t("docs_own_heading")), make("p", "lpa-prefs-info", t("docs_own_info")), createCard, list);
+        documentsSection.append(make("h3", "", t("docs_own_heading")), make("p", "lpa-prefs-info", t("docs_own_info")), workshop, createCard, list);
         schoolBox.append(make("h3", "", t("docs_school_heading")), make("p", "lpa-prefs-info", t("docs_school_info")), schoolList);
         renderLevels(result.levels ?? [], result.levelPrompt ?? "", copyButton);
     }
@@ -3017,6 +3064,11 @@
         // While the graphic dialog runs, every message belongs to it (see startGraphic()).
         if (graphicDialog) {
             graphicTurn(text);
+            return;
+        }
+        // While an own prompt is developed, every message belongs to that dialog (see startWorkshop()).
+        if (workshopDialog) {
+            workshopTurn(text);
             return;
         }
         const intent = await chatIntent(text);

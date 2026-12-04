@@ -325,3 +325,21 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::POLISH_REMNANTS);
 ?>
+<#39>
+<?php
+// "Meine Prompts": own prompts run on their own under "Individuell optimieren" (chain "optimize_request" with the
+// prompt as data "documents"); a wish a learning page cannot do (e.g. colours) is named to the teacher; the AI
+// develops own prompts in the chat (chain "prompt_workshop"). The additions to the prompts of the buttons become own
+// prompts (when the teacher next opens the workspace), so the chains no longer take "personal_additions".
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['own_prompt_scope_prompt', 'request_feasibility_prompt', 'prompt_workshop_prompt']);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+ilLearningPageAssistantPromptSeed::addChains($ilDB, ['prompt_workshop']);
+ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_request', 'preferences',
+    ['type' => ilLearningPageAssistantChains::TYPE_TEXT, 'ref' => 'own_prompt_scope_prompt', 'if' => 'documents']);
+ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_request', 'own_prompt_scope_prompt',
+    ['type' => ilLearningPageAssistantChains::TYPE_DATA, 'ref' => 'documents', 'if' => '']);
+ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_request', 'documents',
+    ['type' => ilLearningPageAssistantChains::TYPE_TEXT, 'ref' => 'request_feasibility_prompt', 'if' => 'request']);
+ilLearningPageAssistantPromptSeed::removeFromChains($ilDB, 'personal_additions');
+?>

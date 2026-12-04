@@ -336,8 +336,8 @@ ws_document_choice#:#Function
 ws_document_prompt#:#without standard
 docs_heading#:#School prompts
 docs_info#:#Named prompts that teachers can choose under the ticked buttons. A prompt can have a file, such as a guideline or a list of operators; the AI derives a checklist from it once. Teachers see these prompts under "My prompts" and can copy and change them.
-docs_own_heading#:#Own prompts
-docs_own_info#:#Visible only to you. You choose them under the ticked buttons; they apply in addition to the prompt of the button.
+docs_own_heading#:#My prompts
+docs_own_info#:#Visible only to you. You find them under “Optimize individually” and tick them there for a page. Let the AI develop them in the chat or write them yourself.
 docs_title#:#Name
 docs_checklist#:#Checklist
 docs_source#:#Source
@@ -362,7 +362,7 @@ docs_table_missing#:#The table for prompts is missing. Please update the plugin 
 docs_prompt#:#Prompt
 docs_prompt_info#:#What the AI should do in addition to the prompt of the button. For a prompt with a file: how the checklist is applied; empty means check details such as operator or requirement level are not shown to learners.
 docs_school_heading#:#School prompts
-docs_school_info#:#Read-only. "Take over as my prompt" creates a copy you can change.
+docs_school_info#:#Read only: the design rules, the prompts of the buttons and the named prompts of the school. You can copy them; with “Take over as my prompt” a named prompt becomes one of your own.
 docs_school_empty#:#The administration has not created any prompts yet.
 docs_copy#:#Take over as my prompt
 docs_copy_of#:#Copy of a school prompt
@@ -371,15 +371,8 @@ ws_document_prompt_own#:#Prompt
 ws_document_prompt_colleague#:#Prompt
 ws_document_school#:#School: %s
 ws_document_own#:#My prompt: %s
-own_prompt_heading#:#My prompt: my view
-own_prompt_school#:#School prompt: my view (expand)
-own_prompt_info#:#Adds to the school prompt for the button "my view". If the field stays empty, only the school prompt applies.
-own_prompt_placeholder#:#e.g. I teach vocational computer science; please relate tasks to training practice.
-own_prompt_save#:#Save my prompt
-own_prompt_too_long#:#Please use at most %d characters.
 prefs_learned_heading#:#Learned preferences
 docs_buttons#:#Selectable under
-docs_base_heading#:#My prompt texts
 docs_new#:#New prompt
 docs_file_info#:#Optional: the AI derives a checklist from a file (PDF, Word or text). Without a file the prompt is enough.
 docs_name_buttons_required#:#Please enter a name and tick at least one button.
@@ -387,17 +380,12 @@ docs_prompt_required#:#Please write a prompt or choose a file.
 docs_no_source#:#This prompt has no file from which a checklist could be created.
 ws_document_prompt_learner#:#Prompt
 ws_document_prompt_interactive#:#Prompt
-prompts_intro_base#:#1. Prompt: every button (my view, colleague view, learner view, make interactive) has an instruction to the AI that always applies. You get a copy of the school prompt and can adapt it; the colleague view stays the same for everybody.
-prompts_intro_choice#:#2. Prompt: under every button you can choose an additional prompt, such as "BIF 2026". It adds to the prompt. If "Prompt" is shown, only that applies.
-prompts_intro_own#:#3. You create your own prompts on the left. The ticks decide under which buttons they can be chosen.
-docs_base_info#:#The school's prompt always applies. Your additions are appended to it for that function.
+prompts_intro_base#:#1. The prompts of the school (right) apply to everyone. You can read and copy them.
+prompts_intro_choice#:#2. Your own prompts (left) come on top: you tick them under “Optimize individually” for a page.
+prompts_intro_own#:#3. With “Develop with the AI” a prompt is made in a conversation. The AI also tells you what a learning page cannot do, such as colors.
 docs_selectable#:#selectable under %s
 ws_document_button#:#Button "%s"
-base_copy#:#school prompt only
-base_adapted#:#with your additions
 base_fixed#:#the same for everybody, cannot be changed
-base_reset#:#Delete additions
-base_additions#:#My additions
 prompt_copy#:#Copy to clipboard
 prompt_copied#:#Copied ✓
 config_prompt_level#:#Prompt: target level analysis
@@ -627,9 +615,7 @@ config_effort_high#:#High – thorough, slower and more expensive
 config_frame_media#:#Highlight images, questions and transitions in learning modules
 config_frame_media_info#:#Images get a subtle frame, ILIAS questions a box with a coloured edge and transitions (text blocks in the style "Block") a soft grey floating background without border. This changes only the look in all learning modules, not the content; switched off, everything looks as before.
 ws_document_group_school#:#System presets
-ws_document_group_own#:#My functions
 ws_document_base_school#:#Standard
-ws_document_base_own#:#Standard (with my additions)
 ws_style_Block#:#Transition
 design_title#:#Design rules of the school
 design_fixed#:#applies to all pages · changeable only in the administration
@@ -1220,7 +1206,6 @@ ws_check_change#:#"%s" → "%s"
 ws_base_function_own#:#Sharpen learning goal and learning path
 ws_base_function_colleague#:#Make it usable without briefing
 ws_base_function_learner#:#Check clarity for learners
-ws_base_function_personal#:#%s (with my additions)
 config_checks_kind#:#Kind
 config_checks_kind_info#:#A check only looks for small errors and proposes small replacements. A part of a perspective revises the page; in the chat it is listed under its perspective, and the ticked parts replace the whole standard prompt of the perspective there. The kind of the supplied entries is fixed.
 config_checks_kind_check#:#Check (small corrections)
@@ -1511,3 +1496,26 @@ chain_template_check#:#Check after “Apply sample page”
 config_prompt_accordion_question_rules#:#Questions in accordions (self-test, flashcards)
 config_prompt_accordion_question_rules_info#:#Applies to self-test and flashcards: how the question stands in the closed entry and what shows only when it is opened. Stands once here and belongs to both chains.
 ws_tools_blocks#:#Choose building blocks …
+ws_own_prompts_heading#:#My prompts
+own_prompt_addition_title#:#My addition: %s
+docs_workshop_button#:#Develop with the AI
+docs_workshop_improve#:#Develop further with the AI
+ws_workshop_start#:#Tell me what your prompt should do on a learning page, for example: “Explain all technical terms in a mnemonic at the end of each section.” I ask if something is unclear and tell you if a learning page cannot do something.
+ws_workshop_improve_start#:#What should change in this prompt?
+ws_workshop_working#:#I am working on the prompt …
+ws_workshop_cancel#:#Cancel
+ws_workshop_cancelled#:#All right, I saved nothing.
+ws_workshop_try#:#Save and try on this page
+ws_workshop_save#:#Only save
+ws_workshop_proposal#:#Proposal “%s”:
+ws_workshop_change_hint#:#If you want to change something, write it below.
+ws_workshop_saved#:#“%s” is now under “My prompts”. For a page, tick it under “Optimize individually”.
+ws_workshop_failed#:#The AI could not develop the prompt just now.
+config_prompt_prompt_workshop#:#Prompt workshop (“Develop with the AI”)
+config_prompt_prompt_workshop_info#:#Applies to “Develop with the AI” under “My prompts”: how the AI develops an own prompt with the teacher in the chat, what a learning page can and cannot do, and the format of its answer.
+config_prompt_own_prompt_scope#:#Own prompt of the teacher
+config_prompt_own_prompt_scope_info#:#Stands before the own prompt the teacher ticked under “Optimize individually”.
+config_prompt_request_feasibility#:#Report wishes that cannot be done
+config_prompt_request_feasibility_info#:#Applies to tasks from the chat and to own prompts: what the blocks of a learning page cannot do (such as colors) the AI leaves out and names to the teacher with an alternative.
+chain_prompt_workshop#:#Prompt workshop: conversation
+config_trace_phase_prompt_workshop#:#Prompt workshop

@@ -722,6 +722,27 @@ final class ilLearningPageAssistantPromptSeed
      *
      * @param array{type: string, ref: string, if: string} $element
      */
+    /** Takes an element (a prompt, data or chain) out of every chain that holds it. */
+    public static function removeFromChains(ilDBInterface $db, string $ref): void
+    {
+        if (!$db->tableExists(ilLearningPageAssistantChains::TABLE)) {
+            return;
+        }
+        $chains = [];
+        $result = $db->query('SELECT chain, pos, type, ref, cond FROM ' . ilLearningPageAssistantChains::TABLE);
+        while ($row = $db->fetchAssoc($result)) {
+            $chains[(string) $row['chain']][(int) $row['pos']] = ['type' => (string) $row['type'], 'ref' => (string) $row['ref'], 'if' => (string) ($row['cond'] ?? '')];
+        }
+        foreach ($chains as $chain => $elements) {
+            if (!in_array($ref, array_column($elements, 'ref'), true)) {
+                continue;
+            }
+            ksort($elements);
+            $db->manipulate('DELETE FROM ' . ilLearningPageAssistantChains::TABLE . ' WHERE chain = ' . $db->quote($chain, 'text'));
+            ilLearningPageAssistantChains::insert($db, $chain, array_values(array_filter($elements, static fn(array $element): bool => $element['ref'] !== $ref)));
+        }
+    }
+
     public static function insertIntoChain(ilDBInterface $db, string $chain, string $after, array $element): void
     {
         $elements = [];

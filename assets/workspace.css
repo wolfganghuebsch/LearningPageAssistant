@@ -1159,3 +1159,8 @@ body.lpa-prefs-active .lpa-preview {
 .lpa-tools-toggle::after {
     content: " ▾";
 }
+
+/* "Mit der KI entwickeln" above the own prompts. */
+.lpa-workshop-start {
+    margin: 0.25rem 0 0.5rem;
+}

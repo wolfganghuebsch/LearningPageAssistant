@@ -43,6 +43,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'didactic_level_prompt' => ['config_prompt_didactic_level', 7],
         'level_adapt_prompt' => ['config_prompt_level_adapt', 7],
         'graphic_dialog_prompt' => ['config_prompt_graphic_dialog', 7],
+        'prompt_workshop_prompt' => ['config_prompt_prompt_workshop', 7],
+        'own_prompt_scope_prompt' => ['config_prompt_own_prompt_scope', 3],
+        'request_feasibility_prompt' => ['config_prompt_request_feasibility', 5],
         'graphic_style_prompt' => ['config_prompt_graphic_style', 7],
         'graphic_check_prompt' => ['config_prompt_graphic_check', 7],
         'graphic_insert_prompt' => ['config_prompt_graphic_insert', 7],
@@ -154,6 +157,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'polish_prompt',
         'polish_original_prompt',
         'polish_consistency_prompt',
+        'own_prompt_scope_prompt',
+        'request_feasibility_prompt',
+        'prompt_workshop_prompt',
         'visual_emphasis_prompt',
         'page_logic_review_prompt',
         'school_checklist_prompt',
@@ -1231,7 +1237,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const PHASES = ['page_plan_choice', 'page_plan', 'page_rebuild', 'classification', 'audit', 'revision', 'draft', 'explanation', 'chat',
         'level', 'review', 'review_revision', 'block_split', 'block_conversion', 'block_fix', 'logic_review', 'image_question',
         'checklist', 'learner_chat', 'proposal_interpretation', 'answer_identification', 'page_check',
-        'page_solution_detect', 'page_solution_create', 'page_kind', 'optimize_plan', 'level_adapt', 'graphic', 'graphic_check', 'graphic_insert'];
+        'page_solution_detect', 'page_solution_create', 'page_kind', 'optimize_plan', 'level_adapt', 'graphic', 'graphic_check', 'graphic_insert',
+        'prompt_workshop'];
 
     /** The readable name of a step of a run; an unknown one keeps its technical name. */
     private function phaseName(string $phase): string

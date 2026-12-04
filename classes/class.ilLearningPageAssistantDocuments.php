@@ -240,8 +240,8 @@ final class ilLearningPageAssistantDocuments
         if ($document === null) {
             throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('docs_missing'));
         }
-        return self::add($user, $document['title'], $document['source'], $document['text'], $document['checklist'], $document['prompt'], $id,
-            $document['buttons']);
+        // Own prompts have no button: they are offered under "Individuell optimieren".
+        return self::add($user, $document['title'], $document['source'], $document['text'], $document['checklist'], $document['prompt'], $id, []);
     }
 
     public static function delete(int $id, int $owner): void

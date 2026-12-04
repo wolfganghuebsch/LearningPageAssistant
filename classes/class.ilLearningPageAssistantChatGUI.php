@@ -209,8 +209,11 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'history_undo') {
             $this->historyUndo($body);
         }
-        if (in_array($action, ['docs_list', 'docs_update', 'docs_rebuild', 'docs_delete', 'docs_copy', 'docs_create', 'base_prompt_save'], true)) {
+        if (in_array($action, ['docs_list', 'docs_update', 'docs_rebuild', 'docs_delete', 'docs_copy', 'docs_create'], true)) {
             $this->ownDocumentsCommand($action, $body);
+        }
+        if ($action === 'prompt_workshop') {
+            $this->promptWorkshop($body);
         }
         if ($action === 'interpret_editor_proposal') {
             $proposal = $body['proposal'] ?? null;
@@ -488,8 +491,7 @@ class ilLearningPageAssistantChatGUI
                         'optimize' => $optimizePage,
                         'interactive' => $perspective === 'interactive',
                         'perspective' => $perspective !== null,
-                        'perspective_instructions' => $perspective !== null ? trim(ilLearningPageAssistantPlugin::prompt('perspective_' . $perspective . '_prompt')
-                            . "\n" . self::personalAdditions($perspective)) : '',
+                        'perspective_instructions' => $perspective !== null ? trim(ilLearningPageAssistantPlugin::prompt('perspective_' . $perspective . '_prompt')) : '',
                     ])
                     : ilLearningPageAssistantChains::build('text_revision');
             }
@@ -1656,8 +1658,8 @@ class ilLearningPageAssistantChatGUI
 
     private const OPTIMIZE_DRAFT = 'xlpa_optimize_draft';
     /**
-     * Buttons whose base prompt a teacher can supplement with own additions; the school's prompt always applies and
-     * the additions follow it (data element "personal_additions"). The colleague view is the same for all.
+     * Buttons whose base prompt a teacher could supplement with own additions in earlier versions (user preference
+     * xlpa_add_<button>); they become own prompts (see migrateOwnPrompt()).
      */
     private const PERSONAL_BASE_BUTTONS = ['own', 'learner', 'interactive', 'block_selftest', 'block_quiz', 'block_tasks', 'block_imagemap', 'block_hints', 'block_challenge', 'block_flashcards', 'block_glossary', 'block_starter'];
     /** The answers of the chain "chat_intent": what a chat message asks the workspace for. */
@@ -1666,21 +1668,6 @@ class ilLearningPageAssistantChatGUI
     /** How each building block is written as page blocks; the building block prompt says what goes in. */
     private const FORMATTED_BLOCKS = ['block_selftest', 'block_quiz', 'block_tasks', 'block_hints', 'block_challenge', 'block_flashcards', 'block_glossary', 'block_starter', 'block_checklist'];
     /** How questions fit into the order of the page: they test what came before and never give away what comes later. */
-    private const BASE_PROMPT_LIMIT = 4000;
-
-    /** The teacher's additions to the base prompt of a button ('' without additions). */
-    private static function personalAdditions(string $button): string
-    {
-        global $DIC;
-        if (!in_array($button, self::PERSONAL_BASE_BUTTONS, true)) {
-            return '';
-        }
-        $additions = trim((string) $DIC->user()->getPref(ilLearningPageAssistantPromptSeed::PERSONAL_ADDITIONS_PREF . $button));
-        if ($additions !== '') {
-            ilLearningPageAssistantTrace::prompt('personal additions: ' . $button, $additions);
-        }
-        return $additions;
-    }
     private const OWN_PROMPT = 'xlpa_own_prompt';
 
     /**
@@ -1721,6 +1708,17 @@ class ilLearningPageAssistantChatGUI
         if ($polish && $perspective === null && $request === '') {
             $request = ilLearningPageAssistantPlugin::content('ws_polish_request');
         }
+        // An own prompt of the teacher ("Meine Prompts", chosen under "Individuell optimieren") runs on its own, as a
+        // request with the prompt as its rule (chain "optimize_request", data "documents").
+        $documents = '';
+        if ($perspective === null && !$chain && is_int($body['document'] ?? null) && ($body['documentScope'] ?? '') === 'own') {
+            $document = ilLearningPageAssistantDocuments::get($body['document'], $DIC->user()->getId());
+            if ($document === null || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
+                $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
+            }
+            $documents = ilLearningPageAssistantDocuments::promptBlock($document);
+            $request = ilLearningPageAssistantPlugin::content('ws_own_prompt_request', $document['title']);
+        }
         // A request may carry pasted questions of the teacher, so it may be long.
         if (($perspective === null && ($request === '' || mb_strlen($request) > 12000)) || mb_strlen($level) > 200) {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
@@ -1748,9 +1746,7 @@ class ilLearningPageAssistantChatGUI
         $requireTask = false;
         $fillMissing = false;
         $overrides = [];
-        $personalAdditions = '';
         $emphasisTitles = [];
-        $documents = '';
         if ($perspective !== null) {
             $personal = '';
             // The parts of the perspective the teacher ticked in the list of "Check" take the place of its whole
@@ -1769,7 +1765,6 @@ class ilLearningPageAssistantChatGUI
             if ($personal !== '') {
                 $overrides['perspective_' . $perspective . '_prompt'] = $personal;
             }
-            $personalAdditions = self::personalAdditions($perspective);
         }
         // A chosen named prompt of the school or of the teacher, assigned to this button.
         if (is_int($body['document'] ?? null) && $perspective !== null) {
@@ -1819,7 +1814,7 @@ class ilLearningPageAssistantChatGUI
         foreach ($chain as $step) {
             $name = $step['perspective'];
             $text = ilLearningPageAssistantPlugin::content('label_perspective_' . $name) . ': '
-                . ilLearningPageAssistantChains::build('perspective_' . $name, ['personal_additions' => self::personalAdditions($name)]);
+                . ilLearningPageAssistantChains::build('perspective_' . $name);
             if (is_int($step['document'] ?? null)) {
                 $document = ilLearningPageAssistantDocuments::get($step['document'], ($step['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
                 if ($document === null || !in_array($name, $document['buttons'], true)
@@ -1852,7 +1847,6 @@ class ilLearningPageAssistantChatGUI
             'documents' => $documents,
             'emphasis' => implode('; ', $emphasisTitles),
             'chain_steps' => implode("\n", $chainSteps),
-            'personal_additions' => $personalAdditions,
             'template' => $requireTask,
             'fill' => $fillMissing,
             'multi_upload' => $multiUpload,
@@ -2789,7 +2783,8 @@ class ilLearningPageAssistantChatGUI
                 $step[$key] = $body[$key];
             }
         }
-        if (!isset($step['perspective']) && !isset($step['chain'])) {
+        // An own prompt runs without a perspective; its id is the step.
+        if (!isset($step['perspective']) && !isset($step['chain']) && !(isset($step['document']) && ($step['documentScope'] ?? '') === 'own')) {
             $request = is_string($body['request'] ?? null) ? trim($body['request']) : '';
             if ($request === '' || mb_strlen($request) > 2000) {
                 return null;
@@ -3524,7 +3519,6 @@ class ilLearningPageAssistantChatGUI
             $instructions = ilLearningPageAssistantChains::build('image_question', [
                 'level' => $level,
                 'level_description' => $level !== '' ? ilLearningPageAssistantPlugin::levelPrompt($level) : '',
-                'personal_additions' => self::personalAdditions('block_imagemap'),
             ]);
             // The labels of the input are language variables (ai_label_*); the marker is required by JSON mode.
             $input = [['role' => 'user', 'content' => [
@@ -4027,9 +4021,9 @@ class ilLearningPageAssistantChatGUI
                 throw new RuntimeException(ilLearningPageAssistantPlugin::text('docs_table_missing'));
             }
             $checklist = self::documentChecklist($title, $text);
-            $buttons = array_values(array_filter(explode(',', (string) ($body['buttons'] ?? 'own'))));
+            // Own prompts have no button: they are offered under "Individuell optimieren".
             ilLearningPageAssistantDocuments::add($DIC->user()->getId(), $title, $name, $text, $checklist,
-                mb_substr(trim((string) ($body['prompt'] ?? '')), 0, ilLearningPageAssistantDocuments::MAX_PROMPT), 0, $buttons);
+                mb_substr(trim((string) ($body['prompt'] ?? '')), 0, ilLearningPageAssistantDocuments::MAX_PROMPT), 0, []);
         } catch (InvalidArgumentException | RuntimeException $error) {
             $this->respond(400, ['error' => $error->getMessage()]);
         } finally {
@@ -4040,23 +4034,58 @@ class ilLearningPageAssistantChatGUI
         $this->respond(200, self::documentLists($DIC->user()->getId()));
     }
 
+    /**
+     * "Mit der KI entwickeln" (Meine Prompts): the AI talks with the teacher about what an own prompt should do on a
+     * page, says what a learning page cannot do, and writes the prompt with a title (chain "prompt_workshop"). The
+     * browser keeps the dialog and saves the result as an own prompt (docs_create).
+     */
+    private function promptWorkshop(array $body): never
+    {
+        $dialog = [];
+        foreach (array_slice(is_array($body['dialog'] ?? null) ? $body['dialog'] : [], -14) as $turn) {
+            $text = is_array($turn) && is_string($turn['text'] ?? null) ? trim($turn['text']) : '';
+            if ($text !== '') {
+                $dialog[] = ['rolle' => ($turn['role'] ?? '') === 'assistant' ? 'assistent' : 'lehrkraft', 'text' => mb_substr($text, 0, 2000)];
+            }
+        }
+        if (!$dialog) {
+            $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
+        }
+        $input = ['gespraech' => $dialog];
+        $draft = is_array($body['draft'] ?? null) ? $body['draft'] : [];
+        if (is_string($draft['prompt'] ?? null) && trim($draft['prompt']) !== '') {
+            $input['entwurf'] = ['titel' => mb_substr(trim((string) ($draft['title'] ?? '')), 0, 200),
+                'prompt' => mb_substr(trim($draft['prompt']), 0, ilLearningPageAssistantDocuments::MAX_PROMPT)];
+        }
+        try {
+            $answer = json_decode($this->requestModel([
+                '_phase' => 'prompt_workshop', 'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 6000,
+                'reasoning' => ['effort' => 'low'],
+                'text' => ['format' => ['type' => 'json_object']],
+                'instructions' => ilLearningPageAssistantChains::build('prompt_workshop'),
+                'input' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n" . json_encode($input, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+            ], 120), true);
+        } catch (Throwable $error) {
+            $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('ws_workshop_failed') . ' (' . mb_substr($error->getMessage(), 0, 200) . ')']);
+        }
+        $text = static fn(string $key, int $length): string => is_string($answer[$key] ?? null) ? mb_substr(trim($answer[$key]), 0, $length) : '';
+        $options = [];
+        foreach (array_slice(is_array($answer['optionen'] ?? null) ? $answer['optionen'] : [], 0, 4) as $option) {
+            if (is_string($option) && trim($option) !== '') {
+                $options[] = mb_strimwidth(trim($option), 0, 120, '…');
+            }
+        }
+        $prompt = $text('prompt', ilLearningPageAssistantDocuments::MAX_PROMPT);
+        $this->respond(200, ['reply' => $text('antwort', 2000) ?: ilLearningPageAssistantPlugin::text('ws_graphic_no_reply'),
+            'title' => $prompt !== '' ? $text('titel', 200) : '', 'prompt' => $prompt, 'options' => $options]);
+    }
+
     private function ownDocumentsCommand(string $action, array $body): never
     {
         global $DIC;
 
         $owner = $DIC->user()->getId();
         $id = $body['id'] ?? null;
-        if ($action === 'base_prompt_save') {
-            // The teacher's additions to a base prompt; the school's prompt always applies before them.
-            $button = $body['button'] ?? null;
-            $text = is_string($body['text'] ?? null) ? trim($body['text']) : '';
-            if (!in_array($button, self::PERSONAL_BASE_BUTTONS, true) || mb_strlen($text) > self::BASE_PROMPT_LIMIT
-                || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $text)) {
-                $this->respond(400, ['error' => sprintf(ilLearningPageAssistantPlugin::text('own_prompt_too_long'), self::BASE_PROMPT_LIMIT)]);
-            }
-            $DIC->user()->writePref(ilLearningPageAssistantPromptSeed::PERSONAL_ADDITIONS_PREF . $button, $text);
-            $this->respond(200, self::documentLists($owner));
-        }
         if ($action === 'docs_create') {
             // A named prompt without a document.
             $prompt = is_string($body['prompt'] ?? null) ? trim($body['prompt']) : '';
@@ -4064,8 +4093,7 @@ class ilLearningPageAssistantChatGUI
                 $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_prompt_required')]);
             }
             try {
-                ilLearningPageAssistantDocuments::add($owner, (string) ($body['title'] ?? ''), '', '', '', $prompt, 0,
-                    is_array($body['buttons'] ?? null) ? $body['buttons'] : ['own']);
+                ilLearningPageAssistantDocuments::add($owner, (string) ($body['title'] ?? ''), '', '', '', $prompt, 0, []);
             } catch (InvalidArgumentException | RuntimeException $error) {
                 $this->respond(400, ['error' => $error->getMessage()]);
             }
@@ -4085,7 +4113,7 @@ class ilLearningPageAssistantChatGUI
         try {
             if ($action === 'docs_update') {
                 ilLearningPageAssistantDocuments::update($id, $owner, (string) ($body['title'] ?? ''), (string) ($body['checklist'] ?? ''),
-                    (string) ($body['prompt'] ?? ''), is_array($body['buttons'] ?? null) ? $body['buttons'] : null);
+                    (string) ($body['prompt'] ?? ''));
             } elseif ($action === 'docs_rebuild') {
                 $document = ilLearningPageAssistantDocuments::get($id, $owner);
                 if (trim($document['text']) === '') {
@@ -4102,14 +4130,16 @@ class ilLearningPageAssistantChatGUI
         $this->respond(200, self::documentLists($owner));
     }
 
-    /** The teacher's own named prompts, read-only those of the school, the base prompts and the choice per button. */
+    /**
+     * The teacher's own prompts (offered only under "Individuell optimieren"), read-only those of the school with the
+     * prompts of the buttons and the design rules to read and copy, and the choice of school prompts per button.
+     */
     private static function documentLists(int $owner): array
     {
         self::migrateOwnPrompt($owner);
         $base = [];
         foreach (ilLearningPageAssistantDocuments::BUTTONS as $button) {
-            $school = ilLearningPageAssistantPlugin::prompt('perspective_' . $button . '_prompt');
-            $base[$button] = ['school' => $school, 'own' => self::personalAdditions($button), 'editable' => in_array($button, self::PERSONAL_BASE_BUTTONS, true)];
+            $base[$button] = ilLearningPageAssistantPlugin::prompt('perspective_' . $button . '_prompt');
         }
         return [
             'items' => ilLearningPageAssistantDocuments::forOwner($owner),
@@ -4123,19 +4153,22 @@ class ilLearningPageAssistantChatGUI
         ];
     }
 
-    /** For each button the named prompts that can be chosen there. */
+    /** For each button the named prompts of the school that can be chosen there; own prompts have no button. */
     private static function documentChoices(int $owner): array
     {
         $choices = [];
         foreach (ilLearningPageAssistantDocuments::BUTTONS as $button) {
-            $choices[$button] = [
-                ...array_map(static fn(array $item): array => ['id' => $item['id'], 'scope' => 'school', 'title' => $item['title']],
-                    ilLearningPageAssistantDocuments::forButton(0, $button)),
-                ...array_map(static fn(array $item): array => ['id' => $item['id'], 'scope' => 'own', 'title' => $item['title']],
-                    ilLearningPageAssistantDocuments::forButton($owner, $button)),
-            ];
+            $choices[$button] = array_map(static fn(array $item): array => ['id' => $item['id'], 'scope' => 'school', 'title' => $item['title']],
+                ilLearningPageAssistantDocuments::forButton(0, $button));
         }
         return $choices;
+    }
+
+    /** The teacher's own prompts for "Individuell optimieren". */
+    private static function ownPrompts(int $owner): array
+    {
+        return array_map(static fn(array $item): array => ['id' => $item['id'], 'title' => $item['title']],
+            ilLearningPageAssistantDocuments::forOwner($owner));
     }
 
     private static function documentChoicesSafe(int $owner): array
@@ -4148,19 +4181,42 @@ class ilLearningPageAssistantChatGUI
         }
     }
 
-    /** A personal prompt of an earlier version becomes a named prompt (title: language variable own_prompt_default_title) for "my view". */
+    private static function ownPromptsSafe(int $owner): array
+    {
+        try {
+            return self::ownPrompts($owner);
+        } catch (Throwable) {
+            return [];
+        }
+    }
+
+    /**
+     * Personal texts of earlier versions become own prompts: the personal prompt (title: language variable
+     * own_prompt_default_title) and the additions to the prompts of the buttons (title: own_prompt_addition_title
+     * with the name of the button).
+     */
     private static function migrateOwnPrompt(int $owner): void
     {
         global $DIC;
-        $text = trim((string) $DIC->user()->getPref(self::OWN_PROMPT));
-        if ($text === '' || !ilLearningPageAssistantDocuments::available()) {
+        if (!ilLearningPageAssistantDocuments::available()) {
             return;
         }
-        try {
-            ilLearningPageAssistantDocuments::add($owner, ilLearningPageAssistantPlugin::text('own_prompt_default_title'), '', '', '', $text, 0, ['own']);
-            $DIC->user()->writePref(self::OWN_PROMPT, '');
-        } catch (Throwable) {
-            // The prompt stays stored and is moved next time.
+        $earlier = [self::OWN_PROMPT => ilLearningPageAssistantPlugin::text('own_prompt_default_title')];
+        foreach (self::PERSONAL_BASE_BUTTONS as $button) {
+            $earlier[ilLearningPageAssistantPromptSeed::PERSONAL_ADDITIONS_PREF . $button] = ilLearningPageAssistantPlugin::text('own_prompt_addition_title',
+                ilLearningPageAssistantPlugin::text('ws_perspective_' . $button));
+        }
+        foreach ($earlier as $preference => $title) {
+            $text = trim((string) $DIC->user()->getPref($preference));
+            if ($text === '') {
+                continue;
+            }
+            try {
+                ilLearningPageAssistantDocuments::add($owner, $title, '', '', '', $text, 0, []);
+                $DIC->user()->writePref($preference, '');
+            } catch (Throwable) {
+                // The text stays stored and is moved next time.
+            }
         }
     }
 
@@ -4781,7 +4837,7 @@ class ilLearningPageAssistantChatGUI
             'empty' => $empty, 'pageTitle' => $pageTitle, 'moduleTitle' => ilObject::_lookupTitle(ilObject::_lookupObjId($refId)),
             'editUrl' => $editUrl, 'styles' => $styles, 'labels' => $labels,
             'links' => self::moduleLinks($root, $refId, $pageId),
-            'personalBase' => array_values(array_filter(self::PERSONAL_BASE_BUTTONS, static fn(string $button): bool => self::personalAdditions($button) !== '')),
+            'ownPrompts' => self::ownPromptsSafe($DIC->user()->getId()),
             'learnerChat' => ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') === '1',
             // Whether the chat offers a rating of each result (run history of the administration).
             'trace' => ilLearningPageAssistantTrace::enabled(),
