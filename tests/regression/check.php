@@ -33,6 +33,10 @@ require __DIR__ . '/bootstrap.php';
  * plugin itself recognises tasks and situations by the AI, in any language.
  */
 const XLPA_SITUATION_HEADINGS = 'Handlungssituation|Ausgangssituation|Situation|Fallsituation';
+/** Labels of a form head ("Fach  Thema  Datum"): print layout, not content of the learning page. */
+const XLPA_FORM_LABELS = 'Fach|Thema|Datum|Name|Klasse|Lerngruppe|Lehrkraft|Lehrer|Lehrerin|Blatt|Seite';
+/** Headings of the task part that end a situation, also when they are longer than a label. */
+const XLPA_TASK_HEADINGS = 'Aufgabe|Arbeitsauftr|Aufträge|Information';
 const XLPA_TASK_VERBS = 'Beschreib|Erklär|Erläuter|Nenn|Ergänz|Vervollständig|Begründ|Bestimm|Berechn|Vergleich|Stell|Zeichn|Lies|Les|Notier|Analysier|Beurteil|Bewert|Entwickl|Ordne|Markier|Fass|Formulier|Überleg|Untersuch|Prüf|Gib|Schreib|ermittle';
 
 [$script, $label, $before] = array_pad($argv, 3, '');
@@ -100,7 +104,8 @@ function xlpa_source(array $fixture): array
     // Sentences: the text split at the end of a sentence, joined across the line breaks of the print.
     $flat = preg_replace('/-\n(?=\p{Ll})/u', '', $body);
     $sentences = array_values(array_filter(array_map('trim', preg_split('/(?<=[.!?:])\s+|\n(?=\d+\.\s|[a-e]\)\s)/u', str_replace("\n", ' ', $flat) ?: '') ?: []),
-        static fn(string $sentence): bool => count(xlpa_words($sentence)) >= 4));
+        static fn(string $sentence): bool => count(xlpa_words($sentence)) >= 4
+            && !preg_match('/^(?:(?:' . XLPA_FORM_LABELS . ')\b\W*){2,}/iu', $sentence)));
     // Numbers that only count tasks or list entries at the start of a line ("1.", "Aufgabe 2:") are no content: tasks
     // carry no numbers on the learning page (rule T5), and lists number themselves.
     preg_match_all('/§+\s*\d+|\b\d+(?:[.,]\d+)*\b/u', (string) preg_replace('/^\h*(?:\p{Lu}\p{Ll}{1,14}\h+)?\d{1,2}[.):]\h+/mu', '', $body), $numbers);
@@ -126,8 +131,10 @@ function xlpa_source(array $fixture): array
             continue;
         }
         $short = mb_strlen($text) < 40 && !preg_match('/[.,;]$/u', $text);
-        if ($short && $current === null) {
-            $inSituation = $inSituation && !preg_match('/^(Aufgabe|Arbeitsauftr|Arbeitsauftrag|Aufträge|Information)/iu', $text);
+        // A heading of the task part ends the situation, short or long ("Arbeitsaufträge zur Analyse der …:").
+        if ($current === null && ($short || str_ends_with($text, ':')) && preg_match('/^(?:' . XLPA_TASK_HEADINGS . ')/iu', $text)) {
+            $inSituation = false;
+            continue;
         }
         if ($current !== null && !$short) {
             $tasks[$current] .= ' ' . $text;
