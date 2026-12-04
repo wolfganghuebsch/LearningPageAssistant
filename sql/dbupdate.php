@@ -299,3 +299,10 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::PATTERN_DICTATES);
 ?>
+<#35>
+<?php
+// The import keeps learning field and situation, the situation is written only where the pattern page has one, the
+// design follows the pattern page (its order only "Musterseite anwenden"), the box details of page plans give way.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::PATTERN_FIRST);
+?>

@@ -493,6 +493,58 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /**
+     * The import keeps learning field and situation; the head box and situation stand only where the pattern page has
+     * them; the design follows the pattern page, its order only "Musterseite anwenden"; the box details of the page
+     * plans give way to the pattern page.
+     */
+    public const PATTERN_FIRST = [
+        'import_design_prompt' => [
+            'de' => [
+                ['organisatorische Angaben wie Fach, Klasse, Lernfeld, Datum oder Name sowie Logos entfallen.',
+                    'organisatorische Angaben wie Fach, Klasse, Datum oder Name sowie Logos entfallen; Lernfeld und Lernsituation bleiben.'],
+            ],
+            'en' => [
+                ['omit organizational information such as subject, class, learning field, date, or name, as well as logos.',
+                    'omit organizational information such as subject, class, date, or name, as well as logos; the learning field and learning situation stay.'],
+            ],
+        ],
+        'worksheet_template_scope_prompt' => [
+            'de' => [
+                ['Kopfkasten und Handlungssituation der Musterseite stehen immer da.',
+                    'Hat die Musterseite einen Kopfkasten und eine Handlungssituation, stehen sie immer da.'],
+                ['Hat das Blatt keine, schreibe eine kurze,',
+                    'Hat das Blatt keine Handlungssituation, die Musterseite aber eine, schreibe eine kurze,'],
+            ],
+            'en' => [
+                ['The head box and the situation of the pattern page always stand there.',
+                    'If the pattern page has a head box and a situation, they always stand there.'],
+                ['If the sheet has none, write a short,',
+                    'If the sheet has no situation but the pattern page has one, write a short,'],
+            ],
+        ],
+        'sample_page_application_prompt' => [
+            'de' => [
+                ['Nutze die folgende Musterseite als Vorbild für die Gestaltung. Jede Zeile beschreibt ein Element, eckige Klammern nennen Blocktyp oder Form. Gestalte den vorhandenen Inhalt der aktuellen Seite mit geeigneten Elementen aus der Vorlage. Testfragen, Lernkarten, Akkordeons, Codeblöcke und Kann-Listen sind optionale Beispiele, keine Pflichtabschnitte. Wenn solche Elemente in der aktuellen Seite fehlen, füge sie nur auf ausdrücklichen Auftrag hinzu. Übernimm weder den Inhalt der Musterseite noch eine feste Abfolge ihrer Abschnitte. Alle Überschriften und Untertitel der aktuellen Seite bleiben erhalten.',
+                    'Nutze die folgende Musterseite als Vorbild für die Gestaltung. Jede Zeile beschreibt ein Element, eckige Klammern nennen Blocktyp oder Form. Gestalte den vorhandenen Inhalt der aktuellen Seite so, wie die Musterseite gleichartige Teile gestaltet: mit ihren Überschriftenebenen, Kastenstilen und Formen. Übernimm nicht den Inhalt der Musterseite. Abschnitte der Musterseite, die in der aktuellen Seite fehlen, fügst du nur auf ausdrücklichen Auftrag hinzu, und ihre Reihenfolge setzt nur „Musterseite anwenden“ um; sonst behält die Seite ihre Reihenfolge. Alle Überschriften und Untertitel der aktuellen Seite bleiben erhalten.'],
+            ],
+            'en' => [
+                ['Use the following sample page as a model for the design. Each line describes an element; square brackets specify the block type or form. Design the existing content of the current page using suitable elements from the template. Test questions, flashcards, accordions, code blocks, and can-do lists are optional examples, not mandatory sections. If such elements are missing from the current page, add them only when explicitly instructed to do so. Do not adopt either the content of the sample page or a fixed sequence of its sections. All headings and subtitles of the current page stay.',
+                    'Use the following sample page as a model for the design. Each line describes an element; square brackets specify the block type or form. Design the existing content of the current page the way the sample page designs parts of the same kind: with its heading levels, box styles and forms. Do not adopt the content of the sample page. Sections of the sample page that the current page lacks are added only when explicitly instructed, and only "Apply pattern page" takes over their order; otherwise the page keeps its order. All headings and subtitles of the current page stay.'],
+            ],
+        ],
+        'pdf_page_plan_prompt' => [
+            'de' => [
+                ['Wähle box nach der Funktion des Textes.',
+                    'Wähle box nach der Funktion des Textes. Gestaltet die Musterseite einen solchen Teil mit einem bestimmten Kasten, nimm diesen; die folgenden Kastenangaben und die in den Besonderheiten der Seitenpläne gelten nur, wo die Musterseite nichts vorgibt.'],
+            ],
+            'en' => [
+                ['Choose a native box by function: Information, Mnemonic, Attention, Example, Citation, Block or empty for prose.',
+                    'Choose a native box by function: Information, Mnemonic, Attention, Example, Citation, Block or empty for prose. If the pattern page designs such a part with a particular box, take that one; the box details here and in the specifics of the page plans apply only where the pattern page sets nothing.'],
+            ],
+        ],
+    ];
+
     /** The check after "Musterseite anwenden" also looks for task numbers (rule T5), which a kept paragraph brings along. */
     public const TEMPLATE_CHECK_NUMBERS = [
         'template_check_prompt' => [
