@@ -1160,16 +1160,45 @@ body.lpa-prefs-active .lpa-preview {
     content: " ▾";
 }
 
-/* "Aus ILIAS wählen" below the upload button: a search field and the files found. */
-.lpa-ilias-pick {
+/* The ways to the document as tabs: file of the computer, repository of ILIAS, search of ILIAS. */
+.lpa-source-tabs {
+    display: flex;
+    justify-content: center;
+    gap: 0.25rem;
+    margin-top: 0.75rem;
+    border-bottom: 1px solid #d5dde5;
+}
+.lpa-source-tabs .lpa-source-tab {
+    padding: 0.35rem 0.8rem;
+    border: 1px solid transparent;
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+    text-decoration: none;
+}
+.lpa-source-tabs .lpa-source-tab.active {
+    margin-bottom: -1px;
+    background: #fff;
+    border-color: #d5dde5;
+    font-weight: 600;
+}
+.lpa-source-panel {
     width: 100%;
     max-width: 32rem;
-    margin-top: 1rem;
+    margin: 0.75rem auto 0;
     text-align: left;
 }
-.lpa-ilias-pick p {
-    margin: 0 0 0.35rem;
-    font-weight: 600;
+.lpa-source-panel[data-source="file"] {
+    text-align: center;
+}
+.lpa-ilias-path {
+    margin-bottom: 0.35rem;
+    font-size: 0.85rem;
+}
+.lpa-ilias-path .lpa-ilias-step,
+.lpa-ilias-results .lpa-ilias-folder {
+    padding: 0;
+    white-space: normal;
+    text-align: left;
 }
 .lpa-ilias-search {
     display: flex;

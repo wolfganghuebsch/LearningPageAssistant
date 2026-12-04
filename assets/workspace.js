@@ -450,9 +450,14 @@
         zone.innerHTML = `<img src="${escapeHtml(document.querySelector(".lpa-logo").src)}" alt="">
             <h3></h3><p class="lpa-drop-hint"></p>
             <label class="lpa-rights"><input type="checkbox"> <span></span></label>
-            <label class="btn btn-primary lpa-choose"><span></span><input type="file" accept=".pdf,.docx" hidden></label>
-            <form class="lpa-ilias-pick"><p></p><div class="lpa-ilias-search"><input type="search" class="form-control input-sm">
-            <button type="submit" class="btn btn-default btn-sm"></button></div><ul class="lpa-ilias-results"></ul></form>`;
+            <div class="lpa-source-tabs" role="tablist"></div>
+            <div class="lpa-source-panel" data-source="file" role="tabpanel">
+                <label class="btn btn-primary lpa-choose"><span></span><input type="file" accept=".pdf,.docx" hidden></label></div>
+            <div class="lpa-source-panel" data-source="repository" role="tabpanel" hidden>
+                <nav class="lpa-ilias-path"></nav><ul class="lpa-ilias-results"></ul></div>
+            <form class="lpa-source-panel lpa-ilias-pick" data-source="search" role="tabpanel" hidden>
+                <div class="lpa-ilias-search"><input type="search" class="form-control input-sm">
+                <button type="submit" class="btn btn-default btn-sm"></button></div><ul class="lpa-ilias-results"></ul></form>`;
         zone.querySelector("h3").textContent = t("ws_drop_title");
         zone.querySelector(".lpa-drop-hint").textContent = t("ws_drop_hint");
         zone.querySelector(".lpa-rights span").textContent = t("ws_rights");
@@ -474,39 +479,92 @@
             fileInput.value = "";
             if (file) importFile(file, rights.checked);
         });
-        // "Aus ILIAS wählen": PDF and Word files of the repository that the user may read, found by the search of ILIAS.
+        // A file of ILIAS (repository or search): PDF and Word files the user may read; a click imports it like an upload.
+        const empty = text => Object.assign(document.createElement("li"), { textContent: text });
+        const fileItem = file => {
+            const item = document.createElement("li");
+            const take = button(file.title, "btn-link lpa-ilias-file", () => {
+                if (!rights.checked) {
+                    rights.focus();
+                    zone.classList.add("lpa-drop-rights");
+                    return;
+                }
+                importFile({ ref: file.ref, name: file.name }, true);
+            });
+            const details = document.createElement("small");
+            details.textContent = [file.name, file.place].filter(Boolean).join(" · ");
+            item.append(take, details);
+            return item;
+        };
+
+        // Three ways to the document, as tabs: a file of the computer, the repository of ILIAS, the search of ILIAS.
+        const tabs = zone.querySelector(".lpa-source-tabs");
+        const panels = [...zone.querySelectorAll(".lpa-source-panel")];
+        let browsed = false;
+        const open = source => {
+            for (const tab of tabs.children) {
+                const selected = tab.dataset.source === source;
+                tab.classList.toggle("active", selected);
+                tab.setAttribute("aria-selected", String(selected));
+            }
+            for (const panel of panels) panel.hidden = panel.dataset.source !== source;
+            if (source === "repository" && !browsed) {
+                browsed = true;
+                browse();
+            }
+            if (source === "search") query.focus();
+        };
+        for (const source of ["file", "repository", "search"]) {
+            const tab = button(t("ws_source_" + source), "btn-link lpa-source-tab", () => open(source));
+            tab.dataset.source = source;
+            tab.setAttribute("role", "tab");
+            tabs.append(tab);
+        }
+
+        // Magazin: the containers and files of a place in the repository, with the way back as links.
+        const repository = zone.querySelector('[data-source="repository"]');
+        const path = repository.querySelector(".lpa-ilias-path");
+        const listing = repository.querySelector(".lpa-ilias-results");
+        async function browse(ref = 0) {
+            listing.replaceChildren(empty(t("ws_ilias_searching")));
+            try {
+                const result = await request({ action: "ilias_browse", ref: ref || undefined });
+                path.replaceChildren(...result.path.flatMap((step, index) => [
+                    ...(index ? [document.createTextNode(" › ")] : []),
+                    index === result.path.length - 1 ? Object.assign(document.createElement("strong"), { textContent: step.title })
+                        : button(step.title, "btn-link lpa-ilias-step", () => browse(step.ref))
+                ]));
+                const folders = result.folders.map(folder => {
+                    const item = document.createElement("li");
+                    item.append(button("📁 " + folder.title, "btn-link lpa-ilias-folder", () => browse(folder.ref)));
+                    return item;
+                });
+                listing.replaceChildren(...folders, ...result.files.map(fileItem));
+                if (!folders.length && !result.files.length) listing.append(empty(t("ws_ilias_folder_empty")));
+            } catch (error) {
+                listing.replaceChildren(empty(error.message));
+            }
+        }
+
+        // Suche: the search of ILIAS (title, description and keywords of the files).
         const pick = zone.querySelector(".lpa-ilias-pick");
         const query = pick.querySelector("input");
         const results = pick.querySelector(".lpa-ilias-results");
-        pick.querySelector("p").textContent = t("ws_ilias_pick");
         query.placeholder = t("ws_ilias_search_placeholder");
         query.setAttribute("aria-label", t("ws_ilias_search_placeholder"));
         pick.querySelector("button").textContent = t("ws_ilias_search");
         pick.addEventListener("submit", async event => {
             event.preventDefault();
             if (busy || query.value.trim().length < 2) return;
-            results.replaceChildren(Object.assign(document.createElement("li"), { textContent: t("ws_ilias_searching") }));
+            results.replaceChildren(empty(t("ws_ilias_searching")));
             try {
                 const { files } = await request({ action: "ilias_files", query: query.value.trim() });
-                results.replaceChildren(...(files.length ? files.map(file => {
-                    const item = document.createElement("li");
-                    const take = button(file.title, "btn-link lpa-ilias-file", () => {
-                        if (!rights.checked) {
-                            rights.focus();
-                            zone.classList.add("lpa-drop-rights");
-                            return;
-                        }
-                        importFile({ ref: file.ref, name: file.name }, true);
-                    });
-                    const details = document.createElement("small");
-                    details.textContent = [file.name, file.place].filter(Boolean).join(" · ");
-                    item.append(take, details);
-                    return item;
-                }) : [Object.assign(document.createElement("li"), { textContent: t("ws_ilias_none") })]));
+                results.replaceChildren(...(files.length ? files.map(fileItem) : [empty(t("ws_ilias_none"))]));
             } catch (error) {
-                results.replaceChildren(Object.assign(document.createElement("li"), { textContent: error.message }));
+                results.replaceChildren(empty(error.message));
             }
         });
+        open("file");
         for (const type of ["dragenter", "dragover"]) {
             zone.addEventListener(type, event => {
                 event.preventDefault();

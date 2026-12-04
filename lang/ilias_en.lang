@@ -1504,9 +1504,12 @@ config_prompt_request_feasibility_info#:#Applies to tasks from the chat and to o
 ws_save_as_prompt_offer#:#Do you want to use this wish on other pages too? Then save it as your own prompt.
 ws_save_as_prompt#:#Save as my prompt
 ws_prompt_saved#:#“%s” is now under “My prompts”. For another page, tick it under “Optimize individually”.
-ws_ilias_pick#:#Or choose a file from ILIAS:
 ws_ilias_search_placeholder#:#Title or keyword of the file
 ws_ilias_search#:#Search
 ws_ilias_searching#:#Searching …
 ws_ilias_none#:#No PDF or Word file found that you may read.
 ws_ilias_search_failed#:#The search in ILIAS did not work.
+ws_source_file#:#File
+ws_source_repository#:#Repository
+ws_source_search#:#Search
+ws_ilias_folder_empty#:#There are no folders and no PDF or Word files here that you may read.

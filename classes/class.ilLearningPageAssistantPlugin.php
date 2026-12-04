@@ -194,7 +194,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'ws_check_button', 'ws_check_choose', 'ws_check_run', 'ws_check_none_chosen', 'ws_check_working', 'ws_check_clean', 'ws_check_change',
         'ws_model_solution_heading', 'ws_model_solution_detect', 'ws_model_solution_create', 'ws_model_solution_working',
         'ws_model_solution_none_found', 'ws_model_solution_none_created',
-        'ws_tools_button', 'ws_tools_blocks', 'ws_ilias_pick', 'ws_ilias_search_placeholder', 'ws_ilias_search', 'ws_ilias_searching', 'ws_ilias_none', 'ws_own_prompts_heading', 'ws_save_as_prompt_offer', 'ws_save_as_prompt', 'ws_prompt_saved', 'ws_package_item_toggle', 'ws_package_choose', 'ws_package_worksheet', 'ws_package_guide', 'ws_package_single', 'ws_package_recommended',
+        'ws_tools_button', 'ws_tools_blocks', 'ws_source_file', 'ws_source_repository', 'ws_source_search', 'ws_ilias_folder_empty', 'ws_ilias_search_placeholder', 'ws_ilias_search', 'ws_ilias_searching', 'ws_ilias_none', 'ws_own_prompts_heading', 'ws_save_as_prompt_offer', 'ws_save_as_prompt', 'ws_prompt_saved', 'ws_package_item_toggle', 'ws_package_choose', 'ws_package_worksheet', 'ws_package_guide', 'ws_package_single', 'ws_package_recommended',
         'ws_welcome_empty', 'ws_welcome_page', 'ws_ai_notice', 'ws_changes_count', 'ws_inserts_count', 'ws_open_editor',
         'ws_status_draft', 'ws_status_saved', 'assistant_unavailable', 'saved_page_level_proposal', 'saved_page_level_confirm',
         'saved_page_insert_Information', 'saved_page_insert_Mnemonic', 'saved_page_insert_Example', 'saved_page_insert_Attention',

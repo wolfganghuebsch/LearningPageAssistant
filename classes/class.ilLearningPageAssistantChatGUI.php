@@ -215,6 +215,9 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'ilias_files') {
             $this->iliasFiles($body);
         }
+        if ($action === 'ilias_browse') {
+            $this->iliasBrowse($body);
+        }
         if ($action === 'interpret_editor_proposal') {
             $proposal = $body['proposal'] ?? null;
             $answer = $body['answer'] ?? null;
@@ -4097,6 +4100,48 @@ class ilLearningPageAssistantChatGUI
             $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('ws_ilias_search_failed')]);
         }
         $this->respond(200, ['files' => $files]);
+    }
+
+    /** Containers of the repository one can open in "Magazin" (categories, courses, groups, folders). */
+    private const ILIAS_CONTAINERS = ['cat', 'crs', 'grp', 'fold'];
+
+    /**
+     * "Magazin": a place of the repository (default: its root) with the way to it, the containers in it the user may
+     * read, and its PDF and Word files the user may read.
+     */
+    private function iliasBrowse(array $body): never
+    {
+        global $DIC;
+        $tree = $DIC->repositoryTree();
+        $ref = is_int($body['ref'] ?? null) ? $body['ref'] : ROOT_FOLDER_ID;
+        if ($ref !== ROOT_FOLDER_ID && (!in_array(ilObject::_lookupType($ref, true), self::ILIAS_CONTAINERS, true)
+            || $tree->isDeleted($ref) || !$DIC->access()->checkAccess('read', '', $ref))) {
+            $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('ws_ilias_search_failed')]);
+        }
+        try {
+            $path = array_map(static fn(array $node): array => ['ref' => (int) $node['child'],
+                'title' => (int) $node['child'] === ROOT_FOLDER_ID ? ilLearningPageAssistantPlugin::text('ws_source_repository') : (string) $node['title']],
+                $tree->getPathFull($ref, ROOT_FOLDER_ID));
+            $folders = [];
+            $files = [];
+            foreach ($tree->getChilds($ref, 'title') as $child) {
+                $childRef = (int) $child['child'];
+                if (in_array($child['type'], self::ILIAS_CONTAINERS, true)) {
+                    if ($DIC->access()->checkAccess('read', '', $childRef)) {
+                        $folders[] = ['ref' => $childRef, 'title' => (string) $child['title']];
+                    }
+                } elseif ($child['type'] === 'file' && count($files) < 100) {
+                    $file = self::readableIliasFile($childRef);
+                    if ($file !== null && in_array(strtolower($file->getFileExtension()), self::ILIAS_FILE_FORMATS, true)) {
+                        $files[] = ['ref' => $childRef, 'title' => $file->getTitle(), 'name' => $file->getFileName(), 'size' => $file->getFileSize(), 'place' => ''];
+                    }
+                }
+            }
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant ilias_browse: ' . $error::class . ' ' . $error->getMessage());
+            $this->respond(500, ['error' => ilLearningPageAssistantPlugin::text('ws_ilias_search_failed')]);
+        }
+        $this->respond(200, ['ref' => $ref, 'path' => $path, 'folders' => $folders, 'files' => $files]);
     }
 
     /** The file object of ILIAS behind a reference, if the user may read it and it is not in the trash; else null. */
