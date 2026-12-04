@@ -425,9 +425,16 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'pattern_editor_module_title', 'pattern_editor_module_description', 'page_checklist_title',
     ];
 
-    /** Whether a key names a text of the prompt set rather than a language variable of the user interface. */
+    /**
+     * Whether a key names a text of the prompt set rather than a language variable of the user interface. A prompt
+     * (PROMPT_FIELDS) is none, even where its key begins like one ("review_findings_language_prompt"): it is edited
+     * under Prompts, not again among the texts.
+     */
     public static function isContentKey(string $key): bool
     {
+        if (in_array($key, self::PROMPT_FIELDS, true)) {
+            return false;
+        }
         if (in_array($key, self::CONTENT_KEYS, true) || preg_match('/^ws_perspective_[a-z_]+_request$/D', $key) === 1) {
             return true;
         }

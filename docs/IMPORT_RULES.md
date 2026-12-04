@@ -5,17 +5,22 @@ and for keeping a page sound when the AI revises it. It lists rules, not cases: 
 of the geometry and structure of a document (position, size, lines, repetition, order), never in terms of a
 particular subject, wording or file.
 
-Status: **implemented** rules are in the code; **planned** rules are agreed but not built yet.
+Status: **implemented** rules are in the code; **prompt** rules are instructions in the prompt sets (tab
+Prompts of the administration) and not enforced by the code; **planned** rules are agreed but not built yet.
 
 ## Principles
 
 - **P1 Geometry before content.** A rule decides by where something is, how large it is, how often it recurs
   and how it is framed – not by which words it contains. Patterns of wording are allowed only where the
-  wording itself is the structure (a list marker, a number, a superscript).
+  wording itself is the structure (a list marker, a number, a superscript). The code holds no words of any
+  language: what needs words to be recognised (a task, a solution, a building block) is recognised by the AI,
+  or by the texts the plugin itself wrote on the page.
 - **P2 Faithful first.** The import transfers what the file says. It removes print artefacts and repairs what
   the extraction broke; it does not shorten, add or rephrase. Design changes belong to the optimisation.
-- **P3 The code guards, the AI proposes.** Whatever must always hold (order, completeness, structure) is
-  enforced by the plugin after the AI step, not only asked for in a prompt.
+- **P3 The code guards against loss, the prompts design.** The plugin enforces after the AI step that nothing
+  of the source gets lost or changes its substance (completeness, order of the source, materials verbatim,
+  building blocks only add). How the page looks – boxes, headings, placement, task numbers – is a prompt rule;
+  the code does not correct the AI there.
 - **P4 One rule, every document.** A rule is accepted only if it improves the document it was written for
   and changes no other document of the test collection for the worse (see *Verification*).
 - **P5 When in doubt, keep.** If a rule cannot decide, the content stays as extracted.
@@ -27,8 +32,9 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
   stay as the document title.
 - **A2 Margin labels** (implemented). A rotated label or a line in capitals that recurs on three or more pages
   is a print mark.
-- **A3 Form fields** (implemented). A short label followed by a colon and an empty field on the same baseline
-  in the header area is a form field of the printed sheet and goes.
+- **A3 Form fields** (implemented for PDFs by position; prompt otherwise). A short label followed by a colon and
+  an empty field on the same baseline in the header area is a form field of the printed sheet and goes. Other
+  form lines and the head of a worksheet are left to the AI (page_guidelines_prompt).
 - **A4 Page numbers and contact lines** (implemented). A line that is only a page number, or only contact data
   with a few words, is a print artefact wherever it stands.
 - **A5 Repeated images** (implemented). An image that recurs on several pages is decoration unless it is small
@@ -47,8 +53,8 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
   next one when that one starts in lower case or the first ends in a hyphen; the parts are joined, hyphenation
   removed.
 - **B3 Broken answer lines** (implemented). Short pieces after a line with a tick box are the rest of that line.
-- **B4 Heading run into text** (implemented). A short title followed directly by a labelled reference on the
-  same line is split into a heading and the text.
+- **B4 Heading run into text** (prompt). A short title the PDF ran into the text that follows is made a heading
+  by the AI; the code no longer splits it by the words of a reference.
 - **B5 Super- and subscripts** (implemented). Raised or lowered glyphs keep their position as ^{…} and _{…};
   a raised small "o" or zero directly after a number before a temperature unit is the degree sign.
 - **B6 Scanned pages** (implemented). A page covered by one picture, or with almost no text, is a scan: the
@@ -56,8 +62,8 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
   would only repeat the text.
 - **B7 Lead-in labels** (implemented). A short label on a line of its own that ends in a colon (at most five
   words) is joined to the paragraph below it when that paragraph is a sentence of at least six words, so that a
-  term and its explanation stay one block. Task labels and labels before a list, table, picture or short title
-  line stay on their own.
+  term and its explanation stay one block. Labels before a list, table, picture or short title line stay on
+  their own.
 
 ## C Tables
 
@@ -116,16 +122,15 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
 
 - **G1 Source order** (implemented). Text taken from the source keeps the order of the source; headings,
   tables, images and added text keep their places.
-- **G2 Lists and tasks** (implemented). A run of consecutively numbered entries that ask nothing of the learner
-  (no address, no question) is a list – also when its entries are full sentences. A numbered entry that
-  addresses the learner is a task and stands in its own task box.
+- **G2 Lists and tasks** (prompt). Whether numbered entries are a list or tasks, the AI decides; a task stands in
+  its own task box.
 - **G3 Lists stay whole** (implemented). A list is never cut into separate highlighted boxes.
 - **G4 Completeness** (implemented). Source text the AI left out is put back where it belongs; a source
   heading comes back as a heading.
 - **G5 Unique element ids** (implemented). Before saving, a duplicated element is removed if identical, or gets
   an id of its own if it differs.
-- **G6 One box, not many** (implemented). Paragraphs of the same box style in a row share one box. Tasks are
-  the exception: each task keeps a box of its own (T4).
+- **G6 One box, not many** (implemented). Text blocks of the same box style in a row share one box. Tasks are
+  the exception: each task block of the AI is a box of its own (T4).
 
 ## H Optimisation guards
 
@@ -134,14 +139,16 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
   questions, hints, self-tests, flashcards and glossaries come only from building blocks.
 - **H2a No invented text** (implemented). In the base views and the automatic mode, a new text that is not mostly
   the page's own wording may only be a short transition (at most two sentences, 45 words, no box for tasks). New
-  tasks, forms with blanks, aims, tips and hints are removed; building blocks the teacher chose are not affected.
+  tasks, forms with blanks and new overviews of "label: value" lines are removed; building blocks the teacher
+  chose are not affected.
 - **H2b Faithful rewording** (implemented). A reworded paragraph keeps at least 80 % of the longer words of its
   original, every number and every reference with a number ("LS 3", "§ 437", "56.2") and about its length;
-  otherwise the original wording stays.
-- **H3 Placement** (implemented). Self-tests stand at the end of their section, behind its tasks and solutions;
+  otherwise the original wording stays. The number of a task at the start of a line does not count (T5).
+- **H3 Placement** (prompt). Self-tests stand at the end of their section, behind its tasks and solutions;
   flashcards and glossary at the end of the page; the additional task for fast learners at the end of the
-  page before flashcards and glossary.
-- **H4 Materials verbatim** (implemented). Numbered materials and their text stay word for word.
+  page before flashcards and glossary (format prompts of the building blocks).
+- **H4 Materials verbatim** (implemented). Numbered materials (M1, M2, …) and their text, up to the next section
+  heading, task box or transition, stay word for word.
 - **H5 Pattern page** (implemented). The school's pattern page goes along with every optimisation as a
   template for the design, never for the content.
 
@@ -149,22 +156,22 @@ Status: **implemented** rules are in the code; **planned** rules are agreed but 
 
 A task is one unit: the work order, everything that belongs to it, and its solution.
 
-- **T1 Anchor** (implemented). A task starts at a work order: a block the AI step marked as a task, a
-  numbered work order, or a label such as "Aufgabe:" / "Aufgabe 3".
+- **T1 Anchor** (implemented). A task starts at a work order: a block the AI step marked as a task (box
+  Interaction). The code reads no task labels.
 - **T2 Membership** (implemented). The task takes along what directly follows it and belongs to it:
   sub-tasks "a) …", entries of a list it announces (text ending in a colon, or a numbered run that
-  continues), tables, answer placeholders, writing lines and sentence starters, and further sentences that
-  address the learner. A picture belongs to it only when more of the task follows the picture. A heading, a
-  solution, the next work order or other running text ends the task.
+  continues), tables, answer placeholders, writing lines and sentence starters. A picture belongs to it only
+  when more of the task follows the picture. A heading, a solution, the next work order or other running text
+  ends the task.
 - **T3 Layout features** (partly implemented). Kept with the task: sub-tasks, lists, tables to fill in,
   pictures. Planned: frames drawn around a task and material set side by side (needs the drawn lines of the
   PDF, which the text reader does not supply).
 - **T4 One box per task** (implemented). Each task becomes one ILIAS task box (style Interaction) holding
   its text, tables and pictures; its solution follows directly as a closed accordion.
-- **T5 No typed task numbers** (implemented). Task numbers and task labels are removed, because the box
-  order already shows the sequence and numbers break when tasks are moved. Exceptions: numbers stay in the
-  whole document when the text refers to a task by its number ("see task 3"); entries of lists, sub-task
-  letters and numbers inside the text always stay. Bare answer placeholders ("1)", "2)") go.
+- **T5 No typed task numbers** (prompt, once in page_guidelines_prompt). Task numbers and task labels go,
+  because the box order already shows the sequence and numbers break when tasks are moved; references to a
+  task name its heading. Sub-task letters (a), b)) and the numbers of materials (M1, M2) stay. The loss check
+  does not count a task number as lost content.
 - **T6 Tasks stay whole** (implemented). The AI may reword a task but not merge two tasks into one box or
   cut one task into several boxes; a task box with a table or picture can only be kept or moved. Tasks
   without a number are recognised by their box and wording, e.g. when one becomes an ILIAS question.
@@ -202,7 +209,7 @@ text PDFs as well as for scans (see P-9).
   already has are left out. These pieces are marked for the AI as recognised text. For text inside a picture the
   AI decides: a diagram whose meaning lies in its arrangement stays a picture, a text box or list becomes text.
   On scanned pages the drawings are cut out as pictures with their position; the page picture itself is not used.
-- **P-7 After the plan** the rules of T (task boxes, numbers) and G6 apply as for every import.
+- **P-7 After the plan** the rules of T (task boxes) and G6 apply as for every import.
 
 ## Verification
 

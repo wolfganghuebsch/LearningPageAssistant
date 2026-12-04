@@ -17,14 +17,14 @@ The plugin ID is `xlpa`. The plugin directory must be named `LearningPageAssista
 1. In the ILIAS installation, clone this repository into `public/Customizing/global/plugins/Services/UIComponent/UserInterfaceHook/LearningPageAssistant`.
 2. Run `composer dump-autoload` from the ILIAS root or use the equivalent step in your deployment.
 3. In **Administration → Plugins**, install and activate **LearningPageAssistant**.
-4. Open **Configure → AI connection** to configure your service, model and credentials. Use the **Prompts**, **Functions**, **Levels** and **Sample page** tabs to configure the workflow.
+4. Open **Configure → AI connection** to configure your service, model and credentials. Use the **Prompts**, **Functions** (prompt chains), **Levels** and **Sample page** tabs to configure the workflow.
 
 On an existing installation, run the ILIAS plugin update as needed and reload plugin languages after deploying changes to the language files.
 
 ## Server requirements
 
 - ILIAS 10 with PHP cURL, DOM, mbstring and ZIP support.
-- PDF processing uses Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`, `pdftohtml`), Tesseract with German and English data, Imagick, the `timeout` command and PHP `proc_open`.
+- PDF processing uses Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`, `pdftohtml`), Tesseract, Imagick, the `timeout` command and PHP `proc_open`. Tesseract needs the language packs set under **Configure → General** (default German and English, e.g. `deu+eng+fra` for French worksheets).
 - Optional QR recognition uses `zbarimg` (Debian and Ubuntu package `zbar-tools`).
 - Set `XLPA_CONFIG_KEY` to a 64-character hexadecimal value for encrypted API key storage (the older name `SCHULASSISTENZ_CONFIG_KEY` is still read).
 
@@ -43,6 +43,10 @@ If ILIAS runs in Docker, put this command (without `sudo`) as a `RUN` line into 
 ## Prompts and backups
 
 All prompts live in the ILIAS database, one prompt set per language (table `xlpa_prompt`): the plugin prompts, school prompts, target levels, page plans and checks. Users get the set of their ILIAS language. One language is the source language; if a text is missing in a user's language, the configured AI service translates it from the source language when it is first needed and stores it as "translated automatically". When a source text changes, its translations are marked as outdated until the administration translates them again. The administration edits each set separately (language bar above the tabs). The language files of the plugin contain only texts of the user interface.
+
+Which texts go to the AI in which order is a prompt chain per function, arranged under **Functions** (table `xlpa_chain`): the code collects only the data and the switches of a run, never instructions of its own. The code also reads no words of any language: what a worksheet, a chat message or a part of a page is (a task, a solution, a building block) is recognised by the AI with prompts of the set, by the form of the document, or by the plugin's own texts. Design rules (where a self-test stands, how tasks look, that tasks carry no numbers) are prompts; the code only protects against loss of content.
+
+A worksheet keeps its own language: the AI finds the language of every page on import or first edit, the prompt "Sprache der Lernseite" at the start of every chain that writes page content names it, and the texts the plugin itself puts on the page come from the prompt set of that language. A French worksheet stays French for a German teacher.
 
 The files in [prompts](prompts) are an export of the prompt sets for this repository: the plugin writes them into the ILIAS data directory on every change, and the pre-push hook (`.githooks/pre-push`) copies them into the repository. The plugin does not read them while it works; an empty installation is filled from them once.
 
