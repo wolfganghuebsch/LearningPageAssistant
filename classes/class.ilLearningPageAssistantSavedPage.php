@@ -623,7 +623,7 @@ final class ilLearningPageAssistantSavedPage
                 $tab->appendChild($answerNode);
             }
             $tab->appendChild($document->createElement('TabCaption'))->appendChild(
-                $document->createTextNode($heading === null ? ilLearningPageAssistantPlugin::text('saved_page_solution_caption')
+                $document->createTextNode($heading === null ? ilLearningPageAssistantPlugin::content('saved_page_solution_caption')
                     : (self::solutionCaption($blocks[$heading]['text']) ?? rtrim($blocks[$heading]['text'], ': ')))
             );
             if ($label !== null) {
@@ -894,12 +894,12 @@ final class ilLearningPageAssistantSavedPage
                 if ($child->tagName === 'img') {
                     $flush();
                     $alt = trim($child->getAttribute('alt'));
-                    $lines[] = $alt !== '' ? ilLearningPageAssistantPlugin::text('review_image_alt', mb_substr($alt, 0, 120)) : ilLearningPageAssistantPlugin::text('review_image');
+                    $lines[] = $alt !== '' ? ilLearningPageAssistantPlugin::content('review_image_alt', mb_substr($alt, 0, 120)) : ilLearningPageAssistantPlugin::content('review_image');
                     continue;
                 }
                 if (preg_match('/^h[1-6]$/', $child->tagName)) {
                     $flush();
-                    $lines[] = ilLearningPageAssistantPlugin::text('review_heading', substr($child->tagName, 1))
+                    $lines[] = ilLearningPageAssistantPlugin::content('review_heading', substr($child->tagName, 1))
                         . ' ' . trim(preg_replace('/\s+/u', ' ', $child->textContent) ?? '');
                     continue;
                 }
@@ -920,7 +920,7 @@ final class ilLearningPageAssistantSavedPage
                     $flush();
                 }
                 if ($section !== null) {
-                    $lines[] = ilLearningPageAssistantPlugin::text('review_block_start', isset(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section])
+                    $lines[] = ilLearningPageAssistantPlugin::content('review_block_start', isset(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section])
                         ? ilLearningPageAssistantPlugin::text(ilLearningPageAssistantLearningModule::CALLOUT_STYLES[$section]) : $section);
                 }
                 $walk($child);
@@ -928,7 +928,7 @@ final class ilLearningPageAssistantSavedPage
                     $flush();
                 }
                 if ($section !== null) {
-                    $lines[] = ilLearningPageAssistantPlugin::text('review_block_end');
+                    $lines[] = ilLearningPageAssistantPlugin::content('review_block_end');
                 }
             }
         };

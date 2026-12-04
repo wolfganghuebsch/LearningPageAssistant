@@ -3,11 +3,12 @@
 declare(strict_types=1);
 
 /**
- * Checks the word lists of the plugin (language variables vocab_*) outside of ILIAS.
+ * Checks the word lists of the plugin (texts vocab_* of the prompt sets) outside of ILIAS.
  *
  * Usage: php tests/vocabulary_check.php
  *
- * 1. Every group that the code uses exists in every language file, so that no group is missing after a translation.
+ * 1. Every group that the code uses exists in the prompt set of every language, so that no group is missing after a
+ *    translation.
  * 2. Sample texts of German worksheets are recognised by the patterns built from the word lists in the same way as by
  *    the hard-coded patterns of earlier versions. The script exits with status 1 if a check fails.
  */
@@ -21,21 +22,27 @@ $check = static function (string $label, bool $ok) use (&$failures): void {
 };
 $v = static fn(string $group): string => ilLearningPageAssistantVocabulary::pattern($group);
 
-// 1. Groups used in the PHP classes and in workspace.js exist in every language file.
+// 1. Groups used in the PHP classes exist in the exported prompt set of every language.
 $root = dirname(__DIR__);
 $code = implode('', array_map('file_get_contents', glob($root . '/classes/*.php')));
 preg_match_all("/(?:pattern|terms|lowerTerms|phrase|stems)\\('([a-z0-9_]+)'/", $code, $php);
 preg_match_all("/'(chat_[a-z_]+_(?:words|targets))'/", $code, $chat);
 $groups = array_unique(array_merge($php[1], $chat[1]));
-foreach (glob($root . '/lang/ilias_*.lang') as $file) {
-    $keys = [];
-    foreach (file($file, FILE_IGNORE_NEW_LINES) as $line) {
-        $keys[explode('#:#', $line, 2)[0]] = true;
-    }
+// The word lists are texts "vocab_<group>" of the prompt sets; outside of ILIAS they are taken from the export of
+// the sets (section "texts" of prompts/prompts_<language>.json).
+$merged = [];
+foreach (glob($root . '/prompts/prompts_*.json') as $file) {
+    $texts = json_decode((string) file_get_contents($file), true)['texts'] ?? [];
     foreach ($groups as $group) {
-        $check(basename($file) . ' has vocab_' . $group, isset($keys['vocab_' . $group]));
+        $check(basename($file) . ' has vocab_' . $group, isset($texts['vocab_' . $group]));
+    }
+    foreach ($texts as $key => $value) {
+        if (str_starts_with($key, 'vocab_')) {
+            $merged[substr($key, 6)] = [...($merged[substr($key, 6)] ?? []), ...explode('|', $value)];
+        }
     }
 }
+ilLearningPageAssistantVocabulary::useGroups($merged);
 
 // 2. Sample texts: [description, old pattern, new pattern, text, expected result].
 $samples = [

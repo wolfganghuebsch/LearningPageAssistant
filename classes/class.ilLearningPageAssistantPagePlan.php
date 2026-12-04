@@ -20,7 +20,7 @@ final class ilLearningPageAssistantPagePlan
         $lines = [];
         foreach ($plan['pages'] as $number => $page) {
             // The labels of the model input are language variables (ai_label_*).
-            $lines[] = ilLearningPageAssistantPlugin::text('ai_label_pdf_page', (string) $number);
+            $lines[] = ilLearningPageAssistantPlugin::content('ai_label_pdf_page', (string) $number);
             $percent = static fn(float $value, float $size): int => (int) round(100 * $value / max(1.0, $size));
             foreach ($plan['fragments'] as $id => $fragment) {
                 if ($fragment['page'] === $number) {
@@ -34,8 +34,8 @@ final class ilLearningPageAssistantPagePlan
                     $lines[] = $id . ' [' . $percent($image['x0'], $page['width']) . ',' . $percent($image['y0'], $page['height']) . ','
                         . $percent($image['x1'] - $image['x0'], $page['width']) . ',' . $percent($image['y1'] - $image['y0'], $page['height'])
                         . '] ' . (!empty($image['link'])
-                            ? ilLearningPageAssistantPlugin::text('ai_label_qr_link', $image['link'])
-                            : ilLearningPageAssistantPlugin::text('ai_label_image'));
+                            ? ilLearningPageAssistantPlugin::content('ai_label_qr_link', $image['link'])
+                            : ilLearningPageAssistantPlugin::content('ai_label_image'));
                 }
             }
         }
@@ -161,7 +161,7 @@ final class ilLearningPageAssistantPagePlan
             if (!array_filter($rest, static fn(array $later): bool => !empty($later['solution']))) {
                 return $blocks;
             }
-            $heading = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_heading'), 'heading' => 1, 'solutionPart' => true,
+            $heading = ['text' => ilLearningPageAssistantPlugin::content('page_plan_solution_heading'), 'heading' => 1, 'solutionPart' => true,
                 'callout' => '', 'imageIds' => []];
             return [...array_slice($blocks, 0, $index), $heading, ...$rest];
         }
@@ -176,7 +176,7 @@ final class ilLearningPageAssistantPagePlan
      */
     private static function markSolutionHeading(array $blocks): array
     {
-        $words = array_filter(array_map('trim', explode('|', ilLearningPageAssistantPlugin::text('page_plan_solution_words'))));
+        $words = array_filter(array_map('trim', explode('|', ilLearningPageAssistantPlugin::content('page_plan_solution_words'))));
         if ($words === []) {
             return $blocks;
         }
@@ -291,7 +291,7 @@ final class ilLearningPageAssistantPagePlan
         if ($answers === []) {
             return $blocks;
         }
-        $kept[] = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_heading'), 'heading' => 1, 'solutionPart' => true,
+        $kept[] = ['text' => ilLearningPageAssistantPlugin::content('page_plan_solution_heading'), 'heading' => 1, 'solutionPart' => true,
             'callout' => '', 'imageIds' => []];
         $last = false;
         foreach ($answers as [$at, $answer]) {
@@ -310,7 +310,7 @@ final class ilLearningPageAssistantPagePlan
                         }
                     }
                 }
-                $kept[] = ['text' => ilLearningPageAssistantPlugin::text('page_plan_solution_for', mb_strimwidth($task, 0, 90, '…')),
+                $kept[] = ['text' => ilLearningPageAssistantPlugin::content('page_plan_solution_for', mb_strimwidth($task, 0, 90, '…')),
                     'heading' => 3, 'callout' => '', 'imageIds' => []];
             }
             $last = $at;

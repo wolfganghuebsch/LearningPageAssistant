@@ -181,7 +181,7 @@ class ilLearningPageAssistantPagePlans
     public static function choiceList(): string
     {
         return implode("\n", array_map(static fn(array $plan): string
-            => ilLearningPageAssistantPlugin::text('ai_label_page_plan', $plan['key'], $plan['title'], $plan['description']), self::all()));
+            => ilLearningPageAssistantPlugin::content('ai_label_page_plan', $plan['key'], $plan['title'], $plan['description']), self::all()));
     }
 
     /** Page plans for the prompt files: name, purpose and own prompt of each (the standard prompt is under "prompts"). */

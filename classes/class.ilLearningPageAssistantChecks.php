@@ -246,7 +246,7 @@ class ilLearningPageAssistantChecks
     public static function perspectiveInstructions(string $perspective, array $keys): string
     {
         $chosen = in_array($perspective, self::KINDS, true) && $perspective !== 'check' ? self::chosen($keys, $perspective) : [];
-        return $chosen ? ilLearningPageAssistantPlugin::text('ai_label_perspective_parts') . "\n" . implode("\n\n", $chosen) : '';
+        return $chosen ? ilLearningPageAssistantPlugin::content('ai_label_perspective_parts') . "\n" . implode("\n\n", $chosen) : '';
     }
 
     /** The labelled prompts of the chosen active entries of one kind, recorded in the run history. */
@@ -257,7 +257,7 @@ class ilLearningPageAssistantChecks
             if ($check['kind'] === $kind && in_array($check['key'], $keys, true) && $check['active'] && $check['prompt'] !== '') {
                 // The history records the prompt of each entry in the version that applied.
                 ilLearningPageAssistantTrace::prompt(self::promptField($check['key']), $check['prompt']);
-                $chosen[] = ilLearningPageAssistantPlugin::text('ai_label_page_check', $check['key'], $check['title']) . "\n" . $check['prompt'];
+                $chosen[] = ilLearningPageAssistantPlugin::content('ai_label_page_check', $check['key'], $check['title']) . "\n" . $check['prompt'];
             }
         }
         return $chosen;

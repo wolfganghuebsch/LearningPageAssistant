@@ -1025,7 +1025,7 @@ final class ilLearningPageAssistantPdf
                     }
                 }
                 if (!$placed) {
-                    $result[] = ['text' => '[' . ilLearningPageAssistantPlugin::text('pdf_qr_link') . '](' . $links[$id] . ')',
+                    $result[] = ['text' => '[' . ilLearningPageAssistantPlugin::content('pdf_qr_link') . '](' . $links[$id] . ')',
                         'heading' => 0, 'callout' => '', 'imageIds' => []] + (isset($block['task']) ? ['task' => $block['task']] : []);
                 }
             }

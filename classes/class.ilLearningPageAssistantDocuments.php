@@ -111,6 +111,12 @@ final class ilLearningPageAssistantDocuments
         return $items;
     }
 
+    /** A text of the prompt set in the source language (the school prompts of the plugin are created in it), or ''. */
+    private static function sourceText(string $key): string
+    {
+        return ilLearningPageAssistantPromptStore::raw($key, ilLearningPageAssistantPromptStore::sourceLanguage()) ?? '';
+    }
+
     /**
      * Prompts of the school that the plugin brings along. Each is added once; the administration can change or delete it,
      * and a deleted one does not come back. A copy that still has the text of an earlier version is brought up to date.
@@ -123,8 +129,8 @@ final class ilLearningPageAssistantDocuments
             if ($settings->get($setting, '') !== '') {
                 continue;
             }
-            $title = ilLearningPageAssistantPlugin::text($key . '_title');
-            $prompt = ilLearningPageAssistantPlugin::text($key . '_prompt');
+            $title = self::sourceText($key . '_title');
+            $prompt = self::sourceText($key . '_prompt');
             if ($title !== '' && $prompt !== '' && !str_starts_with($title, '-ui_') && !str_starts_with($prompt, '-ui_')) {
                 try {
                     $db = $DIC->database();
@@ -142,10 +148,10 @@ final class ilLearningPageAssistantDocuments
         }
         $versions = [];
         for ($version = 1; $version <= 5; $version++) {
-            $versions[] = ilLearningPageAssistantPlugin::text('school_transitions_legacy_v' . $version);
+            $versions[] = self::sourceText('school_transitions_legacy_v' . $version);
         }
-        foreach (['transitions' => [ilLearningPageAssistantPlugin::text('school_transitions_title'), ['learner'], $versions]] as $key => [$title, $buttons, $versions]) {
-            $current = ilLearningPageAssistantPlugin::text('school_transitions_seed');
+        foreach (['transitions' => [self::sourceText('school_transitions_title'), ['learner'], $versions]] as $key => [$title, $buttons, $versions]) {
+            $current = self::sourceText('school_transitions_seed');
             $revision = (string) count($versions);
             if ($settings->get('seed_' . $key, '') !== '1') {
                 $settings->set('seed_' . $key, '1');
@@ -367,7 +373,7 @@ final class ilLearningPageAssistantDocuments
         $settings = ilLearningPageAssistantPlugin::settings();
         foreach (self::SYSTEM_PROMPTS as $setting => [$key]) {
             if ($id > 0 && (int) $settings->get($setting, '0') === $id) {
-                return ilLearningPageAssistantPlugin::text($key . '_prompt');
+                return ilLearningPageAssistantPromptStore::get($key . '_prompt') ?? self::sourceText($key . '_prompt');
             }
         }
         return '';

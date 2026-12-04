@@ -190,7 +190,7 @@ final class ilLearningPageAssistantOptimizer
             $row = $db->fetchAssoc($db->queryF('SELECT q.question_text, t.type_tag FROM qpl_questions q '
                 . 'LEFT JOIN qpl_qst_type t ON t.question_type_id = q.question_type_fi WHERE q.question_id = %s', ['integer'], [$id]));
         } catch (Throwable) {
-            return ilLearningPageAssistantPlugin::text('ai_label_ilias_question');
+            return ilLearningPageAssistantPlugin::content('ai_label_ilias_question');
         }
         // The kind of question in words, so that the AI can describe the page (language variables question_type_…).
         $types = [
@@ -200,7 +200,7 @@ final class ilLearningPageAssistantOptimizer
         ];
         $type = ilLearningPageAssistantPlugin::text($types[$row['type_tag'] ?? ''] ?? 'question_type_other');
         $text = is_array($row) ? trim(html_entity_decode(strip_tags((string) $row['question_text']))) : '';
-        return ilLearningPageAssistantPlugin::text('ai_label_ilias_question_typed', $type, mb_strimwidth($text, 0, 400, '…'));
+        return ilLearningPageAssistantPlugin::content('ai_label_ilias_question_typed', $type, mb_strimwidth($text, 0, 400, '…'));
     }
 
     /**
@@ -243,7 +243,7 @@ final class ilLearningPageAssistantOptimizer
                 $entry['textblock'] = $element['style'];
             }
             if (!empty($element['suspect'])) {
-                $entry['verdacht'] = ilLearningPageAssistantPlugin::text('optimization_print_label');
+                $entry['verdacht'] = ilLearningPageAssistantPlugin::content('optimization_print_label');
             }
             // A question of the current, unsaved draft: the assistant's own, which it may change or drop again.
             if ($element['kind'] === 'question' && $element['node']->firstChild instanceof DOMComment
@@ -453,17 +453,17 @@ final class ilLearningPageAssistantOptimizer
                 continue;
             }
             if ($element['kind'] !== 'text') {
-                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageAssistantPlugin::text('optimization_element_missing', $id, $element['kind'])];
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageAssistantPlugin::content('optimization_element_missing', $id, $element['kind'])];
                 continue;
             }
             // A numbered task has to keep the beginning of its wording; similar words elsewhere on the page do not replace it.
             $lost = self::lostTask($element['text'], $newText);
             if ($lost !== null) {
-                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageAssistantPlugin::text('optimization_task_missing', (string) $lost, $id, $excerpt)];
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageAssistantPlugin::content('optimization_task_missing', (string) $lost, $id, $excerpt)];
                 continue;
             }
             if (!self::covered($element['text'], $newText, $blocks, $elements, $id)) {
-                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageAssistantPlugin::text('optimization_content_missing', $id, $excerpt)];
+                $issues[] = ['id' => $id, 'kind' => 'missing', 'text' => ilLearningPageAssistantPlugin::content('optimization_content_missing', $id, $excerpt)];
                 continue;
             }
             if (self::label($element)) {
@@ -471,7 +471,7 @@ final class ilLearningPageAssistantOptimizer
             }
             foreach (self::numbers($element['text']) as $number) {
                 if (!str_contains($newText, $number)) {
-                    $issues[] = ['id' => $id, 'kind' => 'number', 'text' => ilLearningPageAssistantPlugin::text('optimization_number_changed', $number, $id, $excerpt)];
+                    $issues[] = ['id' => $id, 'kind' => 'number', 'text' => ilLearningPageAssistantPlugin::content('optimization_number_changed', $number, $id, $excerpt)];
                     break;
                 }
             }
@@ -815,12 +815,12 @@ final class ilLearningPageAssistantOptimizer
                     $paragraph($parent, preg_match('/\A[\s_]*_{4,}[\s_]*\z/u', $line) ? '…' : $line, 'Standard');
                 }
             } elseif ($block['type'] === 'checklist') {
-                $title = ilLearningPageAssistantPlugin::text('ws_block_checklist');
+                $title = ilLearningPageAssistantPlugin::content('page_checklist_title');
                 $paragraph($root, $title, 'Headline2');
                 $table = $root->appendChild($document->createElement('PageContent'))->appendChild($document->createElement('Table'));
                 $table->setAttribute('Language', 'de');
                 $table->setAttribute('DataTable', 'y');
-                $headers = array_map(static fn(string $key): string => ilLearningPageAssistantPlugin::text('checklist_' . $key),
+                $headers = array_map(static fn(string $key): string => ilLearningPageAssistantPlugin::content('checklist_' . $key),
                     ['criterion', 'confident', 'with_help', 'practice']);
                 $rows = [$headers, ...array_map(static fn(string $item): array => [$item, '☐', '☐', '☐'], $block['items'])];
                 foreach ($rows as $index => $row) {
@@ -841,7 +841,7 @@ final class ilLearningPageAssistantOptimizer
                 $tabs->setAttribute('Type', 'VerticalAccordion');
                 $tabs->setAttribute('Behavior', 'AllClosed');
                 $entries = $block['type'] === 'solution'
-                    ? [['caption' => $block['caption'] !== '' ? $block['caption'] : ilLearningPageAssistantPlugin::text('saved_page_solution_caption'), 'ids' => $block['ids']]]
+                    ? [['caption' => $block['caption'] !== '' ? $block['caption'] : ilLearningPageAssistantPlugin::content('saved_page_solution_caption'), 'ids' => $block['ids']]]
                     : $block['items'];
                 foreach ($entries as $entry) {
                     $tab = $tabs->appendChild($document->createElement('Tab'));
@@ -1511,7 +1511,7 @@ final class ilLearningPageAssistantOptimizer
         if ($perspective === 'block_checklist') {
             $kept = array_map(static fn(string $id): array => ['type' => 'keep', 'id' => $id], array_keys($elements));
             $checklists = array_filter($blocks, static fn(array $block): bool => $block['type'] === 'checklist');
-            $title = self::compact(ilLearningPageAssistantPlugin::text('ws_block_checklist'));
+            $title = self::compact(ilLearningPageAssistantPlugin::content('page_checklist_title'));
             foreach ($elements as $element) {
                 if (($element['heading'] ?? 0) > 0 && self::compact($element['text']) === $title) {
                     return $kept;
@@ -1648,7 +1648,7 @@ final class ilLearningPageAssistantOptimizer
                 return [];
             }
         }
-        return [ilLearningPageAssistantPlugin::text('optimization_learning_objective_missing')];
+        return [ilLearningPageAssistantPlugin::content('optimization_learning_objective_missing')];
     }
 
     public static function deduplicateImportedTasks(array $blocks): array

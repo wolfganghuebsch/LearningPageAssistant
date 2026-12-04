@@ -167,28 +167,28 @@ final class ilLearningPageAssistantPattern
     private static function basicBlocks(string $kind): array
     {
         return [
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_title'), 'heading' => 1],
-            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::text('pattern_example_overview')), 'callout' => 'Information'],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_intro'), 'callout' => 'Block'],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_bins_heading'), 'heading' => 2],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_bins_intro')],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_paper')],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_packaging')],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_organic')],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_residual')],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_key_point'), 'callout' => 'Mnemonic'],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_warning'), 'callout' => 'Attention'],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_citation'), 'callout' => 'Citation'],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_transition'), 'callout' => 'Block'],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_canteen_heading'), 'heading' => 2],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_task_sort'), 'callout' => 'Interaction'],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_table_heading'), 'heading' => 3],
-            ['text' => '', 'rows' => [[ilLearningPageAssistantPlugin::text('pattern_table_waste'), ilLearningPageAssistantPlugin::text('pattern_table_amount')], [ilLearningPageAssistantPlugin::text('pattern_table_cardboard'), '12 kg'], [ilLearningPageAssistantPlugin::text('pattern_table_yoghurt'), '3 kg'], [ilLearningPageAssistantPlugin::text('pattern_table_coffee'), '5 kg']], 'headerRows' => 1],
-            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::text('pattern_example_solution_sort')), 'solution' => true],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_example'), 'callout' => 'Example'],
-            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::text('pattern_example_task_explain')), 'callout' => 'Interaction'],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_solution_explain'), 'solution' => true],
-            ['text' => ilLearningPageAssistantPlugin::text('pattern_example_closing'), 'callout' => 'Block'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_title'), 'heading' => 1],
+            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::content('pattern_example_overview')), 'callout' => 'Information'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_intro'), 'callout' => 'Block'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_bins_heading'), 'heading' => 2],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_bins_intro')],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_paper')],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_packaging')],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_organic')],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_residual')],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_key_point'), 'callout' => 'Mnemonic'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_warning'), 'callout' => 'Attention'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_citation'), 'callout' => 'Citation'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_transition'), 'callout' => 'Block'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_canteen_heading'), 'heading' => 2],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_task_sort'), 'callout' => 'Interaction'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_table_heading'), 'heading' => 3],
+            ['text' => '', 'rows' => [[ilLearningPageAssistantPlugin::content('pattern_table_waste'), ilLearningPageAssistantPlugin::content('pattern_table_amount')], [ilLearningPageAssistantPlugin::content('pattern_table_cardboard'), '12 kg'], [ilLearningPageAssistantPlugin::content('pattern_table_yoghurt'), '3 kg'], [ilLearningPageAssistantPlugin::content('pattern_table_coffee'), '5 kg']], 'headerRows' => 1],
+            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::content('pattern_example_solution_sort')), 'solution' => true],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_example'), 'callout' => 'Example'],
+            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::content('pattern_example_task_explain')), 'callout' => 'Interaction'],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_solution_explain'), 'solution' => true],
+            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_closing'), 'callout' => 'Block'],
         ];
     }
 
@@ -207,7 +207,7 @@ final class ilLearningPageAssistantPattern
         $language = $DIC->language()->getLangKey();
         $document = new DOMDocument('1.0', 'UTF-8');
         $root = $document->appendChild($document->createElement('PageObject'));
-        $text = static fn(string $key, string ...$values): string => ilLearningPageAssistantPlugin::text('pattern_general_' . $key, ...$values);
+        $text = static fn(string $key, string ...$values): string => ilLearningPageAssistantPlugin::content('pattern_general_' . $key, ...$values);
 
         // Every element of a page stands in a PageContent of its own.
         $content = static function (DOMElement $element) use ($document): DOMElement {
@@ -642,8 +642,8 @@ final class ilLearningPageAssistantPattern
         }
         $kind = self::kind($kind);
         $module = new ilObjLearningModule();
-        $module->setTitle(ilLearningPageAssistantPlugin::text('pattern_editor_module_title'));
-        $module->setDescription(ilLearningPageAssistantPlugin::text('pattern_editor_module_description'));
+        $module->setTitle(ilLearningPageAssistantPlugin::content('pattern_editor_module_title'));
+        $module->setDescription(ilLearningPageAssistantPlugin::content('pattern_editor_module_description'));
         $module->create();
         $module->createReference();
         $module->putInTree(ROOT_FOLDER_ID);
@@ -654,12 +654,12 @@ final class ilLearningPageAssistantPattern
         $module->update();
         $module->createLMTree();
         $chapter = new ilStructureObject($module);
-        $chapter->setTitle(ilLearningPageAssistantPlugin::text('pattern_page_title'));
+        $chapter->setTitle(ilLearningPageAssistantPlugin::content('pattern_page_title'));
         $chapter->setLMId($module->getId());
         $chapter->create();
         ilLMObject::putInTree($chapter, $module->getLMTree()->getRootId(), ilTree::POS_LAST_NODE);
         $page = new ilLMPageObject($module);
-        $page->setTitle(ilLearningPageAssistantPlugin::text('pattern_page_title'));
+        $page->setTitle(ilLearningPageAssistantPlugin::content('pattern_page_title'));
         $page->setLMId($module->getId());
         $page->create();
         ilLMObject::putInTree($page, $chapter->getId(), ilTree::POS_LAST_NODE);
@@ -768,7 +768,7 @@ final class ilLearningPageAssistantPattern
                 default => 'outline_image',
             });
             $caption = trim($object->getElementsByTagName('Caption')->item(0)?->textContent ?? '');
-            return $caption === '' ? $label : $label . ' ' . ilLearningPageAssistantPlugin::text('outline_image_caption', $caption);
+            return $caption === '' ? $label : $label . ' ' . ilLearningPageAssistantPlugin::content('outline_image_caption', $caption);
         };
         // Text of an element; paragraphs, list items and line breaks are kept apart by " / ", captions of tabs and
         // texts for screen readers left out, pictures named with their place and caption.
@@ -784,7 +784,7 @@ final class ilLearningPageAssistantPattern
                 // A footnote stays recognisable as one, a superscript as a power (10^23).
                 foreach (iterator_to_array($copy->getElementsByTagName('Footnote')) as $footnote) {
                     $footnote->parentNode->replaceChild($footnote->ownerDocument->createTextNode(
-                        ' ' . ilLearningPageAssistantPlugin::text('outline_footnote', trim($footnote->textContent))), $footnote);
+                        ' ' . ilLearningPageAssistantPlugin::content('outline_footnote', trim($footnote->textContent))), $footnote);
                 }
                 foreach (iterator_to_array($copy->getElementsByTagName('Sup')) as $sup) {
                     $sup->parentNode->replaceChild($sup->ownerDocument->createTextNode('^' . $sup->textContent), $sup);
@@ -893,7 +893,7 @@ final class ilLearningPageAssistantPattern
             $lines = self::outline($pattern['key']);
             if ($lines) {
                 // The label names the pattern page and the pages it is meant for (language variable ai_label_sample_page).
-                $outlines[] = ilLearningPageAssistantPlugin::text('ai_label_sample_page', $pattern['title'], $pattern['description'])
+                $outlines[] = ilLearningPageAssistantPlugin::content('ai_label_sample_page', $pattern['title'], $pattern['description'])
                     . "\n" . implode("\n", $lines);
             }
         }

@@ -166,3 +166,11 @@ ilLearningPageAssistantPromptSeed::refill($ilDB);
 // The source language of the prompt sets is always the system language; a stored choice is no longer used.
 $ilDB->manipulate("DELETE FROM settings WHERE module = 'xlpa' AND keyword = 'prompt_source_language'");
 ?>
+<#19>
+<?php
+// Texts that are no texts of the user interface leave the language files: labels and requests for the AI, texts
+// written onto learning pages, word lists and the school prompts of the plugin. They become texts of the prompt sets,
+// taken from the section "texts" of the prompt files.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+?>

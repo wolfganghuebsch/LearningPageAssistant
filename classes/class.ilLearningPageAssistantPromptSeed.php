@@ -3,17 +3,19 @@
 declare(strict_types=1);
 
 /**
- * Fills the prompt sets of the database (ilLearningPageAssistantPromptStore) once, when the table is created.
+ * Fills the prompt sets of the database (ilLearningPageAssistantPromptStore) from the prompt files of the repository
+ * ("prompts/prompts_<language>.json", the export of the sets).
  *
- * - An installation that already has settings of the plugin keeps what its administration had: every prompt, page
- *   plan, check and target level it used until now becomes the set of the source language. Where nothing was stored,
- *   the plugin used to fall back to the prompt file or the language file; that text is taken over, so that nothing
- *   changes for the users.
- * - An empty installation gets the sets of the prompt files of the repository ("prompts/prompts_<language>.json").
+ * - When the table is created (database update 16), an installation that already has settings of the plugin keeps
+ *   what its administration had: every prompt, page plan, check and target level it used until now becomes the set of
+ *   the source language (the system language). Where nothing was stored, the text of the prompt file is taken. An
+ *   empty installation gets the sets of the prompt files.
  * - Every other language that has a prompt file gets that file as its set, marked as automatically translated and as
  *   the translation of the source text the file was made from; if the source text differs, the text shows as outdated.
+ * - Texts that later move into the prompt sets (labels for the AI, texts written onto pages, word lists, the school
+ *   prompts of the plugin: section "texts" of the prompt files) are added by addTexts() where a set lacks them.
  *
- * The language files are read here for the last time: from now on no prompt is taken from them.
+ * The language files of the plugin are never read here: they hold only texts of the user interface.
  * The old settings stay in the database untouched; the plugin no longer reads them.
  */
 final class ilLearningPageAssistantPromptSeed
@@ -46,27 +48,29 @@ final class ilLearningPageAssistantPromptSeed
         self::fill($db, $pluginDirectory);
     }
 
-    private static function fill(ilDBInterface $db, string $pluginDirectory): void
+    /**
+     * Adds the texts of the section "texts" of the prompt files to every set that lacks them (database update 19):
+     * the source language from its file, the other languages from theirs as automatic translations.
+     */
+    public static function addTexts(ilDBInterface $db, ?string $pluginDirectory = null): void
     {
-        $old = self::oldSettings($db);
+        $pluginDirectory ??= dirname(__DIR__);
         $source = self::sourceLanguage($db);
-        $files = [];
+        $sourceTexts = self::texts(self::bundle($pluginDirectory, $source));
         foreach (array_unique([$source, ...self::fileLanguages($pluginDirectory)]) as $language) {
-            $files[$language] = self::fromFiles(self::bundle($pluginDirectory, $language), self::languageFile($pluginDirectory, $language));
-        }
-        $current = $old === [] ? $files[$source] : self::fromOldSettings($old, $files[$source], self::languageFile($pluginDirectory, $source));
-        foreach ($current as $keyword => $value) {
-            self::insert($db, $source, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_MANUAL, '');
-        }
-        foreach ($files as $language => $set) {
-            if ($language === $source) {
-                continue;
+            $existing = [];
+            $result = $db->query('SELECT keyword FROM ' . ilLearningPageAssistantPromptStore::TABLE . ' WHERE lang = ' . $db->quote($language, 'text'));
+            while ($row = $db->fetchAssoc($result)) {
+                $existing[(string) $row['keyword']] = true;
             }
-            foreach ($set as $keyword => $value) {
-                if (array_key_exists($keyword, $current)) {
-                    self::insert($db, $language, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_AUTO,
-                        hash('sha256', $files[$source][$keyword] ?? ''));
+            foreach (self::texts(self::bundle($pluginDirectory, $language)) as $keyword => $value) {
+                if (isset($existing[$keyword]) || ($language !== $source && !isset($sourceTexts[$keyword]))) {
+                    continue;
                 }
+                $language === $source
+                    ? self::insert($db, $language, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_MANUAL, '')
+                    : self::insert($db, $language, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_AUTO,
+                        hash('sha256', $sourceTexts[$keyword]));
             }
         }
     }
@@ -83,46 +87,71 @@ final class ilLearningPageAssistantPromptSeed
         return is_array($data) && ($data['version'] ?? null) === 1 ? $data : [];
     }
 
-    /** @return list<string> */
+    private static function fill(ilDBInterface $db, string $pluginDirectory): void
+    {
+        $old = self::oldSettings($db);
+        $source = self::sourceLanguage($db);
+        $files = [];
+        foreach (array_unique([$source, ...self::fileLanguages($pluginDirectory)]) as $language) {
+            $files[$language] = self::fromFile(self::bundle($pluginDirectory, $language));
+        }
+        $sourceFile = self::bundle($pluginDirectory, $source);
+        $current = $old === [] ? $files[$source] : self::fromOldSettings($old, $files[$source], $sourceFile);
+        foreach ($current as $keyword => $value) {
+            self::insert($db, $source, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_MANUAL, '');
+        }
+        foreach ($files as $language => $set) {
+            if ($language === $source) {
+                continue;
+            }
+            foreach ($set as $keyword => $value) {
+                if (array_key_exists($keyword, $current)) {
+                    self::insert($db, $language, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_AUTO,
+                        hash('sha256', $files[$source][$keyword] ?? ''));
+                }
+            }
+        }
+    }
+
+    /** @return list<string> the languages that have a prompt file */
     private static function fileLanguages(string $pluginDirectory): array
     {
         $languages = [];
-        foreach ([...glob($pluginDirectory . '/prompts/prompts_*.json') ?: [], ...glob($pluginDirectory . '/lang/ilias_*.lang') ?: []] as $file) {
-            if (preg_match('/(?:prompts|ilias)_([a-z_]+)\.(?:json|lang)$/', $file, $match)) {
+        foreach (glob($pluginDirectory . '/prompts/prompts_*.json') ?: [] as $file) {
+            if (preg_match('/prompts_([a-z_]+)\.json$/', $file, $match)) {
                 $languages[] = $match[1];
             }
         }
-        return array_values(array_unique($languages));
+        return $languages;
     }
 
-    /** @return array<string, string> key => text of a language file of the plugin */
-    private static function languageFile(string $pluginDirectory, string $language): array
+    /** @return array<string, string> the texts of the section "texts" of a prompt file (kept exactly, spaces included) */
+    private static function texts(array $data): array
     {
         $texts = [];
-        foreach (file($pluginDirectory . '/lang/ilias_' . $language . '.lang', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
-            $parts = explode('#:#', $line, 2);
-            if (count($parts) === 2) {
-                $texts[$parts[0]] = str_replace('\n', "\n", $parts[1]);
+        foreach (is_array($data['texts'] ?? null) ? $data['texts'] : [] as $keyword => $value) {
+            if (is_string($keyword) && is_string($value) && ilLearningPageAssistantPlugin::isContentKey($keyword)) {
+                $texts[$keyword] = $value;
             }
         }
         return $texts;
     }
 
     /**
-     * A set (keyword => text) from a prompt file, completed by the defaults of the language file.
+     * A set (keyword => text) from a prompt file.
      *
      * @return array<string, string>
      */
-    private static function fromFiles(array $data, array $lang): array
+    private static function fromFile(array $data): array
     {
         $set = [];
         foreach (ilLearningPageAssistantPlugin::PROMPT_FIELDS as $field) {
             if (in_array($field, self::CUSTOM_ONLY, true)) {
                 $set[$field] = '';
             } elseif ($field === 'level_prompt') {
-                $set[$field] = trim((string) ($data['level_prompt'] ?? $lang['default_level_prompt'] ?? ''));
+                $set[$field] = trim((string) ($data['level_prompt'] ?? ''));
             } else {
-                $set[$field] = trim((string) ($data['prompts'][$field] ?? $lang['default_' . $field] ?? ''));
+                $set[$field] = trim((string) ($data['prompts'][$field] ?? ''));
             }
         }
 
@@ -132,16 +161,11 @@ final class ilLearningPageAssistantPromptSeed
                 $levels[] = ['name' => trim($level['name']), 'description' => trim($level['description'])];
             }
         }
-        if (!$levels) {
-            foreach (ilLearningPageAssistantPlugin::DEFAULT_LEVEL_IDS as $id) {
-                $levels[] = ['name' => $lang['level_default_' . $id . '_name'] ?? $id, 'description' => $lang['level_default_' . $id . '_prompt'] ?? ''];
-            }
-        }
         $set['levels'] = self::json($levels);
 
         $plans = is_array($data['page_plans'] ?? null) && $data['page_plans'] !== [] ? $data['page_plans']
             : [['key' => ilLearningPageAssistantPagePlans::STANDARD, 'title' => '', 'description' => '', 'prompt' => '', 'pattern' => '']];
-        $set += self::plans($plans, $lang);
+        $set += self::plans($plans, []);
         foreach ($plans as $plan) {
             $key = ilLearningPageAssistantPagePlans::key($plan['key'] ?? null);
             if ($key !== '' && $key !== ilLearningPageAssistantPagePlans::STANDARD) {
@@ -150,23 +174,23 @@ final class ilLearningPageAssistantPromptSeed
         }
 
         $checks = is_array($data['page_checks'] ?? null) ? $data['page_checks'] : [];
-        $set += self::checks($checks, [], $lang,
+        $set += self::checks($checks, [], self::checkDefaults($data),
             static fn(string $key): string => trim((string) (array_column($checks, 'prompt', 'key')[$key] ?? '')));
         if (is_array($data['page_check_packages'] ?? null)) {
             $set['page_check_packages'] = self::json($data['page_check_packages']);
         }
-        return $set;
+        return $set + self::texts($data);
     }
 
     /**
-     * The set the administration of an installation used until now: what it stored, otherwise what the plugin fell
-     * back to (prompt file, language file).
+     * The set the administration of an installation used until now: what it stored, otherwise the text of the prompt
+     * file of the source language.
      *
      * @param array<string, string> $old
-     * @param array<string, string> $files
+     * @param array<string, string> $file the set of the prompt file of the source language
      * @return array<string, string>
      */
-    private static function fromOldSettings(array $old, array $files, array $lang): array
+    private static function fromOldSettings(array $old, array $file, array $data): array
     {
         $stored = static function (string $keyword) use ($old): string {
             $value = $old[$keyword] ?? '';
@@ -178,7 +202,7 @@ final class ilLearningPageAssistantPromptSeed
         $set = [];
         foreach (ilLearningPageAssistantPlugin::PROMPT_FIELDS as $field) {
             $value = $stored($field);
-            $set[$field] = $value !== '' || in_array($field, self::CUSTOM_ONLY, true) ? $value : ($files[$field] ?? '');
+            $set[$field] = $value !== '' || in_array($field, self::CUSTOM_ONLY, true) ? $value : ($file[$field] ?? '');
         }
 
         $levels = [];
@@ -193,12 +217,18 @@ final class ilLearningPageAssistantPromptSeed
             }
         }
         $set['levels'] = $levels ? self::json(array_values(array_filter($levels, static fn(array $level): bool => $level['name'] !== '')))
-            : $files['levels'];
+            : $file['levels'];
 
         $meta = json_decode($stored('page_plans'), true);
         $plans = is_array($meta) && array_is_list($meta) && $meta !== []
             ? $meta : [['key' => ilLearningPageAssistantPagePlans::STANDARD, 'title' => '', 'description' => '', 'pattern' => '']];
-        $set += self::plans($plans, $lang);
+        $standard = [];
+        foreach (is_array($data['page_plans'] ?? null) ? $data['page_plans'] : [] as $plan) {
+            if (($plan['key'] ?? '') === ilLearningPageAssistantPagePlans::STANDARD) {
+                $standard = $plan;
+            }
+        }
+        $set += self::plans($plans, $standard);
         foreach ($plans as $plan) {
             $key = ilLearningPageAssistantPagePlans::key($plan['key'] ?? null);
             if ($key !== '' && $key !== ilLearningPageAssistantPagePlans::STANDARD) {
@@ -208,21 +238,26 @@ final class ilLearningPageAssistantPromptSeed
 
         $meta = json_decode($stored('page_checks'), true);
         $removed = json_decode($stored('page_checks_removed'), true);
-        $set += self::checks(is_array($meta) && array_is_list($meta) ? $meta : [], is_array($removed) ? $removed : [], $lang,
-            static fn(string $key): string => $stored(ilLearningPageAssistantChecks::promptField($key)));
+        $set += self::checks(is_array($meta) && array_is_list($meta) ? $meta : [], is_array($removed) ? $removed : [],
+            self::checkDefaults($data), static fn(string $key): string => $stored(ilLearningPageAssistantChecks::promptField($key)));
         if ($stored('page_check_packages') !== '') {
             $set['page_check_packages'] = $stored('page_check_packages');
+        }
+        foreach ($file as $keyword => $value) {
+            if (ilLearningPageAssistantPlugin::isContentKey($keyword)) {
+                $set[$keyword] = $value;
+            }
         }
         return $set;
     }
 
     /**
      * The page plans as stored by ilLearningPageAssistantPagePlans: names and purposes in "page_plans"; the standard
-     * page plan with the name and purpose of the language file if it had none.
+     * page plan with the name and purpose of the prompt file if it had none.
      *
      * @return array<string, string>
      */
-    private static function plans(array $plans, array $lang): array
+    private static function plans(array $plans, array $standard): array
     {
         $meta = [];
         foreach ($plans as $plan) {
@@ -234,9 +269,9 @@ final class ilLearningPageAssistantPromptSeed
             $description = trim((string) ($plan['description'] ?? ''));
             if ($key === ilLearningPageAssistantPagePlans::STANDARD) {
                 if ($title === '' || in_array($title, ['Arbeitsblatt (Standard)', 'Worksheet (standard)', 'Worksheet (Standard)'], true)) {
-                    $title = $lang['page_plan_standard_title'] ?? '';
+                    $title = trim((string) ($standard['title'] ?? ''));
                 }
-                $description = $description !== '' ? $description : ($lang['page_plan_standard_description'] ?? '');
+                $description = $description !== '' ? $description : trim((string) ($standard['description'] ?? ''));
             }
             $meta[$key] = ['key' => $key, 'title' => $title, 'description' => $description,
                 'pattern' => is_string($plan['pattern'] ?? null) ? $plan['pattern'] : ''];
@@ -244,19 +279,40 @@ final class ilLearningPageAssistantPromptSeed
         return ['page_plans' => self::json(array_values($meta))];
     }
 
+    /** @return array<string, array{title: string, prompt: string, category: string}> the checks of a prompt file by key */
+    private static function checkDefaults(array $data): array
+    {
+        $defaults = [];
+        foreach (is_array($data['page_checks'] ?? null) ? $data['page_checks'] : [] as $check) {
+            if (is_string($check['key'] ?? null)) {
+                $defaults[$check['key']] = ['title' => trim((string) ($check['title'] ?? '')),
+                    'prompt' => trim((string) ($check['prompt'] ?? '')), 'category' => trim((string) ($check['category'] ?? ''))];
+            }
+        }
+        return $defaults;
+    }
+
     /**
      * The checks as stored by ilLearningPageAssistantChecks: name, kind, category and switch of all entries in
      * "page_checks", the prompt of each in its own field. The plugin's own entries that were not stored yet are added
-     * (unless deleted) with the name and prompt of the language file.
+     * (unless deleted); where a name, category or prompt is missing, that of the prompt file is taken.
      *
+     * @param array<string, array{title: string, prompt: string, category: string}> $defaults
      * @return array<string, string>
      */
-    private static function checks(array $meta, array $removed, array $lang, Closure $prompt): array
+    private static function checks(array $meta, array $removed, array $defaults, Closure $prompt): array
     {
         $known = array_column($meta, 'key');
         foreach (ilLearningPageAssistantChecks::DEFAULTS as $key => $kind) {
             if (!in_array($key, $known, true) && !in_array($key, $removed, true)) {
                 $meta[] = ['key' => $key, 'kind' => $kind, 'title' => '', 'category' => '', 'active' => true];
+            }
+        }
+        $general = '';
+        foreach ($defaults as $default) {
+            if ($default['category'] !== '') {
+                $general = $default['category'];
+                break;
             }
         }
         $set = [];
@@ -266,19 +322,18 @@ final class ilLearningPageAssistantPromptSeed
             if ($key === '' || isset($entries[$key])) {
                 continue;
             }
-            $default = isset(ilLearningPageAssistantChecks::DEFAULTS[$key]);
-            $kind = $default ? ilLearningPageAssistantChecks::DEFAULTS[$key] : ilLearningPageAssistantChecks::kind($entry['kind'] ?? null);
+            $kind = isset(ilLearningPageAssistantChecks::DEFAULTS[$key])
+                ? ilLearningPageAssistantChecks::DEFAULTS[$key] : ilLearningPageAssistantChecks::kind($entry['kind'] ?? null);
             $title = trim((string) ($entry['title'] ?? ''));
             $category = trim((string) ($entry['category'] ?? ''));
             $entries[$key] = [
                 'key' => $key, 'kind' => $kind,
-                'title' => $title !== '' || !$default ? $title : ($lang['default_page_check_' . $key . '_title'] ?? ''),
-                'category' => $kind !== 'check' ? '' : ($category !== '' ? $category : ($lang['page_check_category_general'] ?? '')),
+                'title' => $title !== '' ? $title : ($defaults[$key]['title'] ?? ''),
+                'category' => $kind !== 'check' ? '' : ($category !== '' ? $category : (($defaults[$key]['category'] ?? '') ?: $general)),
                 'active' => ($entry['active'] ?? true) !== false,
             ];
             $text = $prompt($key);
-            $set[ilLearningPageAssistantChecks::promptField($key)] = $text !== '' || !$default
-                ? $text : trim($lang['default_page_check_' . $key . '_prompt'] ?? '');
+            $set[ilLearningPageAssistantChecks::promptField($key)] = $text !== '' ? $text : ($defaults[$key]['prompt'] ?? '');
         }
         $set['page_checks'] = self::json(array_values($entries));
         $set['page_checks_removed'] = self::json(array_values(array_diff(array_keys(ilLearningPageAssistantChecks::DEFAULTS), array_keys($entries))));

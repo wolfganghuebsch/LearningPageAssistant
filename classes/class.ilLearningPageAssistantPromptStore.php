@@ -96,6 +96,12 @@ final class ilLearningPageAssistantPromptStore
         self::$translateMissing = $translate;
     }
 
+    /** Whether a missing text is translated while the user works (false in the administration). */
+    public static function translatesMissing(): bool
+    {
+        return self::$translateMissing;
+    }
+
     /** The language the other sets are translated from: the system language of ILIAS. */
     public static function sourceLanguage(): string
     {

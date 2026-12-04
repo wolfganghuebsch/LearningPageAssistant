@@ -7,14 +7,14 @@ declare(strict_types=1);
  * ("Lösung", "Solution"), of a task ("Aufgabe", "Task") or the fields of a worksheet header ("Name", "Datum").
  *
  * Why the words are not in the code:
- * The code itself stays free of any natural language. Every word list is a language variable of the plugin
- * (key "vocab_<group>", terms separated by "|"), so it can be translated, extended or corrected without touching
- * the code.
+ * The code itself stays free of any natural language. Every word list is a text of the prompt sets in the database
+ * (keyword "vocab_<group>", terms separated by "|", see ilLearningPageAssistantPromptStore), so it can be
+ * translated, extended or corrected in the administration without touching the code.
  *
  * Why all languages are merged:
  * The heuristics look at the language of a document, not at the language of the user interface. A teacher with an
  * English user interface may still import a German worksheet. Therefore the terms of one group are collected from
- * the language files of all languages of the plugin and used together.
+ * the prompt sets of all languages and used together.
  *
  * How the terms are used:
  * The code keeps the regular expression around a group (anchors, numbers, punctuation) and inserts the group with
@@ -23,10 +23,10 @@ declare(strict_types=1);
  */
 final class ilLearningPageAssistantVocabulary
 {
-    /** Prefix of the language variables that hold the word lists. */
+    /** Prefix of the texts of the prompt sets that hold the word lists. */
     private const KEY_PREFIX = 'vocab_';
 
-    /** Separator of the terms inside one language variable. */
+    /** Separator of the terms inside one word list. */
     private const SEPARATOR = '|';
 
     /** @var array<string, list<string>>|null Terms of all groups, loaded once per request. */
@@ -67,7 +67,7 @@ final class ilLearningPageAssistantVocabulary
     }
 
     /**
-     * The first term of a group in the language files, for a group that holds a single phrase,
+     * The first term of a group in the prompt sets, for a group that holds a single phrase,
      * such as a search query. Returns an empty string if the group has no terms.
      */
     public static function phrase(string $group): string
@@ -76,7 +76,7 @@ final class ilLearningPageAssistantVocabulary
     }
 
     /**
-     * Replaces the word lists, for tests outside of ILIAS. Null loads them from the language files again.
+     * Replaces the word lists, for tests outside of ILIAS. Null loads them from the prompt sets again.
      *
      * @param array<string, list<string>>|null $groups
      */
@@ -89,33 +89,27 @@ final class ilLearningPageAssistantVocabulary
     private static function groups(): array
     {
         if (self::$groups === null) {
-            self::$groups = self::load(dirname(__DIR__) . '/lang');
+            self::$groups = self::load();
         }
         return self::$groups;
     }
 
     /**
-     * Reads the word lists from all language files of the plugin ("ilias_<language>.lang", lines "key#:#value").
-     * The files are read directly, because ILIAS only provides the texts of the user's own language.
+     * Reads the word lists from the prompt sets of all languages (texts "vocab_<group>").
      *
      * @return array<string, list<string>>
      */
-    private static function load(string $directory): array
+    private static function load(): array
     {
+        global $DIC;
+        $db = $DIC->database();
         $collected = [];
-        foreach (glob($directory . '/ilias_*.lang') ?: [] as $file) {
-            foreach (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $line) {
-                if (!str_starts_with($line, self::KEY_PREFIX)) {
-                    continue;
-                }
-                $parts = explode('#:#', $line, 2);
-                if (count($parts) !== 2) {
-                    continue;
-                }
-                $group = substr($parts[0], strlen(self::KEY_PREFIX));
-                foreach (explode(self::SEPARATOR, $parts[1]) as $term) {
-                    $collected[$group][] = $term;
-                }
+        $result = $db->query('SELECT keyword, value FROM ' . ilLearningPageAssistantPromptStore::TABLE
+            . ' WHERE keyword LIKE ' . $db->quote(self::KEY_PREFIX . '%', 'text'));
+        while ($row = $db->fetchAssoc($result)) {
+            $group = substr((string) $row['keyword'], strlen(self::KEY_PREFIX));
+            foreach (explode(self::SEPARATOR, (string) $row['value']) as $term) {
+                $collected[$group][] = $term;
             }
         }
         return array_map(self::normalized(...), $collected);

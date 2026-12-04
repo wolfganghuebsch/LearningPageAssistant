@@ -163,9 +163,6 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'quality_prompt',
     ];
 
-    /** Target levels of the language files of earlier versions; read only once, when the prompt sets are first filled. */
-    public const DEFAULT_LEVEL_IDS = ['no_lower_secondary', 'lower_secondary', 'intermediate_secondary', 'upper_secondary_11', 'upper_secondary_12', 'upper_secondary_13', 'higher_education', 'higher_education_graduate', 'vocational_qualification'];
-
     public const LEVEL_LIMIT = 40;
     public const LEVEL_PROMPT_LIMIT = 2000;
 
@@ -462,8 +459,70 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         return (string) preg_replace('/[\x{10000}-\x{10FFFF}]/u', "\u{FFFD}", $text);
     }
 
+    /**
+     * Keys of texts that are no texts of the user interface: words and labels that go to the AI, text that is written
+     * onto learning pages (headings, captions, the example pattern pages), word lists for recognising parts of a
+     * document, and the texts of the school prompts of the plugin. They are texts of the prompt set in the database
+     * (ilLearningPageAssistantPromptStore), each language its own, never language variables.
+     */
+    public const CONTENT_KEY_PREFIXES = [
+        'ai_label_', 'label_perspective_', 'optimization_', 'review_', 'outline_', 'vocab_', 'checklist_',
+        'pattern_example_', 'pattern_general_', 'pattern_table_', 'pattern_default_use_', 'page_plan_solution_',
+        'school_transitions_', 'worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_',
+        'learner_review_light_', 'learner_review_deep_',
+    ];
+
+    /** Single keys of texts of the prompt set (see CONTENT_KEY_PREFIXES). */
+    public const CONTENT_KEYS = [
+        'ws_polish_request', 'saved_page_level_language', 'worksheet_task_heading', 'worksheet_materials_heading',
+        'saved_page_solution_caption', 'figure_caption_prefix', 'image_fallback_label', 'import_chapter',
+        'introductory_chapter_title', 'graphic_title', 'pdf_qr_link', 'quote_group_intro_terms', 'pattern_page_title',
+        'pattern_editor_module_title', 'pattern_editor_module_description', 'page_checklist_title',
+    ];
+
+    /** Whether a key names a text of the prompt set rather than a language variable of the user interface. */
+    public static function isContentKey(string $key): bool
+    {
+        if (in_array($key, self::CONTENT_KEYS, true) || preg_match('/^ws_perspective_[a-z_]+_request$/D', $key) === 1) {
+            return true;
+        }
+        foreach (self::CONTENT_KEY_PREFIXES as $prefix) {
+            if (str_starts_with($key, $prefix)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * A text of the prompt set (see CONTENT_KEY_PREFIXES) in the language of the user, with values for its
+     * placeholders (%s). Missing in that language, it is translated from the source language first.
+     *
+     * @throws ilLearningPageAssistantPromptMissingException
+     */
+    public static function content(string $key, string|int ...$values): string
+    {
+        $text = ilLearningPageAssistantPromptStore::get($key);
+        // The administration does not translate: there a missing text is shown in the source language.
+        if ($text === null && !ilLearningPageAssistantPromptStore::translatesMissing()) {
+            $text = ilLearningPageAssistantPromptStore::raw($key, ilLearningPageAssistantPromptStore::sourceLanguage());
+        }
+        if ($text === null) {
+            throw new ilLearningPageAssistantPromptMissingException(self::text('prompt_missing', $key,
+                ilLearningPageAssistantPromptStore::language()));
+        }
+        return $values ? vsprintf($text, $values) : $text;
+    }
+
+    /**
+     * A text of the user interface: a language variable of the plugin. A key of a text of the prompt set is read from
+     * there instead (see content()), so that no such text is ever taken from the language files.
+     */
     public static function text(string $key, string|int ...$values): string
     {
+        if (self::isContentKey($key)) {
+            return self::content($key, ...$values);
+        }
         global $DIC;
         $text = $DIC['component.factory']->getPlugin(self::activeId())->txt($key);
         return $values ? vsprintf($text, $values) : $text;

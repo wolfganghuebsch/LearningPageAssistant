@@ -197,7 +197,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     ];
 
     /** Commands that change the prompt set (prompts, school prompts, levels, assignments, general switches). */
-    private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts',
+    private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveTexts', 'saveWorkflowPrompts', 'resetWorkflowPrompts',
         'savePromptGroup', 'saveDocumentButtons', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument',
         'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'importPrompts', 'importBundledPrompts', 'writePromptBundle',
         'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage'];
@@ -247,7 +247,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -268,6 +268,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'deleteConnection' => $this->deleteConnection($body),
                 'savePagePlan' => $this->savePagePlan($settings, $body),
                 'savePrompts' => $this->savePrompts($settings, $body),
+                'saveTexts' => $this->saveTexts($body),
                 'saveWorkflowPrompts', 'resetWorkflowPrompts' => $this->saveWorkflowPrompts($settings, $body, $cmd === 'resetWorkflowPrompts'),
                 'savePromptGroup' => $this->savePromptGroup($settings, $body),
                 'saveGeneral' => $this->saveGeneral($settings, $body),
@@ -426,6 +427,92 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         return '<span style="color:' . $colour . ';font-size:.9em;margin-left:.5rem">' . $t('config_language_state_' . $status) . '</span>' . $button;
     }
 
+    /** Groups of the texts of the prompt set that are no prompts, by the beginning of their key (see renderContentTexts()). */
+    private const CONTENT_TEXT_GROUPS = [
+        'requests' => ['ws_perspective_', 'ws_polish_request'],
+        'labels' => ['ai_label_', 'label_perspective_', 'optimization_', 'review_', 'outline_', 'saved_page_level_language'],
+        'page' => ['worksheet_task_heading', 'worksheet_materials_heading', 'saved_page_solution_caption', 'figure_caption_prefix',
+            'image_fallback_label', 'import_chapter', 'introductory_chapter_title', 'graphic_title', 'pdf_qr_link',
+            'page_checklist_title', 'checklist_', 'page_plan_solution_heading', 'page_plan_solution_for'],
+        'words' => ['vocab_', 'page_plan_solution_words', 'quote_group_intro_terms'],
+        'school' => ['worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_', 'learner_review_light_',
+            'learner_review_deep_', 'school_transitions_'],
+        'pattern' => ['pattern_'],
+    ];
+
+    /** The group of a text of the prompt set (see CONTENT_TEXT_GROUPS). */
+    private static function contentTextGroup(string $keyword): string
+    {
+        foreach (self::CONTENT_TEXT_GROUPS as $group => $starts) {
+            foreach ($starts as $start) {
+                if (str_starts_with($keyword, $start)) {
+                    return $group;
+                }
+            }
+        }
+        return 'labels';
+    }
+
+    /**
+     * The texts of the prompt set that are no prompts, grouped: requests and labels that go to the AI, texts written
+     * onto pages, word lists, the school prompts and the example pattern pages of the plugin. Each group is one form.
+     */
+    private function renderContentTexts(Closure $e, Closure $t, string $box, string $action, string $token): string
+    {
+        $groups = [];
+        foreach (self::contentTexts() as $keyword => $value) {
+            $rows = min(8, max(1, (int) ceil(mb_strlen($value) / 110)));
+            $groups[self::contentTextGroup($keyword)][] = <<<HTML
+                <div class="form-group">
+                    <label for="xlpa-text-{$e($keyword)}"><code>{$e($keyword)}</code></label>{$this->promptState($t, $keyword)}
+                    <textarea class="form-control" id="xlpa-text-{$e($keyword)}" name="texts[{$e($keyword)}]" rows="{$rows}">{$e($value)}</textarea>
+                </div>
+                HTML;
+        }
+        $html = '';
+        foreach (array_keys(self::CONTENT_TEXT_GROUPS) as $group) {
+            if (!isset($groups[$group])) {
+                continue;
+            }
+            $fields = implode('', $groups[$group]);
+            $count = count($groups[$group]);
+            $html .= <<<HTML
+                <details class="form-group">
+                <summary>{$t('config_texts_group_' . $group)} <small>({$count})</small></summary>
+                <form method="post" action="{$action}" style="{$box}">
+                    <input type="hidden" name="csrf" value="{$token}">
+                    <p class="help-block">{$t('config_texts_group_' . $group . '_info')}</p>
+                    {$fields}
+                    <button class="btn btn-primary" name="cmd[saveTexts]" type="submit">{$t('config_save')}</button>
+                </form>
+                </details>
+                HTML;
+        }
+        return <<<HTML
+            <h3>{$t('config_texts_heading')}</h3>
+            <p>{$t('config_texts_info')}</p>
+            {$html}
+            HTML;
+    }
+
+    /** Saves the submitted texts of the prompt set of the shown language (only keys the source language has). */
+    private function saveTexts(array $body): array
+    {
+        $texts = is_array($body['texts'] ?? null) ? $body['texts'] : [];
+        $source = ilLearningPageAssistantPromptStore::sourceLanguage();
+        foreach ($texts as $keyword => $value) {
+            if (!is_string($keyword) || !is_string($value) || !ilLearningPageAssistantPlugin::isContentKey($keyword)
+                || !ilLearningPageAssistantPromptStore::has($keyword, $source) || mb_strlen($value) > self::PROMPT_LIMIT) {
+                return ['failure', $this->txt('config_session_invalid')];
+            }
+        }
+        foreach ($texts as $keyword => $value) {
+            // Texts are kept exactly: some begin or end with a space on purpose (" … [gekürzt]").
+            ilLearningPageAssistantPlugin::storePrompt($keyword, str_replace("\r\n", "\n", $value));
+        }
+        return $texts ? ['success', $this->txt('config_prompts_saved')] : ['failure', $this->txt('config_session_invalid')];
+    }
+
     /**
      * The prompt set of the administration in the format of the prompt file: prompts, school prompts, levels,
      * button assignments (school prompts by title) and general switches.
@@ -465,11 +552,30 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             'level_prompt' => trim(ilLearningPageAssistantPlugin::storedPrompt('level_prompt')), 'assignments' => $assignments,
             'page_plans' => ilLearningPageAssistantPagePlans::exportData(), 'page_plan_active' => ilLearningPageAssistantPagePlans::active(),
             'page_checks' => ilLearningPageAssistantChecks::exportData(),
+            'texts' => self::contentTexts(),
             'page_check_packages' => ilLearningPageAssistantChecks::exportPackages(),
             'general' => [
                 'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                 'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
             ]];
+    }
+
+    /**
+     * The texts of the prompt set of the shown language that are labels for the AI, texts written onto pages, word
+     * lists or texts of the school prompts of the plugin (see ilLearningPageAssistantPlugin::isContentKey()).
+     *
+     * @return array<string, string>
+     */
+    public static function contentTexts(): array
+    {
+        $texts = [];
+        foreach (ilLearningPageAssistantPromptStore::keywords(ilLearningPageAssistantPromptStore::language()) as $keyword) {
+            if (ilLearningPageAssistantPlugin::isContentKey($keyword)) {
+                $texts[$keyword] = (string) ilLearningPageAssistantPromptStore::raw($keyword, ilLearningPageAssistantPromptStore::language());
+            }
+        }
+        ksort($texts);
+        return $texts;
     }
 
     private function exportPrompts(): never
@@ -610,6 +716,16 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 return $invalid;
             }
         }
+        // Texts of the prompt set (labels for the AI, texts for pages, word lists); a file without them leaves them as they are.
+        $texts = $data['texts'] ?? [];
+        if (!is_array($texts)) {
+            return $invalid;
+        }
+        foreach ($texts as $keyword => $value) {
+            if (!is_string($keyword) || !ilLearningPageAssistantPlugin::isContentKey($keyword) || !$validText($value, self::PROMPT_LIMIT)) {
+                return $invalid;
+            }
+        }
         // Page plans came with later prompt files; a file without them leaves the page plans as they are.
         if ((array_key_exists('page_plans', $data) && !ilLearningPageAssistantPagePlans::validData($data['page_plans'], self::PROMPT_LIMIT))
             || (array_key_exists('page_plan_active', $data) && !is_string($data['page_plan_active']))
@@ -640,6 +756,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         foreach ($prompts as $field => $value) {
             ilLearningPageAssistantPlugin::storePrompt($field, trim($value));
+        }
+        foreach ($texts as $keyword => $value) {
+            ilLearningPageAssistantPlugin::storePrompt($keyword, $value);
         }
         foreach ($school as $key => $document) {
             if (isset($byTitle[$key])) {
@@ -2544,6 +2663,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                     {$optionalPrompts}
                 </details>
             </details>
+            {$this->renderContentTexts($e, $t, $box, $action, $token)}
             HTML;
         $sections['levels'] = <<<HTML
             <h2>{$t('config_levels_heading')}</h2>
