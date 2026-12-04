@@ -369,7 +369,6 @@ docs_copy_of#:#Copy of a school prompt
 docs_own_empty#:#No prompts of your own yet.
 ws_document_prompt_own#:#Prompt
 ws_document_prompt_colleague#:#Prompt
-ws_document_school#:#School: %s
 ws_document_own#:#My prompt: %s
 prefs_learned_heading#:#Learned preferences
 docs_buttons#:#Selectable under

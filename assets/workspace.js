@@ -1867,7 +1867,8 @@
             return t("ws_document_own", own?.title ?? "");
         }
         const item = documentId ? (config.documents?.[perspective] ?? []).find(entry => entry.scope + ":" + entry.id === documentId) : null;
-        if (item) return t("ws_document_school", item.title);
+        // A prompt of the school is named by its title alone; only own prompts say so ("Mein Prompt: …").
+        if (item) return item.title;
         if (CHAIN.includes(perspective)) return t("ws_base_function_" + perspective);
         return t("ws_document_base_school");
     }
