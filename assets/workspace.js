@@ -2145,7 +2145,8 @@
         message("assistant", t("ws_workshop_cancelled"));
     }
 
-    function workshopTurn(text) {
+    /* test: the result of trying the prompt on this page, which the AI assesses (see saveWorkshop()). */
+    function workshopTurn(text, test = null) {
         awaitAnswer(false);
         workshopDialog.turns.push({ role: "teacher", text });
         // Old buttons of the dialog would act on an earlier draft.
@@ -2153,7 +2154,9 @@
         run(t("ws_workshop_working"), async () => {
             let result;
             try {
-                result = await request({ action: "prompt_workshop", dialog: workshopDialog.turns, draft: workshopDialog.draft ?? undefined });
+                // The AI sees this page (its draft, if one is open), so that it can tell what is already there.
+                result = await request({ action: "prompt_workshop", dialog: workshopDialog.turns, draft: workshopDialog.draft ?? undefined,
+                    target: config.refId, pageId: config.pageId, token: draftToken || undefined, test: test ?? undefined });
             } catch (error) {
                 // A failed turn is not part of the dialog; the teacher can simply write again.
                 workshopDialog?.turns.pop();
@@ -2176,20 +2179,39 @@
         });
     }
 
-    /* Saves the developed prompt as an own prompt (a new one, or the one the dialog started from); try: run it on this page. */
+    /*
+     * Saves the developed prompt as an own prompt (a new one, or the one the dialog started from). try: run it on this
+     * page right away; the dialog goes on, and the AI assesses the result (did it change what was meant?).
+     */
     function saveWorkshop(tryIt) {
-        const draft = workshopDialog?.draft;
+        const dialog = workshopDialog;
+        const draft = dialog?.draft;
         if (!draft) return;
-        const { id, checklist } = workshopDialog;
-        workshopDialog = null;
-        awaitAnswer(false);
+        if (!tryIt) {
+            workshopDialog = null;
+            awaitAnswer(false);
+        }
+        let test = null;
         run(t("ws_working"), async () => {
-            const result = await request(id ? { action: "docs_update", id, title: draft.title, prompt: draft.prompt, checklist }
+            const result = await request(dialog.id ? { action: "docs_update", id: dialog.id, title: draft.title, prompt: draft.prompt, checklist: dialog.checklist }
                 : { action: "docs_create", title: draft.title, prompt: draft.prompt });
             renderDocuments(result);
             message("assistant", t("ws_workshop_saved", draft.title), [], [draft.title]);
-            const saved = (result.items ?? []).find(item => id ? item.id === id : item.title === draft.title && item.prompt === draft.prompt);
-            if (tryIt && saved) setTimeout(() => optimizeSelected([{ block: OWN_PROMPT, document: "own:" + saved.id }]), 0);
+            const saved = (result.items ?? []).find(item => dialog.id ? item.id === dialog.id : item.title === draft.title && item.prompt === draft.prompt);
+            if (!tryIt || !saved) return;
+            // Later saves of this dialog change the same prompt.
+            dialog.id = saved.id;
+            const indicator = working(t("ws_workshop_testing", draft.title));
+            try {
+                const outcome = await improveRequest("", OWN_PROMPT, storedLevel(), "own:" + saved.id);
+                showDraft(outcome);
+                test = { changed: !!outcome.changed, summary: outcome.summary ?? [], ideas: outcome.ideas ?? "" };
+            } finally {
+                indicator.remove();
+            }
+        }).then(() => {
+            // The AI assesses the try, unless the teacher ended the dialog meanwhile.
+            if (test && workshopDialog === dialog) workshopTurn(t("ws_workshop_test_turn"), test);
         });
     }
 

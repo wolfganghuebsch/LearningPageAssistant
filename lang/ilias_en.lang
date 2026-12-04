@@ -1519,3 +1519,5 @@ config_prompt_request_feasibility#:#Report wishes that cannot be done
 config_prompt_request_feasibility_info#:#Applies to tasks from the chat and to own prompts: what the blocks of a learning page cannot do (such as colors) the AI leaves out and names to the teacher with an alternative.
 chain_prompt_workshop#:#Prompt workshop: conversation
 config_trace_phase_prompt_workshop#:#Prompt workshop
+ws_workshop_testing#:#I am trying “%s” on this page …
+ws_workshop_test_turn#:#I tried the prompt on this page. Did it work?

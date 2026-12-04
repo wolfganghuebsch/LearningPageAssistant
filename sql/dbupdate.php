@@ -356,3 +356,9 @@ ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ?>
+<#42>
+<?php
+// The prompt workshop knows the current page, the requirements of the school and the result of a try on the page.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::WORKSHOP_CONTEXT);
+?>

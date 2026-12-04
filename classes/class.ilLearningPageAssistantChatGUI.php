@@ -4051,7 +4051,7 @@ class ilLearningPageAssistantChatGUI
         if (!$dialog) {
             $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('revision_request_required')]);
         }
-        $input = ['gespraech' => $dialog];
+        $input = ['gespraech' => $dialog] + $this->workshopContext($body);
         $draft = is_array($body['draft'] ?? null) ? $body['draft'] : [];
         if (is_string($draft['prompt'] ?? null) && trim($draft['prompt']) !== '') {
             $input['entwurf'] = ['titel' => mb_substr(trim((string) ($draft['title'] ?? '')), 0, 200),
@@ -4078,6 +4078,52 @@ class ilLearningPageAssistantChatGUI
         $prompt = $text('prompt', ilLearningPageAssistantDocuments::MAX_PROMPT);
         $this->respond(200, ['reply' => $text('antwort', 2000) ?: ilLearningPageAssistantPlugin::text('ws_graphic_no_reply'),
             'title' => $prompt !== '' ? $text('titel', 200) : '', 'prompt' => $prompt, 'options' => $options]);
+    }
+
+    /**
+     * What the prompt workshop knows besides the dialog: the current page (its draft, if one is open) with the names of
+     * its box styles as the teacher sees them, the design rules of the school, the pattern page of the page, and the
+     * result of the last try of the prompt on the page (changed, its changes and the remarks of the AI).
+     */
+    private function workshopContext(array $body): array
+    {
+        $context = ['gestaltungsregeln' => ilLearningPageAssistantPlugin::learningPageGuidelines(ilLearningPageAssistantPlugin::settings())];
+        if (is_int($body['pageId'] ?? null) && is_int($body['target'] ?? null)) {
+            $snapshot = $this->savedPageSnapshot($body, false);
+            $document = $snapshot['document'];
+            $stored = ilSession::get(self::OPTIMIZE_DRAFT);
+            if (is_string($body['token'] ?? null) && is_array($stored) && hash_equals($stored['token'], $body['token'])
+                && $stored['pageId'] === $body['pageId'] && $stored['version'] === $snapshot['version']) {
+                $draft = new DOMDocument();
+                if ($draft->loadXML($stored['xml'], LIBXML_NONET)) {
+                    $document = $draft;
+                }
+            }
+            $page = ilLearningPageAssistantOptimizer::describe(ilLearningPageAssistantOptimizer::elements($document));
+            $styles = [];
+            foreach ($page as $entry) {
+                $label = is_string($entry['textblock'] ?? null) && $entry['textblock'] !== ''
+                    ? ilLearningPageAssistantPlugin::text('ws_style_' . $entry['textblock']) : '';
+                // Styles without a name in the chat (language variable ws_style_…) keep their ILIAS name.
+                if ($label !== '' && !str_starts_with($label, '-')) {
+                    $styles[$entry['textblock']] = $label;
+                }
+            }
+            $context['seite'] = array_slice($page, 0, 150);
+            $context['kastenstile'] = $styles;
+            $pattern = implode("\n\n", ilLearningPageAssistantPattern::outlines($body['pageId']));
+            if ($pattern !== '') {
+                $context['musterseite'] = $pattern;
+            }
+        }
+        $test = is_array($body['test'] ?? null) ? $body['test'] : null;
+        if ($test !== null) {
+            $lines = static fn(mixed $value): array => array_values(array_map(static fn(string $line): string => mb_substr($line, 0, 300),
+                array_filter(array_slice(is_array($value) ? $value : [], 0, 20), 'is_string')));
+            $context['test'] = ['geaendert' => ($test['changed'] ?? false) === true, 'aenderungen' => $lines($test['summary'] ?? null),
+                'hinweise' => mb_substr(is_string($test['ideas'] ?? null) ? $test['ideas'] : '', 0, 1000)];
+        }
+        return $context;
     }
 
     private function ownDocumentsCommand(string $action, array $body): never
