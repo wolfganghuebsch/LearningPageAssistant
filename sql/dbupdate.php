@@ -380,3 +380,10 @@ if ($ilDB->tableExists(ilLearningPageAssistantChains::TABLE)) {
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ?>
+<#46>
+<?php
+// "Inhaltliche Ideen", a part of "Anwendersicht" under "Individuell optimieren": the AI names what would enrich the
+// page, without changing it (check own_ideas; its prompt is edited under "Prüfungen").
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addChecks($ilDB, ['own_ideas']);
+?>

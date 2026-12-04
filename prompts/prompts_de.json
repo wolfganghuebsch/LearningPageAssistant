@@ -361,6 +361,14 @@
             "prompt": "Prüfe, ob die Abfolge der Seite dem geplanten Lernweg folgt: Einstieg, Information, Aufgaben, Sicherung. Behebe offensichtliche Brüche, z. B. eine Aufgabe vor dem Material, das sie braucht. Ändere die Reihenfolge nur, wenn der Lernweg sonst nicht funktioniert."
         },
         {
+            "key": "own_ideas",
+            "kind": "own",
+            "title": "Inhaltliche Ideen",
+            "category": "",
+            "active": true,
+            "prompt": "Prüfe aus Sicht der verantwortlichen Lehrkraft die Seite als Ganzes: Passen Aufgaben und Material zum bestätigten Zielniveau, und genügen sie den allgemeinen Ansprüchen an gutes Lernmaterial? Dazu gehören ein klarer Handlungs- und Praxisbezug, vollständiges und verständliches Material, Aufgaben mit erkennbarem Ergebnis, verschiedene Anforderungsbereiche vom Wiedergeben bis zum Beurteilen, Angebote für schnellere und langsamere Lernende und eine Sicherung des Gelernten. Leite daraus ab, was die Seite inhaltlich noch bereichern würde. Für diesen Teil nennst du in ideas bis zu drei konkrete Ideen, jede in einem Satz mit der Stelle, an die sie passt, und dem Grund. Ändere die Seite dafür nicht und schreibe keine dieser Ideen selbst auf die Seite."
+        },
+        {
             "key": "colleague_tasks",
             "kind": "colleague",
             "title": "Arbeitsaufträge eindeutig",

@@ -722,6 +722,81 @@ final class ilLearningPageAssistantPromptSeed
      *
      * @param array{type: string, ref: string, if: string} $element
      */
+    /**
+     * Adds entries of the prompt file to the checks of an installation (stored "page_checks" of each language), with
+     * their prompt, unless the installation has them or deleted them. Entries the administration arranged keep their
+     * place; a new one follows the others of its kind.
+     *
+     * @param list<string> $keys
+     */
+    public static function addChecks(ilDBInterface $db, array $keys, ?string $pluginDirectory = null): void
+    {
+        $pluginDirectory ??= dirname(__DIR__);
+        $source = self::sourceLanguage($db);
+        $stored = static function (string $language, string $keyword) use ($db): ?array {
+            $row = $db->fetchAssoc($db->query('SELECT value, status, source_hash FROM ' . ilLearningPageAssistantPromptStore::TABLE
+                . ' WHERE lang = ' . $db->quote($language, 'text') . ' AND keyword = ' . $db->quote($keyword, 'text')));
+            return $row ?: null;
+        };
+        $fileEntries = static function (string $language) use ($pluginDirectory): array {
+            $entries = [];
+            $checks = self::bundle($pluginDirectory, $language)['page_checks'] ?? null;
+            foreach (is_array($checks) ? $checks : [] as $entry) {
+                if (is_array($entry) && is_string($entry['key'] ?? null)) {
+                    $entries[$entry['key']] = $entry;
+                }
+            }
+            return $entries;
+        };
+        $sourceEntries = $fileEntries($source);
+        $languages = [];
+        $result = $db->query('SELECT lang FROM ' . ilLearningPageAssistantPromptStore::TABLE . ' WHERE keyword = ' . $db->quote('page_checks', 'text'));
+        while ($row = $db->fetchAssoc($result)) {
+            $languages[] = (string) $row['lang'];
+        }
+        foreach ($languages as $language) {
+            $row = $stored($language, 'page_checks');
+            $meta = json_decode((string) ($row['value'] ?? ''), true);
+            $removed = json_decode((string) ($stored($language, 'page_checks_removed')['value'] ?? ''), true);
+            if (!is_array($meta) || !array_is_list($meta)) {
+                continue;
+            }
+            $removed = is_array($removed) ? $removed : [];
+            $entries = $fileEntries($language) + $sourceEntries;
+            $changed = false;
+            foreach ($keys as $key) {
+                $entry = $entries[$key] ?? null;
+                if ($entry === null || in_array($key, array_column($meta, 'key'), true) || in_array($key, $removed, true)) {
+                    continue;
+                }
+                $kind = (string) ($entry['kind'] ?? 'check');
+                $item = ['key' => $key, 'kind' => $kind, 'title' => (string) ($entry['title'] ?? ''),
+                    'category' => (string) ($entry['category'] ?? ''), 'active' => ($entry['active'] ?? true) !== false];
+                // After the last entry of its kind, else at the end.
+                $at = count($meta);
+                foreach ($meta as $index => $other) {
+                    if (($other['kind'] ?? '') === $kind) {
+                        $at = $index + 1;
+                    }
+                }
+                array_splice($meta, $at, 0, [$item]);
+                // The prompt in the language of its file; a language without one gets it translated when it is first used.
+                $field = ilLearningPageAssistantChecks::promptField($key);
+                $own = $fileEntries($language)[$key] ?? null;
+                if ($stored($language, $field) === null && ($language === $source || $own !== null)) {
+                    $language === $source
+                        ? self::insert($db, $language, $field, (string) ($entry['prompt'] ?? ''), ilLearningPageAssistantPromptStore::STATUS_MANUAL, '')
+                        : self::insert($db, $language, $field, (string) ($own['prompt'] ?? ''), ilLearningPageAssistantPromptStore::STATUS_AUTO,
+                            hash('sha256', (string) ($sourceEntries[$key]['prompt'] ?? '')));
+                }
+                $changed = true;
+            }
+            if ($changed) {
+                self::insert($db, $language, 'page_checks', self::json($meta), (string) $row['status'], (string) $row['source_hash']);
+            }
+        }
+    }
+
     /** Takes an element (a prompt, data or chain) out of every chain that holds it. */
     public static function removeFromChains(ilDBInterface $db, string $ref): void
     {

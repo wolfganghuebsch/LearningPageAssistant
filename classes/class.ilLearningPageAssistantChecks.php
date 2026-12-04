@@ -30,6 +30,7 @@ class ilLearningPageAssistantChecks
         'own_goal' => 'own',
         'own_level' => 'own',
         'own_path' => 'own',
+        'own_ideas' => 'own',
         'colleague_tasks' => 'colleague',
         'colleague_materials' => 'colleague',
         'colleague_briefing' => 'colleague',
