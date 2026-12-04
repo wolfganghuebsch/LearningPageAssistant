@@ -179,12 +179,15 @@ class ilLearningPageAssistantPagePlans
     public static function instructions(string $key): string
     {
         $plan = self::get($key) ?? self::get(self::STANDARD);
+        // Every page plan also gets the prompt for worksheets that are mainly one picture with questions
+        // ("picture_sheet_prompt"), so that the very first AI step already treats them as such.
+        $pictureSheet = "\n" . ilLearningPageAssistantPlugin::prompt('picture_sheet_prompt');
         if ($plan['key'] === self::STANDARD) {
-            return ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan');
+            return ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan') . $pictureSheet;
         }
         // The history records the prompt of this page plan in the version that applied.
         ilLearningPageAssistantTrace::prompt(self::promptField($plan['key']), $plan['prompt']);
-        return ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan', ['pdf_page_plan_prompt' => $plan['prompt']]);
+        return ilLearningPageAssistantPlugin::workflowPrompt('pdf_page_plan', ['pdf_page_plan_prompt' => $plan['prompt']]) . $pictureSheet;
     }
 
     /** The page plans for the AI that picks one: key, name and purpose of each (labels are language variables). */
