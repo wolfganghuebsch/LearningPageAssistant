@@ -1515,3 +1515,4 @@ ws_source_search#:#Search file
 ws_ilias_folder_empty#:#There are no folders and no PDF or Word files here that you may read.
 ws_ilias_repository#:#Repository
 opt_table_kept#:#Table put back as it was (rows and columns stay): “%s”
+import_images_dropped#:#%s picture(s) left out by the rules, such as a logo.

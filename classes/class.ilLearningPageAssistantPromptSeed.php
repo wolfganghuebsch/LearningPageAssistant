@@ -529,6 +529,16 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** The import may leave out pictures that drop out by the rules (a logo) and names them in "entfallen". */
+    public const IMPORT_DROPS_LOGOS = [
+        'import_response_format_prompt' => [
+            'de' => [['Übernimm jeden vorhandenen bildverweis genau einmal als imageIds-Liste am inhaltlich passenden Block.',
+                'Übernimm jeden vorhandenen Bildverweis genau einmal als imageIds-Liste am inhaltlich passenden Block. Bilder, die nach den Regeln entfallen (etwa ein Logo im Kopf des Blatts), lässt du weg und nennst ihre IDs in "entfallen":["bild-1"].']],
+            'en' => [['Include each existing image reference exactly once as an imageIds list on the block that fits the content.',
+                'Include each existing image reference exactly once as an imageIds list on the block that fits the content. Images that drop out under the rules (such as a logo in the header of the sheet) you leave out and name their IDs in "entfallen":["image-1"].']],
+        ],
+    ];
+
     /** "Feinschliff" looks at clean boxes, text remnants of the paper and language; box functions are the pattern's. */
     public const POLISH_REMNANTS = [
         'polish_prompt' => [

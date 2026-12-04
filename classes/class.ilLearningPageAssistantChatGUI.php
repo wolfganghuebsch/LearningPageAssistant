@@ -680,6 +680,9 @@ class ilLearningPageAssistantChatGUI
                     $hints[] = mb_substr(trim($hint), 0, 300);
                 }
             }
+            if (($draft['droppedImages'] ?? 0) > 0) {
+                $hints[] = ilLearningPageAssistantPlugin::text('import_images_dropped', (string) $draft['droppedImages']);
+            }
             $this->respond(200, ['preview' => $pending['draft'], 'suggestions' => $hints, 'level' => $pending['draft']['level'],
                 'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'] ?? [], 0, 12)),
                 'openPoints' => array_slice($this->openReviewPoints, 0, 3)]);
@@ -4733,8 +4736,11 @@ class ilLearningPageAssistantChatGUI
             }
         }
         unset($block);
-        // Images that the proposal left out are kept at the end instead of being lost.
-        $missing = array_values(array_diff(array_unique($expectedImages), array_keys($usedImages)));
+        // Images that the proposal names as dropped by the rules (e.g. a logo, field "entfallen") stay out; images it
+        // left out without a word are kept at the end instead of being lost.
+        $dropped = array_values(array_intersect(array_unique($expectedImages),
+            array_filter(is_array($result['entfallen'] ?? null) ? $result['entfallen'] : [], 'is_string'), array_diff($expectedImages, array_keys($usedImages))));
+        $missing = array_values(array_diff(array_unique($expectedImages), array_keys($usedImages), $dropped));
         if ($missing) {
             $blocks[] = ['text' => '', 'heading' => 0, 'callout' => '', 'imageIds' => $missing];
         }
@@ -4745,7 +4751,8 @@ class ilLearningPageAssistantChatGUI
             && !ilLearningPageAssistantOptimizer::printLabel(trim($result['title']))
             ? trim($result['title'])
             : (array_values(array_filter($blocks, static fn(array $block): bool => $block['heading'] > 0))[0]['text'] ?? ilLearningPageAssistantPlugin::pageText('page_fallback_title'));
-        return ['title' => $title, 'text' => implode("\n", array_column($blocks, 'text')), 'blocks' => $blocks, 'restored' => $restored];
+        return ['title' => $title, 'text' => implode("\n", array_column($blocks, 'text')), 'blocks' => $blocks, 'restored' => $restored,
+            'droppedImages' => count($dropped)];
     }
 
     private function applyWordFormatting(array $drafts, mixed $callouts, mixed $edits, mixed $hints, bool $allowRemoval = false): array

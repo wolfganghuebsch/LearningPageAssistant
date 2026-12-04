@@ -390,15 +390,7 @@ class ilLearningPageAssistantLearningModule
                 if ($alt === '' || preg_match('~^https?://~i', $alt)) {
                     $alt = trim($xpath->evaluate('string(./wp:docPr/@title)', $frame));
                 }
-                if ($alt === '') {
-                    $label = trim($xpath->evaluate('string(ancestor::w:txbxContent[1])', $drawing));
-                    if (preg_match('/^Logo\h+.{1,70}:?$/iu', $label)) {
-                        $alt = rtrim($label, ':');
-                    }
-                }
-                if (preg_match('/^(?:(?:schul|school)[\s_-]*logo|logo[\s_-]*(?:schule|school))\d*$/iu', $alt)) {
-                    continue;
-                }
+                // Whether a picture is a logo that drops out is decided by the AI after the prompts (field "entfallen").
                 $width = min($image['width'], $align === 'Left' ? 720 : 350, $extent > 0 ? max(1, (int) round($extent / 9525)) : 720);
                 $id = 'bild-' . (count($media) + 1);
                 $media[$id] = $image + [

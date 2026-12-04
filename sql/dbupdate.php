@@ -394,3 +394,9 @@ ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::MOTIVATION_BY_LEVEL);
 ?>
+<#48>
+<?php
+// The import may leave out pictures that drop out by the rules (a logo) when it names them in "entfallen".
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::IMPORT_DROPS_LOGOS);
+?>
