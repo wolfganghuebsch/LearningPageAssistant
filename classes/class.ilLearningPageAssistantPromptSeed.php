@@ -37,29 +37,19 @@ final class ilLearningPageAssistantPromptSeed
         self::fill($db, $pluginDirectory);
     }
 
-    /**
-     * Fills the sets again from scratch (database update 17): the first version of update 16 took the system
-     * language as the source language, also where the prompts were written in another one.
-     */
+    /** Fills the sets again from scratch (database update 17), with the system language as the source language. */
     public static function refill(ilDBInterface $db, ?string $pluginDirectory = null): void
     {
         $pluginDirectory ??= dirname(__DIR__);
         ilLearningPageAssistantPromptStore::createTable($db);
         $db->manipulate('DELETE FROM ' . ilLearningPageAssistantPromptStore::TABLE);
-        $db->manipulate('DELETE FROM settings WHERE module = ' . $db->quote(ilLearningPageAssistantPlugin::ID, 'text')
-            . ' AND keyword = ' . $db->quote('prompt_source_language', 'text'));
         self::fill($db, $pluginDirectory);
     }
 
     private static function fill(ilDBInterface $db, string $pluginDirectory): void
     {
         $old = self::oldSettings($db);
-        $source = self::sourceLanguage($db, $old, $pluginDirectory);
-        // The source language is stored: it is the language the prompts were written in, not that of the system.
-        $db->replace('settings', [
-            'module' => ['text', ilLearningPageAssistantPlugin::ID],
-            'keyword' => ['text', 'prompt_source_language'],
-        ], ['value' => ['clob', $source]]);
+        $source = self::sourceLanguage($db);
         $files = [];
         foreach (array_unique([$source, ...self::fileLanguages($pluginDirectory)]) as $language) {
             $files[$language] = self::fromFiles(self::bundle($pluginDirectory, $language), self::languageFile($pluginDirectory, $language));
@@ -311,29 +301,12 @@ final class ilLearningPageAssistantPromptSeed
         return $settings;
     }
 
-    /**
-     * The language the prompts of the installation were written in: a choice stored earlier; otherwise the language of
-     * the prompt file that is no translation (the translations record the hash of their source as "source_sha256");
-     * otherwise the system language, otherwise German.
-     */
-    private static function sourceLanguage(ilDBInterface $db, array $old, string $pluginDirectory): string
+    /** The source language: the system language of ILIAS, otherwise German. */
+    private static function sourceLanguage(ilDBInterface $db): string
     {
-        $normalize = static fn(mixed $language): string => (string) preg_replace('/[^a-z_]/', '', strtolower((string) $language));
-        if ($normalize($old['prompt_source_language'] ?? '') !== '') {
-            return $normalize($old['prompt_source_language']);
-        }
-        $originals = [];
-        foreach (self::fileLanguages($pluginDirectory) as $language) {
-            $data = self::bundle($pluginDirectory, $language);
-            if ($data !== [] && !isset($data['source_sha256'])) {
-                $originals[] = $language;
-            }
-        }
-        if (count($originals) === 1) {
-            return $originals[0];
-        }
         $row = $db->fetchAssoc($db->query("SELECT value FROM settings WHERE module = 'common' AND keyword = 'language'"));
-        return $normalize($row['value'] ?? '') !== '' ? $normalize($row['value']) : 'de';
+        $language = (string) preg_replace('/[^a-z_]/', '', strtolower((string) ($row['value'] ?? '')));
+        return $language !== '' ? $language : 'de';
     }
 
     private static function insert(ilDBInterface $db, string $language, string $keyword, string $value, string $status, string $sourceHash): void

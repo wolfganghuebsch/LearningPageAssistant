@@ -1804,12 +1804,9 @@ config_language_info#:#Jede Sprache hat ihren eigenen Prompt-Satz in der Datenba
 config_language_source#:#Ausgangssprache
 config_language_summary#:#Fehlend: %d · automatisch übersetzt: %d · veraltet: %d
 config_language_translate_set#:#Fehlende und veraltete Texte übersetzen
-config_language_make_source#:#Zur Ausgangssprache machen
 config_language_retranslate#:#neu übersetzen
 config_language_state_auto#:#automatisch übersetzt
 config_language_state_outdated#:#veraltet
 config_language_state_missing#:#fehlt
 config_language_translated#:#%d Texte wurden übersetzt.
 config_language_is_source#:#Diese Sprache ist die Ausgangssprache; aus ihr wird übersetzt.
-config_language_empty#:#Diese Sprache hat noch keinen Prompt-Satz.
-config_language_source_set#:#Die Ausgangssprache ist geändert. Die anderen Sprachen werden ab jetzt aus ihr übersetzt.

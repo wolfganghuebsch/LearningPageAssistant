@@ -1804,12 +1804,9 @@ config_language_info#:#Each language has its own prompt set in the database; use
 config_language_source#:#source language
 config_language_summary#:#Missing: %d · translated automatically: %d · outdated: %d
 config_language_translate_set#:#Translate missing and outdated texts
-config_language_make_source#:#Make this the source language
 config_language_retranslate#:#translate again
 config_language_state_auto#:#translated automatically
 config_language_state_outdated#:#outdated
 config_language_state_missing#:#missing
 config_language_translated#:#%d texts were translated.
 config_language_is_source#:#This language is the source language; the others are translated from it.
-config_language_empty#:#This language has no prompt set yet.
-config_language_source_set#:#The source language has changed. From now on the other languages are translated from it.

@@ -14,8 +14,7 @@ declare(strict_types=1);
  * Languages:
  * - A user gets the set of his ILIAS language (language()). The administration edits the set of the language chosen
  *   there (useLanguage()).
- * - One language is the source language (sourceLanguage(), the system language unless the administration chose
- *   another). The other sets are translations of it.
+ * - The system language of ILIAS is the source language (sourceLanguage()). The other sets are translations of it.
  * - A text that is missing in the language of the user is translated from the source language by the AI service while
  *   the user works, stored as "auto" (automatically translated, not yet checked) and used from then on. If that fails,
  *   ilLearningPageAssistantPromptMissingException tells the user what is missing. There is no silent fallback to
@@ -35,9 +34,6 @@ final class ilLearningPageAssistantPromptStore
     public const STATUS_OUTDATED = 'outdated';
     /** No text in this language. */
     public const STATUS_MISSING = 'missing';
-
-    /** Setting that holds the source language. */
-    private const SOURCE_SETTING = 'prompt_source_language';
 
     /**
      * Keywords whose value is JSON with texts inside, and the keys of the texts that are translated; all other values
@@ -100,21 +96,12 @@ final class ilLearningPageAssistantPromptStore
         self::$translateMissing = $translate;
     }
 
-    /** The language the other sets are translated from. */
+    /** The language the other sets are translated from: the system language of ILIAS. */
     public static function sourceLanguage(): string
     {
-        $stored = self::normalize((string) ilLearningPageAssistantPlugin::settings()->get(self::SOURCE_SETTING, ''));
-        if ($stored !== '') {
-            return $stored;
-        }
         global $DIC;
         $system = isset($DIC['ilSetting']) ? self::normalize((string) $DIC->settings()->get('language', '')) : '';
         return $system !== '' ? $system : 'de';
-    }
-
-    public static function setSourceLanguage(string $language): void
-    {
-        ilLearningPageAssistantPlugin::settings()->set(self::SOURCE_SETTING, self::normalize($language));
     }
 
     /** Whether a set has a text for a keyword (an empty text counts: it was stored on purpose). */

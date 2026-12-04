@@ -247,7 +247,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'retranslatePrompt', 'setSourceLanguage', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveWorkflowPrompts', 'resetWorkflowPrompts', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -258,7 +258,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $message = match ($cmd) {
                 'translatePromptSet' => $this->translatePromptSet($language),
                 'retranslatePrompt' => $this->retranslatePrompt($language, $body),
-                'setSourceLanguage' => $this->setSourceLanguage($language),
                 'exportPrompts' => $this->exportPrompts(),
                 'importPrompts' => $this->importPrompts($settings, $request->getUploadedFiles()['prompt_file'] ?? null),
                 'importBundledPrompts' => $this->importBundledPrompts($settings, $body),
@@ -367,16 +366,6 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         return ['success', sprintf($this->txt('config_language_translated'), 1)];
     }
 
-    /** Makes the language of the administration the source language that the other sets are translated from. */
-    private function setSourceLanguage(string $language): array
-    {
-        if (ilLearningPageAssistantPromptStore::keywords($language) === []) {
-            return ['failure', $this->txt('config_language_empty')];
-        }
-        ilLearningPageAssistantPromptStore::setSourceLanguage($language);
-        return ['success', $this->txt('config_language_source_set')];
-    }
-
     /**
      * The bar above every tab: which language's prompt set is shown, which language is the source, and what is still
      * missing, translated automatically or outdated in the shown language.
@@ -404,8 +393,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $counts = ilLearningPageAssistantPromptStore::summary($language);
             $state = '<span style="margin-left:1rem">' . $e(sprintf($this->txt('config_language_summary'),
                 $counts['missing'], $counts['auto'], $counts['outdated'])) . '</span>'
-                . ' <button class="btn btn-default btn-sm" name="cmd[translatePromptSet]" type="submit">' . $t('config_language_translate_set') . '</button>'
-                . ' <button class="btn btn-link btn-sm" name="cmd[setSourceLanguage]" type="submit">' . $t('config_language_make_source') . '</button>';
+                . ' <button class="btn btn-default btn-sm" name="cmd[translatePromptSet]" type="submit">' . $t('config_language_translate_set') . '</button>';
         }
         return <<<HTML
             <form method="post" action="{$action}" style="border:1px solid #d5dde6;border-radius:4px;padding:.5rem 1rem;margin-bottom:1rem;background:#f4f7fa">

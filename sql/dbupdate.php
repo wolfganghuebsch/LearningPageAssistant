@@ -157,8 +157,12 @@ ilLearningPageAssistantPromptSeed::migrate($ilDB);
 ?>
 <#17>
 <?php
-// The first version of update 16 took the system language as the source language of the prompt sets, also where the
-// prompts were written in another language. The sets are filled again, with the language of the original prompt file.
+// The prompt sets are filled again once, with the system language as the source language.
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::refill($ilDB);
+?>
+<#18>
+<?php
+// The source language of the prompt sets is always the system language; a stored choice is no longer used.
+$ilDB->manipulate("DELETE FROM settings WHERE module = 'xlpa' AND keyword = 'prompt_source_language'");
 ?>
