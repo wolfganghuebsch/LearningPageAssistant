@@ -293,3 +293,9 @@ ilLearningPageAssistantPromptSeed::removeTexts($ilDB, ['pattern_example_bins_hea
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::STEPS_KEEP_NUMBERS);
 ?>
+<#34>
+<?php
+// The pattern page dictates the structure; the prompts no longer describe boxes and sections of their own.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::PATTERN_DICTATES);
+?>
