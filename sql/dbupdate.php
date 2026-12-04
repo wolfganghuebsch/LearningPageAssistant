@@ -218,3 +218,16 @@ class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::pagePlanSpecifics($ilDB);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::HEAD_KEEPS_LEARNING_FIELD);
 ?>
+<#25>
+<?php
+// The rules for questions in accordions stand once, in accordion_question_rules_prompt, used by the chains of
+// self-tests and flashcards; the copies in four prompts go. Personal base prompts become additions to the school's
+// prompt, which always applies (see ilLearningPageAssistantPromptSeed::personalAdditions()).
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['accordion_question_rules_prompt']);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::ACCORDION_QUESTION_RULES);
+$accordionRules = ['type' => ilLearningPageAssistantChains::TYPE_TEXT, 'ref' => 'accordion_question_rules_prompt', 'if' => ''];
+ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_block_selftest', 'block_selftest_format_prompt', $accordionRules);
+ilLearningPageAssistantPromptSeed::insertIntoChain($ilDB, 'optimize_block_flashcards', 'block_flashcards_format_prompt', $accordionRules);
+ilLearningPageAssistantPromptSeed::personalAdditions($ilDB);
+?>

@@ -389,13 +389,14 @@ ws_document_prompt_interactive#:#Prompt
 prompts_intro_base#:#1. Prompt: every button (my view, colleague view, learner view, make interactive) has an instruction to the AI that always applies. You get a copy of the school prompt and can adapt it; the colleague view stays the same for everybody.
 prompts_intro_choice#:#2. Prompt: under every button you can choose an additional prompt, such as "BIF 2026". It adds to the prompt. If "Prompt" is shown, only that applies.
 prompts_intro_own#:#3. You create your own prompts on the left. The ticks decide under which buttons they can be chosen.
-docs_base_info#:#Your text replaces the corresponding assigned prompt for that function.
+docs_base_info#:#The school's prompt always applies. Your additions are appended to it for that function.
 docs_selectable#:#selectable under %s
 ws_document_button#:#Button "%s"
-base_copy#:#Copy of the school prompt
-base_adapted#:#adapted by you
+base_copy#:#school prompt only
+base_adapted#:#with your additions
 base_fixed#:#the same for everybody, cannot be changed
-base_reset#:#Reset to the school prompt
+base_reset#:#Delete additions
+base_additions#:#My additions
 prompt_copy#:#Copy to clipboard
 prompt_copied#:#Copied ✓
 config_prompt_level#:#Prompt: target level analysis
@@ -627,7 +628,7 @@ config_frame_media_info#:#Images get a subtle frame, ILIAS questions a box with 
 ws_document_group_school#:#System presets
 ws_document_group_own#:#My functions
 ws_document_base_school#:#Standard
-ws_document_base_own#:#Standard (with my text)
+ws_document_base_own#:#Standard (with my additions)
 ws_style_Block#:#Transition
 design_title#:#Design rules of the school
 design_fixed#:#applies to all pages · changeable only in the administration
@@ -1216,7 +1217,7 @@ ws_check_change#:#"%s" → "%s"
 ws_base_function_own#:#Sharpen learning goal and learning path
 ws_base_function_colleague#:#Make it usable without briefing
 ws_base_function_learner#:#Check clarity for learners
-ws_base_function_personal#:#%s (with my text)
+ws_base_function_personal#:#%s (with my additions)
 config_checks_kind#:#Kind
 config_checks_kind_info#:#A check only looks for small errors and proposes small replacements. A part of a perspective revises the page; in the chat it is listed under its perspective, and the ticked parts replace the whole standard prompt of the perspective there. The kind of the supplied entries is fixed.
 config_checks_kind_check#:#Check (small corrections)
@@ -1447,6 +1448,8 @@ chain_data_checks#:#Chosen checks
 chain_data_level#:#Target level
 chain_data_level_description#:#Description of the target level
 chain_data_perspective_instructions#:#Prompt of the chosen perspective
+chain_data_page_plan_rules#:#Specifics of the page plan
+chain_data_personal_additions#:#Teacher's additions to the prompt
 chain_if_pattern#:#there is a pattern page
 chain_if_patterns_several#:#the AI picks one of several pattern pages
 chain_if_preferences#:#there are personal preferences
@@ -1501,3 +1504,5 @@ chain_chat_intent#:#Classify a chat message
 config_prompt_block_recognition#:#Recognise building blocks on the page
 config_prompt_block_recognition_info#:#Recognises for the list of building blocks which parts of the page a building block made (self-test, flashcards, glossary, additional task, starter, graded hints). The answer must be JSON of the form {"blocks": {…}}.
 chain_block_recognition#:#Recognise building blocks on the page
+config_prompt_accordion_question_rules#:#Questions in accordions (self-test, flashcards)
+config_prompt_accordion_question_rules_info#:#Applies to self-test and flashcards: how the question stands in the closed entry and what shows only when it is opened. Stands once here and belongs to both chains.

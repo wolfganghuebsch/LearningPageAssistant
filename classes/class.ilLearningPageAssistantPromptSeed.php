@@ -304,6 +304,146 @@ final class ilLearningPageAssistantPromptSeed
     ];
 
     /**
+     * The rules for questions in accordions (self-test, flashcards) stood word for word in four prompts; they stand once,
+     * in accordion_question_rules_prompt. The sentences in the wording the plugin shipped.
+     */
+    public const ACCORDION_QUESTION_RULES = [
+        'block_flashcards_format_prompt' => [
+            'de' => [[' Der geschlossene Eintrag trägt als Titel die vollständige, eigenständig verständliche Frage. Bei Auswahlfragen stehen auch alle Antwortmöglichkeiten im Titel, ohne Kennzeichnung der richtigen Wahl. Antwort, Lösung und Begründung stehen ausschließlich im aufgeklappten Inhalt. Öffne keinen Eintrag vorab. Verwende keine bloßen Begriffe, Nummern oder Titel wie „Lösung“.', '']],
+            'en' => [[' The closed item has the complete, independently understandable question as its title. For multiple-choice questions, all answer options also appear in the title, without indicating the correct choice. The answer, solution, and explanation appear only in the expanded content. Do not open any item in advance. Do not use mere terms, numbers, or titles such as “Solution”.', '']],
+        ],
+        'block_selftest_format_prompt' => [
+            'de' => [[' Der geschlossene Eintrag trägt als Titel die vollständige, eigenständig verständliche Frage. Bei Auswahlfragen stehen auch alle Antwortmöglichkeiten im Titel, ohne Kennzeichnung der richtigen Wahl. Antwort, Lösung und Begründung stehen ausschließlich im aufgeklappten Inhalt. Öffne keinen Eintrag vorab. Verwende keine bloßen Begriffe, Nummern oder Titel wie „Lösung“.', '']],
+            'en' => [[' The closed item has the complete, independently understandable question as its title. For multiple-choice questions, all answer options also appear in the title, without indicating the correct choice. The answer, solution, and explanation appear only in the expanded content. Do not open any item in advance. Do not use mere terms, numbers, or titles such as “Solution”.', '']],
+        ],
+        'perspective_block_flashcards_prompt' => [
+            'de' => [[' Der geschlossene Eintrag trägt als Titel die vollständige, eigenständig verständliche Frage. Bei Auswahlfragen stehen auch alle Antwortmöglichkeiten im Titel, ohne Kennzeichnung der richtigen Wahl. Antwort, Lösung und Begründung stehen ausschließlich im aufgeklappten Inhalt. Öffne keinen Eintrag vorab. Verwende keine bloßen Begriffe, Nummern oder Titel wie „Lösung“.', '']],
+            'en' => [[' The closed entry uses the complete, independently understandable question as its title. For multiple-choice questions, all answer options also appear in the title, without marking the correct choice. The answer, solution, and reasoning appear only in the expanded content. Do not open any entry in advance. Do not use bare terms, numbers, or titles such as “Solution.”', '']],
+        ],
+        'perspective_block_selftest_prompt' => [
+            'de' => [[' Der geschlossene Eintrag trägt als Titel die vollständige, eigenständig verständliche Frage. Bei Auswahlfragen stehen auch alle Antwortmöglichkeiten im Titel, ohne Kennzeichnung der richtigen Wahl. Antwort, Lösung und Begründung stehen ausschließlich im aufgeklappten Inhalt. Öffne keinen Eintrag vorab. Verwende keine bloßen Begriffe, Nummern oder Titel wie „Lösung“.', '']],
+            'en' => [[' The closed entry uses the complete, independently understandable question as its title. For multiple-choice questions, all answer options also appear in the title, without marking the correct choice. The answer, solution, and reasoning appear only in the expanded content. Do not open any entry in advance. Do not use bare terms, numbers, or titles such as “Solution.”', '']],
+        ],
+    ];
+
+    /** The user preference holding a teacher's additions to the base prompt of a button (+ button). */
+    public const PERSONAL_ADDITIONS_PREF = 'xlpa_add_';
+    /** Chains that hold a base prompt a teacher can supplement: the additions follow the prompt. */
+    public const PERSONAL_ADDITIONS_CHAINS = [
+        'perspective_own' => 'perspective_own_prompt',
+        'perspective_learner' => 'perspective_learner_prompt',
+        'optimize_interactive' => 'perspective_interactive_prompt',
+        'optimize_block_selftest' => 'perspective_block_selftest_prompt',
+        'optimize_block_quiz' => 'perspective_block_quiz_prompt',
+        'optimize_block_tasks' => 'perspective_block_tasks_prompt',
+        'optimize_block_hints' => 'perspective_block_hints_prompt',
+        'optimize_block_challenge' => 'perspective_block_challenge_prompt',
+        'optimize_block_flashcards' => 'perspective_block_flashcards_prompt',
+        'optimize_block_glossary' => 'perspective_block_glossary_prompt',
+        'optimize_block_starter' => 'perspective_block_starter_prompt',
+        'image_question' => 'perspective_block_imagemap_prompt',
+    ];
+
+    /**
+     * Personal base prompts were whole copies that replaced the school's prompt, so later changes of the school did
+     * not reach them. Now the school's prompt always applies and the teacher keeps only additions: of each copy
+     * ("xlpa_base_<button>") the sentences remain that no stored version of the school's prompt contains; they
+     * become the additions ("xlpa_add_<button>"), the copy goes. The chains get the additions after the prompt.
+     */
+    public static function personalAdditions(ilDBInterface $db): void
+    {
+        foreach (self::PERSONAL_ADDITIONS_CHAINS as $chain => $prompt) {
+            self::insertIntoChain($db, $chain, $prompt, ['type' => ilLearningPageAssistantChains::TYPE_DATA, 'ref' => 'personal_additions', 'if' => '']);
+        }
+        if (!$db->tableExists('usr_pref')) {
+            return;
+        }
+        $result = $db->query("SELECT usr_id, keyword, value FROM usr_pref WHERE keyword LIKE " . $db->quote('xlpa_base_%', 'text'));
+        $rows = [];
+        while ($row = $db->fetchAssoc($result)) {
+            if (str_starts_with((string) $row['keyword'], 'xlpa_base_')) {
+                $rows[] = $row;
+            }
+        }
+        $schools = [];
+        foreach ($rows as $row) {
+            $button = substr((string) $row['keyword'], strlen('xlpa_base_'));
+            if (!isset($schools[$button])) {
+                $schools[$button] = [];
+                $prompts = $db->query('SELECT value FROM ' . ilLearningPageAssistantPromptStore::TABLE . ' WHERE keyword = '
+                    . $db->quote('perspective_' . $button . '_prompt', 'text'));
+                while ($school = $db->fetchAssoc($prompts)) {
+                    $schools[$button][] = self::compact((string) $school['value']);
+                }
+            }
+            $additions = self::additions((string) $row['value'], $schools[$button]);
+            $db->manipulate('DELETE FROM usr_pref WHERE usr_id = ' . $db->quote((int) $row['usr_id'], 'integer')
+                . ' AND keyword = ' . $db->quote((string) $row['keyword'], 'text'));
+            if ($additions !== '' && preg_match('/^[a-z_]{1,40}$/D', $button)) {
+                $db->replace('usr_pref', [
+                    'usr_id' => ['integer', (int) $row['usr_id']],
+                    'keyword' => ['text', self::PERSONAL_ADDITIONS_PREF . $button],
+                ], ['value' => ['text', $additions]]);
+            }
+        }
+    }
+
+    /**
+     * The sentences of a copy that none of the given school prompts contains, in their order.
+     *
+     * @param list<string> $schools compacted school prompts
+     */
+    public static function additions(string $copy, array $schools): string
+    {
+        $kept = [];
+        foreach (preg_split('/(?<=[.!?:;])\s+|\R+/u', trim($copy)) ?: [] as $sentence) {
+            $sentence = trim($sentence);
+            $compact = self::compact($sentence);
+            if ($compact === '') {
+                continue;
+            }
+            foreach ($schools as $school) {
+                if (str_contains($school, $compact)) {
+                    continue 2;
+                }
+            }
+            $kept[] = $sentence;
+        }
+        return implode("\n", $kept);
+    }
+
+    private static function compact(string $text): string
+    {
+        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $text)));
+    }
+
+    /**
+     * Puts an element into a stored chain right after the element with the given reference (at the end if there is
+     * none), unless the chain holds it already. A chain the administration has not stored is left alone.
+     *
+     * @param array{type: string, ref: string, if: string} $element
+     */
+    public static function insertIntoChain(ilDBInterface $db, string $chain, string $after, array $element): void
+    {
+        $elements = [];
+        $result = $db->query('SELECT pos, type, ref, cond FROM ' . ilLearningPageAssistantChains::TABLE . ' WHERE chain = '
+            . $db->quote($chain, 'text'));
+        while ($row = $db->fetchAssoc($result)) {
+            $elements[(int) $row['pos']] = ['type' => (string) $row['type'], 'ref' => (string) $row['ref'], 'if' => (string) ($row['cond'] ?? '')];
+        }
+        ksort($elements);
+        $elements = array_values($elements);
+        $refs = array_column($elements, 'ref');
+        if ($elements === [] || in_array($element['ref'], $refs, true)) {
+            return;
+        }
+        $at = array_search($after, $refs, true);
+        array_splice($elements, $at === false ? count($elements) : $at + 1, 0, [$element]);
+        $db->manipulate('DELETE FROM ' . ilLearningPageAssistantChains::TABLE . ' WHERE chain = ' . $db->quote($chain, 'text'));
+        ilLearningPageAssistantChains::insert($db, $chain, $elements);
+    }
+
+    /**
      * Page plans hold only the specifics of their kind of sheet; the general rules stand once, in pdf_page_plan_prompt.
      * A page plan of an earlier version held a whole copy of the general rules, then a blank line and its specifics:
      * the copy goes, in every language (a translation gets the hash of its new source). The chain "pdf_page_plan"
@@ -678,7 +818,8 @@ final class ilLearningPageAssistantPromptSeed
         $levels = [];
         foreach (is_array($data['levels'] ?? null) ? $data['levels'] : [] as $level) {
             if (is_string($level['name'] ?? null) && is_string($level['description'] ?? null)) {
-                $levels[] = ['name' => trim($level['name']), 'description' => trim($level['description'])];
+                $levels[] = ['key' => is_string($level['key'] ?? null) ? $level['key'] : 'l' . (count($levels) + 1),
+                    'name' => trim($level['name']), 'description' => trim($level['description'])];
             }
         }
         $set['levels'] = self::json($levels);

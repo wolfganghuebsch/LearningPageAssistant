@@ -2844,21 +2844,20 @@
             base.append(card);
         }
         for (const [name, entry] of Object.entries(result.base ?? {})) {
-            const text = entry.own || entry.school;
             const card = make("details", "lpa-card");
             const head = make("summary");
             head.append(make("strong", "", t("ws_document_button", t("ws_perspective_" + name))),
                 make("small", "lpa-card-preview", t(!entry.editable ? "base_fixed" : entry.own ? "base_adapted" : "base_copy")));
             const body = make("div", "lpa-card-body");
+            // The school's prompt always applies; the teacher's additions follow it.
+            body.append(make("pre", "", entry.school), copyButton(entry.school));
             if (entry.editable) {
-                const area = field("textarea", text, t("ws_document_button", t("ws_perspective_" + name)), 6);
-                body.append(area, button(t("prefs_save"), "btn-default btn-sm", () => documents("base_prompt_save", { button: name, text: area.value })),
-                    copyButton(() => area.value));
+                const area = field("textarea", entry.own, t("base_additions"), 4);
+                body.append(make("strong", "", t("base_additions")), area,
+                    button(t("prefs_save"), "btn-default btn-sm", () => documents("base_prompt_save", { button: name, text: area.value })));
                 if (entry.own) {
                     body.append(button(t("base_reset"), "btn-link btn-sm", () => documents("base_prompt_save", { button: name, text: "" })));
                 }
-            } else {
-                body.append(make("pre", "", text), copyButton(text));
             }
             card.append(head, body);
             base.append(card);

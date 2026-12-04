@@ -57,6 +57,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'content_language_detection_prompt',
         'chat_intent_prompt',
         'block_recognition_prompt',
+        'accordion_question_rules_prompt',
         'sample_page_application_prompt',
         'sample_page_choice_prompt',
         'personal_preferences_scope_prompt',
@@ -185,7 +186,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'ws_perspective_learner_request', 'ws_perspective_interactive', 'ws_perspective_interactive_request', 'ws_change_solutions', 'ws_change_accordion', 'ws_style_Accordion', 'prefs_title', 'prefs_close', 'prefs_info', 'prefs_save', 'prefs_delete', 'prefs_empty', 'prefs_add', 'prefs_add_placeholder', 'prefs_manual', 'prefs_learned_label', 'prefs_learned', 'ws_level_question', 'ws_level_manual', 'ws_level_yes', 'ws_level_working', 'ws_working', 'ws_proposal_ready',
         'ws_no_changes', 'ws_nothing_applied', 'ws_nothing_proposed', 'ws_change_removed', 'ws_change_text', 'ws_change_format', 'ws_format_heading', 'ws_change_insert', 'ws_change_images', 'ws_style_Interaction', 'ws_style_Information', 'ws_style_Mnemonic', 'ws_style_Example', 'ws_style_Attention', 'ws_style_Citation', 'ws_style_Confirmation', 'ws_style_Additional', 'ws_style_Excursus', 'ws_style_Standard', 'ws_change_split', 'ws_change_tidy', 'ws_dropped', 'ws_opt_notes', 'ws_history_last', 'ws_history_all', 'ws_history_confirm', 'ws_history_last_done', 'ws_history_all_done', 'ws_document_choice', 'ws_document_prompt', 'docs_own_heading', 'docs_own_info', 'docs_title', 'docs_checklist', 'docs_source', 'docs_rebuild', 'docs_delete', 'docs_upload', 'docs_file', 'prefs_tab_prompts', 'prefs_tab_levels', 'levels_info', 'levels_admin_only', 'levels_empty', 'design_title', 'design_fixed', 'design_info', 'ws_document_base_school', 'ws_document_base_own', 'ws_document_group_school', 'ws_document_group_own', 'ws_block_imagemap', 'ws_perspective_block_imagemap', 'ws_perspective_block_imagemap_request', 'ws_document_prompt_block_imagemap', 'ws_imagemap_no_image', 'ws_imagemap_failed', 'ws_imagemap_invalid', 'ws_imagemap_none', 'ws_imagemap_choose', 'ws_imagemap_looking', 'ws_imagemap_edit_hint', 'ws_imagemap_editor_hint', 'ws_imagemap_question', 'ws_imagemap_multiple', 'ws_imagemap_right', 'ws_imagemap_wrong', 'ws_imagemap_areas', 'ws_imagemap_correct', 'ws_imagemap_remove', 'ws_imagemap_add', 'ws_imagemap_new_area', 'ws_imagemap_insert', 'ws_imagemap_cancel', 'ws_imagemap_status', 'ws_perspective_block_tasks', 'ws_perspective_block_tasks_request', 'ws_document_prompt_block_tasks', 'ws_block_tasks', 'ws_remove_interactive', 'ws_remove_question', 'ws_remove_confirm', 'ws_remove_none', 'ws_remove_nothing_chosen', 'ws_remove_draft_open', 'ws_perspective_block_quiz', 'ws_perspective_block_quiz_request', 'ws_document_prompt_block_quiz', 'ws_block_quiz', 'ws_questions_failed', 'ws_perspective_block_hints', 'ws_perspective_block_hints_request', 'ws_perspective_block_flashcards', 'ws_perspective_block_flashcards_request', 'ws_perspective_block_glossary', 'ws_perspective_block_glossary_request', 'ws_perspective_block_starter', 'ws_perspective_block_starter_request', 'ws_document_prompt_block_hints', 'ws_document_prompt_block_flashcards', 'ws_document_prompt_block_glossary', 'ws_document_prompt_block_starter', 'ws_block_hints', 'ws_block_challenge', 'ws_perspective_block_challenge', 'ws_perspective_block_challenge_request', 'ws_document_prompt_block_challenge', 'ws_block_flashcards', 'ws_block_glossary', 'ws_block_starter', 'ws_perspective_block_selftest', 'ws_perspective_block_selftest_request', 'ws_document_prompt_block_selftest', 'ws_block_question', 'ws_block_selftest', 'ws_block_all', 'ws_block_prompt_question', 'ws_block_base_prompt', 'ws_append_button', 'ws_append_title', 'ws_append_hint', 'ws_append_cancel', 'ws_append_saved', 'ws_visible_chapter', 'ws_visible_activated', 'ws_visible_failed', 'levels_analysis', 'levels_no_prompt', 'ws_level_yes_named', 'ws_level_current', 'ws_level_change', 'ws_template_apply', 'ws_plan_current', 'ws_plan_current_ai', 'ws_plan_current_setting', 'ws_plan_current_teacher', 'ws_plan_none', 'ws_plan_reason', 'ws_plan_choose', 'ws_plan_choose_none', 'ws_plan_saved', 'ws_template_fill', 'ws_template_finetune', 'ws_plan_source_ai', 'ws_plan_source_setting', 'ws_plan_source_teacher', 'ws_plan_source_none', 'ws_pattern_source_page', 'ws_pattern_source_plan', 'ws_pattern_source_setting', 'ws_pattern_source_choice', 'ws_template_finetune_intro', 'ws_template_fill_again', 'ws_finetune_individual', 'ws_template_apply_confirm', 'ws_template_apply_run', 'ws_template_fill_confirm', 'ws_template_fill_run', 'ws_auto_run', 'ws_chat_cancel', 'ws_chat_cancelled', 'ws_template_missing', 'ws_auto_button', 'ws_individual_button', 'ws_plan_working', 'ws_plan_nothing', 'ws_auto_plan', 'ws_individual_intro', 'ws_individual_intro_none', 'ws_individual_suggested', 'ws_strengthen', 'ws_package_run', 'ws_pattern_current_page', 'ws_pattern_current_plan', 'ws_pattern_current_setting', 'ws_pattern_current_choice', 'ws_pattern_choose', 'ws_pattern_follow_plan', 'ws_pattern_saved', 'ws_pattern_applies', 'ws_pattern_ai', 'ws_level_reset', 'ws_level_choose', 'ws_level_saved', 'ws_level_adapt', 'ws_level_adapt_request', 'ws_import_reset_button', 'ws_level_changes_title', 'ws_connection_failed', 'ws_batch_unchanged', 'ws_batch_failed', 'ws_import_reset_confirm', 'ws_import_reset_yes',
         'ws_import_reset_no', 'ws_import_reset_missing', 'ws_import_reset_kept', 'ws_level_adapt_current', 'ws_level_draft_open',
-        'ws_level_base_missing', 'ws_level_rebuild_from', 'ws_level_replay', 'ws_level_replay_failed', 'ws_level_rebuild_done', 'ws_level_adapting', 'ws_graphic_button', 'ws_graphic_start', 'ws_graphic_insert', 'ws_graphic_cancel', 'ws_graphic_cancelled', 'ws_graphic_drawing', 'ws_graphic_place', 'ws_graphic_step', 'ws_graphic_preview_alt', 'ws_answer_yes', 'ws_answer_no', 'ws_graphic_answer_placeholder', 'ws_graphic_checking', 'ws_graphic_fixed', 'ws_graphic_check_offer', 'ws_graphic_check_yes', 'ws_graphic_check_no', 'ws_graphic_check_request', 'ws_polish_button', 'ws_polish_working', 'ws_polish_general', 'ws_polish_tasks', 'ws_level_reassess', 'ws_import_level', 'ws_import_level_chosen', 'prompt_copy', 'prompt_copied', 'base_copy', 'base_adapted', 'base_fixed', 'base_reset', 'own_prompt_too_long', 'prompts_intro_base', 'prompts_intro_choice', 'prompts_intro_own', 'docs_base_info', 'docs_selectable', 'ws_document_button', 'docs_buttons', 'docs_base_heading', 'docs_new', 'docs_file_info', 'ws_document_prompt_learner', 'ws_document_prompt_interactive', 'ws_document_prompt_own', 'ws_document_prompt_colleague', 'ws_document_school', 'ws_document_own', 'own_prompt_heading', 'own_prompt_school', 'own_prompt_info', 'own_prompt_placeholder', 'own_prompt_save', 'prefs_learned_heading', 'docs_prompt', 'docs_school_heading', 'docs_school_info', 'docs_school_empty', 'docs_copy', 'docs_copy_of', 'docs_own_empty', 'ws_page_renamed', 'ws_solutions_group', 'ws_solutions_hide', 'ws_solutions_show', 'feedback_title', 'feedback_info', 'feedback_placeholder', 'feedback_send', 'feedback_thanks', 'ws_chain_one_pass', 'ws_logic_auto', 'ws_import_restored', 'ws_losses_auto', 'ws_chain_yes', 'ws_chain_button', 'ws_chain_step', 'ws_chain_done', 'ws_logic_working', 'ws_logic_ok', 'ws_logic_title', 'ws_logic_fix', 'ws_logic_ignore', 'ws_logic_request', 'ws_menu_module', 'ws_menu_presentation', 'ws_menu_new_page', 'ws_menu_pages', 'ws_menu_chapters', 'guide_title', 'guide_1_title', 'guide_1_text', 'guide_2_title', 'guide_2_text', 'guide_3_title', 'guide_3_text', 'guide_4_title', 'guide_4_text', 'guide_5_title', 'guide_5_text', 'guide_6_title', 'guide_6_text', 'guide_7_title', 'guide_7_text', 'guide_8_title', 'guide_8_text', 'guide_9_title', 'guide_9_text', 'ws_losses_title', 'ws_losses_restore', 'ws_losses_force', 'ws_save', 'ws_discard', 'ws_saved', 'ws_discarded', 'ws_unsaved', 'ws_send', 'ws_placeholder',
+        'ws_level_base_missing', 'ws_level_rebuild_from', 'ws_level_replay', 'ws_level_replay_failed', 'ws_level_rebuild_done', 'ws_level_adapting', 'ws_graphic_button', 'ws_graphic_start', 'ws_graphic_insert', 'ws_graphic_cancel', 'ws_graphic_cancelled', 'ws_graphic_drawing', 'ws_graphic_place', 'ws_graphic_step', 'ws_graphic_preview_alt', 'ws_answer_yes', 'ws_answer_no', 'ws_graphic_answer_placeholder', 'ws_graphic_checking', 'ws_graphic_fixed', 'ws_graphic_check_offer', 'ws_graphic_check_yes', 'ws_graphic_check_no', 'ws_graphic_check_request', 'ws_polish_button', 'ws_polish_working', 'ws_polish_general', 'ws_polish_tasks', 'ws_level_reassess', 'ws_import_level', 'ws_import_level_chosen', 'prompt_copy', 'prompt_copied', 'base_copy', 'base_adapted', 'base_fixed', 'base_reset', 'base_additions', 'own_prompt_too_long', 'prompts_intro_base', 'prompts_intro_choice', 'prompts_intro_own', 'docs_base_info', 'docs_selectable', 'ws_document_button', 'docs_buttons', 'docs_base_heading', 'docs_new', 'docs_file_info', 'ws_document_prompt_learner', 'ws_document_prompt_interactive', 'ws_document_prompt_own', 'ws_document_prompt_colleague', 'ws_document_school', 'ws_document_own', 'own_prompt_heading', 'own_prompt_school', 'own_prompt_info', 'own_prompt_placeholder', 'own_prompt_save', 'prefs_learned_heading', 'docs_prompt', 'docs_school_heading', 'docs_school_info', 'docs_school_empty', 'docs_copy', 'docs_copy_of', 'docs_own_empty', 'ws_page_renamed', 'ws_solutions_group', 'ws_solutions_hide', 'ws_solutions_show', 'feedback_title', 'feedback_info', 'feedback_placeholder', 'feedback_send', 'feedback_thanks', 'ws_chain_one_pass', 'ws_logic_auto', 'ws_import_restored', 'ws_losses_auto', 'ws_chain_yes', 'ws_chain_button', 'ws_chain_step', 'ws_chain_done', 'ws_logic_working', 'ws_logic_ok', 'ws_logic_title', 'ws_logic_fix', 'ws_logic_ignore', 'ws_logic_request', 'ws_menu_module', 'ws_menu_presentation', 'ws_menu_new_page', 'ws_menu_pages', 'ws_menu_chapters', 'guide_title', 'guide_1_title', 'guide_1_text', 'guide_2_title', 'guide_2_text', 'guide_3_title', 'guide_3_text', 'guide_4_title', 'guide_4_text', 'guide_5_title', 'guide_5_text', 'guide_6_title', 'guide_6_text', 'guide_7_title', 'guide_7_text', 'guide_8_title', 'guide_8_text', 'guide_9_title', 'guide_9_text', 'ws_losses_title', 'ws_losses_restore', 'ws_losses_force', 'ws_save', 'ws_discard', 'ws_saved', 'ws_discarded', 'ws_unsaved', 'ws_send', 'ws_placeholder',
         'ws_base_function_own', 'ws_base_function_colleague', 'ws_base_function_learner', 'ws_base_function_personal',
         'ws_check_button', 'ws_check_choose', 'ws_check_run', 'ws_check_none_chosen', 'ws_check_working', 'ws_check_clean', 'ws_check_change',
         'ws_model_solution_heading', 'ws_model_solution_detect', 'ws_model_solution_create', 'ws_model_solution_working',
@@ -265,32 +266,43 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         return self::levelList(json_decode(self::storedPrompt('levels'), true));
     }
 
-    /** @return list<array{name: string, description: string}> */
+    /**
+     * The levels with their key: the same level has the same key in every language. A level of an earlier version
+     * without a key gets the key of its place ("l1", "l2", …), which is how the languages matched before; a saved
+     * level keeps its key, whatever is added, deleted or moved later.
+     *
+     * @return list<array{name: string, description: string, key: string}>
+     */
     private static function levelList(mixed $stored): array
     {
         $levels = [];
-        foreach (is_array($stored) ? $stored : [] as $level) {
+        foreach (array_values(is_array($stored) ? $stored : []) as $index => $level) {
             $name = trim((string) ($level['name'] ?? ''));
+            $key = is_string($level['key'] ?? null) && preg_match('/^l[0-9a-z]{1,16}$/D', $level['key']) ? $level['key'] : 'l' . ($index + 1);
             if ($name !== '' && mb_strlen($name) <= 120 && !isset($levels[mb_strtolower($name)])) {
                 $levels[mb_strtolower($name)] = ['name' => $name,
-                    'description' => mb_substr(trim((string) ($level['description'] ?? '')), 0, self::LEVEL_PROMPT_LIMIT)];
+                    'description' => mb_substr(trim((string) ($level['description'] ?? '')), 0, self::LEVEL_PROMPT_LIMIT), 'key' => $key];
             }
         }
         return array_values(array_slice($levels, 0, self::LEVEL_LIMIT));
     }
 
-    /** @param list<array{0: string, 1: string}> $levels the levels of the current language of the prompt set */
+    /**
+     * @param list<array{0: string, 1: string, 2?: string}> $levels the levels of the current language of the prompt set:
+     *        name, description and key (a new level gets a key of its own)
+     */
     public static function saveLevels(array $levels): void
     {
         self::storePrompt('levels', (string) json_encode(array_map(
-            static fn(array $level): array => ['name' => $level[0], 'description' => $level[1]],
+            static fn(array $level): array => ['key' => is_string($level[2] ?? null) && $level[2] !== '' ? $level[2] : 'l' . bin2hex(random_bytes(4)),
+                'name' => $level[0], 'description' => $level[1]],
             array_slice(array_values($levels), 0, self::LEVEL_LIMIT)
         ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
     /**
      * The prompt of a level, case-insensitive; empty for a level typed freely in the chat. A page keeps the name of its
-     * level in the language it was chosen in: a name of another language's set stands for the level at the same place.
+     * level in the language it was chosen in: a name of another language's set stands for the level with the same key.
      */
     public static function levelPrompt(string $name): string
     {
@@ -301,11 +313,11 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
                 return $level['description'];
             }
         }
+        $byKey = array_column($levels, 'description', 'key');
         foreach (ilLearningPageAssistantPromptStore::languages() as $language) {
-            $other = self::levelList(json_decode((string) ilLearningPageAssistantPromptStore::raw('levels', $language), true));
-            foreach ($other as $index => $level) {
-                if (mb_strtolower($level['name']) === $wanted && isset($levels[$index])) {
-                    return $levels[$index]['description'];
+            foreach (self::levelList(json_decode((string) ilLearningPageAssistantPromptStore::raw('levels', $language), true)) as $level) {
+                if (mb_strtolower($level['name']) === $wanted && isset($byKey[$level['key']])) {
+                    return $byKey[$level['key']];
                 }
             }
         }

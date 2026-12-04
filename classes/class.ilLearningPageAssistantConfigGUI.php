@@ -18,6 +18,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'content_language_detection_prompt' => ['config_prompt_content_language_detection', 5],
         'chat_intent_prompt' => ['config_prompt_chat_intent', 7],
         'block_recognition_prompt' => ['config_prompt_block_recognition', 7],
+        'accordion_question_rules_prompt' => ['config_prompt_accordion_question_rules', 5],
         'sample_page_application_prompt' => ['config_prompt_sample_page_application', 7],
         'sample_page_choice_prompt' => ['config_prompt_sample_page_choice', 7],
         'personal_preferences_scope_prompt' => ['config_prompt_personal_preferences_scope', 7],
@@ -854,7 +855,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             if (isset($levels[$key])) {
                 return $invalid;
             }
-            $levels[$key] = [trim($level['name']), trim($level['description'])];
+            // A level of the file keeps its key (the same level in every language), or the key of its place.
+            $levels[$key] = [trim($level['name']), trim($level['description']),
+                is_string($level['key'] ?? null) && preg_match('/^l[0-9a-z]{1,16}$/D', $level['key']) ? $level['key'] : 'l' . (count($levels) + 1)];
         }
         $existing = ilLearningPageAssistantDocuments::forOwner(0);
         $byTitle = [];
@@ -2552,7 +2555,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     /** Each level is saved, added or deleted on its own. */
     private function changeLevel(string $cmd, array $body): array
     {
-        $levels = array_map(static fn(array $level): array => [$level['name'], $level['description']], ilLearningPageAssistantPlugin::levels());
+        $levels = array_map(static fn(array $level): array => [$level['name'], $level['description'], $level['key']], ilLearningPageAssistantPlugin::levels());
         $index = filter_var($body['level_index'] ?? null, FILTER_VALIDATE_INT);
         if ($cmd !== 'addLevel' && ($index === false || !isset($levels[$index]))) {
             return ['failure', $this->txt('config_level_missing')];
@@ -2585,7 +2588,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             }
             $levels[] = [$name, $prompt];
         } else {
-            $levels[$index] = [$name, $prompt];
+            $levels[$index] = [$name, $prompt, $levels[$index][2]];
         }
         ilLearningPageAssistantPlugin::saveLevels($levels);
         return ['success', sprintf($this->txt('config_level_saved'), $name)];

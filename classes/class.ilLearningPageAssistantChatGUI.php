@@ -488,7 +488,8 @@ class ilLearningPageAssistantChatGUI
                         'optimize' => $optimizePage,
                         'interactive' => $perspective === 'interactive',
                         'perspective' => $perspective !== null,
-                        'perspective_instructions' => $perspective !== null ? ilLearningPageAssistantPlugin::prompt('perspective_' . $perspective . '_prompt') : '',
+                        'perspective_instructions' => $perspective !== null ? trim(ilLearningPageAssistantPlugin::prompt('perspective_' . $perspective . '_prompt')
+                            . "\n" . self::personalAdditions($perspective)) : '',
                     ])
                     : ilLearningPageAssistantChains::build('text_revision');
             }
@@ -1648,7 +1649,10 @@ class ilLearningPageAssistantChatGUI
     }
 
     private const OPTIMIZE_DRAFT = 'xlpa_optimize_draft';
-    /** Buttons whose base prompt a teacher can adapt as a personal copy; the colleague view is the same for all. */
+    /**
+     * Buttons whose base prompt a teacher can supplement with own additions; the school's prompt always applies and
+     * the additions follow it (data element "personal_additions"). The colleague view is the same for all.
+     */
     private const PERSONAL_BASE_BUTTONS = ['own', 'learner', 'interactive', 'block_selftest', 'block_quiz', 'block_tasks', 'block_imagemap', 'block_hints', 'block_challenge', 'block_flashcards', 'block_glossary', 'block_starter'];
     /** The answers of the chain "chat_intent": what a chat message asks the workspace for. */
     private const CHAT_INTENTS = ['confirm', 'solutions_show', 'solutions_hide', 'optimize_all', 'graphic', 'request'];
@@ -1658,12 +1662,18 @@ class ilLearningPageAssistantChatGUI
     /** How questions fit into the order of the page: they test what came before and never give away what comes later. */
     private const BASE_PROMPT_LIMIT = 4000;
 
-    private static function personalBasePrompt(string $button): string
+    /** The teacher's additions to the base prompt of a button ('' without additions). */
+    private static function personalAdditions(string $button): string
     {
         global $DIC;
-        $prompt = trim((string) $DIC->user()->getPref('xlpa_base_' . $button));
-        ilLearningPageAssistantTrace::prompt('personal base: ' . $button, $prompt);
-        return $prompt;
+        if (!in_array($button, self::PERSONAL_BASE_BUTTONS, true)) {
+            return '';
+        }
+        $additions = trim((string) $DIC->user()->getPref(ilLearningPageAssistantPromptSeed::PERSONAL_ADDITIONS_PREF . $button));
+        if ($additions !== '') {
+            ilLearningPageAssistantTrace::prompt('personal additions: ' . $button, $additions);
+        }
+        return $additions;
     }
     private const OWN_PROMPT = 'xlpa_own_prompt';
 
@@ -1732,10 +1742,11 @@ class ilLearningPageAssistantChatGUI
         $requireTask = false;
         $fillMissing = false;
         $overrides = [];
+        $personalAdditions = '';
         $emphasisTitles = [];
         $documents = '';
         if ($perspective !== null) {
-            $personal = in_array($perspective, self::PERSONAL_BASE_BUTTONS, true) ? self::personalBasePrompt($perspective) : '';
+            $personal = '';
             // The parts of the perspective the teacher ticked in the list of "Check" take the place of its whole
             // standard prompt (see ilLearningPageAssistantChecks); assigned prompts of the school still apply.
             $aspects = array_values(array_filter(is_array($body['aspects'] ?? null) ? $body['aspects'] : [], 'is_string'));
@@ -1752,6 +1763,7 @@ class ilLearningPageAssistantChatGUI
             if ($personal !== '') {
                 $overrides['perspective_' . $perspective . '_prompt'] = $personal;
             }
+            $personalAdditions = self::personalAdditions($perspective);
         }
         // A chosen named prompt of the school or of the teacher, assigned to this button.
         if (is_int($body['document'] ?? null) && $perspective !== null) {
@@ -1800,10 +1812,8 @@ class ilLearningPageAssistantChatGUI
         $chainSteps = [];
         foreach ($chain as $step) {
             $name = $step['perspective'];
-            $personal = self::personalBasePrompt($name);
             $text = ilLearningPageAssistantPlugin::content('label_perspective_' . $name) . ': '
-                . ilLearningPageAssistantChains::build('perspective_' . $name, [],
-                    $personal !== '' ? ['perspective_' . $name . '_prompt' => $personal] : []);
+                . ilLearningPageAssistantChains::build('perspective_' . $name, ['personal_additions' => self::personalAdditions($name)]);
             if (is_int($step['document'] ?? null)) {
                 $document = ilLearningPageAssistantDocuments::get($step['document'], ($step['documentScope'] ?? '') === 'own' ? $DIC->user()->getId() : 0);
                 if ($document === null || !in_array($name, $document['buttons'], true)
@@ -1836,6 +1846,7 @@ class ilLearningPageAssistantChatGUI
             'documents' => $documents,
             'emphasis' => implode('; ', $emphasisTitles),
             'chain_steps' => implode("\n", $chainSteps),
+            'personal_additions' => $personalAdditions,
             'template' => $requireTask,
             'fill' => $fillMissing,
             'multi_upload' => $multiUpload,
@@ -3490,7 +3501,6 @@ class ilLearningPageAssistantChatGUI
         }
         if ($action === 'imagemap_suggest') {
             $level = is_string($body['targetLevel'] ?? null) ? mb_substr(trim($body['targetLevel']), 0, 200) : '';
-            $personal = self::personalBasePrompt('block_imagemap');
             $context = [];
             foreach (ilLearningPageAssistantOptimizer::elements($document) as $element) {
                 if ($element['text'] !== '') {
@@ -3500,7 +3510,8 @@ class ilLearningPageAssistantChatGUI
             $instructions = ilLearningPageAssistantChains::build('image_question', [
                 'level' => $level,
                 'level_description' => $level !== '' ? ilLearningPageAssistantPlugin::levelPrompt($level) : '',
-            ], $personal !== '' ? ['perspective_block_imagemap_prompt' => $personal] : []);
+                'personal_additions' => self::personalAdditions('block_imagemap'),
+            ]);
             // The labels of the input are language variables (ai_label_*); the marker is required by JSON mode.
             $input = [['role' => 'user', 'content' => [
                 ['type' => 'input_text', 'text' => ilLearningPageAssistantPlugin::JSON_MODE_MARKER . "\n"
@@ -4022,16 +4033,14 @@ class ilLearningPageAssistantChatGUI
         $owner = $DIC->user()->getId();
         $id = $body['id'] ?? null;
         if ($action === 'base_prompt_save') {
-            // The teacher's copy of a base prompt; the colleague view stays the same for everybody.
+            // The teacher's additions to a base prompt; the school's prompt always applies before them.
             $button = $body['button'] ?? null;
             $text = is_string($body['text'] ?? null) ? trim($body['text']) : '';
             if (!in_array($button, self::PERSONAL_BASE_BUTTONS, true) || mb_strlen($text) > self::BASE_PROMPT_LIMIT
                 || preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $text)) {
                 $this->respond(400, ['error' => sprintf(ilLearningPageAssistantPlugin::text('own_prompt_too_long'), self::BASE_PROMPT_LIMIT)]);
             }
-            // A copy that equals the school's prompt is not stored, so it follows later changes of the school.
-            $school = ilLearningPageAssistantPlugin::prompt('perspective_' . $button . '_prompt');
-            $DIC->user()->writePref('xlpa_base_' . $button, $text === $school ? '' : $text);
+            $DIC->user()->writePref(ilLearningPageAssistantPromptSeed::PERSONAL_ADDITIONS_PREF . $button, $text);
             $this->respond(200, self::documentLists($owner));
         }
         if ($action === 'docs_create') {
@@ -4086,8 +4095,7 @@ class ilLearningPageAssistantChatGUI
         $base = [];
         foreach (ilLearningPageAssistantDocuments::BUTTONS as $button) {
             $school = ilLearningPageAssistantPlugin::prompt('perspective_' . $button . '_prompt');
-            $own = in_array($button, self::PERSONAL_BASE_BUTTONS, true) ? self::personalBasePrompt($button) : '';
-            $base[$button] = ['school' => $school, 'own' => $own, 'editable' => in_array($button, self::PERSONAL_BASE_BUTTONS, true)];
+            $base[$button] = ['school' => $school, 'own' => self::personalAdditions($button), 'editable' => in_array($button, self::PERSONAL_BASE_BUTTONS, true)];
         }
         return [
             'items' => ilLearningPageAssistantDocuments::forOwner($owner),
@@ -4759,7 +4767,7 @@ class ilLearningPageAssistantChatGUI
             'empty' => $empty, 'pageTitle' => $pageTitle, 'moduleTitle' => ilObject::_lookupTitle(ilObject::_lookupObjId($refId)),
             'editUrl' => $editUrl, 'styles' => $styles, 'labels' => $labels,
             'links' => self::moduleLinks($root, $refId, $pageId),
-            'personalBase' => array_values(array_filter(self::PERSONAL_BASE_BUTTONS, static fn(string $button): bool => self::personalBasePrompt($button) !== '')),
+            'personalBase' => array_values(array_filter(self::PERSONAL_BASE_BUTTONS, static fn(string $button): bool => self::personalAdditions($button) !== '')),
             'learnerChat' => ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') === '1',
             // Whether the chat offers a rating of each result (run history of the administration).
             'trace' => ilLearningPageAssistantTrace::enabled(),

@@ -29,7 +29,7 @@ final class ilLearningPageAssistantChains
 
     /** Data and switches every optimisation supplies (see ilLearningPageAssistantChatGUI::optimizePage()). */
     private const OPTIMIZE = [
-        'data' => ['pattern', 'preferences', 'documents', 'emphasis', 'chain_steps'],
+        'data' => ['pattern', 'preferences', 'documents', 'emphasis', 'chain_steps', 'personal_additions'],
         'if' => ['pattern', 'patterns_several', 'preferences', 'documents', 'emphasis', 'template', 'fill', 'multi_upload',
             'level', 'request', 'polish', 'import_page'],
     ];
@@ -56,9 +56,9 @@ final class ilLearningPageAssistantChains
         'review_revision' => ['group' => 'import'],
         'audit' => ['group' => 'import', 'if' => ['visible_page', 'source_comparison']],
         'page_optimization' => ['group' => 'optimize'],
-        'perspective_own' => ['group' => 'optimize'],
+        'perspective_own' => ['group' => 'optimize', 'data' => ['personal_additions']],
         'perspective_colleague' => ['group' => 'optimize'],
-        'perspective_learner' => ['group' => 'optimize'],
+        'perspective_learner' => ['group' => 'optimize', 'data' => ['personal_additions']],
         'combined_perspectives' => ['group' => 'optimize'],
         'optimize_own' => ['group' => 'optimize'] + self::OPTIMIZE,
         'optimize_colleague' => ['group' => 'optimize'] + self::OPTIMIZE,
@@ -77,7 +77,7 @@ final class ilLearningPageAssistantChains
         'optimize_block_checklist' => ['group' => 'blocks'] + self::OPTIMIZE,
         'optimize_fix' => ['group' => 'optimize'],
         'optimize_plan' => ['group' => 'optimize'],
-        'image_question' => ['group' => 'blocks', 'data' => ['level', 'level_description'], 'if' => ['level']],
+        'image_question' => ['group' => 'blocks', 'data' => ['level', 'level_description', 'personal_additions'], 'if' => ['level']],
         'page_check' => ['group' => 'check', 'data' => ['checks']],
         'solution_detect' => ['group' => 'check'],
         'solution_create' => ['group' => 'check'],

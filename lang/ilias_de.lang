@@ -389,13 +389,14 @@ ws_document_prompt_interactive#:#Prompt
 prompts_intro_base#:#1. Prompt: Jede Schaltfläche (meiner Sicht, Kollegensicht, Schülersicht, Interaktiv machen) hat einen Auftrag an die KI, der immer gilt. Du bekommst eine Kopie des Prompts der Schule und kannst sie anpassen; die Kollegensicht bleibt für alle gleich.
 prompts_intro_choice#:#2. Prompt: Unter jeder Schaltfläche kannst du zusätzlich einen Prompt auswählen, etwa „BIF 2026“. Er ergänzt den Prompt. Steht dort „Prompt“, gilt nur dieser.
 prompts_intro_own#:#3. Eigene Prompts legst du links an. Mit den Häkchen bestimmst du, unter welchen Schaltflächen sie zur Auswahl stehen.
-docs_base_info#:#Dein Text ersetzt bei der jeweiligen Funktion den Text des entsprechenden zugeordneten Prompts.
+docs_base_info#:#Der Prompt der Schule gilt immer. Deine Ergänzungen werden bei der jeweiligen Funktion daran angehängt.
 docs_selectable#:#wählbar unter %s
 ws_document_button#:#Schaltfläche „%s“
-base_copy#:#Kopie des Prompts der Schule
-base_adapted#:#von dir angepasst
+base_copy#:#nur Prompt der Schule
+base_adapted#:#mit deinen Ergänzungen
 base_fixed#:#für alle gleich, nicht änderbar
-base_reset#:#Auf den Prompt der Schule zurücksetzen
+base_reset#:#Ergänzungen löschen
+base_additions#:#Meine Ergänzungen
 prompt_copy#:#In die Zwischenablage kopieren
 prompt_copied#:#Kopiert ✓
 config_prompt_level#:#Prompt: Zielniveau-Analyse
@@ -627,7 +628,7 @@ config_frame_media_info#:#Bilder bekommen einen dezenten Rahmen, ILIAS-Fragen ei
 ws_document_group_school#:#Systemvorgaben
 ws_document_group_own#:#Eigene Funktionen
 ws_document_base_school#:#Standard
-ws_document_base_own#:#Standard (mit meinem Text)
+ws_document_base_own#:#Standard (mit meinen Ergänzungen)
 ws_style_Block#:#Überleitung
 design_title#:#Gestaltungsregeln der Schule
 design_fixed#:#gilt für alle Seiten · nur in der Administration änderbar
@@ -1216,7 +1217,7 @@ ws_check_change#:#„%s“ → „%s“
 ws_base_function_own#:#Lernziel und Lernweg schärfen
 ws_base_function_colleague#:#Ohne Einweisung einsetzbar machen
 ws_base_function_learner#:#Verständlichkeit für Lernende prüfen
-ws_base_function_personal#:#%s (mit meinem Text)
+ws_base_function_personal#:#%s (mit meinen Ergänzungen)
 config_checks_kind#:#Art
 config_checks_kind_info#:#Eine Prüfung sucht nur kleine Fehler und schlägt kleine Ersetzungen vor. Ein Teil einer Sicht überarbeitet die Seite; im Chat steht er unter seiner Sicht, und die angehakten Teile ersetzen dort den ganzen Standard-Prompt der Sicht. Die Art der mitgelieferten Einträge ist fest.
 config_checks_kind_check#:#Prüfung (kleine Korrekturen)
@@ -1447,6 +1448,8 @@ chain_data_checks#:#Gewählte Prüfungen
 chain_data_level#:#Zielniveau
 chain_data_level_description#:#Beschreibung des Zielniveaus
 chain_data_perspective_instructions#:#Prompt der gewählten Perspektive
+chain_data_page_plan_rules#:#Besonderheiten des Seitenplans
+chain_data_personal_additions#:#Ergänzungen der Lehrkraft zum Prompt
 chain_if_pattern#:#es gibt eine Musterseite
 chain_if_patterns_several#:#die KI wählt unter mehreren Musterseiten
 chain_if_preferences#:#es gibt persönliche Vorlieben
@@ -1501,3 +1504,5 @@ chain_chat_intent#:#Chatnachricht einordnen
 config_prompt_block_recognition#:#Bausteine auf der Seite erkennen
 config_prompt_block_recognition_info#:#Erkennt für die Bausteinliste, welche Teile der Seite ein Baustein gemacht hat (Selbsttest, Lernkarten, Glossar, Zusatzaufgabe, Einstieg, gestufte Hilfen). Die Antwort muss JSON der Form {"blocks": {…}} sein.
 chain_block_recognition#:#Bausteine auf der Seite erkennen
+config_prompt_accordion_question_rules#:#Fragen in Akkordeons (Selbsttest, Lernkarten)
+config_prompt_accordion_question_rules_info#:#Gilt für Selbsttest und Lernkarten: wie die Frage im geschlossenen Eintrag steht und was erst aufgeklappt zu sehen ist. Steht einmal hier und gehört zu beiden Ketten.
