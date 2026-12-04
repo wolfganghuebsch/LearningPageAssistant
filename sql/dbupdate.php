@@ -380,3 +380,10 @@ if ($ilDB->tableExists(ilLearningPageAssistantChains::TABLE)) {
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ?>
+<#46>
+<?php
+// A prompt of the school "Motivierende Elemente einfügen" under "Schülersicht" (texts learner_motivation_*), next
+// to "Überleitungen und persönliche Ansprache"; the school prompts are created from these texts when next listed.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+?>

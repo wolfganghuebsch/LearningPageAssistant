@@ -429,7 +429,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'ai_label_', 'label_perspective_', 'optimization_', 'review_', 'outline_', 'checklist_',
         'pattern_worksheet_', 'pattern_general_', 'pattern_default_use_', 'page_plan_solution_',
         'school_transitions_', 'worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_', 'gender_language_school_',
-        'learner_review_light_', 'learner_review_deep_',
+        'learner_review_light_', 'learner_review_deep_', 'learner_motivation_',
     ];
 
     /** Single keys of texts of the prompt set (see CONTENT_KEY_PREFIXES). */

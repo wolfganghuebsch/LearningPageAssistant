@@ -23,6 +23,8 @@ final class ilLearningPageAssistantDocuments
         'gender_language_school_entry' => ['gender_language_school', 'colleague'],
         'learner_review_light_entry' => ['learner_review_light', 'learner'],
         'learner_review_deep_entry' => ['learner_review_deep', 'learner'],
+        // "Motivierende Elemente einfügen": complements "Überleitungen und persönliche Ansprache" (school_transitions_).
+        'learner_motivation_entry' => ['learner_motivation', 'learner'],
     ];
     public const MAX_FILE = 8 * 1024 * 1024;
     private const MAX_TEXT = 400000;
