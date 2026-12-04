@@ -148,7 +148,7 @@ final class ilLearningPageAssistantOptimizer
 
     /**
      * Running heads and footers of a printed sheet, by their form in any language: a bare page number ("2", "2/3",
-     * "Seite 2 von 3"), a head line of parts set apart by dashes or bars with an empty field at the end ("Fach – Thema –
+     * "Seite 2 von 3"; not "Lernfeld 2", which names something), a head line of parts set apart by dashes or bars with an empty field at the end ("Fach – Thema –
      * Datum:"), or a line that is mostly contact data (web or e-mail addresses and phone numbers). A source reference
      * with a title and authors is not one. Used by the loss check: such a line may go.
      */
@@ -158,7 +158,7 @@ final class ilLearningPageAssistantOptimizer
         if ($text === '' || mb_strlen($text) > 200) {
             return false;
         }
-        if (preg_match('/^(?:\p{L}{1,10}\.?\h*)?\d{1,3}(?:\h*(?:\/|\p{L}{1,4})\h*\d{1,3})?$/u', $text)) {
+        if (preg_match('/^(?:\d{1,3}|(?:\p{L}{1,10}\.?\h*)?\d{1,3}\h*(?:\/|\p{L}{1,4})\h*\d{1,3})$/u', $text)) {
             return true;
         }
         if (preg_match('/[:：]\h*_*\h*$/u', $text) && (preg_match_all('/\h[–—|]\h/u', $text) >= 2 || str_contains($text, ' | '))
@@ -1069,6 +1069,39 @@ final class ilLearningPageAssistantOptimizer
             }
             return false;
         }));
+    }
+
+    /**
+     * Nothing stands twice on the screen: ILIAS shows the name of the page above it, so a heading that only repeats
+     * the name, or the heading right before it, goes; and a paragraph the AI wrote a second time word for word (longer
+     * than a short label such as "Aufgaben:") goes as well. Nothing else about the page is decided here; that is the
+     * prompts'.
+     */
+    public static function withoutRepeats(array $blocks, array $elements, string $pageName): array
+    {
+        $previous = self::compact($pageName);
+        $seen = [];
+        $result = [];
+        foreach ($blocks as $block) {
+            if ($block['type'] === 'text' || $block['type'] === 'keep') {
+                $text = self::compact($block['type'] === 'keep' ? $elements[$block['id']]['text'] : (string) $block['text']);
+                if (mb_strlen($text) > 25 && isset($seen[$text]) && ($block['type'] === 'text' || $elements[$block['id']]['heading'] === 0)) {
+                    continue;
+                }
+                $seen[$text] = true;
+            }
+            $heading = $block['type'] === 'heading' ? (string) $block['text']
+                : ($block['type'] === 'keep' && $elements[$block['id']]['heading'] > 0 ? $elements[$block['id']]['text'] : null);
+            $key = $heading === null ? '' : self::compact($heading);
+            if ($key !== '' && ($key === $previous || $key === self::compact($pageName))) {
+                continue;
+            }
+            if ($heading !== null || $block['type'] !== 'text' || trim((string) $block['text']) !== '') {
+                $previous = $key;
+            }
+            $result[] = $block;
+        }
+        return $result;
     }
 
     /**

@@ -1332,8 +1332,8 @@ class ilLearningPageAssistantChatGUI
             $raw = $this->requestModel([
                 '_phase' => 'page_plan',
                 '_model' => ilLearningPageAssistantPlugin::planModel(),
-                'instructions' => ilLearningPageAssistantChains::build('import_pdf_plan', self::designData(0, $pagePlan),
-                    ilLearningPageAssistantPagePlans::overrides($pagePlan)),
+                'instructions' => ilLearningPageAssistantChains::build('import_pdf_plan', self::designData(0, $pagePlan)
+                    + ['page_plan_rules' => ilLearningPageAssistantPagePlans::rules($pagePlan)]),
                 'input' => ilLearningPageAssistantPagePlan::input($plan),
                 'text' => ['format' => ilLearningPageAssistantPagePlan::format()],
                 'reasoning' => ['effort' => 'medium'],
@@ -1917,6 +1917,8 @@ class ilLearningPageAssistantChatGUI
             ? ilLearningPageAssistantOptimizer::untouched($blocks, $elements)
             : ilLearningPageAssistantOptimizer::issues($blocks, $elements);
         [$blocks, $notes] = ilLearningPageAssistantOptimizer::repair($blocks, $elements, $issues, in_array($perspective ?? '', self::FORMATTED_BLOCKS, true));
+        // Nothing stands twice: the name of the page stands above it in ILIAS, and a paragraph written twice goes.
+        $blocks = ilLearningPageAssistantOptimizer::withoutRepeats($blocks, $elements, $snapshot['draft']['title']);
         // Putting back what a building block's run rewrote is expected, not worth a note.
         $notes = in_array($perspective ?? '', self::FORMATTED_BLOCKS, true) ? $guardNotes : array_merge($guardNotes, $notes);
         $summary = ilLearningPageAssistantOptimizer::summary($blocks, $elements);

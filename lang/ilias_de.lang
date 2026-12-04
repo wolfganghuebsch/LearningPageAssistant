@@ -1153,7 +1153,7 @@ config_prompt_bundle_updated#:#Die Prompt-Dateien für das Repository sind aktua
 config_prompt_bundle_failed#:#Die Einstellungen sind gespeichert, aber die Prompt-Dateien für das Repository konnten nicht vollständig geschrieben werden: %s Vor dem nächsten Push „Prompt-Dateien jetzt schreiben“ unter Info erneut ausführen.
 prompt_bundle_failed_general#:#Unerwarteter Fehler (%s).
 config_tab_page_plans#:#Seitenpläne
-config_page_plans_info#:#Ein Seitenplan sagt der KI, wie sie die Seiten einer PDF-Datei beim Import als Lernseite anlegt. Für verschiedene Arten von Dokumenten (Arbeitsblatt mit Lösungen, Informationstext, Test …) kann es eigene Seitenpläne geben. Der erste Seitenplan ist der Standard; sein Prompt ist derselbe wie „PDF-Seitenplan“ unter Prompts.
+config_page_plans_info#:#Ein Seitenplan sagt der KI, wie sie die Seiten einer PDF-Datei beim Import als Lernseite anlegt. Die allgemeinen Regeln stehen einmal im Standard-Seitenplan (derselbe Prompt wie „PDF-Seitenplan“ unter Prompts) und gelten immer. Für verschiedene Arten von Dokumenten (Arbeitsblatt mit Lösungen, Informationstext, Test …) kann es weitere Seitenpläne geben; ihr Prompt enthält nur die Besonderheiten dieser Blattart und kommt nach den allgemeinen Regeln.
 config_page_plans_active#:#Seitenplan beim Import
 config_page_plans_active_info#:#Bei „Automatisch“ bestimmt die KI vor dem Import mit einer kurzen Anfrage anhand der ersten Seiten und der Beschreibungen, welcher Seitenplan passt. Der Verlauf zeigt die Wahl und ihre Begründung.
 config_page_plans_auto#:#Automatisch: Die KI wählt anhand der Beschreibungen den passenden Seitenplan
@@ -1161,7 +1161,7 @@ config_page_plans_active_badge#:#aktiv
 config_page_plans_title#:#Name
 config_page_plans_description#:#Verwenden für
 config_page_plans_description_info#:#Nach dieser Beschreibung wählt die KI bei „Automatisch“ den Seitenplan aus. Beschreiben Sie, für welche Art von Dokument er gedacht ist und woran man sie erkennt.
-config_page_plans_prompt#:#Prompt des Seitenplans
+config_page_plans_prompt#:#Besonderheiten der Blattart
 config_page_plans_pattern#:#Musterseite
 config_page_plans_pattern_info#:#Es gibt zwei Musterseiten (Designs): „Design Arbeitsblatt“ und „Design Infoseite“. Diese hier gibt die Gestaltung aller Seiten vor, die mit diesem Seitenplan importiert wurden: beim Import und bei jeder späteren Optimierung. Der Seitenplan selbst gibt den Aufbau der Blattart vor. Ohne eigene Wahl gilt „Design Arbeitsblatt“. Lehrkräfte können beides im Chat für eine einzelne Seite ändern.
 config_page_plans_pattern_same#:#Ohne eigene Wahl: %s

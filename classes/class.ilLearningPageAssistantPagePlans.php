@@ -160,15 +160,14 @@ class ilLearningPageAssistantPagePlans
     }
 
     /**
-     * What the page plan changes in the chain "import_pdf_plan": a page plan other than the standard one puts its own
-     * prompt in place of "pdf_page_plan_prompt".
-     *
-     * @return array<string, string>
+     * What a page plan adds in the chain "pdf_page_plan" (data "page_plan_rules", after "pdf_page_plan_prompt"): the
+     * specifics of its kind of sheet. The general rules stand once, in "pdf_page_plan_prompt", and apply to every
+     * page plan; the standard page plan adds nothing.
      */
-    public static function overrides(string $key): array
+    public static function rules(string $key): string
     {
-        $plan = self::get($key) ?? self::get(self::STANDARD);
-        return $plan['key'] === self::STANDARD ? [] : ['pdf_page_plan_prompt' => $plan['prompt']];
+        $plan = self::get($key);
+        return $plan === null || $plan['key'] === self::STANDARD ? '' : $plan['prompt'];
     }
 
     /** The page plans for the AI that picks one: key, name and purpose of each (labels are language variables). */

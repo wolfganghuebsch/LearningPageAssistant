@@ -342,8 +342,9 @@ final class ilLearningPageAssistantPagePlan
                 $rest[] = $block;
                 continue;
             }
-            // Only the headings of the head go onto the learning page; its other details are left out.
-            if ((int) $block['heading'] === 0) {
+            // The headings of the head go onto the learning page, and what the plan put into a box (the learning field
+            // and the learning situation, see pdf_page_plan_prompt); its other details are left out.
+            if ((int) $block['heading'] === 0 && ($block['callout'] ?? '') === '') {
                 continue;
             }
             $key = $normal((string) $block['text']);
@@ -357,9 +358,10 @@ final class ilLearningPageAssistantPagePlan
         if ($first === []) {
             return $rest;
         }
-        $headings = $first;
+        $headings = array_values(array_filter($first, static fn(array $block): bool => (int) $block['heading'] > 0));
         usort($headings, static fn(array $a, array $b): int => (int) $a['heading'] <=> (int) $b['heading']);
-        return [...$headings, ...$rest];
+        $boxes = array_values(array_filter($first, static fn(array $block): bool => (int) $block['heading'] === 0));
+        return [...$headings, ...$boxes, ...$rest];
     }
 
     /**

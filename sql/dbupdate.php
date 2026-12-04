@@ -203,3 +203,18 @@ ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['chat_intent_prompt', 'block_recognition_prompt']);
 ilLearningPageAssistantPromptSeed::addChains($ilDB, ['chat_intent', 'block_recognition']);
 ?>
+<#23>
+<?php
+// The head of a worksheet keeps the learning field and the learning situation (rule 3 of page_form_rules_prompt):
+// page_guidelines_prompt no longer drops them.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::HEAD_KEEPS_LEARNING_FIELD);
+?>
+<#24>
+<?php
+// Page plans hold only the specifics of their kind of sheet, which the chain "pdf_page_plan" adds after the general
+// rules (pdf_page_plan_prompt); their copies of the general rules go. The head keeps the learning field (see 23).
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::pagePlanSpecifics($ilDB);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::HEAD_KEEPS_LEARNING_FIELD);
+?>

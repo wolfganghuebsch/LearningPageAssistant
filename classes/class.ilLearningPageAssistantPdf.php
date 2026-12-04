@@ -938,7 +938,7 @@ final class ilLearningPageAssistantPdf
                     // A line on three or more pages is the running head of a booklet: no copy stays.
                     return count($seen[$key($text)]) < 3 && $number === array_key_first($seen[$key($text)]) && $line['y1'] < $page['height'] * 0.11
                         // Form fields and page numbers are not titles.
-                        && !preg_match('/^\p{L}{1,14}\h*:\h*\S{0,14}$|^\S{0,14}\h*:\h*\S{0,14}$|^[\d\h\/.-]+$|^\p{L}{1,14}\.?\h*\d{1,3}$/u', $text);
+                        && !preg_match('/^\p{L}{1,14}\h*:\h*\S{0,14}$|^\S{0,14}\h*:\h*\S{0,14}$|^[\d\h\/.-]+$/u', $text);
                 }
             ));
             // A rotated label that comes back on three or more pages is a print mark of the booklet as well.
@@ -2011,9 +2011,10 @@ final class ilLearningPageAssistantPdf
 
     public static function joinWrappedLines(string $text): string
     {
-        // A line break inside a sentence is joined, unless the next line starts a list item.
+        // A line break inside a sentence is joined, unless the next line starts a list item or a label with a colon
+        // (the head lines of a letter or e-mail: "Datum: …", "An: …").
         return preg_replace(
-            '/(?<=[\p{L}\p{N},“”»«]|\d:)\h*\R\h*(?!\h|(?:\d+[.)]|[a-z][.)]|[•–-])\h)(?=[\p{L}\p{N}„«])/u',
+            '/(?<=[\p{L}\p{N},“”»«]|\d:)\h*\R\h*(?!\h|(?:\d+[.)]|[a-z][.)]|[•–-])\h|\p{Lu}\p{L}{0,19}:\h)(?=[\p{L}\p{N}„«])/u',
             ' ',
             $text
         ) ?? $text;

@@ -41,7 +41,7 @@ final class ilLearningPageAssistantChains
     public const CHAINS = [
         'word_import' => ['group' => 'import'],
         'pdf_text_import' => ['group' => 'import'],
-        'pdf_page_plan' => ['group' => 'import'],
+        'pdf_page_plan' => ['group' => 'import', 'data' => ['page_plan_rules']],
         'import_word' => ['group' => 'import', 'data' => ['pattern'], 'if' => ['pattern', 'patterns_several']],
         'import_pdf_text' => ['group' => 'import', 'data' => ['pattern'], 'if' => ['pattern', 'patterns_several']],
         'import_pdf_plan' => ['group' => 'import', 'data' => ['pattern'], 'if' => ['pattern', 'patterns_several']],

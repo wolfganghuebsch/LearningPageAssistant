@@ -1153,7 +1153,7 @@ config_prompt_bundle_updated#:#The prompt files for the repository are up to dat
 config_prompt_bundle_failed#:#The settings are saved, but the prompt files for the repository could not be written completely: %s Before the next push, run "Write prompt files now" under Info again.
 prompt_bundle_failed_general#:#Unexpected error (%s).
 config_tab_page_plans#:#Page plans
-config_page_plans_info#:#A page plan tells the AI how to lay out the pages of a PDF file as a learning page on import. Different kinds of documents (worksheet with solutions, information text, test …) can have page plans of their own. The first page plan is the standard; its prompt is the same as "PDF page plan" under Prompts.
+config_page_plans_info#:#A page plan tells the AI how to lay out the pages of a PDF file as a learning page on import. The general rules stand once in the standard page plan (the same prompt as "PDF page plan" under Prompts) and always apply. Different kinds of documents (worksheet with solutions, informational text, test …) can have further page plans; their prompt holds only the specifics of that kind of sheet and follows the general rules.
 config_page_plans_active#:#Page plan on import
 config_page_plans_active_info#:#With "Automatic" the AI first decides with a short request, from the first pages and the descriptions, which page plan fits. The history shows the choice and its reason.
 config_page_plans_auto#:#Automatic: the AI picks the fitting page plan by the descriptions
@@ -1161,7 +1161,7 @@ config_page_plans_active_badge#:#active
 config_page_plans_title#:#Name
 config_page_plans_description#:#Use for
 config_page_plans_description_info#:#With "Automatic" the AI picks the page plan by this description. Describe the kind of document it is meant for and how to recognise it.
-config_page_plans_prompt#:#Prompt of the page plan
+config_page_plans_prompt#:#Specifics of the kind of sheet
 config_page_plans_pattern#:#Pattern page
 config_page_plans_pattern_info#:#There are two pattern pages (designs): "Worksheet design" and "Info page design". This one sets the design of all pages imported with this page plan: on import and on every later optimisation. The page plan itself sets the structure of the kind of sheet. Without a choice of its own "Worksheet design" applies. Teachers can change both in the chat for a single page.
 config_page_plans_pattern_same#:#Without a choice of its own: %s

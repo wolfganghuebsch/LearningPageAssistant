@@ -278,6 +278,82 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
     /**
+     * The head of a worksheet keeps the learning field and the learning situation (rule 3 of page_form_rules_prompt,
+     * pdf_page_plan_prompt); import_prompt, page_guidelines_prompt and the page plan "Lernsituation mit
+     * Handlungssituation" dropped them. The sentences in the wording the plugin shipped.
+     */
+    public const HEAD_KEEPS_LEARNING_FIELD = [
+        'import_prompt' => [
+            'de' => [['Lasse organisatorische Angaben wie Fach, Klasse, Lernfeld, Datum oder Name sowie Logos weg.',
+                'Lasse organisatorische Angaben wie Fach, Klasse, Datum oder Name sowie Logos weg; Lernfeld und Lernsituation bleiben.']],
+            'en' => [['Leave out organisational details such as subject, class, learning field, date or name, and logos.',
+                'Leave out organisational details such as subject, class, date or name, and logos; the learning field and learning situation stay.']],
+        ],
+        'page_plan_prompt_p47b16cd511' => [
+            'de' => [['- Aus dem Kopf des Blatts werden nur der Titel der Lernsituation (heading level 1) und ihr Thema (heading level 2) übernommen, beide mit role head. Organisatorische Angaben im Kopf wie Lerngruppe, Klasse, Lernfeld, Nummer, Lehrkraft, Zeitrichtwert, Datum, Name oder Zusammenarbeit mit sind skip. Das gilt auch für eine Zeile mit Nummer und Namen des Lernfelds (etwa „LF 9: Geschäftsprozesse …“).',
+                '- Aus dem Kopf des Blatts werden der Titel der Lernsituation (heading level 1), ihr Thema (heading level 2) und die Angabe von Lernfeld und Lernsituation übernommen, alle mit role head. Organisatorische Angaben im Kopf wie Lerngruppe, Klasse, Nummer, Lehrkraft, Zeitrichtwert, Datum, Name oder Zusammenarbeit mit sind skip.']],
+            'en' => [['- From the page header, include only the title of the learning situation (heading level 1) and its topic (heading level 2), both with role head. Organizational information in the header such as learning group, class, learning field, number, teacher, estimated time, date, name or collaboration with is skip. This also applies to a line containing the number and name of the learning field (e.g. “LF 9: Business Processes …”).',
+                '- From the page header, include the title of the learning situation (heading level 1), its topic (heading level 2) and the learning field and learning situation, all with role head. Organizational information in the header such as learning group, class, number, teacher, estimated time, date, name or collaboration with is skip.']],
+        ],
+        'page_guidelines_prompt' => [
+            'de' => [['aus dem Kopf eines Arbeitsblatts bleiben nur die Überschriften, organisatorische Angaben wie Fach, Klasse oder Lernfeld entfallen.',
+                'aus dem Kopf eines Arbeitsblatts bleiben nur die Überschriften sowie Lernfeld und Lernsituation, organisatorische Angaben wie Fach oder Klasse entfallen.']],
+            'en' => [['from a worksheet header, retain only the headings, while organizational information such as subject, class, or learning field is omitted.',
+                'from a worksheet header, retain only the headings and the learning field and learning situation, while organizational information such as subject or class is omitted.']],
+        ],
+    ];
+
+    /**
+     * Page plans hold only the specifics of their kind of sheet; the general rules stand once, in pdf_page_plan_prompt.
+     * A page plan of an earlier version held a whole copy of the general rules, then a blank line and its specifics:
+     * the copy goes, in every language (a translation gets the hash of its new source). The chain "pdf_page_plan"
+     * gets the data "page_plan_rules" after pdf_page_plan_prompt.
+     */
+    public static function pagePlanSpecifics(ilDBInterface $db): void
+    {
+        $source = self::sourceLanguage($db);
+        $rows = [];
+        $result = $db->query('SELECT lang, keyword, value, status, source_hash FROM ' . ilLearningPageAssistantPromptStore::TABLE
+            . ' WHERE keyword LIKE ' . $db->quote('page_plan_prompt_%', 'text'));
+        while ($row = $db->fetchAssoc($result)) {
+            $rows[(string) $row['keyword']][(string) $row['lang']] = $row;
+        }
+        foreach ($rows as $keyword => $languages) {
+            $new = [];
+            foreach ($languages as $language => $row) {
+                $value = (string) $row['value'];
+                $break = strpos($value, "\n\n");
+                $new[$language] = $break !== false ? trim(substr($value, $break + 2)) : $value;
+            }
+            foreach ($languages as $language => $row) {
+                if ($new[$language] === (string) $row['value']) {
+                    continue;
+                }
+                $translated = $language !== $source && (string) $row['status'] === ilLearningPageAssistantPromptStore::STATUS_AUTO;
+                self::insert($db, $language, $keyword, $new[$language], (string) $row['status'],
+                    $translated && isset($new[$source]) ? hash('sha256', $new[$source]) : (string) $row['source_hash']);
+            }
+        }
+        $elements = [];
+        $result = $db->query('SELECT pos, type, ref, cond FROM ' . ilLearningPageAssistantChains::TABLE . ' WHERE chain = '
+            . $db->quote('pdf_page_plan', 'text'));
+        while ($row = $db->fetchAssoc($result)) {
+            $elements[(int) $row['pos']] = ['type' => (string) $row['type'], 'ref' => (string) $row['ref'], 'if' => (string) ($row['cond'] ?? '')];
+        }
+        ksort($elements);
+        $elements = array_values($elements);
+        $refs = array_column($elements, 'ref');
+        if ($elements === [] || in_array('page_plan_rules', $refs, true)) {
+            return;
+        }
+        $at = array_search('pdf_page_plan_prompt', $refs, true);
+        array_splice($elements, $at === false ? count($elements) : $at + 1, 0,
+            [['type' => ilLearningPageAssistantChains::TYPE_DATA, 'ref' => 'page_plan_rules', 'if' => '']]);
+        $db->manipulate('DELETE FROM ' . ilLearningPageAssistantChains::TABLE . ' WHERE chain = ' . $db->quote('pdf_page_plan', 'text'));
+        ilLearningPageAssistantChains::insert($db, 'pdf_page_plan', $elements);
+    }
+
+    /**
      * Replaces sentences in stored prompts, in every language whose text still holds the old sentence word for word.
      * A translation the plugin made gets the hash of its new source text, so it does not count as outdated.
      *

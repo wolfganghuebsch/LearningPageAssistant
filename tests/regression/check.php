@@ -11,7 +11,9 @@ declare(strict_types=1);
  *   text      no sentence of the worksheet is lost (its words are still on the page)
  *   numbers   every number and every § reference of the worksheet is still there (not the numbers of tasks)
  *   tasks     every task of the worksheet is still there
- *   situation exactly one heading of the situation; its text is not in a box (except the quoted e-mail or letter)
+ *   situation exactly one heading of the situation; its text stands in the box Information (rule 1 of
+ *             page_form_rules_prompt) or in none, a short transition after it in the box Block; the quoted e-mail
+ *             or letter in its quotation box
  *   wording   the text of the situation keeps its wording (only styled, not rewritten)
  *   citation  a quoted e-mail or letter stays a quotation (box "Zitat")
  *   mail      the quoted e-mail or letter keeps its layout and its words: Von, Datum, An and Betreff, the salutation
@@ -258,9 +260,8 @@ function xlpa_rules(array $source, string $xml, bool $optimized): array
         if ($headings) {
             for ($i = $headings[0] + 1; $i < count($paragraphs) && !preg_match('/^Headline/', $paragraphs[$i]['style']); $i++) {
                 $below[] = $paragraphs[$i];
-                // A new transition (text that is not on the worksheet) may stand in the soft box "Block".
-                $isNew = xlpa_coverage($paragraphs[$i]['text'], xlpa_bag($source['situation'])) < 0.6;
-                if ($paragraphs[$i]['box'] !== '' && $paragraphs[$i]['box'] !== 'Citation' && !($isNew && $paragraphs[$i]['box'] === 'Block')) {
+                // The situation in the box Information (or none), a short transition after it in the box Block (rule 1).
+                if (!in_array($paragraphs[$i]['box'], ['', 'Information', 'Citation', 'Block'], true)) {
                     $boxed[] = $paragraphs[$i]['box'];
                 }
             }
