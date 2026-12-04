@@ -110,6 +110,109 @@ final class ilLearningPageAssistantPattern
             ? ilLearningPageAssistantPlugin::text('pattern_default_use_' . $key) : '';
     }
 
+    /**
+     * The pattern pages for the prompt file (see ilLearningPageAssistantConfigGUI::promptData()): key, title and
+     * description as stored (empty for the defaults), the page XML and its pictures (file name and content in base64),
+     * so that another installation gets the same pattern pages.
+     *
+     * @return list<array{key: string, title: string, description: string, xml: string, pictures: array<string, array{name: string, data: string}>}>
+     */
+    public static function exportData(): array
+    {
+        global $DIC;
+        $data = [];
+        try {
+            if (!self::available()) {
+                return [];
+            }
+            $db = $DIC->database();
+            $result = $db->query('SELECT kind, title, description FROM ' . self::TABLE . ' ORDER BY id');
+            while ($row = $db->fetchAssoc($result)) {
+                $key = self::kind($row['kind'] ?? '');
+                $xml = self::xml($key);
+                if (!in_array($key, self::KEYS, true) || $xml === '') {
+                    continue;
+                }
+                $pictures = [];
+                preg_match_all('/il__mob_(\d+)/', $xml, $matches);
+                foreach (array_unique(array_map('intval', $matches[1])) as $mobId) {
+                    $image = ilLearningPageAssistantLearningModule::mobImage($mobId);
+                    if ($image !== null) {
+                        $pictures[(string) $mobId] = ['name' => 'pattern_' . $mobId . '.' . $image['extension'], 'data' => base64_encode($image['bytes'])];
+                    }
+                }
+                $data[] = ['key' => $key, 'title' => trim((string) ($row['title'] ?? '')), 'description' => trim((string) ($row['description'] ?? '')),
+                    'xml' => $xml, 'pictures' => $pictures];
+            }
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant pattern export: ' . $error->getMessage());
+        }
+        return $data;
+    }
+
+    /** Whether data of a prompt file are pattern pages in the format of exportData(). */
+    public static function validData(mixed $data): bool
+    {
+        if (!is_array($data) || !array_is_list($data)) {
+            return false;
+        }
+        foreach ($data as $pattern) {
+            if (!is_array($pattern) || !in_array($pattern['key'] ?? null, self::KEYS, true) || !is_string($pattern['xml'] ?? null)
+                || !is_string($pattern['title'] ?? '') || !is_string($pattern['description'] ?? '') || !is_array($pattern['pictures'] ?? [])) {
+                return false;
+            }
+            $document = new DOMDocument('1.0', 'UTF-8');
+            if (!@$document->loadXML($pattern['xml'], LIBXML_NONET)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Takes over the pattern pages of a prompt file (format of exportData()): each picture becomes a media object of
+     * this installation and the page XML points to it; title and description are taken over. A pattern page whose
+     * picture cannot be created stays as it is.
+     */
+    public static function importData(array $data): void
+    {
+        foreach ($data as $pattern) {
+            $xml = (string) $pattern['xml'];
+            try {
+                $ids = [];
+                foreach ($pattern['pictures'] ?? [] as $oldId => $picture) {
+                    $bytes = base64_decode((string) ($picture['data'] ?? ''), true);
+                    $name = basename((string) ($picture['name'] ?? 'pattern.png'));
+                    if ($bytes === false || @getimagesizefromstring($bytes) === false) {
+                        throw new RuntimeException('picture ' . $oldId . ' is no image');
+                    }
+                    $file = tempnam(sys_get_temp_dir(), 'xlpa-pattern-');
+                    if ($file === false || file_put_contents($file, $bytes) === false) {
+                        throw new RuntimeException('no temporary file');
+                    }
+                    try {
+                        $object = new ilObjMediaObject();
+                        $object->setTitle($name);
+                        $object->create();
+                        $object->createDirectory();
+                        $object->addMediaItemFromLocalFile('Standard', $file, $name);
+                        $object->update();
+                    } finally {
+                        @unlink($file);
+                    }
+                    $ids['il__mob_' . (int) $oldId] = 'il__mob_' . $object->getId();
+                }
+                // Longer ids first, so that il__mob_12 never replaces the start of il__mob_123.
+                uksort($ids, static fn(string $a, string $b): int => strlen($b) <=> strlen($a));
+                $xml = preg_replace_callback('/il__mob_\d+/', static fn(array $match): string => $ids[$match[0]] ?? $match[0], $xml) ?? $xml;
+                self::store($pattern['key'], $xml);
+                self::setMeta($pattern['key'], (string) ($pattern['title'] ?? ''), (string) ($pattern['description'] ?? ''));
+            } catch (Throwable $error) {
+                ilLearningPageAssistantLog::error('LearningPageAssistant pattern import (' . $pattern['key'] . '): ' . $error->getMessage());
+            }
+        }
+    }
+
     /** Changes title and description of a stored pattern page. */
     public static function setMeta(string $key, string $title, string $description): void
     {

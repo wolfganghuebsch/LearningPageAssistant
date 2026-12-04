@@ -573,6 +573,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             'page_checks' => ilLearningPageAssistantChecks::exportData(),
             'texts' => self::contentTexts(),
             'page_check_packages' => ilLearningPageAssistantChecks::exportPackages(),
+            'patterns' => ilLearningPageAssistantPattern::exportData(),
             'general' => [
                 'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                 'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
@@ -975,6 +976,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         foreach ($general as $key => $value) {
             $settings->set($key, $value ? '1' : '0');
+        }
+        if (array_key_exists('patterns', $data) && is_array($data['patterns']) && ilLearningPageAssistantPattern::validData($data['patterns'])) {
+            ilLearningPageAssistantPattern::importData($data['patterns']);
         }
         if (array_key_exists('page_plans', $data)) {
             ilLearningPageAssistantPagePlans::importData($data['page_plans']);
