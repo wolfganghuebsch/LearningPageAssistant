@@ -1294,7 +1294,17 @@ final class ilLearningPageAssistantOptimizer
         }
         $words = array_unique(self::longWords($original));
         $retained = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / max(1, count($words));
-        return $retained >= 0.8 && mb_strlen($text) <= 1.4 * mb_strlen($original) + 20 ? $text : $restored;
+        // Lines that are other paragraphs of the page word for word (a task's parts a), b) put into its box) are no
+        // addition to this rewording: only the rest is measured against the original.
+        $others = [];
+        foreach ($originals as $element) {
+            if ($element !== $best) {
+                $others[$normalized(self::withoutTaskNumbers($element['text']))] = true;
+                $others[$normalized($element['text'])] = true;
+            }
+        }
+        $rest = implode("\n", array_filter(preg_split('/\R/u', $text) ?: [], static fn(string $line): bool => !isset($others[$normalized($line)])));
+        return $retained >= 0.8 && mb_strlen($rest) <= 1.4 * mb_strlen($original) + 20 ? $text : $restored;
     }
 
     private static function usedIds(array $blocks): array

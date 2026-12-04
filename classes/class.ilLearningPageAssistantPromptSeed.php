@@ -402,6 +402,16 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** A task and its parts stand in one Interaction block, because every Interaction block becomes a box of its own. */
+    public const TASK_PARTS_ONE_BOX = [
+        'optimization_response_format_prompt' => [
+            'de' => [['für Text, jede Zeile wird ein eigener Absatz;',
+                'für Text, jede Zeile wird ein eigener Absatz; jeder Block mit style Interaction wird ein eigener Kasten, darum steht eine Aufgabe mit ihren Teilaufgaben (a), b) …) in einem einzigen Block, jede Teilaufgabe als eigene Zeile;']],
+            'en' => [['for text; each line becomes a separate paragraph;',
+                'for text; each line becomes a separate paragraph; every block with style Interaction becomes a box of its own, so a task with its parts (a), b) …) stands in one single block, each part on a line of its own;']],
+        ],
+    ];
+
     /** The check after "Musterseite anwenden" also looks for task numbers (rule T5), which a kept paragraph brings along. */
     public const TEMPLATE_CHECK_NUMBERS = [
         'template_check_prompt' => [

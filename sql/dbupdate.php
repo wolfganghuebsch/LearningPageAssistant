@@ -273,3 +273,9 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::PLAN_PLACES_READABLE);
 ?>
+<#32>
+<?php
+// The answer format says that every Interaction block becomes a box: a task and its parts stand in one block.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::TASK_PARTS_ONE_BOX);
+?>
