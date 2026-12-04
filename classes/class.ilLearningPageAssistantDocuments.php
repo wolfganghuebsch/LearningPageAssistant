@@ -315,15 +315,18 @@ final class ilLearningPageAssistantDocuments
         return is_string($value) ? mb_substr(trim($value), 0, self::MAX_CHECKLIST) : '';
     }
 
-    /** The part of the instructions for an optimization against a document. */
-    public static function promptBlock(array $document): string
+    /**
+     * The part of the instructions for an optimization against a document. An own prompt of the teacher runs on its
+     * own: its scope stands in the chain (own_prompt_scope_prompt), not that of a school prompt added to a button.
+     */
+    public static function promptBlock(array $document, bool $own = false): string
     {
-        // The run history records the school prompt (or own document) as one prompt, by its title.
-        ilLearningPageAssistantTrace::prompt('school: ' . $document['title'], $document['prompt'] . "
+        // The run history records the school prompt (or own prompt) as one prompt, by its title.
+        ilLearningPageAssistantTrace::prompt(($own ? 'own: ' : 'school: ') . $document['title'], $document['prompt'] . "
 " . $document['checklist']);
         $title = "\n" . $document['title'] . "\n";
         if (trim($document['checklist']) === '') {
-            return $title . ilLearningPageAssistantPlugin::prompt('named_school_prompt_scope_prompt') . "\n" . $document['prompt'];
+            return $title . ($own ? '' : ilLearningPageAssistantPlugin::prompt('named_school_prompt_scope_prompt') . "\n") . $document['prompt'];
         }
         return $title . ilLearningPageAssistantPlugin::prompt('school_checklist_scope_prompt')
             . "\n" . ($document['prompt'] !== '' ? $document['prompt'] : ilLearningPageAssistantPlugin::prompt('checklist_application_prompt'))

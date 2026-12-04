@@ -1716,7 +1716,7 @@ class ilLearningPageAssistantChatGUI
             if ($document === null || (trim($document['checklist']) === '' && trim($document['prompt']) === '')) {
                 $this->respond(400, ['error' => ilLearningPageAssistantPlugin::text('docs_missing')]);
             }
-            $documents = ilLearningPageAssistantDocuments::promptBlock($document);
+            $documents = ilLearningPageAssistantDocuments::promptBlock($document, true);
             $request = ilLearningPageAssistantPlugin::content('ws_own_prompt_request', $document['title']);
         }
         // A request may carry pasted questions of the teacher, so it may be long.
