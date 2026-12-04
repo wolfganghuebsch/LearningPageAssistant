@@ -2854,7 +2854,7 @@
             if (entry.editable) {
                 const area = field("textarea", entry.own, t("base_additions"), 4);
                 body.append(make("strong", "", t("base_additions")), area,
-                    button(t("prefs_save"), "btn-default btn-sm", () => documents("base_prompt_save", { button: name, text: area.value })));
+                    button(t("ws_save"), "btn-default btn-sm", () => documents("base_prompt_save", { button: name, text: area.value })));
                 if (entry.own) {
                     body.append(button(t("base_reset"), "btn-link btn-sm", () => documents("base_prompt_save", { button: name, text: "" })));
                 }
