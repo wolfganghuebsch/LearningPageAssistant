@@ -254,3 +254,10 @@ ilLearningPageAssistantDocuments::fillEntryToColleague($ilDB);
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::TEMPLATE_CHECK_NUMBERS);
 ?>
+<#29>
+<?php
+// The parts every worksheet has after "Musterseite anwenden" stand once (worksheet_template_scope_prompt), with the
+// criteria for a written situation; the school prompt and the design rules refer to them.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::MANDATORY_PARTS_ONCE);
+?>

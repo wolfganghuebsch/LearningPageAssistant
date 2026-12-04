@@ -336,6 +336,52 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /**
+     * The parts every worksheet has after "Musterseite anwenden" (head box, situation) stand once, in
+     * worksheet_template_scope_prompt, which also says how a missing situation is written (criteria of the Lower Saxony
+     * guideline SchuCu-BBS); the school prompt and the design rules refer to it instead of contradicting it.
+     */
+    public const MANDATORY_PARTS_ONCE = [
+        'worksheet_template_scope_prompt' => [
+            'de' => [
+                ['Hat das Blatt keine, schreibe eine kurze, realistische Handlungssituation, die zu den Aufgaben und zum Zielniveau passt.',
+                    'Hat das Blatt keine, schreibe eine kurze, realistische Handlungssituation, die zu den Aufgaben und zum Zielniveau passt: Sie versetzt die Lernenden in eine Situation aus ihrem Beruf oder ihrer Lebenswelt, benennt den Rahmen (etwa Ausbildungsbetrieb, Modellunternehmen, Einrichtung oder Fall), wirft die zentrale Aufgaben-, Frage- bzw. Problemstellung auf, die die Aufgaben des Blatts bearbeiten, berücksichtigt nach Möglichkeit eine soziale Interaktion (etwa ein Kunden- oder Beratungsgespräch) und lässt erkennen, welches Handlungsergebnis entstehen soll. Sie erfindet keine Fakten, Zahlen oder Materialien.'],
+            ],
+            'en' => [
+                ['If the sheet has none, write a short, realistic situation that fits the tasks and the target level.',
+                    'If the sheet has none, write a short, realistic situation that fits the tasks and the target level: it puts the learners into a situation from their occupation or everyday life, names the setting (such as the training company, a model company, an institution or a case), raises the central task, question or problem that the tasks of the sheet work on, includes a social interaction where possible (such as a customer or advisory conversation) and makes clear which result of the action is to come out of it. It invents no facts, figures or materials.'],
+            ],
+        ],
+        'worksheet_pattern_school_prompt' => [
+            'de' => [
+                ['Verwende nur Abschnitte, die im Ausgangsmaterial eine Funktion haben:',
+                    'Verwende außer den Teilen, die nach den Regeln für „Musterseite anwenden“ immer dastehen, nur Abschnitte, die im Ausgangsmaterial eine Funktion haben:'],
+                ['Pflichtstruktur: Setze nach dem Seitentitel einen Informationsblock mit je einer eigenen Zeile „Lernziel:“ und „Sozialform:“. Übernimm vorhandene Werte. Wenn ein Wert fehlt, schreibe hinter seine Bezeichnung „…“; leite keine Angabe ab. Danach kommen die Abschnitte „Handlungssituation“ und „Arbeitsauftrag“, sofern möglich vor dem Material.',
+                    'Kopfkasten und Handlungssituation gestaltest du nach den Regeln für „Musterseite anwenden“; danach kommt der Abschnitt „Arbeitsauftrag“, sofern möglich vor dem Material.'],
+                [' Fehlt die Handlungssituation oder eine Aufgabe in der Vorlage, setze unter der jeweiligen Überschrift einen nativen Informations- bzw. Aufgabenblock mit „…“.',
+                    ' Fehlt eine Aufgabe in der Vorlage, setze unter der Überschrift „Arbeitsauftrag“ einen Aufgabenblock mit „…“.'],
+            ],
+            'en' => [
+                ['Use only sections supported by the source:',
+                    'Apart from the parts that the rules for "Apply pattern page" always require, use only sections supported by the source:'],
+                ['Required structure: after the page title, add an Information block with separate Learning objective and Working arrangement lines. Copy any existing values. Use an ellipsis for missing values. Follow with Scenario and Task sections, before the materials where possible.',
+                    'Design the head box and the scenario by the rules for "Apply pattern page"; the Task section follows, before the materials where possible.'],
+                [' If the scenario or task is missing, add an Information or Interaction block, respectively, with an ellipsis below its heading.',
+                    ' If a task is missing, add an Interaction block with an ellipsis below the Task heading.'],
+            ],
+        ],
+        'page_guidelines_prompt' => [
+            'de' => [
+                ['Lernziel, Zeit, Sozialform, Hilfen, Überleitungen und Lösungen gestaltest du nur, wenn sie in der Vorlage stehen.',
+                    'Lernziel, Zeit, Sozialform, Hilfen, Überleitungen und Lösungen gestaltest du nur, wenn sie in der Vorlage stehen; ausgenommen sind die Teile, die „Musterseite anwenden“ immer verlangt.'],
+            ],
+            'en' => [
+                ['Design learning objectives, time, social form, support, transitions, and solutions only if they appear in the template.',
+                    'Design learning objectives, time, social form, support, transitions, and solutions only if they appear in the template, except for the parts that "Apply pattern page" always requires.'],
+            ],
+        ],
+    ];
+
     /** The check after "Musterseite anwenden" also looks for task numbers (rule T5), which a kept paragraph brings along. */
     public const TEMPLATE_CHECK_NUMBERS = [
         'template_check_prompt' => [
