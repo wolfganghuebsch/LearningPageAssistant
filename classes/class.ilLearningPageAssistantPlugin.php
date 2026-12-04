@@ -435,7 +435,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 
     /** Single keys of texts of the prompt set (see CONTENT_KEY_PREFIXES). */
     public const CONTENT_KEYS = [
-        'ws_polish_request', 'saved_page_level_language',
+        'ws_polish_request', 'ws_own_prompt_request', 'saved_page_level_language',
         'saved_page_solution_caption', 'page_fallback_title', 'image_fallback_label', 'import_chapter',
         'introductory_chapter_title', 'graphic_title', 'pdf_qr_link', 'help_accordion_query', 'pattern_page_title',
         'pattern_editor_module_title', 'pattern_editor_module_description', 'page_checklist_title',

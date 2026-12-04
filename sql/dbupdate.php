@@ -349,3 +349,10 @@ ilLearningPageAssistantPromptSeed::removeFromChains($ilDB, 'personal_additions')
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ?>
+<#41>
+<?php
+// Update 40 ran with an earlier copy of the plugin class, in which "ws_own_prompt_request" was no text of the prompt
+// set yet: add it now.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+?>
