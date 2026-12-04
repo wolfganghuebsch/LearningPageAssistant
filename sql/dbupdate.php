@@ -279,3 +279,17 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::TASK_PARTS_ONE_BOX);
 ?>
+<#33>
+<?php
+// A new basic worksheet pattern after SchuCu-BBS (texts pattern_worksheet_*; the texts of the old one go), and
+// numbered steps within one task keep their numbers.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::removeTexts($ilDB, ['pattern_example_bins_heading', 'pattern_example_bins_intro', 'pattern_example_canteen_heading',
+    'pattern_example_citation', 'pattern_example_closing', 'pattern_example_example', 'pattern_example_intro', 'pattern_example_key_point',
+    'pattern_example_organic', 'pattern_example_overview', 'pattern_example_packaging', 'pattern_example_paper', 'pattern_example_residual',
+    'pattern_example_solution_explain', 'pattern_example_solution_sort', 'pattern_example_table_heading', 'pattern_example_task_explain',
+    'pattern_example_task_sort', 'pattern_example_title', 'pattern_example_transition', 'pattern_example_warning', 'pattern_table_amount',
+    'pattern_table_cardboard', 'pattern_table_coffee', 'pattern_table_waste', 'pattern_table_yoghurt']);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::STEPS_KEEP_NUMBERS);
+?>

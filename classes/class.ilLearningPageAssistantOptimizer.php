@@ -1285,8 +1285,9 @@ final class ilLearningPageAssistantOptimizer
             return array_map(static fn(string $item): string => preg_replace('/\s+/u', '', $item) ?? $item, $match[0]);
         };
         $kept = preg_replace('/\s+/u', '', $text) ?? $text;
-        // The original comes back without the task numbers that rule T5 took away: the plugin only protects content.
-        $restored = self::withoutTaskNumbers($original);
+        // The original comes back without the task number that rule T5 took away: the plugin only protects content.
+        // Several numbered lines are steps within one task; they keep their numbers.
+        $restored = preg_match_all('/^\h*' . self::TASK_WORD . '\d{1,2}[a-z]?[.):]\h+/mu', $original) > 1 ? $original : self::withoutTaskNumbers($original);
         foreach ($references($restored) as $reference) {
             if (!str_contains($kept, $reference)) {
                 return $restored;

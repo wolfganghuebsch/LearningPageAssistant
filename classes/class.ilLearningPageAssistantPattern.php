@@ -160,74 +160,40 @@ final class ilLearningPageAssistantPattern
     }
 
     /**
-     * The basic worksheet pattern: a neutral topic, one example of every element the design principles name.
-     * Blocks in the format of the import (text, heading, callout, rows, headerRows, solution). Every other pattern
-     * page starts from the general basic pattern (generalXml).
+     * Builders for the page XML of a basic pattern. Every text is a language variable (prefix + key); it may carry the
+     * markup of the ILIAS editor, e.g. [str]...[/str] or [xln url="..."]...[/xln], which ILIAS turns into page XML.
+     * A text with line breaks becomes one paragraph per line.
+     *
+     * @return array<string, Closure>
      */
-    private static function basicBlocks(string $kind): array
-    {
-        return [
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_title'), 'heading' => 1],
-            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::content('pattern_example_overview')), 'callout' => 'Information'],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_intro'), 'callout' => 'Block'],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_bins_heading'), 'heading' => 2],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_bins_intro')],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_paper')],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_packaging')],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_organic')],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_residual')],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_key_point'), 'callout' => 'Mnemonic'],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_warning'), 'callout' => 'Attention'],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_citation'), 'callout' => 'Citation'],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_transition'), 'callout' => 'Block'],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_canteen_heading'), 'heading' => 2],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_task_sort'), 'callout' => 'Interaction'],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_table_heading'), 'heading' => 3],
-            ['text' => '', 'rows' => [[ilLearningPageAssistantPlugin::content('pattern_table_waste'), ilLearningPageAssistantPlugin::content('pattern_table_amount')], [ilLearningPageAssistantPlugin::content('pattern_table_cardboard'), '12 kg'], [ilLearningPageAssistantPlugin::content('pattern_table_yoghurt'), '3 kg'], [ilLearningPageAssistantPlugin::content('pattern_table_coffee'), '5 kg']], 'headerRows' => 1],
-            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::content('pattern_example_solution_sort')), 'solution' => true],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_example'), 'callout' => 'Example'],
-            ['text' => str_replace('\n', "\n", ilLearningPageAssistantPlugin::content('pattern_example_task_explain')), 'callout' => 'Interaction'],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_solution_explain'), 'solution' => true],
-            ['text' => ilLearningPageAssistantPlugin::content('pattern_example_closing'), 'callout' => 'Block'],
-        ];
-    }
-
-    /**
-     * The basic general pattern as page XML: instructions on a neutral topic that show every element of the ILIAS
-     * page editor a pattern page can hold without other objects: headings, paragraphs with all character formats
-     * (bold, italic, accent, important, quotation, code, keyword, superscript, marked text, footnote, external link),
-     * bulleted and numbered lists, all standard box styles, a data table with a header row, columns, a carousel
-     * and an accordion. Elements that need objects of their own (images, files, questions, maps, embedded pages)
-     * stay out. All texts are language variables (pattern_general_*); they may carry the markup of the ILIAS editor,
-     * e.g. [str]...[/str] or [xln url="..."]...[/xln], which ILIAS turns into page XML itself.
-     */
-    private static function generalXml(): string
+    private static function builders(DOMDocument $document, string $prefix): array
     {
         global $DIC;
         $language = $DIC->language()->getLangKey();
-        $document = new DOMDocument('1.0', 'UTF-8');
-        $root = $document->appendChild($document->createElement('PageObject'));
-        $text = static fn(string $key, string ...$values): string => ilLearningPageAssistantPlugin::content('pattern_general_' . $key, ...$values);
-
+        $text = static fn(string $key, string ...$values): string => ilLearningPageAssistantPlugin::content($prefix . $key, ...$values);
         // Every element of a page stands in a PageContent of its own.
         $content = static function (DOMElement $element) use ($document): DOMElement {
             $wrapper = $document->createElement('PageContent');
             $wrapper->appendChild($element);
             return $wrapper;
         };
-        // A paragraph in a style of the page editor; ILIAS converts the editor markup of its text into page XML.
-        $paragraph = static function (string $key, string $style = 'Standard') use ($document, $content, $text, $language): DOMElement {
+        // One paragraph in a style of the page editor; ILIAS converts the editor markup of its text into page XML.
+        $line = static function (string $value, string $style) use ($document, $content, $language): DOMElement {
             $element = $document->createElement('Paragraph');
             $element->setAttribute('Language', $language);
             $element->setAttribute('Characteristic', $style);
             $fragment = $document->createDocumentFragment();
-            if ($fragment->appendXML(ilPCParagraph::_input2xml($text($key), $language, false, false))) {
+            if ($fragment->appendXML(ilPCParagraph::_input2xml($value, $language, false, false))) {
                 $element->appendChild($fragment);
             } else {
-                $element->appendChild($document->createTextNode(strip_tags($text($key))));
+                $element->appendChild($document->createTextNode(strip_tags($value)));
             }
             return $content($element);
         };
+        $paragraph = static fn(string $key, string $style = 'Standard'): DOMElement => $line($text($key), $style);
+        // The lines of a text, each a paragraph of its own.
+        $paragraphs = static fn(string $key): array => array_map(static fn(string $value): DOMElement => $line(trim($value), 'Standard'),
+            array_values(array_filter(preg_split('/\R/u', $text($key)) ?: [], static fn(string $value): bool => trim($value) !== '')));
         // A box in one of the standard styles of the page editor (Information, Mnemonic, Example ...).
         $section = static function (string $style, DOMElement ...$children) use ($document, $content): DOMElement {
             $element = $document->createElement('Section');
@@ -320,6 +286,97 @@ final class ilLearningPageAssistantPattern
             }
             return $content($element);
         };
+        return compact('text', 'paragraph', 'paragraphs', 'section', 'list', 'table', 'tabs', 'picture', 'grid');
+    }
+
+    /**
+     * The basic worksheet pattern as page XML: one learning situation as the Lower Saxony guideline SchuCu-BBS asks
+     * for it, on a neutral topic. Head box (learning field and situation, objective, social form, working time, result
+     * of the action), the situation with a quoted e-mail and a transition, the work order as tasks along the complete
+     * action (inform, plan and decide, carry out, check, evaluate and reflect), each with its heading and its own task
+     * box (parts a), b) or numbered steps inside), materials M1–M5 with sources, the submission, graded help and an
+     * extra task. Texts: pattern_worksheet_*.
+     */
+    private static function worksheetXml(): string
+    {
+        $document = new DOMDocument('1.0', 'UTF-8');
+        $root = $document->appendChild($document->createElement('PageObject'));
+        ['text' => $text, 'paragraph' => $paragraph, 'paragraphs' => $paragraphs, 'section' => $section, 'table' => $table,
+            'tabs' => $tabs] = self::builders($document, 'pattern_worksheet_');
+        $closed = static fn(array $entries): DOMElement => $tabs('VerticalAccordion', 'AllClosed',
+            array_map(static fn(array $entry): array => [$text($entry[0]), [$paragraph($entry[1])]], $entries));
+        $task = static fn(string $name): array => [$paragraph('task_' . $name . '_heading', 'Headline3'),
+            $section('Interaction', ...$paragraphs('task_' . $name))];
+        $elements = [
+            $paragraph('title', 'Headline1'),
+            $section('Information', $paragraph('head_field'), $paragraph('head_goal'), $paragraph('head_form'),
+                $paragraph('head_time'), $paragraph('head_result')),
+            $paragraph('situation_heading', 'Headline2'),
+            $section('Information', $paragraph('situation_1'), $paragraph('situation_2')),
+            $section('Citation', $paragraph('mail_from'), $paragraph('mail_to'), $paragraph('mail_subject'), $paragraph('mail_salutation'),
+                $paragraph('mail_text'), $paragraph('mail_closing'), $paragraph('mail_name')),
+            $section('Information', $paragraph('situation_note')),
+            $section('Block', $paragraph('transition_start')),
+            $paragraph('tasks_heading', 'Headline2'),
+            ...$task('inform'),
+            ...$task('plan'),
+            ...$task('do'),
+            ...$task('check'),
+            ...$task('reflect'),
+            $section('Block', $paragraph('transition_materials')),
+            $paragraph('materials_heading', 'Headline2'),
+            $paragraph('m1_heading', 'Headline3'),
+            $section('Citation', $paragraph('m1_text'), $paragraph('m1_text_2'), $paragraph('m1_source')),
+            $paragraph('m2_heading', 'Headline3'),
+            $section('Citation', $paragraph('m2_1'), $paragraph('m2_2'), $paragraph('m2_3')),
+            $paragraph('m3_heading', 'Headline3'),
+            $table([
+                ['m3_waste', 'm3_amount', 'm3_note'],
+                ['m3_cardboard', 'm3_cardboard_amount', 'm3_cardboard_note'],
+                ['m3_yoghurt', 'm3_yoghurt_amount', 'm3_yoghurt_note'],
+                ['m3_coffee', 'm3_coffee_amount', 'm3_coffee_note'],
+                ['m3_pizza', 'm3_pizza_amount', 'm3_pizza_note'],
+            ]),
+            $paragraph('m4_heading', 'Headline3'),
+            $section('Citation', $paragraph('m4_text'), $paragraph('m4_source')),
+            $paragraph('m5_heading', 'Headline3'),
+            $table([
+                ['m5_criterion', 'm5_a', 'm5_b'],
+                ['m5_way', 'm5_way_a', 'm5_way_b'],
+                ['m5_view', 'm5_view_a', 'm5_view_b'],
+                ['m5_space', 'm5_space_a', 'm5_space_b'],
+            ]),
+            $section('Attention', $paragraph('m5_warning')),
+            $section('Block', $paragraph('transition_submission')),
+            $paragraph('submission_heading', 'Headline2'),
+            $section('Information', $paragraph('submission')),
+            $section('Example', $paragraph('example')),
+            $section('Mnemonic', $paragraph('key_point')),
+            $paragraph('help_heading', 'Headline2'),
+            $closed([['help_1_caption', 'help_1'], ['help_2_caption', 'help_2']]),
+            $paragraph('challenge_heading', 'Headline2'),
+            $section('Additional', $paragraph('challenge')),
+        ];
+        foreach ($elements as $element) {
+            $root->appendChild($element);
+        }
+        return (string) $document->saveXML($root);
+    }
+
+    /**
+     * The basic general pattern as page XML: instructions on a neutral topic that show every element of the ILIAS
+     * page editor a pattern page can hold without other objects: headings, paragraphs with all character formats
+     * (bold, italic, accent, important, quotation, code, keyword, superscript, marked text, footnote, external link),
+     * bulleted and numbered lists, all standard box styles, a data table with a header row, columns, a carousel
+     * and an accordion. Elements that need objects of their own (images, files, questions, maps, embedded pages)
+     * stay out. Texts: pattern_general_*.
+     */
+    private static function generalXml(): string
+    {
+        $document = new DOMDocument('1.0', 'UTF-8');
+        $root = $document->appendChild($document->createElement('PageObject'));
+        ['text' => $text, 'paragraph' => $paragraph, 'section' => $section, 'list' => $list, 'table' => $table, 'tabs' => $tabs,
+            'picture' => $picture, 'grid' => $grid] = self::builders($document, 'pattern_general_');
 
         // The page from top to bottom: title, introduction with goals, background, steps, comparison, overview,
         // examples, questions, task, further knowledge and the closing.
@@ -730,20 +787,13 @@ final class ilLearningPageAssistantPattern
 
     private static function fill(ilLMPageObject $page, string $kind): void
     {
-        // Every pattern page other than the worksheet starts from the general basic pattern, written as page XML;
-        // ILIAS checks it against its page format when it saves the page.
-        if ($kind !== self::WORKSHEET) {
-            $content = new ilLMPage($page->getId());
-            $content->setXMLContent(self::generalXml());
-            $result = $content->update();
-            if ($result !== true) {
-                throw new RuntimeException('The general basic pattern was not accepted: ' . json_encode($result, JSON_UNESCAPED_UNICODE));
-            }
-            return;
+        // The basic patterns are written as page XML; ILIAS checks it against its page format when it saves the page.
+        $content = new ilLMPage($page->getId());
+        $content->setXMLContent($kind === self::WORKSHEET ? self::worksheetXml() : self::generalXml());
+        $result = $content->update();
+        if ($result !== true) {
+            throw new RuntimeException('The basic pattern was not accepted: ' . json_encode($result, JSON_UNESCAPED_UNICODE));
         }
-        $blocks = array_map(static fn(array $block): array => $block + ['heading' => 0, 'callout' => '', 'imageIds' => []],
-            self::basicBlocks($kind));
-        ilLearningPageAssistantLearningModule::writeBlocks($page, $blocks);
     }
 
     /** A pattern page as one line per element, complete enough to see every block and its text. */

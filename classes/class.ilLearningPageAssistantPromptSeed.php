@@ -412,6 +412,22 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** Numbered steps within one task keep their numbers; rule T5 is about the tasks themselves. */
+    public const STEPS_KEEP_NUMBERS = [
+        'page_guidelines_prompt' => [
+            'de' => [['Die Buchstaben von Teilaufgaben (a), b)) und die Nummern von Materialien (M1, M2) bleiben.',
+                'Die Buchstaben von Teilaufgaben (a), b)) und die Nummern von Materialien (M1, M2) bleiben. Nummerierte Arbeitsschritte innerhalb einer Aufgabe (1., 2., 3. in ihrem Kasten) bleiben nummeriert.']],
+            'en' => [['The letters of subtasks (a), b)) and the numbers of materials (M1, M2) stay.',
+                'The letters of subtasks (a), b)) and the numbers of materials (M1, M2) stay. Numbered steps within one task (1., 2., 3. in its box) keep their numbers.']],
+        ],
+        'template_check_prompt' => [
+            'de' => [['Keine Aufgabe trägt eine Nummer: ',
+                'Keine Aufgabe trägt eine Nummer, nummerierte Arbeitsschritte innerhalb einer Aufgabe ausgenommen: ']],
+            'en' => [['No task carries a number: ',
+                'No task carries a number, numbered steps within one task excepted: ']],
+        ],
+    ];
+
     /** The check after "Musterseite anwenden" also looks for task numbers (rule T5), which a kept paragraph brings along. */
     public const TEMPLATE_CHECK_NUMBERS = [
         'template_check_prompt' => [
