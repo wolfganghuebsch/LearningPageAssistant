@@ -956,8 +956,61 @@ final class ilLearningPageAssistantOptimizer
                 }
             }
         }
+        [$result, $tableNotes] = self::keepTablesWhole($result, $elements);
         [$result, $taskNotes] = self::keepTasksWhole($result, $elements);
-        return [$result, array_values(array_unique([...$notes, ...$taskNotes]))];
+        return [$result, array_values(array_unique([...$notes, ...$tableNotes, ...$taskNotes]))];
+    }
+
+    /**
+     * A table of the page stays a table: the answer format has no table block, so the AI keeps a table by its ID.
+     * A text block that is mostly the words of a table that was not kept (a table written out as text or run together
+     * into one row) gives way to the original table, so that its rows, columns and empty answer cells come back.
+     */
+    private static function keepTablesWhole(array $blocks, array $elements): array
+    {
+        $tables = [];
+        foreach ($elements as $id => $element) {
+            $words = $element['kind'] === 'table' ? array_unique(self::longWords($element['text'])) : [];
+            if (count($words) >= 3) {
+                $tables[$id] = array_flip($words);
+            }
+        }
+        if (!$tables) {
+            return [$blocks, []];
+        }
+        $notes = [];
+        $used = self::usedIds($blocks);
+        $result = [];
+        foreach ($blocks as $block) {
+            if ($block['type'] !== 'text' || $block['style'] === 'Block') {
+                $result[] = $block;
+                continue;
+            }
+            $present = array_unique(self::longWords($block['text']));
+            $held = [];
+            $fromTables = [];
+            foreach ($tables as $id => $words) {
+                if (isset($used[$id]) || !$present) {
+                    continue;
+                }
+                $found = array_filter($present, static fn(string $word): bool => isset($words[$word]));
+                if (count($found) / count($words) >= 0.6) {
+                    $held[] = $id;
+                    $fromTables += array_flip($found);
+                }
+            }
+            // Only a block that is mostly table: a task that merely names words of a table stays.
+            if (!$held || count($fromTables) / count($present) < 0.7) {
+                $result[] = $block;
+                continue;
+            }
+            foreach ($held as $id) {
+                $used[$id] = true;
+                $result[] = ['type' => 'keep', 'id' => $id];
+                $notes[] = ilLearningPageAssistantPlugin::text('opt_table_kept', mb_strimwidth(self::plain(strtok($elements[$id]['text'], "\n") ?: ''), 0, 70, '…'));
+            }
+        }
+        return [$result, $notes];
     }
 
     /**

@@ -1514,3 +1514,4 @@ ws_source_repository#:#Datei aus Magazin
 ws_source_search#:#Datei suchen
 ws_ilias_folder_empty#:#Hier liegen keine Ordner und keine PDF- oder Word-Dateien, die du lesen darfst.
 ws_ilias_repository#:#Magazin
+opt_table_kept#:#Tabelle wieder eingesetzt, wie sie war (Zeilen und Spalten bleiben): „%s“
