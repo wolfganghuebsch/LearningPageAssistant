@@ -848,9 +848,10 @@ final class ilLearningPageAssistantPattern
             $caption = trim($object->getElementsByTagName('Caption')->item(0)?->textContent ?? '');
             return $caption === '' ? $label : $label . ' ' . ilLearningPageAssistantPlugin::content('outline_image_caption', $caption);
         };
-        // Text of an element; paragraphs, list items and line breaks are kept apart by " / ", captions of tabs and
-        // texts for screen readers left out, pictures named with their place and caption.
-        $plain = static function (DOMNode $node) use ($image): string {
+        // Text of an element; paragraphs, list items and line breaks are kept apart (by default each on an indented line
+        // of its own, so that the AI does not take a separator for text), captions of tabs and texts for screen readers
+        // left out, pictures named with their place and caption.
+        $plain = static function (DOMNode $node, string $separator = "\n    ") use ($image): string {
             $copy = $node->cloneNode(true);
             if ($copy instanceof DOMElement) {
                 foreach (iterator_to_array($copy->getElementsByTagName('MediaObject')) as $object) {
@@ -874,8 +875,8 @@ final class ilLearningPageAssistantPattern
                 }
             }
             $text = trim(preg_replace('/\s+/u', ' ', $copy->textContent) ?? '');
-            $text = preg_replace("~\\s*(?:\u{241E}\\s*)+~u", ' / ', $text) ?? $text;
-            return trim(trim($text), '/ ');
+            $text = trim(preg_replace("~^(?:\\s*\u{241E})+|(?:\u{241E}\\s*)+$~u", '', $text) ?? $text);
+            return preg_replace("~\\s*(?:\u{241E}\\s*)+~u", $separator, $text) ?? $text;
         };
         // The outline labels such as "[Liste]" are language variables (outline_*).
         $label = static fn(string $key, string ...$values): string => ilLearningPageAssistantPlugin::text($key, ...$values);
@@ -895,13 +896,14 @@ final class ilLearningPageAssistantPattern
                 'Grid' => $label('outline_grid') . ' ' . implode(' || ', array_map(
                     static fn(DOMElement $cell): string => implode(' ', array_map(
                         static fn(DOMElement $part): string => ($part->tagName === 'Section'
-                            ? $label('outline_box', $part->getAttribute('Characteristic') ?: 'Block') . ' ' : '') . $plain($part),
+                            ? $label('outline_box', $part->getAttribute('Characteristic') ?: 'Block') . ' ' : '') . $plain($part, ' / '),
                         array_values(array_filter(array_map(static fn(DOMNode $node): ?DOMElement => $node instanceof DOMElement ? $node->firstElementChild : null,
                             iterator_to_array($cell->childNodes))))
                     )),
                     iterator_to_array($element->getElementsByTagName('GridCell')))),
                 'Table' => $label('outline_table') . ' ' . implode(' / ', array_map(
-                    static fn(DOMElement $row): string => implode(' | ', array_map($plain, iterator_to_array($row->getElementsByTagName('TableData')))),
+                    static fn(DOMElement $row): string => implode(' | ', array_map(static fn(DOMElement $cell): string => $plain($cell, ' / '),
+                        iterator_to_array($row->getElementsByTagName('TableData')))),
                     iterator_to_array($element->getElementsByTagName('TableRow')))),
                 'Tabs' => $label($element->getAttribute('Type') === 'Carousel' ? 'outline_carousel' : 'outline_tabs', implode(', ', array_map(static fn(DOMElement $caption): string => trim($caption->textContent),
                     iterator_to_array($element->getElementsByTagName('TabCaption'))))) . ' ' . $plain($element),

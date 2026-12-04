@@ -493,6 +493,14 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** The pattern outline puts the paragraphs of an element on indented lines of their own (no " / " to copy). */
+    public const OUTLINE_LINES = [
+        'sample_page_application_prompt' => [
+            'de' => [['Jede Zeile beschreibt ein Element, eckige Klammern nennen Blocktyp oder Form.', 'Jede Zeile beschreibt ein Element, eckige Klammern nennen Blocktyp oder Form. Eingerückte Zeilen darunter sind weitere Absätze desselben Elements; gestalte sie auch auf der Seite als eigene Zeilen, nicht mit Schrägstrichen in einer Zeile.']],
+            'en' => [['Each line describes an element; square brackets specify the block type or form.', 'Each line describes an element; square brackets specify the block type or form. Indented lines below it are further paragraphs of the same element; put them on lines of their own on the page as well, not joined with slashes in one line.']],
+        ],
+    ];
+
     /**
      * The import keeps learning field and situation; the head box and situation stand only where the pattern page has
      * them; the design follows the pattern page, its order only "Musterseite anwenden"; the box details of the page

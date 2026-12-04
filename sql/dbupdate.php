@@ -313,3 +313,9 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::planPatterns($ilDB, ['p73079ea66d' => 'general', 'p3542faf9cb' => 'general']);
 ?>
+<#37>
+<?php
+// The pattern outline puts the paragraphs of an element on indented lines; the AI no longer copies " / " into a box.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::OUTLINE_LINES);
+?>
