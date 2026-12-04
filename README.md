@@ -5,6 +5,7 @@ Learning Page Assistant (Lernseiten-Assistent) is an ILIAS plugin for turning Wo
 ## What it does
 
 - Import DOCX and PDF into a learning-module page, including supported images, tables, lists and formulas. Scanned PDFs can be processed with OCR.
+- Take the file from the computer, from the ILIAS repository ("Datei aus Magazin", a tree of the categories, courses, groups and folders the teacher may read) or from the ILIAS search ("Datei suchen"). Only PDF and Word files the teacher may read are offered.
 - Review a page from the author or learner perspective, or apply school guidelines. Learner review offers light and thorough revisions.
 - Use an administrator-managed sample page as a layout reference. The school presets can structure an existing worksheet or suggest content for missing fields such as the learning objective, working arrangement, scenario and task.
 - Add activities from the chat, including self-check accordions, ILIAS questions, image-map questions, hints, flashcards, a glossary, a starter and a self-assessment checklist. Multiple activities can be selected and applied to one draft.
