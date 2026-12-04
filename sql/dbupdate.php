@@ -237,3 +237,14 @@ ilLearningPageAssistantPromptSeed::personalAdditions($ilDB);
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::SAMPLE_PAGE_KEEPS_HEADINGS);
 ?>
+<#27>
+<?php
+// After "Musterseite anwenden" the AI checks its page against the parts the pattern always requires (chain
+// "template_check"); Feinschliff keeps their placeholders; "Fehlende Inhalte ergänzen" stands under the school's
+// requirements (button colleague).
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['template_check_prompt']);
+ilLearningPageAssistantPromptSeed::addChains($ilDB, ['template_check']);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::POLISH_KEEPS_FRAME);
+ilLearningPageAssistantDocuments::fillEntryToColleague($ilDB);
+?>

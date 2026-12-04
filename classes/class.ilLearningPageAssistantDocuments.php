@@ -16,7 +16,7 @@ final class ilLearningPageAssistantDocuments
     private const MULTI_UPLOAD_ENTRY = 'multi_upload_school_entry';
     private const SYSTEM_PROMPTS = [
         self::WORKSHEET_PATTERN_ENTRY => ['worksheet_pattern_school', 'colleague'],
-        self::WORKSHEET_FILL_ENTRY => ['worksheet_fill_school', 'own'],
+        self::WORKSHEET_FILL_ENTRY => ['worksheet_fill_school', 'colleague'],
         // "Mehrere Uploads zu einer Seite ordnen", to be ticked under "Individuell optimieren".
         self::MULTI_UPLOAD_ENTRY => ['multi_upload_school', 'colleague'],
         'learner_review_light_entry' => ['learner_review_light', 'learner'],
@@ -355,6 +355,21 @@ final class ilLearningPageAssistantDocuments
     public static function isWorksheetPatternEntry(int $id): bool
     {
         return $id > 0 && (int) ilLearningPageAssistantPlugin::settings()->get(self::WORKSHEET_PATTERN_ENTRY, '0') === $id;
+    }
+
+    /**
+     * "Fehlende Inhalte ergänzen" belongs to the school's requirements (button colleague), like "Arbeitsblatt nach
+     * Musterseite gliedern"; the entry moves there if it still stands under the user's view as shipped.
+     */
+    public static function fillEntryToColleague(ilDBInterface $db): void
+    {
+        $row = $db->fetchAssoc($db->query('SELECT value FROM settings WHERE keyword = ' . $db->quote(self::WORKSHEET_FILL_ENTRY, 'text')
+            . ' AND ' . $db->in('module', [ilLearningPageAssistantPlugin::ID, ilLearningPageAssistantPlugin::LEGACY_ID], false, 'text')));
+        $id = (int) ($row['value'] ?? 0);
+        if ($id > 0 && $db->tableExists(self::TABLE)) {
+            $db->manipulate('UPDATE ' . self::TABLE . " SET buttons = 'colleague' WHERE usr_id = 0 AND buttons = 'own' AND id = "
+                . $db->quote($id, 'integer'));
+        }
     }
 
     public static function isWorksheetFillEntry(int $id): bool

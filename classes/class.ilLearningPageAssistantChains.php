@@ -76,6 +76,7 @@ final class ilLearningPageAssistantChains
         'optimize_block_starter' => ['group' => 'blocks'] + self::OPTIMIZE,
         'optimize_block_checklist' => ['group' => 'blocks'] + self::OPTIMIZE,
         'optimize_fix' => ['group' => 'optimize'],
+        'template_check' => ['group' => 'optimize'],
         'optimize_plan' => ['group' => 'optimize'],
         'image_question' => ['group' => 'blocks', 'data' => ['level', 'level_description', 'personal_additions'], 'if' => ['level']],
         'page_check' => ['group' => 'check', 'data' => ['checks']],

@@ -1161,8 +1161,15 @@ final class ilLearningPageAssistantOptimizer
         // "Musterseite anwenden" ($template) gives the page the frame of the worksheet pattern page: a head box of such
         // lines and boxes that only hold a placeholder ("…") under the headings of the pattern. They stay, so that
         // "Fehlende Infos ergänzen" can fill them later; new content of any other kind is still not allowed.
+        // The head box may also hold short lines of the sheet's head without a label ("Lernfeld 2", "LF 5 / LS 4a").
+        $frameLines = static function (string $text) use ($labelLines): bool {
+            $lines = array_values(array_filter(array_map('trim', preg_split('/\R/u', trim($text)) ?: []), static fn(string $line): bool => $line !== ''));
+            $labelled = array_filter($lines, $labelLines);
+            return $labelled !== [] && !array_filter($lines, static fn(string $line): bool
+                => !$labelLines($line) && (mb_strlen($line) > 40 || preg_match('/[.!?](?:\s|$)/u', $line) === 1));
+        };
         $isFrame = static fn(array $block): bool => $template && $block['type'] === 'text'
-            && ($labelLines($block['text']) || preg_match('/\A[\s\p{Z}]*(?:…|\.{3})[\s\p{Z}]*\z/u', $block['text']) === 1);
+            && ($frameLines($block['text']) || preg_match('/\A[\s\p{Z}]*(?:…|\.{3})[\s\p{Z}]*\z/u', $block['text']) === 1);
         // The page's own lines, word for word: a short line such as "Aufgaben:" that the AI only put into a box is no
         // invention, even though it is too short for the word-pair check below.
         $ownLines = [];
@@ -1278,14 +1285,16 @@ final class ilLearningPageAssistantOptimizer
             return array_map(static fn(string $item): string => preg_replace('/\s+/u', '', $item) ?? $item, $match[0]);
         };
         $kept = preg_replace('/\s+/u', '', $text) ?? $text;
-        foreach ($references(self::withoutTaskNumbers($original)) as $reference) {
+        // The original comes back without the task numbers that rule T5 took away: the plugin only protects content.
+        $restored = self::withoutTaskNumbers($original);
+        foreach ($references($restored) as $reference) {
             if (!str_contains($kept, $reference)) {
-                return $original;
+                return $restored;
             }
         }
         $words = array_unique(self::longWords($original));
         $retained = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / max(1, count($words));
-        return $retained >= 0.8 && mb_strlen($text) <= 1.4 * mb_strlen($original) + 20 ? $text : $original;
+        return $retained >= 0.8 && mb_strlen($text) <= 1.4 * mb_strlen($original) + 20 ? $text : $restored;
     }
 
     private static function usedIds(array $blocks): array
@@ -1450,6 +1459,16 @@ final class ilLearningPageAssistantOptimizer
         // Short headings and labels such as a sheet number or "Solutions:" may be left out.
         if (self::label($elements[$id])) {
             return true;
+        }
+        // A short abbreviated head line ("LF : 2") written out on the page ("Lernfeld 2"): the letters of the
+        // abbreviation stand in that order in the word, which is followed by the same number.
+        if (preg_match('/\A\h*(\p{L}{1,4})\.?\h*[:.]?\h*(\d{1,3}[a-z]?)\h*\z/u', self::plain($text), $short)) {
+            $letters = mb_str_split(mb_strtolower($short[1]));
+            $pattern = '/(?<!\p{L})' . preg_quote($letters[0], '/') . implode('', array_map(static fn(string $letter): string
+                => '\p{L}*?' . preg_quote($letter, '/'), array_slice($letters, 1))) . '\p{L}*\h*:?\h*' . preg_quote($short[2], '/') . '(?![\p{L}\p{N}])/u';
+            if (preg_match($pattern, mb_strtolower(self::pageText($blocks, $elements))) === 1) {
+                return true;
+            }
         }
         $words = array_unique(array_filter(preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($text)) ?: [], static fn(string $word): bool => mb_strlen($word) >= 4));
         if ($words) {

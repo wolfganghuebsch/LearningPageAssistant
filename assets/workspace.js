@@ -1480,7 +1480,7 @@
 
     /* The next step of the template button; without the named prompt "Fehlende Inhalte ergänzen" it stays "anwenden". */
     function templateStep() {
-        const fill = { block: "own", document: "school:" + config.templateEntries?.fill, label: t("ws_template_fill") };
+        const fill = { block: "colleague", document: "school:" + config.templateEntries?.fill, label: t("ws_template_fill") };
         if (templateState === TEMPLATE_FILLED && config.templateEntries?.fill) return { ...fill, label: t("ws_template_finetune"), finetune: true };
         if (templateState === TEMPLATE_APPLIED && config.templateEntries?.fill) return fill;
         return { block: "colleague", document: "school:" + config.templateEntries?.apply, label: t("ws_template_apply") };

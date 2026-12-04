@@ -1876,13 +1876,15 @@ class ilLearningPageAssistantChatGUI
         $blocks = ilLearningPageAssistantOptimizer::blocks($proposal, $elements, $perspective === 'block_checklist');
         $issues = ilLearningPageAssistantOptimizer::issues($blocks, $elements);
         // The automatic mode leaves the corrections to the plugin's own repair, which takes seconds instead of minutes.
-        if ($blocks && $issues && empty($body['quick']) && !in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)) {
+        // "Musterseite anwenden" always gets the round: the AI checks its page against the parts the pattern requires.
+        if ($blocks && ($issues || $requireTask) && empty($body['quick']) && !in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)) {
             // One correction round with the problems the plugin found itself.
             $payload['reasoning'] = ['effort' => 'low'];
             $payload['input'] = json_encode($input + [
                 'dein_vorschlag' => $proposal,
                 'pruefung' => array_column($issues, 'text'),
-                'hinweis' => "\n" . ilLearningPageAssistantChains::build('optimize_fix'),
+                'hinweis' => "\n" . ilLearningPageAssistantChains::build('optimize_fix')
+                    . ($requireTask ? "\n" . ilLearningPageAssistantChains::build('template_check') : ''),
             ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
             try {
                 $payload['_phase'] = 'block_fix';

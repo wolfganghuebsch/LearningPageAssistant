@@ -110,6 +110,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'base_perspective_scope_prompt',
         'worksheet_fill_scope_prompt',
         'worksheet_template_scope_prompt',
+        'template_check_prompt',
         'interactive_page_structure_prompt',
         'callout_style_guidance_prompt',
         'block_selftest_format_prompt',

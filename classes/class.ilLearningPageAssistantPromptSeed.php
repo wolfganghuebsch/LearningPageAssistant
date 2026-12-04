@@ -336,6 +336,16 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** Feinschliff keeps the placeholders of the parts the pattern page always requires. */
+    public const POLISH_KEEPS_FRAME = [
+        'polish_consistency_prompt' => [
+            'de' => [['4. Platzhalter: Steht irgendwo nur „…“, fülle ihn passend oder entferne ihn.',
+                '4. Platzhalter: Ein „…“ in einem Teil, den die Musterseite immer verlangt, bleibt stehen, bis die Lehrkraft fehlende Infos ergänzen lässt; jeden anderen Platzhalter „…“ füllst du passend oder entfernst ihn.']],
+            'en' => [['4. Placeholders: where only "…" stands, fill it suitably or remove it.',
+                '4. Placeholders: a "…" in a part that the sample page always requires stays until the teacher has missing details filled in; fill every other placeholder "…" suitably or remove it.']],
+        ],
+    ];
+
     /** The user preference holding a teacher's additions to the base prompt of a button (+ button). */
     public const PERSONAL_ADDITIONS_PREF = 'xlpa_add_';
     /** Chains that hold a base prompt a teacher can supplement: the additions follow the prompt. */
