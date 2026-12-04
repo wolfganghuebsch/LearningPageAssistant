@@ -191,3 +191,15 @@ ilLearningPageAssistantPageLevel::addLanguageColumn($ilDB);
 ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['content_language_prompt', 'content_language_detection_prompt']);
 ilLearningPageAssistantPromptSeed::addContentLanguage($ilDB);
 ?>
+<#22>
+<?php
+// Recognition by the AI instead of word lists, and tasks without numbers (T5): the word lists ("vocab_…") and texts
+// no longer used go; the prompts and chains that classify chat messages and recognise building blocks come; the
+// sentences of the shipped prompts that asked for task numbers are reworded.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::removeTexts($ilDB, ['optimization_learning_objective_missing', 'quote_group_intro_terms', 'page_plan_solution_words', 'figure_caption_prefix', 'worksheet_task_heading', 'worksheet_materials_heading']);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::TASKS_WITHOUT_NUMBERS);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['chat_intent_prompt', 'block_recognition_prompt']);
+ilLearningPageAssistantPromptSeed::addChains($ilDB, ['chat_intent', 'block_recognition']);
+?>

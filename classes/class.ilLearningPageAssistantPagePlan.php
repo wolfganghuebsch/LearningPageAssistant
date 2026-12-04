@@ -169,32 +169,29 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
-     * Model solutions almost always stand at the end of the document, often under a heading of their own ("Lösungen",
-     * "Musterlösung", "Erwartungshorizont"; the words are the language variable page_plan_solution_words). Such a
-     * heading after the tasks starts the solution part: it becomes the heading of level 1 that closes the page, and
-     * what follows it stays where it is, as plain text under it (no task box, no accordion of its own).
+     * Model solutions almost always stand at the end of the document, often under a heading of their own. A heading
+     * after the tasks that the plan marks as a solution, or after which the plan marks every text as a solution,
+     * starts the solution part: it becomes the heading of level 1 that closes the page, and what follows it stays where
+     * it is, as plain text under it (no task box, no accordion of its own). The plan (the AI) recognises the heading in
+     * any language; the code reads no words.
      */
     private static function markSolutionHeading(array $blocks): array
     {
-        $words = array_filter(array_map('trim', explode('|', ilLearningPageAssistantPlugin::content('page_plan_solution_words'))));
-        if ($words === []) {
-            return $blocks;
-        }
-        // The word stands alone or leads a reference ("Lösungen:", "Lösung zu Aufgabe 2", "Lösungen 1–3"), so that a
-        // task heading such as "Lösung einer Gleichung" never counts.
-        $pattern = '/^(?:\d{1,2}[.)]?\h*)?(?:' . implode('|', array_map(static fn(string $word): string => preg_quote($word, '/'), $words)) . ')'
-            . '(?:\h*[:–-].*|\h+(?:zu|zur|zum|für|for|to)\b.*|\h+\d.*)?$/iu';
         $blocks = array_values($blocks);
         $before = false;
         foreach ($blocks as $index => $block) {
             $plain = trim((string) preg_replace('/\[\/?str\]/', '', (string) ($block['text'] ?? '')));
             // A heading at the very top (the title of a solution sheet) opens no solution part: tasks must come first.
-            if ($before && (int) ($block['heading'] ?? 0) > 0 && preg_match_all('/\S+/u', $plain) <= 6 && preg_match($pattern, $plain)) {
-                $blocks[$index] = ['text' => $plain, 'heading' => 1, 'solutionPart' => true, 'callout' => '', 'imageIds' => []];
-                foreach (array_slice(array_keys($blocks), $index + 1) as $later) {
-                    unset($blocks[$later]['task'], $blocks[$later]['solution']);
+            if ($before && (int) ($block['heading'] ?? 0) > 0 && preg_match_all('/\S+/u', $plain) <= 6) {
+                $rest = array_filter(array_slice($blocks, $index + 1), static fn(array $later): bool
+                    => trim((string) ($later['text'] ?? '')) !== '');
+                if (!empty($block['solution']) || ($rest && !array_filter($rest, static fn(array $later): bool => empty($later['solution'])))) {
+                    $blocks[$index] = ['text' => $plain, 'heading' => 1, 'solutionPart' => true, 'callout' => '', 'imageIds' => []];
+                    foreach (array_slice(array_keys($blocks), $index + 1) as $later) {
+                        unset($blocks[$later]['task'], $blocks[$later]['solution']);
+                    }
+                    return $blocks;
                 }
-                return $blocks;
             }
             $before = $before || ((int) ($block['heading'] ?? 0) === 0 && empty($block['head']) && $plain !== '');
         }

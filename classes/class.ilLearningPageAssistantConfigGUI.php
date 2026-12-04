@@ -16,6 +16,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const PROMPTS = [
         'content_language_prompt' => ['config_prompt_content_language', 5],
         'content_language_detection_prompt' => ['config_prompt_content_language_detection', 5],
+        'chat_intent_prompt' => ['config_prompt_chat_intent', 7],
+        'block_recognition_prompt' => ['config_prompt_block_recognition', 7],
         'sample_page_application_prompt' => ['config_prompt_sample_page_application', 7],
         'sample_page_choice_prompt' => ['config_prompt_sample_page_choice', 7],
         'personal_preferences_scope_prompt' => ['config_prompt_personal_preferences_scope', 7],
@@ -439,12 +441,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
 
     /** Groups of the texts of the prompt set that are no prompts, by the beginning of their key (see renderContentTexts()). */
     private const CONTENT_TEXT_GROUPS = [
-        'requests' => ['ws_perspective_', 'ws_polish_request'],
+        'requests' => ['ws_perspective_', 'ws_polish_request', 'help_accordion_query'],
         'labels' => ['ai_label_', 'label_perspective_', 'optimization_', 'review_', 'outline_', 'saved_page_level_language'],
-        'page' => ['worksheet_task_heading', 'worksheet_materials_heading', 'saved_page_solution_caption', 'figure_caption_prefix',
+        'page' => ['saved_page_solution_caption', 'page_fallback_title',
             'image_fallback_label', 'import_chapter', 'introductory_chapter_title', 'graphic_title', 'pdf_qr_link',
             'page_checklist_title', 'checklist_', 'page_plan_solution_heading', 'page_plan_solution_for'],
-        'words' => ['vocab_', 'page_plan_solution_words', 'quote_group_intro_terms'],
         'school' => ['worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_', 'learner_review_light_',
             'learner_review_deep_', 'school_transitions_'],
         'pattern' => ['pattern_'],

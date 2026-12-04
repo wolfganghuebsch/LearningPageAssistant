@@ -49,148 +49,6 @@ final class ilLearningPageAssistantSavedPage
         return implode("\n", $selected);
     }
 
-    public static function findModuleSolutions(int $refId, int $currentPage): array
-    {
-        $module = new ilObjLearningModule($refId, true);
-        $tree = $module->getLMTree();
-        $pages = [];
-        foreach ($tree->getSubTree($tree->getNodeData($tree->getRootId()), true, ['pg']) as $node) {
-            $id = (int) $node['child'];
-            if ($id === $currentPage || ($node['type'] ?? '') !== 'pg') {
-                continue;
-            }
-            try {
-                $snapshot = self::read($refId, $id);
-            } catch (InvalidArgumentException) {
-                continue;
-            }
-            if (!self::solutionGroups($snapshot)) {
-                continue;
-            }
-            $pages[] = ['title' => $snapshot['draft']['title'], 'url' => rtrim(ILIAS_HTTP_PATH, '/') . '/ilias.php?'
-                . http_build_query(['baseClass' => 'ilLMEditorGUI', 'ref_id' => $refId, 'obj_id' => $id, 'to_page' => 1])];
-            if (count($pages) === 5) {
-                break;
-            }
-        }
-        return $pages;
-    }
-
-    public static function solutionGroups(array $snapshot): array
-    {
-        $groups = [];
-        $active = null;
-        $previous = null;
-        foreach ($snapshot['draft']['blocks'] as $index => $block) {
-            $node = $snapshot['paragraphs'][$index]->parentNode;
-            if ($node->parentNode !== $snapshot['document']->documentElement || $node->childElementCount !== 1) {
-                $active = $previous = null;
-                continue;
-            }
-            if (self::solutionCaption($block['text']) !== null) {
-                $active = $index;
-                $groups[$active] = [$index];
-            } elseif ($active !== null && !$block['heading'] && $previous->nextElementSibling === $node
-                && !preg_match(self::answerEndPattern(), $block['text'])) {
-                $groups[$active][] = $index;
-            } else {
-                $active = null;
-            }
-            $previous = $node;
-        }
-        $blocks = $snapshot['draft']['blocks'];
-        $groups = array_values(array_filter($groups, static function (array $group) use ($blocks): bool {
-            $heading = $blocks[array_shift($group)]['text'];
-            if (!$group) {
-                return false;
-            }
-            if (!preg_match('/\(\s*' . ilLearningPageAssistantVocabulary::pattern('accordion_words') . '\s*\)/iu', $heading)) {
-                return true;
-            }
-            // Only discard an older generated copy if both original answers are still present.
-            if (count($group) < 2) {
-                return false;
-            }
-            $copy = preg_replace('/\s+/u', ' ', $heading);
-            foreach (array_slice($group, 0, 2) as $index) {
-                $answer = preg_replace('/^[a-z][.)]\s*/iu', '', $blocks[$index]['text']);
-                $answer = preg_replace('/\s+/u', ' ', $answer);
-                if (!str_contains($copy, $answer)) {
-                    return false;
-                }
-            }
-            return true;
-        }));
-        $claimed = array_fill_keys(array_merge([], ...$groups), true);
-        $indexes = [];
-        foreach ($snapshot['paragraphs'] as $index => $paragraph) {
-            if ($paragraph->parentNode->parentNode === $snapshot['document']->documentElement) {
-                $indexes[$paragraph->parentNode->getNodePath()] = $index;
-            }
-        }
-        $solutionSection = false;
-        $taskSeen = false;
-        foreach ($snapshot['document']->documentElement->childNodes as $element) {
-            if (!$element instanceof DOMElement) {
-                continue;
-            }
-            $index = $indexes[$element->getNodePath()] ?? null;
-            if ($index !== null && preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '(?:\s*\(' . ilLearningPageAssistantVocabulary::pattern('accordion_words') . '\))?\s*:?$/iu', $blocks[$index]['text'])) {
-                $solutionSection = true;
-                $taskSeen = false;
-                continue;
-            }
-            if ($index !== null && $blocks[$index]['heading'] && $taskSeen) {
-                $solutionSection = false;
-            }
-            $content = $element->firstElementChild;
-            $style = $content?->tagName === 'Section' ? $content->getAttribute('Characteristic') : '';
-            $solutionLabel = $style === 'Information'
-                && preg_match('/^\s*\d+[.)]\s*' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu', $content->textContent);
-            if (!$solutionSection || ($style !== 'Interaction' && !$solutionLabel)) {
-                continue;
-            }
-            $taskSeen = true;
-            $answers = [];
-            for ($next = $element->nextElementSibling; $next !== null; $next = $next->nextElementSibling) {
-                if ($next->firstElementChild?->tagName === 'Table' && $next->getAttribute('PCID') !== '') {
-                    $answers[] = $next->getAttribute('PCID');
-                    continue;
-                }
-                $answer = $indexes[$next->getNodePath()] ?? null;
-                if ($answer === null || isset($claimed[$answer]) || $blocks[$answer]['heading']
-                    || self::solutionCaption($blocks[$answer]['text']) !== null
-                    || preg_match(self::answerEndPattern(), $blocks[$answer]['text'])) {
-                    break;
-                }
-                $answers[] = $answer;
-            }
-            if ($answers) {
-                $groups[] = [null, ...$answers];
-            }
-        }
-        return $groups;
-    }
-
-    /**
-     * A paragraph that ends a group of answers: a link, a source (vocab_source_labels), a new task
-     * (vocab_task_labels) or a numbered item.
-     */
-    private static function answerEndPattern(): string
-    {
-        return '/^(?:https?:\/\/|' . ilLearningPageAssistantVocabulary::pattern('source_labels') . '\s*:|' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\b|\d+[.)]\s)/iu';
-    }
-
-    /**
-     * The label of a solution caption such as "Lösungen:" or "Solution: (Accordion)" (vocab_solution_labels,
-     * vocab_accordion_words), or null if the text is no solution caption.
-     */
-    private static function solutionCaption(string $text): ?string
-    {
-        return preg_match('/^(' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . ')(?:\s*:?$|\s*:\s*\(\s*' . ilLearningPageAssistantVocabulary::pattern('accordion_words') . '\s*\))/iu', $text, $match)
-            ? $match[1] : null;
-    }
-
     public static function validateAnswerGroups(array $snapshot, mixed $proposed): array
     {
         $groups = [];
@@ -209,9 +67,7 @@ final class ilLearningPageAssistantSavedPage
                     continue 2;
                 }
                 $node = $snapshot['paragraphs'][$index]->parentNode;
-                $text = $snapshot['draft']['blocks'][$index]['text'];
-                if (($previous !== null && $previous->nextElementSibling !== $node)
-                    || self::solutionCaption($text) !== null || preg_match('/^(?:https?:\/\/|' . ilLearningPageAssistantVocabulary::pattern('source_labels') . '\s*:)/iu', $text)) {
+                if ($previous !== null && $previous->nextElementSibling !== $node) {
                     continue 2;
                 }
                 $previous = $node;
@@ -349,8 +205,6 @@ final class ilLearningPageAssistantSavedPage
             }
             $index = is_string($after) && preg_match('/^0:(0|[1-9][0-9]*)$/D', $after) ? (int) substr($after, 2) : -1;
             $text = trim(ilLearningPageAssistantLearningModule::normalizeLineBreaks($pick($insert, ['text', 'content'])));
-            // The block style already names the block, so a repeated label at the start is dropped.
-            $text = trim(preg_replace('/^' . ilLearningPageAssistantVocabulary::pattern('callout_labels') . '\h*:\h*/iu', '', $text) ?? $text);
             $items = [];
             if ($style === 'Accordion') {
                 // Self-test, glossary or flash cards: native accordion tabs that start closed.
@@ -397,7 +251,8 @@ final class ilLearningPageAssistantSavedPage
                 $tabs->setAttribute('Behavior', 'AllClosed');
             }
         }
-        $groups = $accordion ? ($answerGroups ?: self::solutionGroups($snapshot)) : [];
+        // The groups of answers the AI found (identify_page_answers); each becomes a closed accordion.
+        $groups = $accordion ? $answerGroups : [];
         $createdSections = [];
         $restyle = static function (int $index, int|string $format) use (&$createdSections, $document, &$snapshot): void {
             if (is_int($format)) {
@@ -624,7 +479,7 @@ final class ilLearningPageAssistantSavedPage
             }
             $tab->appendChild($document->createElement('TabCaption'))->appendChild(
                 $document->createTextNode($heading === null ? ilLearningPageAssistantPlugin::pageText('saved_page_solution_caption')
-                    : (self::solutionCaption($blocks[$heading]['text']) ?? rtrim($blocks[$heading]['text'], ': ')))
+                    : rtrim($blocks[$heading]['text'], ': '))
             );
             if ($label !== null) {
                 $document->documentElement->replaceChild($container, $label);
@@ -651,10 +506,7 @@ final class ilLearningPageAssistantSavedPage
             }
             ilLearningPageAssistantLearningModule::appendParagraphText($paragraph, $text, $nativeSuperscripts);
         }
-        ilLearningPageAssistantLearningModule::attachTaskNumbers($document);
         ilLearningPageAssistantLearningModule::attachAnswerScaffolds($document);
-        ilLearningPageAssistantLearningModule::markArticleHeadings($document);
-        ilLearningPageAssistantLearningModule::placeCaptionedMaterial($document);
         ilLearningPageAssistantLearningModule::mergeBulletLists($document);
         foreach ($mediaMoves as $imageId => $beforeId) {
             $image = $pageElements[(int) substr($imageId, 2)];

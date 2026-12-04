@@ -535,7 +535,6 @@ config_prompt_block_checklist_info#:#Controls how the self-assessment criteria a
 config_prompt_block_checklist_format#:#Self-assessment checklist format
 config_prompt_block_checklist_format_info#:#Controls the technical response format for this activity.
 opt_checklist#:#Added a self-assessment checklist with %d criteria
-opt_group_quotations#:#Grouped related statements into a single quotation block
 config_prompt_block_quiz#:#Building block prompt: ILIAS self-test
 config_prompt_block_quiz_info#:#Applies to the building block "ILIAS self-test (with evaluation)": real ILIAS questions (single and multiple choice) with feedback, created on saving.
 ws_perspective_block_quiz#:#Building block ILIAS self-test
@@ -678,8 +677,6 @@ ws_chain_done#:#All three perspectives have been applied. The draft is still ope
 ws_chain_yes#:#Yes, use all three perspectives
 ws_losses_auto#:#In automatic mode I restored missing content myself:
 ws_import_restored#:#The cleanup had lost something from your file – I put it back:
-opt_task_duplicate#:#Task %s appeared twice on the page – I removed the repetition.
-opt_task_number#:#The number of task %s had been changed – it applies again.
 opt_material_kept#:#Material text stays word for word: “%s”
 opt_task_kept#:#Two tasks were in one box – each stands on its own again.
 opt_task_copy#:#A task appeared twice on the page – the copy has been removed.
@@ -884,7 +881,6 @@ ai_quota_reached#:#The OpenAI project has reached its quota or request limit.
 ai_service_temporarily_unavailable#:#OpenAI reported a temporary problem. You can try again.
 ai_request_failed#:#The OpenAI request could not be completed.
 word_rebuild_result_incomplete#:#The AI returned an incomplete page structure. Try again or keep the Word structure.
-audit_layout_table_summary#:#The large table is a Word form containing the header and whole learning sections. In ILIAS these sections should appear directly on the page.
 help_no_matching_excerpt#:#I found no relevant section in the ILIAS online help.
 word_document_invalid#:#The file is not a readable Word document.
 word_document_text_missing#:#The Word document text is missing or too large.
@@ -1337,8 +1333,6 @@ ws_polish_button#:#Polish: improve again
 ws_polish_working#:#Polishing …
 ws_polish_general#:#Polish of the whole page
 ws_polish_tasks#:#Tasks into uniform boxes
-opt_tasks_grouped#:#%d parts of tasks (sub-tasks, material, tips) put into the task box of their task
-opt_boxes_labelled#:#%d paragraphs or boxes with a label (e.g. "Remember:", "Warning:", "Example:", "Extension task") put into the matching standard box
 ws_pattern_source_choice#:#No structure is known for this page; the AI chooses the design.
 ws_pattern_source_page#:#Chosen for this page.
 ws_pattern_source_plan#:#Follows from the structure "%s".
@@ -1382,8 +1376,6 @@ config_texts_group_labels#:#Labels and check notes for the AI
 config_texts_group_labels_info#:#Headings before inserted data, marks of the page description and notes of the check that go to the AI.
 config_texts_group_page#:#Texts on the learning page
 config_texts_group_page_info#:#Headings, captions and titles that the plugin itself writes onto learning pages and into learning modules.
-config_texts_group_words#:#Recognition words
-config_texts_group_words_info#:#Words by which the plugin recognises parts of a document (terms separated by |). The lists of all languages are used together.
 config_texts_group_school#:#School prompts of the plugin
 config_texts_group_school_info#:#Name and text of the school prompts the plugin creates.
 config_texts_group_pattern#:#Example pattern pages
@@ -1503,3 +1495,9 @@ config_prompt_content_language_info#:#Stands at the start of every chain that wr
 config_prompt_content_language_detection#:#Detect the language of a source
 config_prompt_content_language_detection_info#:#Determines the language of a page on import and on its first edit. The answer must be JSON of the form {"language": "xx"}.
 chain_content_language_detection#:#Detect the language of the page
+config_prompt_chat_intent#:#Classify a chat message
+config_prompt_chat_intent_info#:#Decides whether a chat message shows or hides the solutions, starts all base prompts, asks for a graphic, confirms a suggested level or is a request to the assistant. The answer must be JSON of the form {"intent": "…"}.
+chain_chat_intent#:#Classify a chat message
+config_prompt_block_recognition#:#Recognise building blocks on the page
+config_prompt_block_recognition_info#:#Recognises for the list of building blocks which parts of the page a building block made (self-test, flashcards, glossary, additional task, starter, graded hints). The answer must be JSON of the form {"blocks": {…}}.
+chain_block_recognition#:#Recognise building blocks on the page

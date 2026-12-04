@@ -21,14 +21,12 @@ final class ilLearningPageAssistantPdf
     }
 
     /**
-     * A caption: a figure, table or chart label with a number, e.g. "Abb. 2" or "Tabelle 1"
-     * (vocab_figure_labels, vocab_table_labels, vocab_chart_labels), or a number followed by a capitalised text.
+     * A caption, by its form in any language: a short label word with a number ("Abb. 2", "Table 1", "Fig. 3"), or a
+     * number followed by a capitalised text.
      */
     private static function captionPattern(): string
     {
-        return '/^(?:(?:' . ilLearningPageAssistantVocabulary::pattern('figure_labels') . '|'
-            . ilLearningPageAssistantVocabulary::pattern('table_labels') . '|'
-            . ilLearningPageAssistantVocabulary::pattern('chart_labels') . ')\.?\h*\d+[a-z]?\b|\d+[a-z]?\h*:?\h+\p{Lu})/u';
+        return '/^(?:' . ilLearningPageAssistantLearningModule::CAPTION_LABEL . '|\d+[a-z]?\h*:?\h+\p{Lu})/u';
     }
 
     public static function readText(string $path, string $title): ?array
@@ -157,10 +155,6 @@ final class ilLearningPageAssistantPdf
 
     private static function cleanPageText(string $text): string
     {
-        // Lines with empty form fields only, such as "Name: ____ Klasse: ____ Arbeitsblatt", are removed
-        // (vocab_form_field_labels, vocab_worksheet_labels).
-        $text = preg_replace('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('form_field_labels') . '\h*:\h*[_.-]*\h*)+(?:'
-            . ilLearningPageAssistantVocabulary::pattern('worksheet_labels') . ')?\h*$/imu', '', $text) ?? $text;
         $text = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', '', $text) ?? $text;
         return self::joinFragmentedClozeText($text);
     }
@@ -678,13 +672,13 @@ final class ilLearningPageAssistantPdf
             }
         }
         $bodySize = self::weightedMedian($heights) ?: 10.0;
-        $vocabulary = self::vocabulary($pages);
+        $documentWords = self::documentWords($pages);
 
         $items = [];
         $textBytes = 0;
         foreach ($pages as $number => $page) {
             [$page['lines'], $notes] = self::marginNotes($page);
-            $paragraphs = self::attachNotes(self::paragraphs($page['lines'], $vocabulary), $notes);
+            $paragraphs = self::attachNotes(self::paragraphs($page['lines'], $documentWords), $notes);
             $text = implode('', array_column($paragraphs, 'text'));
             $pageEntries = array_values(array_filter($images['entries'], static fn(array $entry): bool => $entry['page'] === $number));
             // A page covered by one picture is a scan, even if a scanner already put a text layer on it: that layer is
@@ -763,7 +757,7 @@ final class ilLearningPageAssistantPdf
                 } elseif ($entry['textCandidate'] && $box !== null && microtime(true) < $deadline - 3) {
                     $recognized = self::recognizeRegion($path, $number, $box, $directory, $bodySize);
                     if ($recognized !== null) {
-                        $placed[] = ['kind' => 'text', 'text' => self::restoreUmlauts($recognized, $vocabulary)] + $box;
+                        $placed[] = ['kind' => 'text', 'text' => self::restoreDiacritics($recognized, $documentWords)] + $box;
                         $usedOcr = $usedOcr ?: 'image';
                     }
                 }
@@ -933,9 +927,8 @@ final class ilLearningPageAssistantPdf
                 $page['lines'],
                 static function (array $line) use ($number, $page, $seen, $key, $margin, $pages): bool {
                     $text = self::plainLine($line);
-                    // Empty form fields (vocab_form_field_labels) are print artefacts.
-                    if (!empty($line['formLabel'])
-                        || preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('form_field_labels') . '\h*:\h*[_.-]*\h*)+$/iu', $text)) {
+                    // Empty form fields (a short label in the margin before a colon) are print artefacts.
+                    if (!empty($line['formLabel'])) {
                         return false;
                     }
                     if (!$margin($line, $page) || count($pages) < 2 || count($seen[$key($text)] ?? []) < 2) {
@@ -944,10 +937,8 @@ final class ilLearningPageAssistantPdf
                     // The first copy of a running title stays; repeated copies and form fields are print artefacts.
                     // A line on three or more pages is the running head of a booklet: no copy stays.
                     return count($seen[$key($text)]) < 3 && $number === array_key_first($seen[$key($text)]) && $line['y1'] < $page['height'] * 0.11
-                        && !preg_match('/^\p{L}{1,14}\h*:\h*\S{0,14}$|^\S{0,14}\h*:\h*\S{0,14}$|^[\d\h\/.-]+$/u', $text)
-                        // Page numbers and a bare sheet label (vocab_page_labels, vocab_worksheet_labels) are not titles.
-                        && !preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('page_labels') . '\b|^'
-                            . ilLearningPageAssistantVocabulary::pattern('worksheet_labels') . '$/iu', $text);
+                        // Form fields and page numbers are not titles.
+                        && !preg_match('/^\p{L}{1,14}\h*:\h*\S{0,14}$|^\S{0,14}\h*:\h*\S{0,14}$|^[\d\h\/.-]+$|^\p{L}{1,14}\.?\h*\d{1,3}$/u', $text);
                 }
             ));
             // A rotated label that comes back on three or more pages is a print mark of the booklet as well.
@@ -1219,8 +1210,8 @@ final class ilLearningPageAssistantPdf
 
     /**
      * Rule B7: a short label on a line of its own that ends in a colon ("Vorrangiges Recht:", a term of an info box)
-     * leads into the paragraph below it and is joined to it, so that term and explanation stay one block. A task label
-     * ("Aufgabe:"), a label before a list, a table, a picture or a short title line stay as they are.
+     * leads into the paragraph below it and is joined to it, so that term and explanation stay one block. A label before
+     * a list, a table, a picture or a short title line stays as it is.
      */
     private static function joinLeadLabels(array $blocks): array
     {
@@ -1234,7 +1225,6 @@ final class ilLearningPageAssistantPdf
                 && (int) ($item['heading'] ?? 0) === 0 && empty($item['solution']) && trim((string) ($item['text'] ?? '')) !== '';
             if ($plain($block) && $plain($next) && ($block['page'] ?? null) === ($next['page'] ?? null)
                 && preg_match('/^\p{Lu}[^:\n]{1,60}:$/u', $label) && preg_match_all('/\S+/u', $label) <= 5
-                && !preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\b/u', $label)
                 && preg_match('/^\h*\p{Lu}/u', (string) $next['text']) && preg_match_all('/\S+/u', (string) $next['text']) >= 6 && !preg_match('/^\h*(?:[•\-–]|\d{1,2}[.)]|[a-z]\))\h/u', (string) $next['text'])) {
                 $next['text'] = $label . ' ' . ltrim((string) $next['text']);
                 $blocks[$i + 1] = $next;
@@ -1375,7 +1365,7 @@ final class ilLearningPageAssistantPdf
         return 0.0;
     }
 
-    private static function vocabulary(array $pages): array
+    private static function documentWords(array $pages): array
     {
         $words = [];
         foreach ($pages as $page) {
@@ -1392,14 +1382,16 @@ final class ilLearningPageAssistantPdf
     }
 
     /**
-     * OCR of small text images sometimes drops umlauts. A spelling found in the document's text layer wins.
-     * The character map below only matters for languages with umlauts; for other documents it finds nothing to restore.
+     * OCR of small text images sometimes drops diacritics (umlauts, accents), in any language. A spelling found in the
+     * document's text layer wins.
      */
-    private static function restoreUmlauts(string $text, array $vocabulary): string
+    private static function restoreDiacritics(string $text, array $documentWords): string
     {
-        $plain = static fn(string $word): string => strtr($word, ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'Ä' => 'A', 'Ö' => 'O', 'Ü' => 'U']);
+        $plain = static fn(string $word): string => class_exists(Normalizer::class)
+            ? (string) preg_replace('/\p{Mn}+/u', '', (string) Normalizer::normalize($word, Normalizer::FORM_D))
+            : strtr($word, ['ä' => 'a', 'ö' => 'o', 'ü' => 'u', 'Ä' => 'A', 'Ö' => 'O', 'Ü' => 'U']);
         $spellings = [];
-        foreach (array_keys($vocabulary) as $word) {
+        foreach (array_keys($documentWords) as $word) {
             foreach (preg_split('/[^\p{L}]+/u', (string) $word, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $segment) {
                 if (mb_strlen($segment) >= 5 && $plain($segment) !== $segment) {
                     $spellings[$plain($segment)] = $segment;
@@ -1467,7 +1459,7 @@ final class ilLearningPageAssistantPdf
     /**
      * Groups lines in Poppler's reading order into paragraphs.
      */
-    private static function paragraphs(array $lines, array $vocabulary): array
+    private static function paragraphs(array $lines, array $documentWords): array
     {
         // A bullet drawn as its own text object belongs to the line beside it.
         $bullets = [];
@@ -1519,7 +1511,7 @@ final class ilLearningPageAssistantPdf
         $usualGap = $gaps ? self::weightedMedian($gaps) : 3.0;
         $paragraphs = [];
         $current = null;
-        foreach (self::splitTables(self::gridTables($merged, $vocabulary), $vocabulary) as $line) {
+        foreach (self::splitTables(self::gridTables($merged, $documentWords), $documentWords) as $line) {
             if (isset($line['rows'])) {
                 if ($current !== null) {
                     $paragraphs[] = $current;
@@ -1548,8 +1540,8 @@ final class ilLearningPageAssistantPdf
                 if (!isset($current['gap']) && !preg_match('/[.!?:…]$/u', $current['lastText'])) {
                     $allowedGap = max($allowedGap, 1.6 * max($size, $prevSize));
                 }
-                // A source reference stays together even if its lines end with a full stop.
-                $citation = preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('source_labels') . '\h*:/u', $current['text']) === 1;
+                // A source reference (a paragraph with a web address) stays together even if its lines end with a full stop.
+                $citation = preg_match('~https?://|www\.~u', $current['text'] . ' ' . self::plainLine($line)) === 1;
                 $start = $marker || !empty($line['runningTitle']) || !empty($previous['runningTitle'])
                     || abs($size - $prevSize) > 0.1 * max($size, $prevSize)
                     || $gap > $allowedGap
@@ -1572,7 +1564,7 @@ final class ilLearningPageAssistantPdf
             }
             $current['text'] = $shortEnd
                 ? $current['text'] . "\n" . $text
-                : self::joinLines($current['text'], $text, $vocabulary);
+                : self::joinLines($current['text'], $text, $documentWords);
             $current['gap'] ??= max(0.0, $line['y0'] - $current['last']['y1']);
             $current['lines']++;
             $current['x0'] = min($current['x0'], $line['x0']);
@@ -1592,7 +1584,7 @@ final class ilLearningPageAssistantPdf
      * clearly separated segments sets the columns, and the rows below it that fit these columns belong to the table.
      * Right-aligned numbers and empty cells are fine; a line that runs across columns or starts left of the table ends it.
      */
-    private static function gridTables(array $lines, array $vocabulary): array
+    private static function gridTables(array $lines, array $documentWords): array
     {
         $plain = [];
         foreach ($lines as $index => $line) {
@@ -1681,7 +1673,7 @@ final class ilLearningPageAssistantPdf
                 if ($last > 0 && ($gap < -1 || ($row[0] === '' && $gap < 0.4 * $height))) {
                     foreach ($row as $k => $text) {
                         if ($text !== '') {
-                            $rows[$last][$k] = $rows[$last][$k] === '' ? $text : self::joinLines($rows[$last][$k], $text, $vocabulary);
+                            $rows[$last][$k] = $rows[$last][$k] === '' ? $text : self::joinLines($rows[$last][$k], $text, $documentWords);
                         }
                     }
                 } else {
@@ -1726,7 +1718,7 @@ final class ilLearningPageAssistantPdf
      * Finds tables whose cells Poppler reports side by side: consecutive lines that start in two or more
      * fixed columns and overlap vertically. Text columns of an article are reported one after another and stay text.
      */
-    private static function splitTables(array $lines, array $vocabulary): array
+    private static function splitTables(array $lines, array $documentWords): array
     {
         $result = [];
         $count = count($lines);
@@ -1788,7 +1780,7 @@ final class ilLearningPageAssistantPdf
                 }
                 $cell = &$rows[$nearest]['cells'][$column];
                 $text = trim(self::lineText($line['words']));
-                $cell = $cell === '' ? $text : self::joinLines($cell, $text, $vocabulary);
+                $cell = $cell === '' ? $text : self::joinLines($cell, $text, $documentWords);
                 unset($cell);
             }
             $filled = array_filter($rows, static fn(array $row): bool => count(array_filter($row['cells'], 'strlen')) >= 2);
@@ -1806,7 +1798,7 @@ final class ilLearningPageAssistantPdf
         return $result;
     }
 
-    private static function joinLines(string $before, string $after, array $vocabulary): string
+    private static function joinLines(string $before, string $after, array $documentWords): string
     {
         // A URL wrapped after a path separator continues without a space.
         if (preg_match('~(?:https?://|www\.)\S*[/._-]$~u', $before) && preg_match('~^[\w.\~%-]+(?:/|\.\w|\h|$)~u', $after)) {
@@ -1815,15 +1807,16 @@ final class ilLearningPageAssistantPdf
         if (preg_match('/(\p{L}+)-$/u', $before, $left) && preg_match('/^(\p{Ll}[\p{L}-]*)/u', $after, $right)) {
             $stem = rtrim($right[1], '-');
             // Keep a hyphen that the document also uses elsewhere, as in "email-based".
-            foreach ([$stem, preg_replace('/(?:e|en|er|es|em|n|s)$/u', '', $stem)] as $candidate) {
-                foreach (array_keys($vocabulary) as $word) {
-                    if (str_starts_with((string) $word, mb_strtolower($left[1] . '-' . $candidate)) && mb_strlen($candidate) >= 4) {
-                        return $before . $after;
-                    }
+            foreach (array_keys($documentWords) as $word) {
+                if (str_starts_with((string) $word, mb_strtolower($left[1] . '-' . $stem)) && mb_strlen($stem) >= 4) {
+                    return $before . $after;
                 }
             }
-            // A line that goes on with a joining word such as "und" (vocab_continuation_words) continues the sentence.
-            if (preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('continuation_words') . '\b/u', $after)) {
+            // A next line that starts with a word the document uses on its own, while the joined word does not occur
+            // ("Ein-" + "und Ausgang"), goes on after a suspended hyphen.
+            $joinedWord = mb_strtolower($left[1] . $right[1]);
+            if (isset($documentWords[mb_strtolower($right[1])]) && !array_filter(array_keys($documentWords),
+                static fn($word): bool => str_starts_with((string) $word, $joinedWord))) {
                 return $before . ' ' . $after;
             }
             return mb_substr($before, 0, -1) . $after;
@@ -2002,8 +1995,7 @@ final class ilLearningPageAssistantPdf
             }
             $previous = $blocks ? $blocks[count($blocks) - 1] : null;
             if ($heading === 0 && $item['kind'] === 'paragraph' && preg_match(self::captionPattern(), $text)
-                && ($item['size'] < 0.97 * $bodySize || preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('figure_labels') . '|'
-                    . ilLearningPageAssistantVocabulary::pattern('table_labels') . ')/u', $text))
+                && ($item['size'] < 0.97 * $bodySize || preg_match('/^' . ilLearningPageAssistantLearningModule::CAPTION_LABEL . '/u', $text))
                 && $previous !== null && $previous['imageIds'] && $previous['text'] === '') {
                 // A caption printed below its figure is placed directly before it, keeping figure and task adjacent.
                 array_splice($blocks, count($blocks) - 1, 0, [['text' => $text, 'heading' => 0, 'callout' => '', 'imageIds' => []]]);
@@ -2019,11 +2011,9 @@ final class ilLearningPageAssistantPdf
 
     public static function joinWrappedLines(string $text): string
     {
-        // A line break inside a sentence is joined, unless the next line starts a list item or a byline
-        // such as "von Anna Muster" (vocab_byline_words).
+        // A line break inside a sentence is joined, unless the next line starts a list item.
         return preg_replace(
-            '/(?<=[\p{L}\p{N},“”»«]|\d:)\h*\R\h*(?!\h|(?:\d+[.)]|[a-z][.)]|[•–-]|'
-                . ilLearningPageAssistantVocabulary::pattern('byline_words') . ')\h)(?=[\p{L}\p{N}„«])/u',
+            '/(?<=[\p{L}\p{N},“”»«]|\d:)\h*\R\h*(?!\h|(?:\d+[.)]|[a-z][.)]|[•–-])\h)(?=[\p{L}\p{N}„«])/u',
             ' ',
             $text
         ) ?? $text;
@@ -2047,7 +2037,8 @@ final class ilLearningPageAssistantPdf
         $paragraphs = preg_split('/\R\h*\R/u', $block['text'], -1, PREG_SPLIT_NO_EMPTY);
         $result = [];
         foreach ($paragraphs as $paragraph) {
-            $sentences = preg_split('/(?<=[.!?])(?<!\bbzw\.)(?<!\bca\.)(?<!\bvgl\.)(?<!\bAbb\.)(?<!\bNr\.)(?<!\bz\.B\.)(?<!\bd\.h\.)(?<!\busw\.)(?<!\bspez\.)(?<!\bS\.)(?<!\bu\.a\.)\s+(?=[„“"\p{Lu}])/u', trim($paragraph), -1, PREG_SPLIT_NO_EMPTY);
+            // Sentences end at . ! ?, not after a short abbreviation ("z.B.", "Nr.", "vgl.", "e.g.") in any language.
+            $sentences = preg_split('/(?<=[.!?])(?<!\b\p{L}\.)(?<!\b\p{L}{2}\.)(?<!\b\p{L}{3}\.)(?<!\b\p{L}{4}\.)(?<!\b\p{L}\.\p{L}\.)\s+(?=[„“"\p{Lu}])/u', trim($paragraph), -1, PREG_SPLIT_NO_EMPTY);
             $chunk = '';
             foreach ($sentences as $sentence) {
                 if ($chunk !== '' && mb_strlen($chunk . ' ' . $sentence) > 650) {

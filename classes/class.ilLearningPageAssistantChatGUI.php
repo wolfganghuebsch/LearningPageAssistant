@@ -229,28 +229,43 @@ class ilLearningPageAssistantChatGUI
             $decision = $result['decision'] ?? null;
             $this->respond(200, ['decision' => in_array($decision, ['accept', 'reject', 'new_request', 'clarify'], true) ? $decision : 'clarify']);
         }
+        if ($action === 'chat_intent') {
+            // What a chat message asks for, found by the AI (chain "chat_intent") in any language: the workspace
+            // handles some wishes itself (showing or hiding the solutions, all base prompts, a graphic, confirming a
+            // suggested level); everything else goes to the assistant as a request.
+            $message = $body['message'] ?? null;
+            if (!is_string($message) || trim($message) === '' || strlen($message) > 4000) {
+                $this->respond(200, ['intent' => 'request']);
+            }
+            try {
+                $text = $this->requestModel([
+                    '_phase' => 'chat_intent',
+                    'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 200,
+                    'text' => ['format' => ['type' => 'json_object']],
+                    'instructions' => ilLearningPageAssistantChains::build('chat_intent'),
+                    'input' => json_encode(['message' => $message, 'level_suggested' => !empty($body['levelPending'])],
+                        JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
+                ], 20, false, true);
+            } catch (Throwable) {
+                // Without an answer the message is a request to the assistant.
+                $this->respond(200, ['intent' => 'request']);
+            }
+            $intent = json_decode($text, true)['intent'] ?? null;
+            $this->respond(200, ['intent' => in_array($intent, self::CHAT_INTENTS, true) ? $intent : 'request']);
+        }
         if ($action === 'editor_catalog') {
             $this->respond(200, ['elements' => ilLearningPageAssistantEditorCatalog::insertionTypes(
                 $body['contextRef'], (int) ($body['pageId'] ?? 0)
             )]);
         }
         if ($action === 'accordion_help') {
-            // Search words for the ILIAS help page about accordions in the page editor (language variable vocab_help_accordion_terms).
-            $matches = ilLearningPageAssistantHelp::find(implode(' ', ilLearningPageAssistantVocabulary::terms('help_accordion_terms')), true);
-            $titles = [];
-            foreach ($matches as $match) {
-                if (preg_match('/akkordeon|accordion/iu', $match['title'])) {
-                    $titles[] = $match['title'];
-                }
-            }
-            $this->respond(200, ['titles' => $titles]);
+            // The ILIAS help page about accordions in the page editor, found with the search words of the text
+            // "help_accordion_query" in the language of the user.
+            $matches = ilLearningPageAssistantHelp::find(ilLearningPageAssistantPlugin::content('help_accordion_query'));
+            $this->respond(200, ['titles' => array_slice(array_column($matches, 'title'), 0, 1)]);
         }
         if (in_array($action, ['open_saved_page', 'save_saved_page', 'preview_saved_page'], true)) {
             $this->savedPageCommand($action, $body);
-        }
-        if ($action === 'find_module_solutions') {
-            $pages = ilLearningPageAssistantSavedPage::findModuleSolutions($body['contextRef'], (int) ($body['pageId'] ?? 0));
-            $this->respond(200, ['pages' => $pages]);
         }
         if ($action === 'identify_page_answers') {
             $snapshot = $this->savedPageSnapshot($body, true);
@@ -264,9 +279,6 @@ class ilLearningPageAssistantChatGUI
                 'instructions' => ilLearningPageAssistantChains::build('answer_identification'),
                 'input' => json_encode([
                     'blocks' => $blocks,
-                    // The parts of the page around solutions, answers and tasks (language variable vocab_solution_context_terms).
-                    'pageContext' => ilLearningPageAssistantSavedPage::searchContext($snapshot['document'],
-                        implode(' ', ilLearningPageAssistantVocabulary::terms('solution_context_terms'))),
                 ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE),
             ], 45);
             $result = json_decode($reply, true);
@@ -293,16 +305,6 @@ class ilLearningPageAssistantChatGUI
         $reviseMode = $action === 'revise_word' || $savedRevision;
         $rebuildMode = $action === 'rebuild_word';
         $wordReview = $classifyMode || $auditMode || $reviseMode || $rebuildMode;
-        if ($action === 'audit_word') {
-            $drafts = $this->wordDrafts($body['token'] ?? null, $body['layout'] ?? null);
-            if (ilLearningPageAssistantLearningModule::hasWorksheetLayoutTable($drafts[0])) {
-                $this->respond(200, [
-                    'summary' => ilLearningPageAssistantPlugin::text('audit_layout_table_summary'),
-                    'findings' => [],
-                    'needsRebuild' => true,
-                ]);
-            }
-        }
         if ($action === 'create_module') {
             $this->createModule($body['draftToken'] ?? null);
         }
@@ -316,7 +318,7 @@ class ilLearningPageAssistantChatGUI
         if ($draftMode && (!is_int($target) || !ilLearningPageAssistantLearningModule::canCreate($target))) {
             $this->respond(403, ['error' => ilLearningPageAssistantPlugin::text('module_creation_permission_missing')]);
         }
-        $sources = $draftMode || $wordReview ? [] : ilLearningPageAssistantHelp::find($question, $explainMode);
+        $sources = $draftMode || $wordReview ? [] : ilLearningPageAssistantHelp::find($question);
         if (!$draftMode && !$explainMode && !$wordReview && $sources === []) {
             $this->respond(200, ['reply' => ilLearningPageAssistantPlugin::text('help_no_matching_excerpt'), 'sources' => []]);
         }
@@ -362,15 +364,12 @@ class ilLearningPageAssistantChatGUI
             $pageLayout = [];
             $bytes = 0;
             foreach ($drafts as $pageIndex => $draft) {
-                // Material with a source reference (article, quotation) keeps its wording when a saved page is revised.
+                // Quoted material (a box "Citation": article, letter, quotation) keeps its wording when a saved page is revised.
                 $sourceText = [];
                 if ($savedRevision) {
                     foreach ($draft['blocks'] as $blockIndex => $block) {
-                        if (!preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('source_labels') . '\h*:/u', $block['text'])) {
-                            continue;
-                        }
-                        for ($previous = $blockIndex - 1; $previous >= 0 && !$draft['blocks'][$previous]['heading']; $previous--) {
-                            $sourceText[$previous] = true;
+                        if (($block['block'] ?? '') === 'Citation') {
+                            $sourceText[$blockIndex] = true;
                         }
                     }
                 }
@@ -417,7 +416,7 @@ class ilLearningPageAssistantChatGUI
                         ...($savedRevision ? ['entfernbar' => isset($removable[$id]), 'textblock' => $block['block'] ?? '',
                             'umgestaltbar' => isset($restylable[$id])] : []),
                         ...($classifyMode && $eligible
-                            ? ['hervorhebung_moeglich' => ilLearningPageAssistantLearningModule::allowsAutomaticCallout($block, 'Information')]
+                            ? ['hervorhebung_moeglich' => ilLearningPageAssistantLearningModule::allowsAutomaticCallout($block)]
                             : []),
                         'hinweis_moeglich' => $eligible || ($auditMode && isset($block['rows'])),
                     ];
@@ -474,7 +473,7 @@ class ilLearningPageAssistantChatGUI
                 }
                 $input['ilias_hilfe'] = array_map(static fn(array $entry): array => [
                     'title' => $entry['title'], 'text' => $entry['text'],
-                ], ilLearningPageAssistantHelp::find($revision, true));
+                ], ilLearningPageAssistantHelp::find($revision));
                 if ($savedRevision) {
                     $pageLayout = ilLearningPageAssistantSavedPage::layout($saved);
                     $input['seitenaufbau'] = $pageLayout;
@@ -775,7 +774,7 @@ class ilLearningPageAssistantChatGUI
                             && self::validAiReplacement($classificationBlocks[$id]['text'], true)
                             && !preg_match('/[.!?]\s*$/u', $classificationBlocks[$id]['text']))
                         || (in_array($style, ilLearningPageAssistantLearningModule::PRIMARY_CALLOUTS, true)
-                            && ilLearningPageAssistantLearningModule::allowsAutomaticCallout($classificationBlocks[$id], $style)))) {
+                            && ilLearningPageAssistantLearningModule::allowsAutomaticCallout($classificationBlocks[$id])))) {
                     $suggestions[$id] = $style;
                 }
             }
@@ -1444,15 +1443,8 @@ class ilLearningPageAssistantChatGUI
     {
         $snapshot = $this->savedPageSnapshot($body, $action !== 'open_saved_page');
         if ($action === 'open_saved_page') {
-            $layout = clone $snapshot['document'];
-            $before = $layout->saveXML();
-            ilLearningPageAssistantLearningModule::attachTaskNumbers($layout);
-            ilLearningPageAssistantLearningModule::markArticleHeadings($layout);
-            ilLearningPageAssistantLearningModule::placeCaptionedMaterial($layout);
             $this->respond(200, ['version' => $snapshot['version'], 'draft' => $snapshot['draft'],
-                'solutionGroups' => ilLearningPageAssistantSavedPage::solutionGroups($snapshot),
                 'accordionsToClose' => ilLearningPageAssistantSavedPage::accordionsToClose($snapshot['document'])->length,
-                'layoutRepairsAvailable' => $before !== $layout->saveXML(),
                 // How far the pattern page is on the saved page: the chat names its button after the next step
                 // ("Musterseite anwenden", "Fehlende Infos ergänzen" or "Feintuning", see templateState()).
                 'templateState' => self::templateState((int) ($body['pageId'] ?? 0))]);
@@ -1511,7 +1503,7 @@ class ilLearningPageAssistantChatGUI
             $dropped['accordion'] = true;
         }
         if ($accordion) {
-            foreach ($answerGroups ?: ilLearningPageAssistantSavedPage::solutionGroups($snapshot) as $group) {
+            foreach ($answerGroups as $group) {
                 foreach ($group as $index) {
                     if (is_int($index) && $draft['blocks'][$index]['text'] === '') {
                         $accordion = false;
@@ -1577,9 +1569,8 @@ class ilLearningPageAssistantChatGUI
     {
         return is_string($text) && trim($text) !== '' && strlen($text) <= 12000
             && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F]/', $text)
-            // A heading must not contain a line break or the label of a box such as "Tipp:" (vocab_callout_labels).
-            && (!$heading || (mb_strlen($text) <= 120
-                && !preg_match('/\R|' . ilLearningPageAssistantVocabulary::pattern('callout_labels') . '\s*:/iu', $text)));
+            // A heading is one short line.
+            && (!$heading || (mb_strlen($text) <= 120 && !preg_match('/\R/u', $text)));
     }
 
     /**
@@ -1659,12 +1650,8 @@ class ilLearningPageAssistantChatGUI
     private const OPTIMIZE_DRAFT = 'xlpa_optimize_draft';
     /** Buttons whose base prompt a teacher can adapt as a personal copy; the colleague view is the same for all. */
     private const PERSONAL_BASE_BUTTONS = ['own', 'learner', 'interactive', 'block_selftest', 'block_quiz', 'block_tasks', 'block_imagemap', 'block_hints', 'block_challenge', 'block_flashcards', 'block_glossary', 'block_starter'];
-    /**
-     * Word lists (vocab_<group>) that the workspace uses to recognise chat commands it handles itself, without AI:
-     * confirming a suggested level, showing or hiding all solutions, and running all base prompts.
-     */
-    private const CHAT_VOCABULARY = ['chat_confirm_words', 'chat_solution_words', 'chat_show_words', 'chat_hide_words',
-        'chat_all_words', 'chat_all_targets', 'chat_auto_mode_words', 'chat_graphic_words', 'chat_graphic_create_words'];
+    /** The answers of the chain "chat_intent": what a chat message asks the workspace for. */
+    private const CHAT_INTENTS = ['confirm', 'solutions_show', 'solutions_hide', 'optimize_all', 'graphic', 'request'];
 
     /** How each building block is written as page blocks; the building block prompt says what goes in. */
     private const FORMATTED_BLOCKS = ['block_selftest', 'block_quiz', 'block_tasks', 'block_hints', 'block_challenge', 'block_flashcards', 'block_glossary', 'block_starter', 'block_checklist'];
@@ -1679,7 +1666,6 @@ class ilLearningPageAssistantChatGUI
         return $prompt;
     }
     private const OWN_PROMPT = 'xlpa_own_prompt';
-    private const OWN_PROMPT_LIMIT = 2000;
 
     /**
      * Optimizes a saved page as a whole: the AI returns the complete page as blocks, the plugin checks and repairs
@@ -1922,8 +1908,6 @@ class ilLearningPageAssistantChatGUI
         // The base perspectives and the automatic mode add no tips, self-tests or questions; that is what building blocks are for.
         if ($chain || in_array($perspective, ['own', 'colleague', 'learner'], true)) {
             [$blocks] = ilLearningPageAssistantOptimizer::onlyPageContent($blocks, $elements, $fillMissing, $requireTask);
-            $blocks = ilLearningPageAssistantOptimizer::plainListEntries($blocks, $elements);
-            $blocks = ilLearningPageAssistantOptimizer::deduplicateProposedTasks($blocks, $elements);
         }
         // What may never change is enforced before missing parts are put back.
         [$blocks, $guardNotes] = ilLearningPageAssistantOptimizer::guard($blocks, $elements);
@@ -1933,73 +1917,16 @@ class ilLearningPageAssistantChatGUI
             ? ilLearningPageAssistantOptimizer::untouched($blocks, $elements)
             : ilLearningPageAssistantOptimizer::issues($blocks, $elements);
         [$blocks, $notes] = ilLearningPageAssistantOptimizer::repair($blocks, $elements, $issues, in_array($perspective ?? '', self::FORMATTED_BLOCKS, true));
-        // A self-test stands behind the tasks and solutions of its section.
-        if (in_array($perspective, ['block_quiz', 'block_selftest'], true)) {
-            $blocks = ilLearningPageAssistantOptimizer::placeSelfTests($blocks, $elements);
-        }
-        // The additional task stands at the end of the page, before flashcards and glossary.
-        if ($perspective === 'block_challenge') {
-            $blocks = ilLearningPageAssistantOptimizer::placeChallenge($blocks, $elements);
-        }
         // Putting back what a building block's run rewrote is expected, not worth a note.
         $notes = in_array($perspective ?? '', self::FORMATTED_BLOCKS, true) ? $guardNotes : array_merge($guardNotes, $notes);
-        // A building block only adds; the headings of the page stay as they are.
-        if (!in_array($perspective ?? '', self::FORMATTED_BLOCKS, true)) {
-            $blocks = ilLearningPageAssistantOptimizer::headings($blocks, $elements, $snapshot['draft']['title']);
-        }
-        if ($fillMissing || $requireTask) {
-            $blocks = ilLearningPageAssistantOptimizer::removeRedundantTaskPlaceholders($blocks, $elements);
-        }
-        if ($requireTask) {
-            $blocks = ilLearningPageAssistantOptimizer::ensureWorksheetTask(
-                $blocks,
-                $elements,
-                ilLearningPageAssistantPlugin::pageText('worksheet_task_heading'),
-                ilLearningPageAssistantPlugin::pageText('worksheet_materials_heading')
-            );
-        }
         $summary = ilLearningPageAssistantOptimizer::summary($blocks, $elements);
-        $groupQuotations = $requireTask || $perspective === 'learner';
-        if (!$summary && !$groupQuotations) {
+        if (!$summary) {
             $this->respond(200, ['changed' => false, 'proposed' => true, 'ideas' => $ideas]);
         }
         try {
             $xml = ilLearningPageAssistantOptimizer::build($base, $elements, $blocks);
-            // Only "Musterseite anwenden" (the named school prompt "Arbeitsblatt nach Musterseite gliedern") changes the
-            // form of the page beyond what the AI proposed: the parts of each task into one task box and labelled
-            // paragraphs ("Merke: …") into the box of their function, as on the pattern page. Every other optimization
-            // keeps the form the AI gave, so the page keeps its one situation and its own outline.
-            if ($requireTask) {
-                $grouping = new DOMDocument();
-                if ($grouping->loadXML($xml, LIBXML_NONET)) {
-                    $grouped = ilLearningPageAssistantOptimizer::groupTaskBoxes($grouping);
-                    $labelled = ilLearningPageAssistantOptimizer::labelBoxes($grouping);
-                    if ($grouped > 0 || $labelled > 0) {
-                        $xml = (string) $grouping->saveXML($grouping->documentElement);
-                    }
-                    if ($grouped > 0) {
-                        $summary[] = ilLearningPageAssistantPlugin::text('opt_tasks_grouped', $grouped);
-                    }
-                    if ($labelled > 0) {
-                        $summary[] = ilLearningPageAssistantPlugin::text('opt_boxes_labelled', $labelled);
-                    }
-                }
-            }
             // The solution part at the bottom of the page was not shown to the AI: it comes back unchanged.
             $xml = self::restoreSolutionPart($xml, $solutionPart);
-            if ($groupQuotations) {
-                $document = new DOMDocument();
-                if ($document->loadXML($xml, LIBXML_NONET) && ilLearningPageAssistantOptimizer::groupIntroducedQuotations(
-                    $document,
-                    array_map('trim', explode('|', ilLearningPageAssistantPlugin::content('quote_group_intro_terms')))
-                )) {
-                    $xml = $document->saveXML($document->documentElement);
-                    $summary[] = ilLearningPageAssistantPlugin::text('opt_group_quotations');
-                }
-            }
-            if (!$summary) {
-                $this->respond(200, ['changed' => false, 'proposed' => true, 'ideas' => $ideas]);
-            }
             $html = ilLearningPageAssistantSavedPage::renderDraft($target, $pageId, $snapshot['draft']['title'], $xml);
         } catch (Throwable $error) {
             ilLearningPageAssistantLog::error('LearningPageAssistant optimize_page: ' . $error::class . ' ' . $error->getMessage());
@@ -2181,17 +2108,11 @@ class ilLearningPageAssistantChatGUI
             }
         }
         foreach ((new DOMXPath($document))->query('//PageContent[Tabs]') ?: [] as $content) {
-            $captions = [];
-            foreach ($content->getElementsByTagName('TabCaption') as $caption) {
-                $captions[] = trim($caption->textContent);
+            // An accordion counts as a solution if its sections bear the plugin's own solution caption.
+            $tabs = $content->getElementsByTagName('Tabs')->item(0);
+            if ($tabs instanceof DOMElement && ilLearningPageAssistantOptimizer::solutionAccordion($tabs)) {
+                $targets[spl_object_id($content)] = $content;
             }
-            // An accordion counts as a solution if its sections are solutions, answers or sample answers.
-            if (!$captions || array_filter($captions, static fn(string $caption): bool
-                => !preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '|'
-                    . ilLearningPageAssistantVocabulary::pattern('answer_labels') . ')\b/iu', $caption))) {
-                continue;
-            }
-            $targets[spl_object_id($content)] = $content;
         }
         foreach ($targets as $content) {
             $active = $content->getAttribute('Enabled') !== 'False';
@@ -2661,13 +2582,12 @@ class ilLearningPageAssistantChatGUI
         return (string) $document->saveXML($document->documentElement);
     }
 
-    /** Whether a heading opens the solution part: "Lösungen" or another word of page_plan_solution_words alone. */
+    /** Whether a heading opens the solution part: the heading the plugin gives it (page_plan_solution_heading). */
     private static function isSolutionHeading(string $text): bool
     {
-        $text = mb_strtolower(trim((string) preg_replace('/[\s:]+$/u', '', $text)));
-        $words = array_map(static fn(string $word): string => mb_strtolower(trim($word)),
-            explode('|', ilLearningPageAssistantPlugin::content('page_plan_solution_words')));
-        return $text === mb_strtolower(ilLearningPageAssistantPlugin::pageText('page_plan_solution_heading')) || in_array($text, $words, true);
+        // The heading the plugin gives the solution part, in any language of the prompt sets.
+        return in_array(mb_strtolower(trim((string) preg_replace('/[\s:]+$/u', '', $text))),
+            ilLearningPageAssistantPlugin::ownTexts('page_plan_solution_heading'), true);
     }
 
     /** A paragraph of the solution part (heading or text) as a page element of its own. */
@@ -3678,7 +3598,7 @@ class ilLearningPageAssistantChatGUI
 
     /**
      * Lists the interactive parts of the saved page or removes the chosen ones as a draft; nothing is saved here.
-     * Works without the AI: the parts are recognised by their form.
+     * The parts are found by their form; which building block made them, the AI says (see interactiveGroups()).
      */
     private function interactiveCommand(string $action, array $body): never
     {
@@ -3689,7 +3609,7 @@ class ilLearningPageAssistantChatGUI
             $source = new DOMDocument();
             $source->loadXML($this->storedDraft($body, $snapshot)['xml'], LIBXML_NONET);
         }
-        $groups = self::interactiveGroups($source);
+        $groups = $this->interactiveGroups($source);
         if ($action === 'interactive_list') {
             $this->respond(200, ['groups' => array_map(static fn(array $group): array => [
                 'id' => $group['id'], 'label' => $group['label'], 'preselect' => !$group['solution'], 'block' => $group['block'],
@@ -3735,63 +3655,92 @@ class ilLearningPageAssistantChatGUI
         $this->respond(200, ['changed' => true, 'token' => $token, 'html' => $html, 'summary' => $summary]);
     }
 
+    /** Building blocks the AI may name for each kind of part (chain "block_recognition"). */
+    private const RECOGNISABLE_BLOCKS = [
+        'section' => ['block_selftest', 'block_flashcards', 'block_glossary'],
+        'box' => ['block_challenge', 'block_starter'],
+        'accordion' => ['block_hints'],
+    ];
+
     /**
-     * Interactive parts as they were added: a heading "Selbsttest: …", "Lernkarten" or "Glossar" with the questions and
-     * accordions below it, single ILIAS questions and accordions, a starter box, a "Kann-Liste" with its table and an
-     * additional task with its accordion. Accordions that only hold solutions are marked.
-     * Each group names the building block it came from ('block', see BLOCKS in workspace.js), or null for parts that
-     * no building block makes (a plain accordion, a solution), so that the building block list can tick what is on the page.
+     * Interactive parts of a page: a heading with the questions and accordions below it, single ILIAS questions and
+     * accordions, the "Kann-Liste" (its heading page_checklist_title and its table) and boxes that may be a building
+     * block (an extension box with the accordion below it, the first task box after the first heading). The parts are
+     * found by their form, in any language; accordions with the plugin's own solution caption are solutions. Which
+     * building block made a part ('block', see BLOCKS in workspace.js; null for parts no building block makes), the AI
+     * says (chain "block_recognition"); its answer is kept for the page as it is, so that listing and removing agree.
      */
-    private static function interactiveGroups(DOMDocument $document): array
+    private function interactiveGroups(DOMDocument $document): array
     {
         global $DIC;
-        $groups = [];
-        $open = null;
-        $index = -1;
         $short = static fn(string $text): string => mb_strimwidth($text, 0, 70, '…');
+        $items = [];
+        $index = -1;
+        $firstHeading = null;
         foreach ($document->documentElement->childNodes as $node) {
             if (!$node instanceof DOMElement) {
                 continue;
             }
             $index++;
             $child = $node->tagName === 'PageContent' ? $node->firstElementChild : null;
-            $text = trim(preg_replace('/\s+/u', ' ', $child?->textContent ?? '') ?? '');
-            if ($child?->tagName === 'Paragraph' && preg_match('/^Headline[23]$/', $child->getAttribute('Characteristic'))
-                && preg_match('/^(?:Selbsttest|Lernkarten|Glossar|Quiz|Wiederholung)\b/iu', $text, $match)) {
-                // A self-test is a quiz when it holds ILIAS questions (decided below); flashcards and glossary by their heading.
-                $block = match (mb_strtolower($match[0])) {
-                    'lernkarten' => 'block_flashcards',
-                    'glossar' => 'block_glossary',
-                    default => 'block_selftest',
-                };
-                $groups[] = ['label' => $short($text), 'indexes' => [$index], 'solution' => false, 'parts' => 0, 'block' => $block];
-                $open = array_key_last($groups);
+            $items[] = ['index' => $index, 'tag' => (string) $child?->tagName, 'node' => $child,
+                'style' => (string) $child?->getAttribute('Characteristic'),
+                'text' => trim(preg_replace('/\s+/u', ' ', $child?->textContent ?? '') ?? '')];
+            if ($firstHeading === null && $child?->tagName === 'Paragraph' && str_starts_with($child->getAttribute('Characteristic'), 'Headline')) {
+                $firstHeading = $index;
+            }
+        }
+        $interactive = static fn(array $item): bool => in_array($item['tag'], ['Tabs', 'Question'], true);
+        $groups = [];
+        $count = count($items);
+        for ($i = 0; $i < $count; $i++) {
+            $item = $items[$i];
+            $next = $items[$i + 1] ?? null;
+            // The "Kann-Liste": the plugin's own heading and the table below it.
+            if ($item['tag'] === 'Paragraph' && $item['style'] === 'Headline2'
+                && $item['text'] === trim(ilLearningPageAssistantPlugin::pageText('page_checklist_title'))) {
+                $indexes = [$item['index']];
+                if ($next !== null && $next['tag'] === 'Table') {
+                    $indexes[] = $next['index'];
+                    $i++;
+                }
+                $groups[] = ['kind' => 'checklist', 'label' => $short($item['text']), 'indexes' => $indexes, 'solution' => false,
+                    'parts' => 1, 'block' => 'block_checklist', 'text' => $item['text'], 'question' => false];
                 continue;
             }
-            // The "Kann-Liste": its heading (page_checklist_title) and the table below it.
-            if ($child?->tagName === 'Paragraph' && $child->getAttribute('Characteristic') === 'Headline2'
-                && $text === trim(ilLearningPageAssistantPlugin::pageText('page_checklist_title'))) {
-                $groups[] = ['label' => $short($text), 'indexes' => [$index], 'solution' => false, 'parts' => 1, 'block' => 'block_checklist'];
-                $open = array_key_last($groups);
+            // A heading with the questions and accordions right below it.
+            if ($item['tag'] === 'Paragraph' && preg_match('/^Headline[23]$/', $item['style']) && $next !== null && $interactive($next)) {
+                $indexes = [$item['index']];
+                $parts = 0;
+                $question = false;
+                $texts = [$item['text']];
+                while (isset($items[$i + 1]) && $interactive($items[$i + 1]) && !$this->solutionTabs($items[$i + 1])) {
+                    $i++;
+                    $indexes[] = $items[$i]['index'];
+                    $parts++;
+                    $question = $question || $items[$i]['tag'] === 'Question';
+                    $texts[] = mb_substr($items[$i]['text'], 0, 200);
+                }
+                if ($parts > 0) {
+                    $groups[] = ['kind' => 'section', 'label' => $short($item['text']), 'indexes' => $indexes, 'solution' => false,
+                        'parts' => $parts, 'block' => null, 'text' => implode(' | ', $texts), 'question' => $question];
+                    continue;
+                }
+            }
+            // An extension box with the accordion below it, or the first task box right after the first heading.
+            if ($item['tag'] === 'Section' && (($item['style'] === 'Additional' && $next !== null && $next['tag'] === 'Tabs')
+                || ($item['style'] === 'Interaction' && $firstHeading !== null && $item['index'] === $firstHeading + 1))) {
+                $indexes = [$item['index']];
+                if ($item['style'] === 'Additional') {
+                    $indexes[] = $next['index'];
+                    $i++;
+                }
+                $groups[] = ['kind' => 'box', 'label' => $short($item['text']), 'indexes' => $indexes, 'solution' => false,
+                    'parts' => 1, 'block' => null, 'text' => mb_substr($item['text'], 0, 300), 'question' => false];
                 continue;
             }
-            if ($child?->tagName === 'Table' && $open !== null && $groups[$open]['block'] === 'block_checklist') {
-                $groups[$open]['indexes'][] = $index;
-                $open = null;
-                continue;
-            }
-            // The additional task for fast learners (see Optimizer::placeChallenge); its accordion joins it below.
-            if (in_array($child?->tagName, ['Paragraph', 'Section'], true) && preg_match('/^Zusatzaufgabe\b/iu', $text)) {
-                $groups[] = ['label' => ilLearningPageAssistantPlugin::text('ws_interactive_challenge', $short($text)),
-                    'indexes' => [$index], 'solution' => false, 'parts' => 1, 'block' => 'block_challenge'];
-                $open = array_key_last($groups);
-                continue;
-            }
-            $label = null;
-            $solution = false;
-            $block = null;
-            if ($child?->tagName === 'Question') {
-                $id = (int) preg_replace('/^il__qst_/', '', $child->getAttribute('QRef'));
+            if ($item['tag'] === 'Question') {
+                $id = (int) preg_replace('/^il__qst_/', '', $item['node']->getAttribute('QRef'));
                 $title = '';
                 $type = '';
                 try {
@@ -3801,87 +3750,135 @@ class ilLearningPageAssistantChatGUI
                     $type = is_array($row) ? (string) $row['type_tag'] : '';
                 } catch (Throwable) {
                 }
-                $label = ilLearningPageAssistantPlugin::text('ws_interactive_question', $short($title !== '' ? $title : (string) $id));
                 // A question of its own is a picture question or one of the page's tasks turned into a question.
-                $block = $type === 'assImagemapQuestion' ? 'block_imagemap' : 'block_tasks';
-            } elseif ($child?->tagName === 'Tabs') {
+                $groups[] = ['kind' => 'question', 'label' => ilLearningPageAssistantPlugin::text('ws_interactive_question',
+                    $short($title !== '' ? $title : (string) $id)), 'indexes' => [$item['index']], 'solution' => false, 'parts' => 1,
+                    'block' => $type === 'assImagemapQuestion' ? 'block_imagemap' : 'block_tasks', 'text' => '', 'question' => true];
+                continue;
+            }
+            if ($item['tag'] === 'Tabs') {
                 $captions = [];
-                foreach ($child->getElementsByTagName('TabCaption') as $caption) {
+                foreach ($item['node']->getElementsByTagName('TabCaption') as $caption) {
                     $captions[] = trim($caption->textContent);
                 }
-                // An accordion whose sections are all labelled as solutions (vocab_solution_labels) or as hints (vocab_hint_labels).
-                $solution = $captions !== []
-                    && count(preg_grep('/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu', $captions)) === count($captions);
-                $hints = $captions !== []
-                    && count(preg_grep('/^' . ilLearningPageAssistantVocabulary::pattern('hint_labels') . '\b/iu', $captions)) === count($captions);
-                $key = $solution ? 'ws_interactive_solution' : ($hints ? 'ws_interactive_hints' : 'ws_interactive_accordion');
-                $block = $hints ? 'block_hints' : null;
-                $label = ilLearningPageAssistantPlugin::text($key, $short($captions[0] ?? ''), count($captions));
-            } elseif ($child?->tagName === 'Section' && $child->getAttribute('Characteristic') === 'Interaction' && preg_match('/^Einstieg\b/iu', $text)) {
-                $groups[] = ['label' => ilLearningPageAssistantPlugin::text('ws_interactive_starter', $short($text)), 'indexes' => [$index], 'solution' => false, 'parts' => 1, 'block' => 'block_starter'];
-                $open = null;
-                continue;
-            }
-            if ($label === null) {
-                $open = null;
-                continue;
-            }
-            if ($open !== null && $groups[$open]['block'] !== 'block_checklist'
-                && (!$solution || $groups[$open]['block'] === 'block_challenge')) {
-                $groups[$open]['indexes'][] = $index;
-                $groups[$open]['parts']++;
-                // A self-test made of ILIAS questions is the quiz building block.
-                if ($child->tagName === 'Question' && $groups[$open]['block'] === 'block_selftest') {
-                    $groups[$open]['block'] = 'block_quiz';
-                }
-                // The additional task has one accordion (its expectation); what follows stands on its own.
-                if ($groups[$open]['block'] === 'block_challenge') {
-                    $open = null;
-                }
-                continue;
-            }
-            $groups[] = ['label' => $label, 'indexes' => [$index], 'solution' => $solution, 'parts' => 1, 'block' => $block];
-            $open = null;
-        }
-        // The solution of the additional task in the solution part ("Zu: Zusatzaufgabe …", page_plan_solution_for) goes
-        // with it: its heading and what follows up to the next heading.
-        foreach ($groups as &$group) {
-            if ($group['block'] !== 'block_challenge') {
-                continue;
-            }
-            $prefix = preg_quote(trim(sprintf(ilLearningPageAssistantPlugin::pageText('page_plan_solution_for'), '')), '/');
-            $position = -1;
-            $inside = false;
-            foreach ($document->documentElement->childNodes as $node) {
-                if (!$node instanceof DOMElement) {
-                    continue;
-                }
-                $position++;
-                $child = $node->tagName === 'PageContent' ? $node->firstElementChild : null;
-                $heading = $child?->tagName === 'Paragraph' && preg_match('/^Headline\d$/', $child->getAttribute('Characteristic'));
-                if ($heading) {
-                    $inside = preg_match('/^' . $prefix . '\h*Zusatzaufgabe\b/iu', trim($child->textContent)) === 1;
-                }
-                if ($inside && !in_array($position, $group['indexes'], true)) {
-                    $group['indexes'][] = $position;
-                }
+                $solution = $this->solutionTabs($item);
+                $groups[] = ['kind' => $solution ? 'solution' : 'accordion', 'label' => '', 'captions' => $captions,
+                    'indexes' => [$item['index']], 'solution' => $solution, 'parts' => 1, 'block' => null,
+                    'text' => implode(' | ', array_slice($captions, 0, 6)), 'question' => false];
             }
         }
-        unset($group);
+        // Which building block made each part: the AI decides by the content, in any language.
+        $blocks = $this->recogniseBlocks($groups);
         foreach ($groups as $number => &$group) {
             $group['id'] = 'g' . $number;
-            // A heading alone (the questions were removed by hand) is no building block any more.
-            if ($group['parts'] === 0) {
-                $group['block'] = null;
+            if (isset(self::RECOGNISABLE_BLOCKS[$group['kind']])) {
+                $group['block'] = $blocks[$group['id']] ?? null;
             }
-            // The "Kann-Liste" and the additional task are one building block each; their table or accordion is no extra part.
-            if (!in_array($group['block'], ['block_checklist', 'block_challenge'], true)
-                && ($group['parts'] > 1 || ($group['parts'] === 1 && count($group['indexes']) > 1))) {
+            // A self-test made of ILIAS questions is the quiz building block.
+            if ($group['block'] === 'block_selftest' && $group['question']) {
+                $group['block'] = 'block_quiz';
+            }
+            if ($group['kind'] === 'accordion' || $group['kind'] === 'solution') {
+                $key = $group['solution'] ? 'ws_interactive_solution' : ($group['block'] === 'block_hints' ? 'ws_interactive_hints' : 'ws_interactive_accordion');
+                $group['label'] = ilLearningPageAssistantPlugin::text($key, $short($group['captions'][0] ?? ''), count($group['captions']));
+            }
+            if ($group['kind'] === 'box') {
+                $group['label'] = match ($group['block']) {
+                    'block_challenge' => ilLearningPageAssistantPlugin::text('ws_interactive_challenge', $group['label']),
+                    'block_starter' => ilLearningPageAssistantPlugin::text('ws_interactive_starter', $group['label']),
+                    default => $group['label'],
+                };
+            }
+            if ($group['kind'] === 'section' && $group['parts'] > 1) {
                 $group['label'] = ilLearningPageAssistantPlugin::text('ws_interactive_group', $group['label'], $group['parts']);
             }
         }
         unset($group);
-        return $groups;
+        // A box that no building block made is an ordinary part of the page.
+        $groups = array_values(array_filter($groups, static fn(array $group): bool => $group['kind'] !== 'box' || $group['block'] !== null));
+        // The solution of the additional task in the solution part (a heading "page_plan_solution_for" with the
+        // beginning of the task) goes with it: its heading and what follows up to the next heading.
+        $prefix = mb_strtolower(trim(sprintf(ilLearningPageAssistantPlugin::pageText('page_plan_solution_for'), '')));
+        $key = static fn(string $text): string => mb_substr(mb_strtolower((string) preg_replace('/[^\p{L}\p{N}]+/u', '', $text)), 0, 15);
+        foreach ($groups as $number => &$group) {
+            $group['id'] = 'g' . $number;
+            if ($group['block'] !== 'block_challenge' || $prefix === '') {
+                continue;
+            }
+            $start = $key($group['text']);
+            $inside = false;
+            foreach ($items as $item) {
+                if ($item['tag'] === 'Paragraph' && preg_match('/^Headline\d$/', $item['style'])) {
+                    $text = mb_strtolower($item['text']);
+                    $inside = $start !== '' && str_starts_with($text, $prefix) && $key(mb_substr($text, mb_strlen($prefix))) !== ''
+                        && str_starts_with($start, $key(mb_substr($text, mb_strlen($prefix))));
+                }
+                if ($inside && !in_array($item['index'], $group['indexes'], true)) {
+                    $group['indexes'][] = $item['index'];
+                }
+            }
+        }
+        unset($group);
+        return array_map(static function (array $group): array {
+            unset($group['kind'], $group['captions'], $group['text'], $group['question']);
+            return $group;
+        }, $groups);
+    }
+
+    /** Whether an accordion holds solutions: all its sections bear the plugin's own solution caption. */
+    private function solutionTabs(array $item): bool
+    {
+        return $item['tag'] === 'Tabs' && $item['node'] instanceof DOMElement
+            && ilLearningPageAssistantOptimizer::solutionAccordion($item['node']);
+    }
+
+    /**
+     * The building block of each part that may be one, by the AI (chain "block_recognition"). The answer is kept in the
+     * session for the same parts, so that the list and the removal of the parts see the same building blocks.
+     *
+     * @return array<string, string> id of the part => building block
+     */
+    private function recogniseBlocks(array $groups): array
+    {
+        $parts = [];
+        foreach ($groups as $number => $group) {
+            if (isset(self::RECOGNISABLE_BLOCKS[$group['kind']])) {
+                $parts[] = ['id' => 'g' . $number, 'kind' => $group['kind'], 'text' => $group['text'],
+                    'blocks' => self::RECOGNISABLE_BLOCKS[$group['kind']]];
+            }
+        }
+        if ($parts === []) {
+            return [];
+        }
+        $input = json_encode(['parts' => $parts], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+        $cache = ilSession::get('xlpa_block_recognition');
+        $cache = is_array($cache) ? $cache : [];
+        $hash = hash('sha256', $input);
+        if (!isset($cache[$hash])) {
+            try {
+                $reply = $this->requestModel([
+                    '_phase' => 'block_recognition',
+                    'model' => ilLearningPageAssistantPlugin::aiModel(), 'store' => false, 'max_output_tokens' => 600,
+                    'text' => ['format' => ['type' => 'json_object']],
+                    'instructions' => ilLearningPageAssistantChains::build('block_recognition'),
+                    'input' => $input,
+                ], 30, false, true);
+            } catch (Throwable) {
+                // Without an answer nothing is ticked; the building blocks can still be added.
+                return [];
+            }
+            $answer = json_decode($reply, true);
+            $blocks = [];
+            foreach ($parts as $part) {
+                $block = is_array($answer['blocks'] ?? null) ? ($answer['blocks'][$part['id']] ?? null) : null;
+                if (is_string($block) && in_array($block, $part['blocks'], true)) {
+                    $blocks[$part['id']] = $block;
+                }
+            }
+            $cache = array_slice([$hash => $blocks] + $cache, 0, 20, true);
+            ilSession::set('xlpa_block_recognition', $cache);
+        }
+        return $cache[$hash];
     }
 
     private function saveOptimized(array $body): never
@@ -3935,7 +3932,7 @@ class ilLearningPageAssistantChatGUI
     {
         try {
             $title = ilLMObject::_lookupTitle($pageId);
-            if (!ilLearningPageAssistantOptimizer::printLabel($title, true) && !ilLearningPageAssistantOptimizer::footerLine($title)) {
+            if (!ilLearningPageAssistantOptimizer::printLabel($title, true)) {
                 return [$xml, ''];
             }
             $document = new DOMDocument();
@@ -4431,20 +4428,6 @@ class ilLearningPageAssistantChatGUI
                 'imageIds' => $imageIds,
             ];
         }
-        // Heading check: print labels and file names at the top or as headings are left out.
-        $top = true;
-        $checked = [];
-        foreach ($blocks as $block) {
-            if ($block['text'] !== '' && !isset($block['rows']) && ($top || $block['heading'] > 0)
-                && ilLearningPageAssistantOptimizer::printLabel($block['text'], $top) && !$block['imageIds']) {
-                continue;
-            }
-            if (!$block['heading'] && preg_match_all('/\S+/u', $block['text']) >= 6 || isset($block['rows'])) {
-                $top = false;
-            }
-            $checked[] = $block;
-        }
-        $blocks = $pdfCleanup ? $checked : ilLearningPageAssistantOptimizer::deduplicateImportedTasks($checked);
         // Import balance: whatever the cleanup dropped from the read document is put back.
         $restored = [];
         if ($sourceBlocks) {
@@ -4496,51 +4479,8 @@ class ilLearningPageAssistantChatGUI
                 }
             }
         }
-        // A numbered run of entries that ask nothing of the learner is a list, not a series of work orders:
-        // short entries without a sentence end ("1. Erstes Verfahren, kurz benannt …") or statements that address
-        // nobody ("1. The delivery arrived two days late.").
-        // A text asks something if it ends with a question mark or addresses the reader: a word of vocab_address_words
-        // ("Sie", "du") or a word starting with one of vocab_address_word_stems ("dein…", "eur…"). Case-sensitive on purpose.
-        $address = '/\?\s*$|\b(?:' . ilLearningPageAssistantVocabulary::pattern('address_words') . '|'
-            . ilLearningPageAssistantVocabulary::pattern('address_word_stems') . '\w*)\b/u';
-        $asks = static fn(string $text): bool => preg_match($address, $text) === 1;
-        $count = count($blocks);
-        for ($i = 0; $i < $count; $i++) {
-            $run = [];
-            $expected = null;
-            for ($j = $i; $j < $count; $j++) {
-                $text = preg_replace('/^\h*[•▪◦–*-]\h*/u', '', trim((string) $blocks[$j]['text'])) ?? '';
-                if (isset($blocks[$j]['rows']) || $blocks[$j]['heading'] > 0 || $blocks[$j]['imageIds'] || !empty($blocks[$j]['solution'])
-                    || !preg_match('/^(\d{1,2})[.)]\h+\S/u', $text, $number) || ($expected !== null && (int) $number[1] !== $expected)
-                    || $asks($text) || preg_match_all('/\S+/u', $text) > 25 || str_contains($text, "\n")) {
-                    break;
-                }
-                $run[$j] = $text;
-                $expected = (int) $number[1] + 1;
-            }
-            $short = array_filter($run, static fn(string $text): bool => !preg_match('/[.!?:]$/u', $text) && preg_match_all('/\S+/u', $text) <= 14);
-            if (count($run) >= 3 || (count($run) >= 2 && count($short) === count($run))) {
-                foreach ($run as $j => $text) {
-                    $blocks[$j]['text'] = $text;
-                    $blocks[$j]['callout'] = '';
-                    $blocks[$j]['listItem'] = true;
-                }
-                $i = array_key_last($run);
-            }
-        }
         // An answer line with a tick box ("[ ] Betriebe mit mehr als 20") that the PDF broke over several short
         // paragraphs is joined again: the short pieces after it are the rest of its line.
-        // A section title the PDF ran into the first law reference ("Grundsatz § 1 Abs. 2 XYZG: …") becomes a heading again.
-        $split = [];
-        foreach ($blocks as $block) {
-            if (!isset($block['rows']) && $block['heading'] === 0 && !$block['imageIds']
-                && preg_match('/^((?:\p{Lu}[\p{L}()\-]*\h){1,4})(§{1,2}\h*\d+[a-z]?(?:\h+Abs\.\h*\d+)?(?:\h+(?:Satz|Nr\.)\h*\d+)?\h+\p{L}{2,12}:.*)$/su', trim((string) $block['text']), $parts)) {
-                $split[] = ['text' => trim($parts[1]), 'heading' => 2, 'callout' => '', 'imageIds' => []];
-                $block['text'] = trim($parts[2]);
-            }
-            $split[] = $block;
-        }
-        $blocks = $split;
         $joined = [];
         $continued = false;
         foreach ($blocks as $block) {
@@ -4617,21 +4557,6 @@ class ilLearningPageAssistantChatGUI
             }
         }
         unset($block);
-        // A numbered work order is a task block, whatever the cleanup made of it.
-        foreach ($blocks as &$block) {
-            if (!isset($block['rows']) && $block['heading'] === 0 && ($block['callout'] ?? '') === '' && empty($block['solution']) && empty($block['solutionText']) && empty($block['listItem']) && empty($block['asOriginal'])
-                && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?\d{1,2}[a-z]?[.)]\h+\S/u', $block['text'])) {
-                $block['callout'] = 'Interaction';
-            }
-        }
-        unset($block);
-        foreach ($blocks as &$block) {
-            if ($block['heading'] > 0) {
-                $block['heading'] = 1;
-                break;
-            }
-        }
-        unset($block);
         // Images that the proposal left out are kept at the end instead of being lost.
         $missing = array_values(array_diff(array_unique($expectedImages), array_keys($usedImages)));
         if ($missing) {
@@ -4640,21 +4565,10 @@ class ilLearningPageAssistantChatGUI
         if (!array_filter($blocks, static fn(array $block): bool => $block['text'] !== '')) {
             return null;
         }
-        // If the model boxed most of the page, only numbered work orders keep their task block.
-        $textBlocks = array_filter($blocks, static fn(array $block): bool => $block['text'] !== '' && !$block['heading']);
-        $boxed = array_filter($textBlocks, static fn(array $block): bool => ($block['callout'] ?? '') !== '');
-        if ($pdfCleanup && count($textBlocks) >= 4 && count($boxed) > 0.6 * count($textBlocks)) {
-            foreach ($blocks as &$block) {
-                if (($block['callout'] ?? '') !== '' && ($block['callout'] !== 'Interaction' || !preg_match('/^\d{1,2}[.)]\h/u', $block['text']))) {
-                    $block['callout'] = '';
-                }
-            }
-            unset($block);
-        }
         $title = is_string($result['title'] ?? null) && self::validAiReplacement(trim($result['title']), true)
             && !ilLearningPageAssistantOptimizer::printLabel(trim($result['title']))
             ? trim($result['title'])
-            : (array_values(array_filter($blocks, static fn(array $block): bool => $block['heading'] > 0))[0]['text'] ?? 'Lernseite');
+            : (array_values(array_filter($blocks, static fn(array $block): bool => $block['heading'] > 0))[0]['text'] ?? ilLearningPageAssistantPlugin::pageText('page_fallback_title'));
         return ['title' => $title, 'text' => implode("\n", array_column($blocks, 'text')), 'blocks' => $blocks, 'restored' => $restored];
     }
 
@@ -4847,9 +4761,6 @@ class ilLearningPageAssistantChatGUI
             'learnerChat' => ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') === '1',
             // Whether the chat offers a rating of each result (run history of the administration).
             'trace' => ilLearningPageAssistantTrace::enabled(),
-            // Word lists for the chat commands that the workspace handles without AI (see CHAT_VOCABULARY).
-            'vocab' => array_combine(self::CHAT_VOCABULARY, array_map(
-                static fn(string $group): array => ilLearningPageAssistantVocabulary::terms($group), self::CHAT_VOCABULARY)),
         ];
         $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
         $styleLinks = implode("\n", array_map(static fn(string $href): string => '<link rel="stylesheet" href="' . $escape($href) . '">', $styles));

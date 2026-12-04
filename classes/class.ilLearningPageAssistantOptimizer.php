@@ -11,6 +11,12 @@ final class ilLearningPageAssistantOptimizer
 {
     private const MAX_BLOCKS = 200;
 
+    /**
+     * The word an older task number may stand after ("Aufgabe 3.", "Task 3)", "Exercice 3."), in any language: one
+     * capitalised word. Pages made since rule T5 have no task numbers; the loss check still finds them on older pages.
+     */
+    public const TASK_WORD = '(?:\p{Lu}\p{Ll}{1,14}\h*)?';
+
     /** Top-level elements of a page in reading order, keyed by id (p:0, p:1, …). */
     public static function elements(DOMDocument $document): array
     {
@@ -141,8 +147,10 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
-     * Running heads and footers of a printed sheet: a bare page number, or a line that is mostly a publisher's contact
-     * data (web address, e-mail, phone, fax). A source reference with a title and authors is not one.
+     * Running heads and footers of a printed sheet, by their form in any language: a bare page number ("2", "2/3",
+     * "Seite 2 von 3"), a head line of parts set apart by dashes or bars with an empty field at the end ("Fach – Thema –
+     * Datum:"), or a line that is mostly contact data (web or e-mail addresses and phone numbers). A source reference
+     * with a title and authors is not one. Used by the loss check: such a line may go.
      */
     public static function footerLine(string $text): bool
     {
@@ -150,35 +158,18 @@ final class ilLearningPageAssistantOptimizer
         if ($text === '' || mb_strlen($text) > 200) {
             return false;
         }
-        // A bare page number such as "Seite 2 von 3" (vocab_page_labels, vocab_page_of_words).
-        if (preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('page_labels') . '\h*)?\d{1,3}(?:\h*(?:\/|'
-            . ilLearningPageAssistantVocabulary::pattern('page_of_words') . ')\h*\d{1,3})?$/iu', $text)) {
+        if (preg_match('/^(?:\p{L}{1,10}\.?\h*)?\d{1,3}(?:\h*(?:\/|\p{L}{1,4})\h*\d{1,3})?$/u', $text)) {
             return true;
         }
-        // A worksheet's head line, which a scan repeats on every page: parts set apart by dashes or bars and an empty field at the end ("Fach – Thema – Datum:").
         if (preg_match('/[:：]\h*_*\h*$/u', $text) && (preg_match_all('/\h[–—|]\h/u', $text) >= 2 || str_contains($text, ' | '))
             && preg_match_all('/\S+/u', $text) <= 12) {
             return true;
         }
-        // ... or the cells of such a head line run together: only names in capitals (subject, topic) and an empty
-        // field at the end ("Fach Thema Unterthema Datum:"), no sentence.
-        if (preg_match('/^(.+?)\h+\p{Lu}\p{Ll}{2,10}\h*:\h*_*\h*$/u', $text, $head)) {
-            $words = preg_split('/\h+/u', trim($head[1])) ?: [];
-            // Small words that may join names in such a head line (vocab_title_small_words), and joining signs.
-            $joiners = [...ilLearningPageAssistantVocabulary::terms('title_small_words'), '&', '–', '-', '|'];
-            $names = array_filter($words, static fn(string $word): bool
-                => preg_match('/^\p{Lu}/u', $word) === 1 || in_array($word, $joiners, true));
-            if (count($words) >= 3 && count($words) <= 10 && count($names) === count($words)) {
-                return true;
-            }
-        }
-
-        // Contact data: web or e-mail addresses and phone or fax labels (vocab_phone_labels).
-        $phone = str_replace('~', '\~', ilLearningPageAssistantVocabulary::pattern('phone_labels'));
-        if (!preg_match('~(?:https?://|www\.)\S+|\S+@\S+\.\w+|\b' . $phone . '\b~iu', $text)) {
+        if (!preg_match('~(?:https?://|www\.)\S+|\S+@\S+\.\w+|\+?\d[\d\s/().-]{6,}\d~u', $text)) {
             return false;
         }
-        $rest = preg_replace(['~(?:https?://|www\.)\S+~iu', '~\S+@\S+~u', '~\b' . $phone . '\b\.?:?~iu', '~[\d\s/+().:-]{4,}~u', '~[/|•·]+~u'], ' ', $text) ?? $text;
+        $rest = preg_replace(['~(?:https?://|www\.)\S+~iu', '~\S+@\S+~u', '~[\d\s/+().:-]{4,}~u', '~[/|•·]+~u'], ' ', $text) ?? $text;
+        // What is left besides addresses and numbers: a few labels ("Tel.", "Fax"), not a sentence.
         return preg_match_all('/\p{L}{2,}/u', $rest) <= 4;
     }
 
@@ -538,7 +529,7 @@ final class ilLearningPageAssistantOptimizer
                 foreach ($blocks as $index => $block) {
                     $ids = self::coveredIds($block, $elements);
                     // A question that took over a task stands where the task stood.
-                    if ($block['type'] === 'question' && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)
+                    if ($block['type'] === 'question' && preg_match('/^\h*' . self::TASK_WORD . '(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)
                         && isset($taskIds[$match[1]])) {
                         $ids = [$taskIds[$match[1]]];
                     }
@@ -599,167 +590,6 @@ final class ilLearningPageAssistantOptimizer
         return $ids;
     }
 
-    /**
-     * The heading check: print labels and file names are removed even if the proposal kept them, and the page
-     * gets exactly one main heading at its start.
-     */
-    public static function headings(array $blocks, array $elements, string $pageName = ''): array
-    {
-        $result = [];
-        $content = false;
-        $pageTitle = self::compact($pageName);
-        $previousHeading = $pageTitle;
-        // If the page name already serves as the title, the content keeps its heading levels.
-        $named = false;
-        foreach ($blocks as $block) {
-            $heading = $block['type'] === 'heading' ? $block['text']
-                : ($block['type'] === 'keep' && $elements[$block['id']]['heading'] > 0 ? $elements[$block['id']]['text'] : null);
-            $headingKey = $heading === null ? '' : self::compact($heading);
-            // The page name already serves as the title, even when a paragraph precedes its duplicate.
-            if ($headingKey !== '' && ($headingKey === $pageTitle || $headingKey === $previousHeading)) {
-                $named = $named || $headingKey === $pageTitle;
-                continue;
-            }
-            $text = $block['type'] === 'keep' ? $elements[$block['id']]['text'] : ($block['text'] ?? '');
-            $suspect = $block['type'] === 'keep' ? !empty($elements[$block['id']]['suspect'])
-                : in_array($block['type'], ['heading', 'text'], true) && self::printLabel($text, !$content);
-            if ($suspect && ($block['type'] !== 'text' || mb_strlen($text) <= 80)) {
-                continue;
-            }
-            $previousHeading = $heading !== null ? self::compact($heading) : ($block['type'] === 'text' && trim($text) === '' ? $previousHeading : '');
-            if ($block['type'] !== 'heading' && !($block['type'] === 'keep' && $elements[$block['id']]['heading'] > 0)) {
-                $content = $content || preg_match_all('/\S+/u', $text) >= 6 || $block['type'] !== 'text';
-            }
-            $result[] = $block;
-        }
-        foreach ($named ? [] : $result as $index => $block) {
-            $level = $block['type'] === 'heading' ? $block['level']
-                : ($block['type'] === 'keep' ? $elements[$block['id']]['heading'] : 0);
-            if ($level === 0) {
-                continue;
-            }
-            if ($level !== 1) {
-                // The first heading becomes the main heading of the page.
-                $result[$index] = ['type' => 'heading', 'level' => 1,
-                    'text' => $block['type'] === 'heading' ? $block['text'] : self::plain($elements[$block['id']]['text'])];
-            }
-            break;
-        }
-        return $result;
-    }
-
-    public static function removeRedundantTaskPlaceholders(array $blocks, array $elements): array
-    {
-        $tasks = [];
-        foreach ($blocks as $index => $block) {
-            $element = $block['type'] === 'keep' ? $elements[$block['id']] : $block;
-            if (($element['style'] ?? '') === 'Interaction') {
-                $text = preg_replace('/\A[\s\p{Z}]+|[\s\p{Z}]+\z/u', '', $element['text'] ?? '') ?? '';
-                if (!in_array($text, ['', '…', '...'], true)) {
-                    $tasks[$index] = true;
-                } elseif ($block['type'] !== 'keep' || ($element['kind'] ?? '') === 'text') {
-                    $tasks[$index] = false;
-                } else {
-                    $section = $element['node']->firstElementChild;
-                    if ($section?->tagName === 'Section' && (new DOMXPath($section->ownerDocument))
-                        ->query('./PageContent/*[not(self::Paragraph)]', $section)->length === 0) {
-                        $tasks[$index] = false;
-                    }
-                }
-            }
-        }
-        foreach ($tasks as $index => $hasText) {
-            if (!$hasText && (($tasks[$index - 1] ?? false) || ($tasks[$index + 1] ?? false))) {
-                unset($blocks[$index]);
-            }
-        }
-        return array_values($blocks);
-    }
-
-    public static function ensureWorksheetTask(array $blocks, array $elements, string $taskHeading, string $materialsHeading): array
-    {
-        $taskPosition = null;
-        $materialPosition = null;
-        $firstTable = null;
-        foreach ($blocks as $index => $block) {
-            $element = $block['type'] === 'keep' ? $elements[$block['id']] : $block;
-            $heading = (int) ($element['heading'] ?? ($block['type'] === 'heading' ? $block['level'] : 0));
-            $text = trim($element['text'] ?? '');
-            if (($element['style'] ?? '') === 'Interaction') {
-                if ($block['type'] === 'text' && in_array($text, ['', '…', '...'], true)) {
-                    $blocks[$index]['text'] = "\u{00A0}";
-                }
-                return $blocks;
-            }
-            if ($heading > 0) {
-                $key = self::compact($text);
-                if ($key === self::compact($taskHeading)) {
-                    $taskPosition = $index;
-                } elseif ($key === self::compact($materialsHeading)) {
-                    $materialPosition ??= $index;
-                }
-            }
-            if (($element['kind'] ?? '') === 'table') {
-                $firstTable ??= $index;
-            }
-        }
-        $blank = ['type' => 'text', 'style' => 'Interaction', 'text' => "\u{00A0}"];
-        if ($taskPosition !== null) {
-            array_splice($blocks, $taskPosition + 1, 0, [$blank]);
-        } else {
-            array_splice($blocks, $materialPosition ?? $firstTable ?? count($blocks), 0, [
-                ['type' => 'heading', 'level' => 2, 'text' => $taskHeading],
-                $blank,
-            ]);
-        }
-        return $blocks;
-    }
-
-    public static function groupIntroducedQuotations(DOMDocument $document, array $speechTerms): int
-    {
-        $root = $document->documentElement;
-        if ($root === null) {
-            return 0;
-        }
-        $groups = 0;
-        foreach (iterator_to_array($root->childNodes) as $intro) {
-            $paragraph = $intro instanceof DOMElement ? $intro->firstElementChild : null;
-            if ($paragraph?->tagName !== 'Paragraph' || $paragraph->getAttribute('Characteristic') !== 'Standard') {
-                continue;
-            }
-            $text = mb_strtolower(trim($paragraph->textContent));
-            if (!str_ends_with($text, ':') || !array_filter($speechTerms, static fn(string $term): bool => $term !== '' && str_contains($text, $term))) {
-                continue;
-            }
-            $entries = [];
-            $next = $intro->nextElementSibling;
-            while ($next?->firstElementChild?->tagName === 'MediaObject') {
-                $next = $next->nextElementSibling;
-            }
-            while ($next?->firstElementChild?->tagName === 'Paragraph') {
-                $candidate = $next->firstElementChild;
-                $line = trim($candidate->textContent);
-                if ($candidate->getAttribute('Characteristic') !== 'Standard' || $line === ''
-                    || mb_strlen($line) > 400 || str_ends_with($line, ':') || preg_match('/^\d+[.)]\h/u', $line)) {
-                    break;
-                }
-                $entries[] = $next;
-                $next = $next->nextElementSibling;
-            }
-            $section = $next?->firstElementChild;
-            if (!$entries || $section?->tagName !== 'Section' || $section->getAttribute('Characteristic') !== 'Citation') {
-                continue;
-            }
-            $root->insertBefore($next, $entries[0]);
-            $firstChild = $section->firstChild;
-            foreach ($entries as $entry) {
-                $section->insertBefore($entry, $firstChild);
-            }
-            $groups++;
-        }
-        return $groups;
-    }
-
     /** Builds the page XML from the blocks; kept elements are copied unchanged. */
     public static function build(DOMDocument $base, array $elements, array $blocks): string
     {
@@ -785,11 +615,9 @@ final class ilLearningPageAssistantOptimizer
         $openBox = null;
         $openStyle = '';
         foreach ($blocks as $block) {
-            // A new numbered task opens a box of its own, so that two tasks do not run together.
-            // Every task is a box of its own (T4); only sub-tasks, answer lines and writing lines join the task before them.
-            if ($block['type'] !== 'text' || $block['style'] === '' || $block['style'] !== $openStyle
-                || preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?\d+[a-z]?[.)]\h/iu', ltrim($block['text']))
-                || ($block['style'] === 'Interaction' && !preg_match('/^\h*[a-z]\)\h|(?:…|\.{3})\s*$|_{4,}/u', $block['text']))) {
+            // Every task block of the AI is a box of its own (Interaction); other text blocks of the same style in a row
+            // share one box.
+            if ($block['type'] !== 'text' || $block['style'] === '' || $block['style'] !== $openStyle || $block['style'] === 'Interaction') {
                 $openBox = null;
                 $openStyle = '';
             }
@@ -904,282 +732,6 @@ final class ilLearningPageAssistantOptimizer
                 $changed = true;
             }
         } while ($changed);
-    }
-
-    /**
-     * Puts the parts of one task into one task box (Section "Interaction"), without AI: sub-tasks ("c) …"), the material
-     * lines that follow a sub-task (e.g. "2/3 1/4 3/5 1/2"), and tips ("Tipp: …", word list vocab_hint_labels) that stand
-     * loose before or after a task box of the same task are moved into it; a task box that only continues the
-     * sub-tasks of the box before it ("b) …", "2. …") is merged into that box. Sub-tasks are lettered ("a)") or
-     * numbered ("1.", "1)"). Tip accordions (all captions start with a word of vocab_hint_labels, e.g. "Tipp 1") go
-     * into the box with their sub-task. A box or paragraph that is only a short label ("Aufgaben:") joins the task box
-     * right after it. Headings, other boxes, tables, media and other accordions end a task.
-     * Returns how many parts were moved.
-     */
-    public static function groupTaskBoxes(DOMDocument $document): int
-    {
-        $root = $document->documentElement;
-        $paragraphOf = static function (DOMNode $node): ?DOMElement {
-            $child = $node instanceof DOMElement && $node->tagName === 'PageContent' ? $node->firstElementChild : null;
-            return $child?->tagName === 'Paragraph' ? $child : null;
-        };
-        $taskBoxOf = static function (DOMNode $node): ?DOMElement {
-            $child = $node instanceof DOMElement && $node->tagName === 'PageContent' ? $node->firstElementChild : null;
-            return $child?->tagName === 'Section' && $child->getAttribute('Characteristic') === 'Interaction' ? $child : null;
-        };
-        $text = static fn(DOMElement $element): string => trim(preg_replace('/\s+/u', ' ', $element->textContent) ?? '');
-        // Numbered lines ("1.", "2)") are sub-tasks only below a task heading ("Aufgabe 1: …", vocab_task_labels):
-        // elsewhere they may be tasks of their own, each with its own box.
-        $underTask = false;
-        $subTask = static function (string $line) use (&$underTask): bool {
-            return (bool) preg_match('/^[a-z]\)\h/u', $line) || ($underTask && preg_match('/^\d{1,2}[.)]\h/u', $line));
-        };
-        // The marker of a sub-task ("b)", "2."), with which an answer to it would start too.
-        $marker = static fn(string $line): ?string => preg_match('/^([a-z]\)|\d{1,2}[.)])\h/u', $line, $match) ? $match[1] : null;
-        $isFirstMarker = static fn(string $line): bool => (bool) preg_match('/^(?:a\)|1[.)])\h/u', $line);
-        $tip = static fn(string $line): bool => (bool) preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('hint_labels') . ')\b/iu', $line);
-        $taskHeading = '/^' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\b/iu';
-        // A short label that introduces what follows ("Aufgaben:").
-        $label = static fn(string $line): bool => $line !== '' && mb_strlen($line) <= 40 && str_ends_with($line, ':');
-        // A tip accordion: every caption starts with a tip word ("Tipp 1", "Tipp 2").
-        $tipAccordion = static function (DOMNode $node) use ($tip, $text): bool {
-            $tabs = $node instanceof DOMElement && $node->tagName === 'PageContent' ? $node->firstElementChild : null;
-            if ($tabs?->tagName !== 'Tabs') {
-                return false;
-            }
-            $captions = $tabs->getElementsByTagName('TabCaption');
-            if ($captions->length === 0) {
-                return false;
-            }
-            foreach ($captions as $caption) {
-                if (!$tip($text($caption))) {
-                    return false;
-                }
-            }
-            return true;
-        };
-        // The text lines of a box, in order.
-        $lines = static function (DOMElement $box) use ($text): array {
-            $result = [];
-            foreach ($box->childNodes as $part) {
-                $paragraph = $part instanceof DOMElement ? $part->firstElementChild : null;
-                if ($paragraph?->tagName === 'Paragraph' && $text($paragraph) !== '') {
-                    $result[] = $text($paragraph);
-                }
-            }
-            return $result;
-        };
-        // A material line: short, and mostly numbers, fractions and signs, or a list of short items without a sentence end.
-        $material = static fn(string $line): bool => $line !== '' && mb_strlen($line) <= 120
-            && (preg_match('/^[\p{N}\s\/,.;:+\-–=×·÷()%<>≤≥|]+$/u', $line) || (!preg_match('/[.!?]$/u', $line) && preg_match('/\p{N}/u', $line)
-                && mb_strlen($line) <= 60));
-        // A box that continues the sub-tasks of the one before ("b) …", "2. …"), not one that starts a task ("a)", "1.").
-        $boxStartsWithSubTask = static function (DOMElement $box) use ($lines, $subTask, $isFirstMarker): bool {
-            $first = $lines($box)[0] ?? '';
-            return $subTask($first) && !$isFirstMarker($first);
-        };
-        // A box that starts a task with its first sub-task ("a) …", "1. …").
-        $boxStartsTask = static function (DOMElement $box) use ($lines, $subTask, $isFirstMarker): bool {
-            $first = $lines($box)[0] ?? '';
-            return $subTask($first) && $isFirstMarker($first);
-        };
-        // A box that holds nothing but a label ("Aufgaben:").
-        $labelBox = static function (DOMElement $box) use ($lines, $label): bool {
-            $all = $lines($box);
-            return count($all) === 1 && $label($all[0]) && $box->getElementsByTagName('Tabs')->length === 0;
-        };
-
-        $moved = 0;
-        $box = null;        // the task box the following loose parts belong to
-        $pending = [];      // loose sub-tasks (with their material) before a task box
-        $lastWasBox = false;      // the node before belongs to the task box
-        $endsWithColon = false;   // the last line of the task box introduces something ("… an:")
-        $afterSubTask = false;
-        foreach (iterator_to_array($root->childNodes) as $node) {
-            if (!$node instanceof DOMElement) {
-                continue;
-            }
-            $paragraph = $paragraphOf($node);
-            $line = $paragraph !== null ? $text($paragraph) : '';
-            $isHeading = $paragraph !== null && str_starts_with($paragraph->getAttribute('Characteristic'), 'Headline');
-            if ($isHeading) {
-                $underTask = preg_match($taskHeading, $line) === 1;
-            }
-            $taskBox = $taskBoxOf($node);
-            // A loose label ("Aufgaben:") right before a box that starts a task goes into that box.
-            if ($taskBox === null && $paragraph !== null && !$isHeading && $label($line)
-                && ($nextBox = $taskBoxOf($node->nextElementSibling ?? $document->createElement('x'))) !== null && $boxStartsTask($nextBox)) {
-                $nextBox->insertBefore($node, $nextBox->firstChild);
-                $moved++;
-                continue;
-            }
-            // Tips for the sub-task before them go into its box.
-            if ($taskBox === null && $box !== null && $lastWasBox && $tipAccordion($node)) {
-                $box->appendChild($node);
-                $moved++;
-                continue;
-            }
-            if ($taskBox !== null) {
-                if ($box !== null && ($boxStartsWithSubTask($taskBox) || ($labelBox($box) && $boxStartsTask($taskBox)))) {
-                    // The box continues the sub-tasks of the box before it: one task, one box.
-                    foreach (iterator_to_array($taskBox->childNodes) as $part) {
-                        $box->appendChild($part);
-                    }
-                    $root->removeChild($node);
-                    $moved++;
-                } else {
-                    if ($pending && $boxStartsWithSubTask($taskBox)) {
-                        // Loose sub-tasks right before the box belong at its start.
-                        $first = $taskBox->firstChild;
-                        foreach ($pending as $part) {
-                            $taskBox->insertBefore($part, $first);
-                            $moved++;
-                        }
-                    }
-                    $box = $taskBox;
-                }
-                $pending = [];
-                // Material may follow the box when its last line is a sub-task (e.g. "c) Ordnet die folgenden Brüche …").
-                $afterSubTask = false;
-                $endsWithColon = false;
-                foreach ($box->childNodes as $part) {
-                    $last = $part instanceof DOMElement ? $part->firstElementChild : null;
-                    if ($last?->tagName === 'Paragraph' && $text($last) !== '') {
-                        $afterSubTask = $subTask($text($last)) || str_ends_with($text($last), ':');
-                        $endsWithColon = str_ends_with($text($last), ':');
-                    }
-                }
-                $lastWasBox = true;
-                continue;
-            }
-            $loose = $paragraph !== null && !$isHeading && $line !== ''
-                && ($subTask($line) || $tip($line) || ($afterSubTask && $material($line))
-                    // A short label such as "Brüche:" right after a task introduces its material.
-                    || ($box !== null && $lastWasBox && mb_strlen($line) <= 40 && str_ends_with($line, ':')
-                        && ($next = $paragraphOf($node->nextElementSibling ?? $document->createElement('x'))) !== null && $material($text($next))));
-            // A sub-task whose marker the box already has is an answer to it (worksheets with answers), not a new sub-task.
-            if ($loose && $box !== null && ($mark = $marker($line)) !== null
-                && preg_match('/(?<![\p{L}\p{N}])' . preg_quote($mark, '/') . '\h/u', implode("\n", $lines($box)))) {
-                $loose = false;
-            }
-            if ($loose && $box !== null) {
-                $box->appendChild($node);
-                $moved++;
-                $afterSubTask = $subTask($line) || ($afterSubTask && $material($line)) || str_ends_with($line, ':');
-                $endsWithColon = str_ends_with($line, ':');
-                $lastWasBox = true;
-                continue;
-            }
-            if ($loose && $subTask($line) || ($pending && $loose)) {
-                $pending[] = $node;
-                $afterSubTask = true;
-                $lastWasBox = false;
-                continue;
-            }
-            if ($paragraph !== null && $line === '') {
-                continue;
-            }
-            // Anything else ends the task.
-            $box = null;
-            $pending = [];
-            $afterSubTask = false;
-            $lastWasBox = false;
-        }
-        return $moved;
-    }
-
-    /**
-     * Which standard box a paragraph with a label belongs in, by word list (language variables vocab_<group>):
-     * "Merke: …" is a rule, "Achtung: …" a warning, "Beispiel: …" an example, "Zusammenfassung: …" a wrap-up,
-     * "Zusatzaufgabe …: …" an extension task and "Exkurs: …" or "Wusstest du? …" background knowledge.
-     */
-    private const LABEL_BOXES = [
-        'mnemonic_labels' => 'Mnemonic',
-        'attention_labels' => 'Attention',
-        'example_labels' => 'Example',
-        'summary_labels' => 'Confirmation',
-        'extension_labels' => 'Additional',
-        'excursus_labels' => 'Excursus',
-    ];
-
-    /** Longest paragraph that is put into a box because of its label; longer text is a section, not a box. */
-    private const LABEL_BOX_MAX_LENGTH = 400;
-
-    /**
-     * Puts paragraphs that start with a label into the standard box of their function, without AI (see LABEL_BOXES):
-     * the box has its own colour or symbol in the content style, so the page shows at a glance what is a rule, a
-     * warning or an extra. A label alone on its line ("Merke:") takes the next paragraph along. Paragraphs with the
-     * same box in a row share one box. A task box whose text starts with an extension label becomes an extension box.
-     * Paragraphs inside boxes, tables and accordions stay where they are, and so does the solution part of the page.
-     * Returns how many paragraphs or boxes were changed.
-     */
-    public static function labelBoxes(DOMDocument $document): int
-    {
-        $root = $document->documentElement;
-        $text = static fn(DOMElement $element): string => trim(preg_replace('/\s+/u', ' ', $element->textContent) ?? '');
-        // The box of a line, or null: the label, up to 30 further characters without a sentence end, then ":" or "?".
-        $boxOf = static function (string $line): ?string {
-            foreach (self::LABEL_BOXES as $group => $box) {
-                if (preg_match('/^' . ilLearningPageAssistantVocabulary::pattern($group) . '\b[^:?.!\n]{0,30}[:?]/iu', $line)) {
-                    return $box;
-                }
-            }
-            return null;
-        };
-        $solutions = '/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu';
-
-        $changed = 0;
-        $open = null;   // the box the paragraph before was put into, which a following one with the same box joins
-        $take = null;   // the box for the paragraph after a label that stands alone on its line
-        foreach (iterator_to_array($root->childNodes) as $node) {
-            if (!$node instanceof DOMElement || $node->tagName !== 'PageContent') {
-                continue;
-            }
-            $child = $node->firstElementChild;
-            $style = $child?->getAttribute('Characteristic') ?? '';
-            if ($child?->tagName === 'Paragraph' && $style === 'Headline1' && preg_match($solutions, $text($child))) {
-                // The solution part keeps its form.
-                break;
-            }
-            if ($child?->tagName === 'Section' && $style === 'Interaction') {
-                // An extension task that the AI or an older version put into a task box gets the extension box.
-                $first = $child->getElementsByTagName('Paragraph')->item(0);
-                if ($first !== null && $boxOf($text($first)) === 'Additional') {
-                    $child->setAttribute('Characteristic', 'Additional');
-                    $changed++;
-                }
-                $open = $take = null;
-                continue;
-            }
-            if ($child?->tagName !== 'Paragraph' || !in_array($style, ['', 'Standard'], true)) {
-                $open = $take = null;
-                continue;
-            }
-            $line = $text($child);
-            if ($line === '') {
-                continue;
-            }
-            $box = $take ?? $boxOf($line);
-            $take = null;
-            if ($box === null || mb_strlen($line) > self::LABEL_BOX_MAX_LENGTH) {
-                $open = null;
-                continue;
-            }
-            if ($open === null || $open->getAttribute('Characteristic') !== $box) {
-                // A new box in place of the paragraph; the paragraph moves into it.
-                $content = $document->createElement('PageContent');
-                $open = $content->appendChild($document->createElement('Section'));
-                $open->setAttribute('Characteristic', $box);
-                $root->insertBefore($content, $node);
-            }
-            $open->appendChild($node);
-            $changed++;
-            if (preg_match('/[:?]$/u', $line) && mb_strlen($line) <= 40) {
-                // "Merke:" alone: the rule itself is the next paragraph.
-                $take = $box;
-            }
-        }
-        return $changed;
     }
 
     /**
@@ -1307,60 +859,12 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
-     * What the AI may never change, enforced by the plugin: numbered tasks keep their numbers and appear only once,
-     * and the text of materials (M1, M2, …: articles, sources, data) stays word for word; only its look may change.
-     * Returns the blocks and short notes about every correction.
+     * What the AI may never change, enforced by the plugin: the text of materials (M1, M2, …: articles, sources, data)
+     * stays word for word; only its look may change. Returns the blocks and short notes about every correction.
      */
     public static function guard(array $blocks, array $elements): array
     {
         $notes = [];
-        $taskPattern = '/^(\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?)(\d{1,2}[a-z]?)([.)]\h+)(\S.*)$/u';
-        $key = static fn(string $rest): string => self::compact(mb_substr(self::plain($rest), 0, 40));
-        // Numbers of the saved tasks, found by the beginning of their wording.
-        $numbers = [];
-        foreach ($elements as $element) {
-            foreach ($element['kind'] === 'text' ? preg_split('/\R/u', $element['text']) ?: [] : [] as $line) {
-                if (preg_match($taskPattern, $line, $task) && mb_strlen($key($task[4])) >= 10) {
-                    $numbers[$key($task[4])] ??= $task[2];
-                }
-            }
-        }
-        // Tasks the page keeps unchanged; new text must not repeat them.
-        $seen = [];
-        foreach (self::usedIds($blocks) as $id => $true) {
-            foreach (preg_split('/\R/u', $elements[$id]['text']) ?: [] as $line) {
-                if (preg_match($taskPattern, $line, $task)) {
-                    $seen[$key($task[4])] = true;
-                }
-            }
-        }
-        foreach ($blocks as $index => &$block) {
-            if ($block['type'] !== 'text') {
-                continue;
-            }
-            $lines = [];
-            foreach (preg_split('/\R/u', $block['text']) ?: [] as $line) {
-                if (preg_match($taskPattern, $line, $task) && mb_strlen($key($task[4])) >= 10) {
-                    $taskKey = $key($task[4]);
-                    if (isset($seen[$taskKey])) {
-                        $notes[] = ilLearningPageAssistantPlugin::text('opt_task_duplicate', $numbers[$taskKey] ?? $task[2]);
-                        continue;
-                    }
-                    $seen[$taskKey] = true;
-                    if (isset($numbers[$taskKey]) && $numbers[$taskKey] !== $task[2]) {
-                        $notes[] = ilLearningPageAssistantPlugin::text('opt_task_number', $numbers[$taskKey]);
-                        $line = $task[1] . $numbers[$taskKey] . $task[3] . $task[4];
-                    }
-                }
-                $lines[] = $line;
-            }
-            $block['text'] = trim(implode("\n", $lines));
-            if ($block['text'] === '') {
-                unset($blocks[$index]);
-            }
-        }
-        unset($block);
-        $blocks = array_values($blocks);
         // Materials: from a line "M1 …" up to the next heading, task, question or transition.
         $protected = [];
         $inMaterial = false;
@@ -1373,7 +877,7 @@ final class ilLearningPageAssistantOptimizer
             }
             // A sub-heading inside the material (the title of an article) belongs to it; a section heading ends it.
             if (($element['heading'] > 0 && $element['heading'] < 3) || in_array($element['kind'], ['question', 'accordion'], true)
-                || $element['style'] === 'Block' || ($element['kind'] === 'text' && preg_match($taskPattern, $first))) {
+                || in_array($element['style'], ['Block', 'Interaction'], true)) {
                 $inMaterial = false;
                 continue;
             }
@@ -1534,7 +1038,7 @@ final class ilLearningPageAssistantOptimizer
         // Every other block adds questions of its own; a task number in front would make it look like the task itself.
         if ($perspective !== 'block_tasks') {
             foreach ($blocks as &$block) {
-                if ($block['type'] === 'question' && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.):]\h+/u', $block['question'], $match)
+                if ($block['type'] === 'question' && preg_match('/^\h*' . self::TASK_WORD . '(\d{1,2}[a-z]?)[.):]\h+/u', $block['question'], $match)
                     && isset($pageTasks[$match[1]])) {
                     $block['question'] = mb_substr($block['question'], mb_strlen($match[0]));
                 }
@@ -1546,17 +1050,18 @@ final class ilLearningPageAssistantOptimizer
                 return true;
             }
             if ($block['type'] === 'heading') {
-                // "Selbsttest:" alone, without a topic, is an empty heading.
-                return $block['level'] >= 3 && preg_match('/^Selbsttest\b\h*:?\h*[^\s:]/iu', $block['text']) === 1;
+                // The heading of an added part (level 3); a label alone ("…:") is an empty heading.
+                return $block['level'] >= 3 && preg_match('/[^\s:]\s*$/u', $block['text']) === 1;
             }
             if ($block['type'] !== 'text') {
                 return false;
             }
+            // The starter is a task box, the additional task an extension box (see their format prompts).
             if ($perspective === 'block_starter') {
-                return preg_match('/^Einstieg\b/iu', $block['text']) === 1;
+                return $block['style'] === 'Interaction';
             }
             if ($perspective === 'block_challenge') {
-                return preg_match('/^Zusatzaufgabe\b/iu', $block['text']) === 1;
+                return $block['style'] === 'Additional';
             }
             if ($perspective === 'block_tasks') {
                 $text = self::compact($block['text']);
@@ -1567,140 +1072,11 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
-     * The additional task for fast learners and its expectation accordion go to the end of the page; only
-     * flashcards and glossary (new or kept) stay behind them.
-     */
-    public static function placeChallenge(array $blocks, array $elements): array
-    {
-        $moved = [];
-        $rest = [];
-        foreach ($blocks as $index => $block) {
-            $previous = $blocks[$index - 1] ?? null;
-            if (($block['type'] === 'text' && preg_match('/^Zusatzaufgabe\b/iu', (string) $block['text']))
-                || ($block['type'] === 'accordion' && $previous !== null && $previous['type'] === 'text'
-                    && preg_match('/^Zusatzaufgabe\b/iu', (string) $previous['text']))) {
-                $moved[] = $block;
-                continue;
-            }
-            $rest[] = $block;
-        }
-        if (!$moved) {
-            return $blocks;
-        }
-        $isTail = static function (array $block) use ($elements): bool {
-            $title = $block['type'] === 'accordion' ? (string) $block['title']
-                : ($block['type'] === 'keep' ? (string) ($elements[$block['id']]['text'] ?? '') : '');
-            return in_array($block['type'], ['accordion', 'keep'], true) && preg_match('/^\h*(?:Lernkarten|Glossar)\b/iu', $title) === 1;
-        };
-        $position = count($rest);
-        while ($position > 0 && $isTail($rest[$position - 1])) {
-            $position--;
-        }
-        array_splice($rest, $position, 0, $moved);
-        return $rest;
-    }
-
-    /**
-     * An entry of a numbered list ("2. Zweites Verfahren, kurz benannt") is no box of its own: a list
-     * cut into single highlighted blocks reads as unrelated notes. Such a block goes back to the original paragraph
-     * when the page has it word for word, otherwise it stays as plain text.
-     */
-    public static function plainListEntries(array $blocks, array $elements): array
-    {
-        $byText = [];
-        foreach ($elements as $id => $element) {
-            $byText[trim(preg_replace('/\s+/u', ' ', (string) $element['text']) ?? '')] ??= $id;
-        }
-        $used = [];
-        foreach ($blocks as $block) {
-            if ($block['type'] === 'keep') {
-                $used[$block['id']] = true;
-            }
-        }
-        foreach ($blocks as $index => $block) {
-            $text = trim(preg_replace('/\s+/u', ' ', (string) ($block['text'] ?? '')) ?? '');
-            if ($block['type'] !== 'text' || ($block['style'] ?? '') === '' || ($block['style'] ?? '') === 'Block'
-                || !preg_match('/^\d{1,2}[.)]\h+\S/u', $text) || preg_match('/[.!?:]$/u', $text) || preg_match_all('/\S+/u', $text) > 14) {
-                continue;
-            }
-            $id = $byText[$text] ?? null;
-            if ($id !== null && !isset($used[$id])) {
-                $blocks[$index] = ['type' => 'keep', 'id' => $id];
-                $used[$id] = true;
-            } else {
-                $blocks[$index]['style'] = '';
-            }
-        }
-        return $blocks;
-    }
-
-    /**
      * The base perspectives (own, colleague, learner, automatic mode) restructure the page; tips, self-tests and
      * other interactive additions are the building blocks' work. New questions go, and so does a new accordion
      * whose content is not taken from the page (an accordion holding an existing solution stays), together with
      * a heading that only announced what was removed.
      */
-    public static function overviewNotes(array $blocks): array
-    {
-        foreach ($blocks as $block) {
-            if (($block['callout'] ?? $block['style'] ?? '') === 'Information'
-                && preg_match('/^\h*' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '\h*:\h*\S/imu', $block['text'] ?? '') === 1) {
-                return [];
-            }
-        }
-        return [ilLearningPageAssistantPlugin::content('optimization_learning_objective_missing')];
-    }
-
-    public static function deduplicateImportedTasks(array $blocks): array
-    {
-        $seen = [];
-        return array_values(array_filter($blocks, static function (array $block) use (&$seen): bool {
-            if (($block['callout'] ?? '') !== 'Interaction' || !empty($block['imageIds'])) {
-                return true;
-            }
-            $key = self::taskTextKey($block['text']);
-            // A short label such as "Aufgaben:" introduces each task anew; it is no repeated task.
-            if (mb_strlen($key) <= 40 && str_ends_with($key, ':')) {
-                return true;
-            }
-            if (isset($seen[$key])) {
-                return false;
-            }
-            $seen[$key] = true;
-            return true;
-        }));
-    }
-
-    public static function deduplicateProposedTasks(array $blocks, array $elements): array
-    {
-        $seen = [];
-        foreach ($blocks as $block) {
-            if ($block['type'] === 'keep') {
-                $seen[self::taskTextKey($elements[$block['id']]['text'])] = true;
-            }
-        }
-        return array_values(array_filter($blocks, static function (array $block) use (&$seen): bool {
-            if ($block['type'] !== 'text' || $block['style'] !== 'Interaction') {
-                return true;
-            }
-            $key = self::taskTextKey($block['text']);
-            // A short label such as "Aufgaben:" introduces each task anew; it is no repeated task.
-            if (mb_strlen($key) <= 40 && str_ends_with($key, ':')) {
-                return true;
-            }
-            if (isset($seen[$key])) {
-                return false;
-            }
-            $seen[$key] = true;
-            return true;
-        }));
-    }
-
-    private static function taskTextKey(string $text): string
-    {
-        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text) ?? $text));
-    }
-
     public static function onlyPageContent(array $blocks, array $elements, bool $fillMissing = false, bool $template = false): array
     {
         $present = [];
@@ -1728,15 +1104,15 @@ final class ilLearningPageAssistantOptimizer
         $originals = array_filter($elements, static fn(array $element): bool => in_array($element['kind'], ['text', 'other'], true) && $element['text'] !== '');
         $isCompletion = static fn(array $block): bool => $fillMissing && $block['type'] === 'text'
             && in_array($block['style'], ['Information', 'Interaction'], true);
-        // "Musterseite anwenden" ($template) gives the page the frame of the worksheet pattern page: a head box of lines
-        // such as "Lernziel: …" / "Sozialform: …" and boxes that only hold a placeholder ("…") under the headings of the
-        // pattern ("Handlungssituation" …). They stay, so that "Fehlende Infos ergänzen" can fill them later; new content of
-        // any other kind is still not allowed.
-        $metaLabels = '(?:' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '|'
-            . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . ')';
+        // Lines of the form "label: value" (a short label before a colon), in any language: the overview of a sheet
+        // ("Lernziel: …", "Objectif : …").
+        $labelLines = static fn(string $text): bool
+            => preg_match('/\A(?:\h*[^\r\n:]{1,40}\h*:[^\r\n]*(?:\R+|\z))+\z/u', trim($text)) === 1;
+        // "Musterseite anwenden" ($template) gives the page the frame of the worksheet pattern page: a head box of such
+        // lines and boxes that only hold a placeholder ("…") under the headings of the pattern. They stay, so that
+        // "Fehlende Infos ergänzen" can fill them later; new content of any other kind is still not allowed.
         $isFrame = static fn(array $block): bool => $template && $block['type'] === 'text'
-            && (preg_match('/\A(?:\h*' . $metaLabels . '\h*:[^\r\n]*(?:\R+|\z))+\z/iu', trim($block['text'])) === 1
-                || preg_match('/\A[\s\p{Z}]*(?:…|\.{3})[\s\p{Z}]*\z/u', $block['text']) === 1);
+            && ($labelLines($block['text']) || preg_match('/\A[\s\p{Z}]*(?:…|\.{3})[\s\p{Z}]*\z/u', $block['text']) === 1);
         // The page's own lines, word for word: a short line such as "Aufgaben:" that the AI only put into a box is no
         // invention, even though it is too short for the word-pair check below.
         $ownLines = [];
@@ -1745,7 +1121,7 @@ final class ilLearningPageAssistantOptimizer
                 $ownLines[mb_strtolower(trim(preg_replace('/\s+/u', ' ', $ownLine) ?? $ownLine))] = true;
             }
         }
-        $inventedText = static function (array $block) use ($present, $isCompletion, $isFrame, $ownLines): bool {
+        $inventedText = static function (array $block) use ($present, $isCompletion, $isFrame, $ownLines, $labelLines): bool {
             if ($block['type'] !== 'text') {
                 return false;
             }
@@ -1757,14 +1133,10 @@ final class ilLearningPageAssistantOptimizer
             if ($blockLines && !array_diff_key(array_flip($blockLines), $ownLines)) {
                 return false;
             }
-            // A new overview block made only of lines such as "Lernziel: …", "Zeit: …" or "Sozialform: …"
-            // (vocab_learning_objective_labels, vocab_lesson_meta_labels) is never added: the page stays true to its
-            // source, and such boxes were unwanted even with values taken from the text. Only the teacher's explicit
-            // choice to fill in missing parts adds them (see $isCompletion above). An overview of the source stays,
-            // because repair() puts the original back.
-            $labels = '(?:' . ilLearningPageAssistantVocabulary::pattern('learning_objective_labels') . '|'
-                . ilLearningPageAssistantVocabulary::pattern('lesson_meta_labels') . ')';
-            if (preg_match('/\A(?:\h*' . $labels . '\h*:[^\r\n]*(?:\R+|\z))+\z/iu', trim($block['text'])) === 1) {
+            // A new overview block made only of "label: value" lines is never added: the page stays true to its
+            // source. Only the teacher's explicit choice to fill in missing parts adds one (see $isCompletion above).
+            // An overview of the source stays, because repair() puts the original back.
+            if ($labelLines($block['text'])) {
                 return true;
             }
             $pairs = self::wordPairs($block['text']);
@@ -1774,8 +1146,8 @@ final class ilLearningPageAssistantOptimizer
             $words = preg_match_all('/\S+/u', $block['text']);
             $sentences = preg_match_all('/[.!?](?:\s|$)/u', $block['text']);
             return $block['style'] === 'Interaction' || $words > 45 || $sentences > 2
-                // Gaps to fill in, or labels of scaffolds such as "Tipp" (vocab_scaffold_labels), mark invented content.
-                || preg_match('/…|\.{3}|_{3,}|^\s*' . ilLearningPageAssistantVocabulary::pattern('scaffold_labels') . '\b/u', $block['text']) === 1;
+                // Gaps to fill in mark invented content.
+                || preg_match('/…|\.{3}|_{3,}/u', $block['text']) === 1;
         };
         $result = [];
         $removed = 0;
@@ -1784,7 +1156,7 @@ final class ilLearningPageAssistantOptimizer
                 $removed++;
                 continue;
             }
-            if ($block['type'] === 'text' && !$isCompletion($block) && self::overviewNotes([$block])) {
+            if ($block['type'] === 'text' && !$isCompletion($block)) {
                 $block['text'] = self::faithfulRewording($block['text'], $originals);
             }
             // A new heading followed only by removed additions (up to the next other block) goes with them. The title
@@ -1809,7 +1181,8 @@ final class ilLearningPageAssistantOptimizer
     /**
      * A reworded paragraph of the page keeps its substance: at least 80 % of the longer words of the original it comes
      * from, every number and every reference with a number ("LS 3", "§ 437", "56.2"), and about its length. Otherwise
-     * the original wording stays. A text that comes from no single paragraph is left as it is.
+     * the original wording stays. The number of a task at the start of a line is no content: tasks carry no numbers
+     * (rule T5). A text that comes from no single paragraph is left as it is.
      */
     private static function faithfulRewording(string $text, array $originals): string
     {
@@ -1855,7 +1228,7 @@ final class ilLearningPageAssistantOptimizer
             return array_map(static fn(string $item): string => preg_replace('/\s+/u', '', $item) ?? $item, $match[0]);
         };
         $kept = preg_replace('/\s+/u', '', $text) ?? $text;
-        foreach ($references($original) as $reference) {
+        foreach ($references(self::withoutTaskNumbers($original)) as $reference) {
             if (!str_contains($kept, $reference)) {
                 return $original;
             }
@@ -1863,57 +1236,6 @@ final class ilLearningPageAssistantOptimizer
         $words = array_unique(self::longWords($original));
         $retained = count(array_filter($words, static fn(string $word): bool => isset($present[$word]))) / max(1, count($words));
         return $retained >= 0.8 && mb_strlen($text) <= 1.4 * mb_strlen($original) + 20 ? $text : $original;
-    }
-
-    /**
-     * A self-test belongs behind the tasks and solutions of its section: each run of new questions (with its
-     * "Selbsttest" heading) moves forward to the end of its section, that is before the next section heading or
-     * transition; without one, to the end of the page but before closing accordions such as flashcards.
-     */
-    public static function placeSelfTests(array $blocks, array $elements): array
-    {
-        $isNew = static fn(array $block): bool => $block['type'] === 'question'
-            || ($block['type'] === 'heading' && preg_match('/^Selbsttest\b/iu', $block['text']) === 1)
-            || ($block['type'] === 'accordion' && preg_match('/^Selbsttest\b/iu', $block['title']) === 1);
-        $boundary = static function (array $block) use ($elements): bool {
-            if ($block['type'] === 'heading') {
-                return $block['level'] <= 2;
-            }
-            if ($block['type'] === 'text') {
-                return $block['style'] === 'Block';
-            }
-            if ($block['type'] !== 'keep') {
-                return false;
-            }
-            $element = $elements[$block['id']];
-            return ($element['heading'] > 0 && $element['heading'] <= 2) || $element['style'] === 'Block';
-        };
-        $result = [];
-        $pending = [];
-        $flush = static function () use (&$result, &$pending): void {
-            array_push($result, ...$pending);
-            $pending = [];
-        };
-        foreach ($blocks as $block) {
-            if ($isNew($block)) {
-                $pending[] = $block;
-                continue;
-            }
-            if ($pending && $boundary($block)) {
-                $flush();
-            }
-            $result[] = $block;
-        }
-        if ($pending) {
-            // At the end of the page: before the closing accordions (flashcards, glossary), if any.
-            $position = count($result);
-            while ($position > 0 && $result[$position - 1]['type'] === 'keep' && $elements[$result[$position - 1]['id']]['kind'] === 'accordion'
-                && !self::solutionAccordion($elements[$result[$position - 1]['id']]['node'])) {
-                $position--;
-            }
-            array_splice($result, $position, 0, $pending);
-        }
-        return $result;
     }
 
     private static function usedIds(array $blocks): array
@@ -1935,7 +1257,7 @@ final class ilLearningPageAssistantOptimizer
             if ($block['type'] !== 'question') {
                 continue;
             }
-            if (preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)) {
+            if (preg_match('/^\h*' . self::TASK_WORD . '(\d{1,2}[a-z]?)[.):]\h/u', $block['question'], $match)) {
                 $numbers[$match[1]] = true;
                 continue;
             }
@@ -1973,8 +1295,8 @@ final class ilLearningPageAssistantOptimizer
         foreach ($elements as $id => $element) {
             $number = self::taskNumber($element);
             $text = trim($element['text']);
-            // A part headed "Solution(s)" repeats the tasks with their answers (vocab_solution_labels).
-            if ($element['kind'] === 'text' && preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '\b/iu', $text)
+            // The solution part of the page (headed by the plugin's own heading) repeats the tasks with their answers.
+            if ($element['kind'] === 'text' && ilLearningPageAssistantPlugin::startsWithOwnText($text, 'page_plan_solution_heading')
                 && preg_match_all('/\S+/u', $text) <= 4) {
                 $solutions = true;
                 $current = null;
@@ -2004,8 +1326,8 @@ final class ilLearningPageAssistantOptimizer
     }
 
     /**
-     * Whether an accordion holds solutions: all its sections are called solution, answer or the like
-     * (vocab_solution_labels, vocab_answer_labels).
+     * Whether an accordion holds solutions: all its sections bear the caption the plugin gives solutions
+     * (saved_page_solution_caption, in any language of the prompt sets).
      */
     public static function solutionAccordion(DOMElement $node): bool
     {
@@ -2013,9 +1335,8 @@ final class ilLearningPageAssistantOptimizer
         foreach ($node->getElementsByTagName('TabCaption') as $caption) {
             $captions[] = trim($caption->textContent);
         }
-        $label = '/^(?:' . ilLearningPageAssistantVocabulary::pattern('solution_labels') . '|'
-            . ilLearningPageAssistantVocabulary::pattern('answer_labels') . ')\b/iu';
-        return $captions && !array_filter($captions, static fn(string $caption): bool => !preg_match($label, $caption));
+        return $captions && !array_filter($captions, static fn(string $caption): bool
+            => !ilLearningPageAssistantPlugin::startsWithOwnText($caption, 'saved_page_solution_caption'));
     }
 
     /**
@@ -2042,7 +1363,7 @@ final class ilLearningPageAssistantOptimizer
     /** The task number an element starts with, or null. */
     private static function taskNumber(array $element): ?string
     {
-        if ($element['kind'] === 'text' && preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.)]\h+\S/u', $element['text'], $match)) {
+        if ($element['kind'] === 'text' && preg_match('/^\h*' . self::TASK_WORD . '(\d{1,2}[a-z]?)[.)]\h+\S/u', $element['text'], $match)) {
             return $match[1];
         }
         // A task box without a typed number (rule T5 removes them) is a task of its own.
@@ -2106,8 +1427,15 @@ final class ilLearningPageAssistantOptimizer
 
     private static function numbers(string $text): array
     {
-        preg_match_all('/(?<![\p{L}\p{N}^_{])\d+(?:[.,]\d+)?(?![\p{L}}])/u', preg_replace('/\[tex\].*?\[\/tex\]/is', ' ', $text) ?? $text, $matches);
+        preg_match_all('/(?<![\p{L}\p{N}^_{])\d+(?:[.,]\d+)?(?![\p{L}}])/u',
+            preg_replace('/\[tex\].*?\[\/tex\]/is', ' ', self::withoutTaskNumbers($text)) ?? $text, $matches);
         return array_values(array_unique($matches[0]));
+    }
+
+    /** A text without the task numbers at the start of its lines ("2. …", "Aufgabe 3: …"), which rule T5 removes. */
+    private static function withoutTaskNumbers(string $text): string
+    {
+        return (string) preg_replace('/^\h*' . self::TASK_WORD . '\d{1,2}[a-z]?[.):]\h+/mu', '', $text);
     }
 
     /**
@@ -2125,12 +1453,12 @@ final class ilLearningPageAssistantOptimizer
             $found = [];
             foreach ($elements as $id => $element) {
                 foreach (preg_split('/\R/u', $element['text']) ?: [] as $line) {
-                    if (preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d+[a-z]?)[.)]\h+\S/u', $line, $match)) {
+                    if (preg_match('/^\h*' . self::TASK_WORD . '(\d+[a-z]?)[.)]\h+\S/u', $line, $match)) {
                         $found[$match[1]] ??= $id;
                     }
                 }
                 // A task that became an ILIAS question keeps its number in the question text.
-                if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
+                if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)' . self::TASK_WORD . '(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
                     $found[$match[1]] ??= $id;
                 }
             }
@@ -2139,7 +1467,7 @@ final class ilLearningPageAssistantOptimizer
         // Tasks that became ILIAS questions take their solutions with them (into the feedback).
         $newQuestions = [];
         foreach ($new as $element) {
-            if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
+            if ($element['kind'] === 'question' && preg_match('/(?:^|[\]–:]\h*)' . self::TASK_WORD . '(\d{1,2}[a-z]?)[.)]\h+\p{L}/u', $element['text'], $match)) {
                 $newQuestions[$match[1]] = true;
             }
         }
@@ -2282,7 +1610,7 @@ final class ilLearningPageAssistantOptimizer
                     continue;
                 }
                 // A numbered task keeps its number and the beginning of its wording.
-                if (preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d{1,2}[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
+                if (preg_match('/^' . self::TASK_WORD . '(\d{1,2}[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
                     $checked++;
                     $start = self::compact(mb_substr($task[2], 0, 40));
                     if (mb_strlen($start) >= 10 && !str_contains($all, $start)) {
@@ -2418,7 +1746,7 @@ final class ilLearningPageAssistantOptimizer
     private static function lostTask(string $text, string $newText): ?string
     {
         foreach (preg_split('/\R/u', $text) ?: [] as $line) {
-            if (!preg_match('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('task_labels') . '\h*)?(\d+[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
+            if (!preg_match('/^\h*' . self::TASK_WORD . '(\d+[a-z]?)[.)]\h+(\S.*)$/u', $line, $task)) {
                 continue;
             }
             $start = self::compact(mb_substr(self::plain($task[2]), 0, 40));

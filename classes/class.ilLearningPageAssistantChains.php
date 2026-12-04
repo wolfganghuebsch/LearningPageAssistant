@@ -91,6 +91,8 @@ final class ilLearningPageAssistantChains
         'saved_page_revision' => ['group' => 'chat', 'data' => ['preferences', 'perspective_instructions'],
             'if' => ['preferences', 'optimize', 'interactive', 'perspective']],
         'proposal_interpretation' => ['group' => 'chat'],
+        'chat_intent' => ['group' => 'chat'],
+        'block_recognition' => ['group' => 'other'],
         'answer_identification' => ['group' => 'chat'],
         'graphic_dialog' => ['group' => 'other'],
         'graphic_check' => ['group' => 'other'],

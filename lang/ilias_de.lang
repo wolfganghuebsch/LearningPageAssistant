@@ -535,7 +535,6 @@ config_prompt_block_checklist_info#:#Legt fest, wie die Kriterien für die Selbs
 config_prompt_block_checklist_format#:#Format der Kann-Liste
 config_prompt_block_checklist_format_info#:#Legt das technische Antwortformat dieses Bausteins fest.
 opt_checklist#:#Kann-Liste mit %d Kriterien ergänzt
-opt_group_quotations#:#Zusammengehörige Aussagen in einem Zitatblock gebündelt
 config_prompt_block_quiz#:#Baustein-Prompt: ILIAS-Selbsttest
 config_prompt_block_quiz_info#:#Gilt für den Baustein „ILIAS-Selbsttest (mit Auswertung)“: echte ILIAS-Fragen (Single und Multiple Choice) mit Rückmeldung, die beim Speichern angelegt werden.
 ws_perspective_block_quiz#:#Baustein ILIAS-Selbsttest
@@ -678,8 +677,6 @@ ws_chain_done#:#Die drei Perspektiven sind angewendet. Der Entwurf ist noch offe
 ws_chain_yes#:#Ja, aus allen drei Perspektiven
 ws_losses_auto#:#Im Automatikmodus habe ich Fehlendes selbst wiederhergestellt:
 ws_import_restored#:#Beim Aufbereiten war aus deiner Datei etwas verloren gegangen – ich habe es wieder eingefügt:
-opt_task_duplicate#:#Aufgabe %s stand doppelt auf der Seite – die Wiederholung habe ich entfernt.
-opt_task_number#:#Die Nummer von Aufgabe %s war verändert – sie gilt wieder.
 opt_material_kept#:#Materialtext bleibt wörtlich erhalten: „%s“
 opt_task_kept#:#Zwei Aufgaben standen in einem Kasten – jede steht wieder für sich.
 opt_task_copy#:#Eine Aufgabe stand doppelt auf der Seite – die Kopie ist entfernt.
@@ -884,7 +881,6 @@ ai_quota_reached#:#Das OpenAI-Projekt hat sein Kontingent oder Anfragelimit erre
 ai_service_temporarily_unavailable#:#OpenAI meldet eine vorübergehende Störung. Du kannst die Prüfung erneut starten.
 ai_request_failed#:#Die OpenAI-Anfrage konnte nicht abgeschlossen werden.
 word_rebuild_result_incomplete#:#Die KI hat keine vollständige Seitenstruktur geliefert. Du kannst es erneut versuchen oder die Word-Struktur übernehmen.
-audit_layout_table_summary#:#Die große Tabelle ist ein Word-Formular. Sie enthält den Kopf und ganze Lernabschnitte. Für ILIAS sollten diese Abschnitte frei auf der Seite stehen.
 help_no_matching_excerpt#:#In der ILIAS-Online-Hilfe habe ich dazu keinen passenden Abschnitt gefunden.
 word_document_invalid#:#Die Datei ist kein lesbares Word-Dokument.
 word_document_text_missing#:#Der Word-Dokumenttext fehlt oder ist zu groß.
@@ -1337,8 +1333,6 @@ ws_polish_button#:#Feinschliff: nochmal verbessern
 ws_polish_working#:#Ich mache den Feinschliff …
 ws_polish_general#:#Feinschliff der ganzen Seite
 ws_polish_tasks#:#Aufgaben in einheitliche Kästen
-opt_tasks_grouped#:#%d Teile von Aufgaben (Teilaufgaben, Material, Tipps) in den Aufgabenkasten ihrer Aufgabe gesetzt
-opt_boxes_labelled#:#%d Absätze oder Kästen mit Kennwort (z. B. „Merke:“, „Achtung:“, „Beispiel:“, „Zusatzaufgabe“) in den passenden Standardkasten gesetzt
 ws_pattern_source_choice#:#Für diese Seite ist kein Aufbau bekannt; die KI wählt das Design.
 ws_pattern_source_page#:#Für diese Seite gewählt.
 ws_pattern_source_plan#:#Folgt aus dem Aufbau „%s“.
@@ -1382,8 +1376,6 @@ config_texts_group_labels#:#Beschriftungen und Prüfhinweise für die KI
 config_texts_group_labels_info#:#Überschriften vor eingefügten Daten, Marken der Seitenbeschreibung und Hinweise der Prüfung, die an die KI gehen.
 config_texts_group_page#:#Texte auf der Lernseite
 config_texts_group_page_info#:#Überschriften, Beschriftungen und Titel, die das Plugin selbst auf Lernseiten und in Lernmodule schreibt.
-config_texts_group_words#:#Erkennungswörter
-config_texts_group_words_info#:#Wörter, an denen das Plugin Teile eines Dokuments erkennt (Begriffe durch | getrennt). Die Listen aller Sprachen werden zusammen verwendet.
 config_texts_group_school#:#Mitgelieferte Schul-Prompts
 config_texts_group_school_info#:#Name und Text der Schul-Prompts, die das Plugin anlegt.
 config_texts_group_pattern#:#Beispiel-Musterseiten
@@ -1503,3 +1495,9 @@ config_prompt_content_language_info#:#Steht am Anfang jeder Kette, die Inhalt de
 config_prompt_content_language_detection#:#Sprache einer Vorlage erkennen
 config_prompt_content_language_detection_info#:#Bestimmt beim Import und beim ersten Bearbeiten einer Seite deren Sprache. Die Antwort muss JSON der Form {"language": "xx"} sein.
 chain_content_language_detection#:#Sprache der Seite erkennen
+config_prompt_chat_intent#:#Chatnachricht einordnen
+config_prompt_chat_intent_info#:#Entscheidet, ob eine Chatnachricht Lösungen ein- oder ausblendet, alle Grundprompts startet, eine Grafik wünscht, ein vorgeschlagenes Niveau bestätigt oder eine Anfrage an den Assistenten ist. Die Antwort muss JSON der Form {"intent": "…"} sein.
+chain_chat_intent#:#Chatnachricht einordnen
+config_prompt_block_recognition#:#Bausteine auf der Seite erkennen
+config_prompt_block_recognition_info#:#Erkennt für die Bausteinliste, welche Teile der Seite ein Baustein gemacht hat (Selbsttest, Lernkarten, Glossar, Zusatzaufgabe, Einstieg, gestufte Hilfen). Die Antwort muss JSON der Form {"blocks": {…}} sein.
+chain_block_recognition#:#Bausteine auf der Seite erkennen

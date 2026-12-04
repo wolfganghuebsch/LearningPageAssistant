@@ -7,15 +7,6 @@
         for (const value of values) text = text.replace(/%[sd]/u, () => String(value));
         return text;
     };
-    /*
-     * The terms of a word list of the plugin (language variable vocab_<group>) as a regular expression group.
-     * Terms are plain text; a space inside a term matches any whitespace. A list without terms never matches.
-     */
-    const vocab = group => {
-        const terms = (config.vocab?.[group] ?? [])
-            .map(term => term.replace(/[.*+?^${}()|[\]\\\/]/gu, "\\$&").replace(/\s+/gu, "\\s+"));
-        return terms.length ? "(?:" + terms.join("|") + ")" : "(?!)";
-    };
 
     const $ = selector => document.querySelector(selector);
     const actions = $(".lpa-actions");
@@ -619,7 +610,7 @@
     /* ---------- revising an existing page ---------- */
 
     const page = { version: "", blocks: [], edits: {}, headings: {}, inserts: [], mediaMoves: {}, splits: {}, tidy: false,
-        solutionGroups: [], solutionAccordion: false, semanticAccordion: false };
+        solutionAccordion: false, semanticAccordion: false };
     let pendingLevel = null;
     /* The current whole-page draft of an optimization, kept on the server. */
     let draftToken = null;
@@ -655,7 +646,6 @@
         const result = await request({ action: "open_saved_page", target: config.refId, pageId: config.pageId });
         page.version = result.version;
         page.blocks = result.draft.blocks;
-        page.solutionGroups = result.solutionGroups ?? [];
         page.solutionAccordion = false;
         page.semanticAccordion = false;
         page.edits = {};
@@ -2445,22 +2435,18 @@
         });
     }
 
-    /** Existing solutions go into accordions that start closed: labelled ones directly, others found by the AI. */
+    /** Existing solutions go into accordions that start closed; the AI finds them, in any language. */
     async function foldSolutions(summary) {
-        let groups = page.solutionGroups;
-        let semantic = false;
-        if (!groups.length) {
-            try {
-                groups = (await request({ action: "identify_page_answers", target: config.refId, pageId: config.pageId,
-                    version: page.version })).solutionGroups ?? [];
-                semantic = true;
-            } catch {
-                groups = [];
-            }
+        let groups = [];
+        try {
+            groups = (await request({ action: "identify_page_answers", target: config.refId, pageId: config.pageId,
+                version: page.version })).solutionGroups ?? [];
+        } catch {
+            groups = [];
         }
         if (!groups.length) return;
         page.solutionAccordion = true;
-        page.semanticAccordion = semantic;
+        page.semanticAccordion = true;
         summary.push("• " + t("ws_change_solutions", groups.length));
     }
 
@@ -2985,7 +2971,23 @@
 
     /* ---------- composer ---------- */
 
-    composer.addEventListener("submit", event => {
+    /*
+     * What a chat message asks for, found by the AI in any language (chain "chat_intent" of the administration):
+     * confirm, solutions_show, solutions_hide, optimize_all, graphic or request. Without an answer it is a request.
+     */
+    async function chatIntent(text) {
+        setBusy(true);
+        try {
+            const result = await request({ action: "chat_intent", message: text, levelPending: Boolean(pendingLevel) });
+            return result.intent ?? "request";
+        } catch {
+            return "request";
+        } finally {
+            setBusy(false);
+        }
+    }
+
+    composer.addEventListener("submit", async event => {
         event.preventDefault();
         const text = input.value.trim();
         if (!text || busy) return;
@@ -2995,10 +2997,15 @@
             message("assistant", t("ws_welcome_empty"));
             return;
         }
+        // While the graphic dialog runs, every message belongs to it (see startGraphic()).
+        if (graphicDialog) {
+            graphicTurn(text);
+            return;
+        }
+        const intent = await chatIntent(text);
         if (pendingLevel) {
-            const answer = text.replace(/[.!]+$/u, "");
-            // A confirmation such as "ja" or "ok" (vocab_chat_confirm_words) accepts the suggested level.
-            const level = new RegExp("^" + vocab("chat_confirm_words") + "$", "iu").test(answer) ? pendingLevel.level : text;
+            // Agreeing accepts the suggested level; any other answer names the level itself.
+            const level = intent === "confirm" ? pendingLevel.level : text;
             if (!level) {
                 message("assistant", t("ws_level_manual"));
                 return;
@@ -3007,32 +3014,18 @@
             confirmLevel(level);
             return;
         }
-        // While the graphic dialog runs, every message belongs to it (see startGraphic()).
-        if (graphicDialog) {
-            graphicTurn(text);
-            return;
-        }
-        // A wish for a graphic ("Grafik", "Diagramm" … together with "erstellen", "brauche" …; word lists
-        // vocab_chat_graphic_words and vocab_chat_graphic_create_words) starts the graphic dialog with this message.
-        if (text.length < 600 && new RegExp(vocab("chat_graphic_words"), "iu").test(text)
-            && new RegExp(vocab("chat_graphic_create_words"), "iu").test(text)) {
+        // A wish for a graphic starts the graphic dialog with this message.
+        if (intent === "graphic") {
             startGraphic(text);
             return;
         }
-        // Showing or hiding all solutions is done by the plugin itself, without AI.
-        // The words are word lists of the plugin (vocab_chat_solution_words, vocab_chat_show_words, vocab_chat_hide_words);
-        // they are word stems, so "anzeig" also finds "anzeigen".
-        if (text.length < 120 && new RegExp(vocab("chat_solution_words"), "iu").test(text)
-            && new RegExp(vocab("chat_show_words") + "|" + vocab("chat_hide_words"), "iu").test(text)) {
-            const hide = new RegExp(vocab("chat_hide_words"), "iu").test(text);
-            toggleSolutions(hide ? "off" : "on");
+        // Showing or hiding all solutions is done by the plugin itself.
+        if (intent === "solutions_show" || intent === "solutions_hide") {
+            toggleSolutions(intent === "solutions_hide" ? "off" : "on");
             return;
         }
-        // "All base prompts" is started from the chat; there is no button for it on purpose.
-        // Recognised by "all" plus a target such as "Grundprompts" (vocab_chat_all_words, vocab_chat_all_targets),
-        // or by the name of the automatic mode (vocab_chat_auto_mode_words).
-        if (text.length < 120 && new RegExp("\\b" + vocab("chat_all_words") + "\\b.{0,30}\\b" + vocab("chat_all_targets") + "\\b|\\b"
-            + vocab("chat_auto_mode_words") + "\\b", "iu").test(text)) {
+        // "All base prompts" (the automatic mode) is started from the chat; there is no button for it on purpose.
+        if (intent === "optimize_all") {
             optimizeAll(false);
             return;
         }

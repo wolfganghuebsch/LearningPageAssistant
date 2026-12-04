@@ -9,7 +9,7 @@ declare(strict_types=1);
  *
  * The AI never answers twice in the same words, so the check looks at rules, not at wording:
  *   text      no sentence of the worksheet is lost (its words are still on the page)
- *   numbers   every number and every § reference of the worksheet is still there
+ *   numbers   every number and every § reference of the worksheet is still there (not the numbers of tasks)
  *   tasks     every task of the worksheet is still there
  *   situation exactly one heading of the situation; its text is not in a box (except the quoted e-mail or letter)
  *   wording   the text of the situation keeps its wording (only styled, not rewritten)
@@ -25,6 +25,13 @@ declare(strict_types=1);
  */
 
 require __DIR__ . '/bootstrap.php';
+
+/*
+ * Words of the German test worksheets that the check looks for. They belong to the fixtures, not to the plugin: the
+ * plugin itself recognises tasks and situations by the AI, in any language.
+ */
+const XLPA_SITUATION_HEADINGS = 'Handlungssituation|Ausgangssituation|Situation|Fallsituation';
+const XLPA_TASK_VERBS = 'Beschreib|Erklär|Erläuter|Nenn|Ergänz|Vervollständig|Begründ|Bestimm|Berechn|Vergleich|Stell|Zeichn|Lies|Les|Notier|Analysier|Beurteil|Bewert|Entwickl|Ordne|Markier|Fass|Formulier|Überleg|Untersuch|Prüf|Gib|Schreib|ermittle';
 
 [$script, $label, $before] = array_pad($argv, 3, '');
 if (!preg_match('/^[a-z0-9_]+$/', $label) || ($before !== '' && !preg_match('/^[a-z0-9_]+$/', $before))) {
@@ -68,7 +75,7 @@ function xlpa_source(array $fixture): array
 {
     $plan = $fixture['draft']['plan'];
     $skip = array_flip($fixture['reference']['skip'] ?? []);
-    $situationPattern = '/^(?:' . ilLearningPageAssistantVocabulary::pattern('situation_headings') . ')\b/iu';
+    $situationPattern = '/^(?:' . XLPA_SITUATION_HEADINGS . ')\b/iu';
     $lines = [];
     $all = [];
     // Without a recorded reference the head of the first page (top eighth) counts as print layout, and so does the
@@ -92,7 +99,9 @@ function xlpa_source(array $fixture): array
     $flat = preg_replace('/-\n(?=\p{Ll})/u', '', $body);
     $sentences = array_values(array_filter(array_map('trim', preg_split('/(?<=[.!?:])\s+|\n(?=\d+\.\s|[a-e]\)\s)/u', str_replace("\n", ' ', $flat) ?: '') ?: []),
         static fn(string $sentence): bool => count(xlpa_words($sentence)) >= 4));
-    preg_match_all('/§+\s*\d+|\b\d+(?:[.,]\d+)*\b/u', $body, $numbers);
+    // Numbers that only count tasks or list entries at the start of a line ("1.", "Aufgabe 2:") are no content: tasks
+    // carry no numbers on the learning page (rule T5), and lists number themselves.
+    preg_match_all('/§+\s*\d+|\b\d+(?:[.,]\d+)*\b/u', (string) preg_replace('/^\h*(?:\p{Lu}\p{Ll}{1,14}\h+)?\d{1,2}[.):]\h+/mu', '', $body), $numbers);
     $numbers = array_values(array_unique(array_map(static fn(string $n): string => (string) preg_replace('/\s+/u', '', $n), $numbers[0])));
     // Tasks: the lines that start with a number ("1. Informieren Sie …") with the lines up to the next one.
     $tasks = [];
@@ -102,7 +111,7 @@ function xlpa_source(array $fixture): array
     foreach ($lines as $text) {
         // A task: a numbered line that asks for something ("1. Erklären Sie …", "2. Berechne …"), not a numbered
         // list of information ("1. Geschlossene Frage, auf die …").
-        $verbs = ilLearningPageAssistantVocabulary::pattern('task_verb_stems') . '|' . ilLearningPageAssistantVocabulary::pattern('task_verbs_imperative');
+        $verbs = XLPA_TASK_VERBS;
         if (preg_match('/^\d{1,2}[.)]\s+(?:\p{Lu}\p{L}+\s+(?:Sie|du|ihr)\b|(?:' . $verbs . '))/iu', $text) || preg_match('/^Aufgabe\s+\d+/iu', $text)) {
             $tasks[] = $text;
             $current = array_key_last($tasks);
@@ -237,7 +246,7 @@ function xlpa_rules(array $source, string $xml, bool $optimized): array
     $result['tasks'] = !$source['tasks'] ? ['na', ''] : ($tasksMissing ? ['fail', implode(' | ', $tasksMissing)] : ['ok', count($source['tasks']) . ' Aufgaben']);
 
     // The situation: its heading, and the paragraphs below it up to the next heading.
-    $pattern = '/^(?:' . ilLearningPageAssistantVocabulary::pattern('situation_headings') . ')\b/iu';
+    $pattern = '/^(?:' . XLPA_SITUATION_HEADINGS . ')\b/iu';
     $headings = array_keys(array_filter($paragraphs, static fn(array $p): bool
         => preg_match('/^Headline/', $p['style']) === 1 && preg_match($pattern, $p['text']) === 1));
     if (!$source['hasSituation']) {

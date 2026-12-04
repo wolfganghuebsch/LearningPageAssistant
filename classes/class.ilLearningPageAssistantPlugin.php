@@ -55,6 +55,8 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     public const PROMPT_FIELDS = [
         'content_language_prompt',
         'content_language_detection_prompt',
+        'chat_intent_prompt',
+        'block_recognition_prompt',
         'sample_page_application_prompt',
         'sample_page_choice_prompt',
         'personal_preferences_scope_prompt',
@@ -409,7 +411,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
      * (ilLearningPageAssistantPromptStore), each language its own, never language variables.
      */
     public const CONTENT_KEY_PREFIXES = [
-        'ai_label_', 'label_perspective_', 'optimization_', 'review_', 'outline_', 'vocab_', 'checklist_',
+        'ai_label_', 'label_perspective_', 'optimization_', 'review_', 'outline_', 'checklist_',
         'pattern_example_', 'pattern_general_', 'pattern_table_', 'pattern_default_use_', 'page_plan_solution_',
         'school_transitions_', 'worksheet_pattern_school_', 'worksheet_fill_school_', 'multi_upload_school_',
         'learner_review_light_', 'learner_review_deep_',
@@ -417,9 +419,9 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
 
     /** Single keys of texts of the prompt set (see CONTENT_KEY_PREFIXES). */
     public const CONTENT_KEYS = [
-        'ws_polish_request', 'saved_page_level_language', 'worksheet_task_heading', 'worksheet_materials_heading',
-        'saved_page_solution_caption', 'figure_caption_prefix', 'image_fallback_label', 'import_chapter',
-        'introductory_chapter_title', 'graphic_title', 'pdf_qr_link', 'quote_group_intro_terms', 'pattern_page_title',
+        'ws_polish_request', 'saved_page_level_language',
+        'saved_page_solution_caption', 'page_fallback_title', 'image_fallback_label', 'import_chapter',
+        'introductory_chapter_title', 'graphic_title', 'pdf_qr_link', 'help_accordion_query', 'pattern_page_title',
         'pattern_editor_module_title', 'pattern_editor_module_description', 'page_checklist_title',
     ];
 
@@ -475,6 +477,41 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
             throw new ilLearningPageAssistantPromptMissingException(self::text('prompt_missing', $key, $language));
         }
         return $values ? vsprintf($text, $values) : $text;
+    }
+
+    /**
+     * A text the plugin itself writes onto pages (e.g. the caption of a solution accordion), in every language of the
+     * prompt sets, lowercase: the plugin recognises its own marks on a page whatever language the page is in. Labels the
+     * plugin did not write are not recognised by words; the AI finds them.
+     *
+     * @return list<string>
+     */
+    public static function ownTexts(string $key): array
+    {
+        static $cache = [];
+        if (!isset($cache[$key])) {
+            $texts = [];
+            foreach (ilLearningPageAssistantPromptStore::languages() as $language) {
+                $text = mb_strtolower(trim((string) ilLearningPageAssistantPromptStore::raw($key, $language)));
+                if ($text !== '') {
+                    $texts[] = $text;
+                }
+            }
+            $cache[$key] = array_values(array_unique($texts));
+        }
+        return $cache[$key];
+    }
+
+    /** Whether a text begins with one of the plugin's own texts of a key (see ownTexts()), as a whole word. */
+    public static function startsWithOwnText(string $text, string $key): bool
+    {
+        $text = mb_strtolower(ltrim($text));
+        foreach (self::ownTexts($key) as $own) {
+            if (str_starts_with($text, $own) && !preg_match('/^[\p{L}\p{N}]/u', mb_substr($text, mb_strlen($own), 1))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

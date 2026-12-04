@@ -123,9 +123,14 @@ class ilLearningPageAssistantLearningModule
                 $styles->registerNamespace('w', 'http://schemas.openxmlformats.org/wordprocessingml/2006/main');
                 foreach ($styles->query('/w:styles/w:style[@w:type="paragraph"]') as $styleNode) {
                     $id = $styles->evaluate('string(@w:styleId)', $styleNode);
+                    // The outline level makes a style a heading, in whatever language the document names it; Word's
+                    // built-in heading styles carry the internal name "heading 1" … "heading 9" in every language.
+                    $outlineLevel = $styles->evaluate('string(./w:pPr/w:outlineLvl/@w:val)', $styleNode);
                     $styleSizes[$id] = [
                         'size' => (int) $styles->evaluate('string(./w:rPr/w:sz/@w:val)', $styleNode),
                         'parent' => $styles->evaluate('string(./w:basedOn/@w:val)', $styleNode),
+                        'outline' => $outlineLevel !== '' ? (int) $outlineLevel
+                            : (preg_match('/^heading ([1-9])$/', $styles->evaluate('string(./w:name/@w:val)', $styleNode), $builtIn) ? (int) $builtIn[1] - 1 : null),
                     ];
                 }
             }
@@ -180,7 +185,6 @@ class ilLearningPageAssistantLearningModule
                 $colSpans = [];
                 $widths = [];
                 $nestedTables = [];
-                $socialColumn = null;
                 $grid = [];
                 foreach ($xpath->query('./w:tblGrid/w:gridCol/@w:w', $node) as $width) {
                     $grid[] = max(0, (int) $width->nodeValue);
@@ -211,13 +215,6 @@ class ilLearningPageAssistantLearningModule
                             $cellTables[] = $nestedRows;
                         }
                         $value = $paragraphs ? trim(implode("\n", $paragraphs)) : $text($cell);
-                        if (preg_replace('/[\s-]+/u', '', mb_strtolower($value)) === 'sozialform') {
-                            $socialColumn = $column;
-                        }
-                        if ($value === '' && $socialColumn === $column) {
-                            $iconCount = $xpath->query('.//a:blip', $cell)->length;
-                            $value = match ($iconCount) { 1 => 'Einzelarbeit', 2 => 'Partnerarbeit', default => '' };
-                        }
                         if ($cellTables) {
                             $nestedTables[] = ['row' => count($rows), 'cell' => count($cells), 'tables' => $cellTables];
                         }
@@ -252,10 +249,18 @@ class ilLearningPageAssistantLearningModule
             }
             $style = $xpath->evaluate('string(./w:pPr/w:pStyle/@w:val)', $node);
             $outline = $xpath->evaluate('string(./w:pPr/w:outlineLvl/@w:val)', $node);
-            // Word names its heading styles in the language of the document, e.g. "heading1" or "berschrift1"
-            // (vocab_word_heading_styles; the broken form appears when Word stores "Überschrift" without its first letter).
-            $heading = preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('word_heading_styles') . '\s*([1-9])$/iu', $style, $level)
-                ? min(3, (int) $level[1]) : ($outline !== '' && (int) $outline < 9 ? min(3, (int) $outline + 1) : 0);
+            // A heading by the outline level of the paragraph or of its style (or the style it is based on).
+            if ($outline === '') {
+                $seen = [];
+                for ($current = $style; $current !== '' && isset($styleSizes[$current]) && !isset($seen[$current]); $current = $styleSizes[$current]['parent']) {
+                    $seen[$current] = true;
+                    if ($styleSizes[$current]['outline'] !== null) {
+                        $outline = (string) $styleSizes[$current]['outline'];
+                        break;
+                    }
+                }
+            }
+            $heading = $outline !== '' && (int) $outline < 9 ? min(3, (int) $outline + 1) : 0;
             $size = $heading > 0 ? (int) $xpath->evaluate(
                 'string((./w:r[w:t]/w:rPr/w:sz/@w:val | ./w:pPr/w:rPr/w:sz/@w:val)[1])',
                 $node
@@ -275,48 +280,11 @@ class ilLearningPageAssistantLearningModule
             $textRuns = $xpath->query('.//w:r[w:t[normalize-space(.) != ""]]', $node);
             $highlightedRuns = $xpath->query('.//w:r[w:t[normalize-space(.) != ""] and w:rPr/w:highlight[@w:val != "none"]]', $node);
             $fullyHighlighted = $textRuns->length > 0 && $textRuns->length === $highlightedRuns->length;
+            // A framed or wholly highlighted paragraph is set off on the sheet; the AI decides on its box later.
             $callout = $heading === 0 && !$listed && mb_strlen($content) <= 350
-                && (preg_match('/^(?:merksatz|merke|hinweis|bemerkung|beispiel|wichtig|achtung)\s*[:!]/iu', $content)
-                    || $xpath->evaluate('boolean(./w:pPr/w:pBdr)', $node) || $fullyHighlighted);
+                && ($xpath->evaluate('boolean(./w:pPr/w:pBdr)', $node) || $fullyHighlighted);
             $blocks[] = ['text' => $listed ? $paragraphText($node) : $content, 'heading' => $heading,
                 'headingSize' => $size, 'callout' => $callout ? 'Mnemonic' : '', 'imageIds' => $imageIds];
-        }
-        $omittedHeaders = 0;
-        $topic = '';
-        foreach (array_slice($blocks, 0, 6, true) as $index => $block) {
-            $headerText = trim(preg_replace('/\s+/u', ' ', $block['text']));
-            // The header of a vocational worksheet names the learning field or situation, the topic, a date and a name
-            // (vocab_unit_labels, vocab_topic_labels, vocab_date_labels, vocab_name_labels). It is left out of the page;
-            // its topic becomes the page title.
-            $topicLabel = ilLearningPageAssistantVocabulary::pattern('topic_labels');
-            $dateLabel = ilLearningPageAssistantVocabulary::pattern('date_labels');
-            $nameLabel = ilLearningPageAssistantVocabulary::pattern('name_labels');
-            if (mb_strlen($headerText) <= 350
-                && preg_match('/\b' . ilLearningPageAssistantVocabulary::pattern('unit_labels') . '\s*\d/iu', $headerText)
-                && preg_match('/' . $topicLabel . '\s*:/iu', $headerText)
-                && preg_match('/' . $dateLabel . '\s*:/iu', $headerText)
-                && preg_match('/' . $nameLabel . '\s*:/iu', $headerText)
-                && (!isset($block['rows']) || count($block['rows']) <= 3)) {
-                if ($topic === '' && preg_match('/\b' . $topicLabel . '\s*:\s*(.+?)(?=\s*(?:\|\s*)?(?:' . $dateLabel . '|' . $nameLabel . ')\s*:|$)/iu',
-                    $headerText, $match)) {
-                    $topic = trim($match[1], " |");
-                }
-                foreach ($block['imageIds'] as $id) {
-                    unset($media[$id]);
-                }
-                unset($blocks[$index]);
-                $omittedHeaders++;
-                continue;
-            }
-            // A line with empty form fields only, such as "Name: ____ Klasse: ____" (vocab_form_field_labels), is left out.
-            if (!isset($block['rows'])
-                && preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('form_field_labels') . '\s*:\s*[_ .|–-]*)+$/iu', $headerText)) {
-                unset($blocks[$index]);
-                foreach ($block['imageIds'] as $id) {
-                    unset($media[$id]);
-                }
-                $omittedHeaders++;
-            }
         }
         $blocks = array_values($blocks);
         $headings = array_filter($blocks, static fn(array $block): bool => $block['heading'] > 0);
@@ -344,24 +312,15 @@ class ilLearningPageAssistantLearningModule
         if (!$blocks || count($blocks) > 1500 || array_sum(array_map(static fn(array $block): int => strlen($block['text']), $blocks)) > 100000) {
             throw new InvalidArgumentException(ilLearningPageAssistantPlugin::text('import_text_missing_or_too_long'));
         }
-        $pageTitle = $topic;
-        foreach ($headings as $heading) {
-            if ($pageTitle !== '') {
-                break;
-            }
-            // Generic headings such as "Arbeitsblatt" do not name the page (vocab_generic_headings).
-            if (!preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('generic_headings') . '$/iu', trim($heading['text']))) {
-                $pageTitle = trim(preg_replace('/\s+/u', ' ', $heading['text']));
-            }
-        }
-        $fallback = preg_replace('/^\d+[\s_.-]+(?:Infotext[\s_-]+)?/iu', '', $title);
+        // The first heading names the page.
+        $pageTitle = $headings ? trim(preg_replace('/\s+/u', ' ', reset($headings)['text'])) : '';
+        $fallback = preg_replace('/^\d+[\s_.-]+/u', '', $title);
         $one = [['title' => mb_substr($pageTitle ?: ($fallback ?: $title), 0, 120),
             'text' => implode("\n", array_column($blocks, 'text')), 'blocks' => $blocks]];
         return [
             'single' => $one,
             'images' => $skippedImages > 0 || $xpath->evaluate('boolean(//w:pict[not(.//v:imagedata)] | //w:object)'),
             'media' => $media,
-            'omittedHeaders' => $omittedHeaders,
         ];
     }
 
@@ -495,38 +454,13 @@ class ilLearningPageAssistantLearningModule
         return ['mime' => image_type_to_mime_type($type), 'width' => $width, 'height' => $height, 'data' => base64_encode($data)];
     }
 
-    public static function allowsAutomaticCallout(array $block, string $style): bool
+    /**
+     * Whether the AI may put a paragraph into a box: a short paragraph, whatever its words; which box fits, if any, the
+     * AI decides (block_classification).
+     */
+    public static function allowsAutomaticCallout(array $block): bool
     {
-        $text = $block['text'];
-        if (mb_strlen($text) > 350) {
-            return false;
-        }
-        if ($style === 'Attention') {
-            // A warning box needs a warning label such as "Achtung:" (vocab_attention_labels).
-            return preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('attention_labels') . '\s*[:!]/iu', $text) === 1;
-        }
-        // Other boxes need a label of additional material such as "Exkurs:" (vocab_supplement_labels) or a quotation.
-        return !empty($block['callout'])
-            || preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('supplement_labels') . '\s*:|[„»“][\s\S]+[“«”]$)/iu', $text) === 1;
-    }
-
-    public static function hasWorksheetLayoutTable(array $draft): bool
-    {
-        foreach (array_slice($draft['blocks'] ?? [], 0, 3) as $block) {
-            if (!isset($block['rows']) || count($block['rows']) < 4) {
-                continue;
-            }
-            $form = implode("\n", array_map(static fn(array $row): string => implode("\n", $row), array_slice($block['rows'], 0, 3)));
-            $body = implode("\n", array_map(static fn(array $row): string => implode("\n", $row), array_slice($block['rows'], 3)));
-            // A worksheet laid out as a table: form fields in the first rows (vocab_form_field_labels,
-            // vocab_form_field_extra_labels) and worksheet sections below (vocab_worksheet_section_labels).
-            if (preg_match_all('/^\h*(?:' . ilLearningPageAssistantVocabulary::pattern('form_field_labels') . '|'
-                    . ilLearningPageAssistantVocabulary::pattern('form_field_extra_labels') . ')\h*:/imu', $form) >= 2
-                && preg_match_all('/^\h*' . ilLearningPageAssistantVocabulary::pattern('worksheet_section_labels') . '\b/imu', $body) >= 2) {
-                return true;
-            }
-        }
-        return false;
+        return mb_strlen($block['text']) <= 350;
     }
 
     public static function appendPages(int $refId, array $drafts, array $media = [], int $anchorId = 0): array
@@ -1156,8 +1090,6 @@ class ilLearningPageAssistantLearningModule
             }
             $addHint($block);
         }
-        self::attachTaskNumbers($document);
-        self::placeCaptionedMaterial($document);
         self::embedCaptions($document);
         self::mergeBulletLists($document);
         $pageContent = new ilLMPage($page->getId());
@@ -1183,12 +1115,11 @@ class ilLearningPageAssistantLearningModule
     }
 
     /**
-     * Rules T1, T2 and T5: every task becomes one unit. A task starts at a work order (a block the cleanup marked as
-     * Interaction, or a label "Aufgabe …:") and takes along what directly follows it and belongs to it: sub-tasks
-     * "a) …", list entries, tables, answer placeholders, writing lines, sentences that address the learner and text
-     * announced by a colon. A heading, a solution, the next work order or other running text ends it. The blocks of a
-     * unit share the key 'task'. Typed task numbers are removed afterwards, unless the text refers to a task by its
-     * number ("siehe Aufgabe 3"); numbers of list entries, sub-task letters and numbers inside the text stay.
+     * Rules T1 and T2: every task becomes one unit. A task starts at a work order (a block the AI marked as
+     * Interaction) and takes along what directly follows it and belongs to it by its form: sub-tasks "a) …", list
+     * entries, tables, answer placeholders, writing lines and text announced by a colon. A heading, a solution, the
+     * next work order or other running text ends it. The blocks of a unit share the key 'task'. The code reads no
+     * words; task numbers (T5) are the prompts' concern.
      */
     public static function groupTasks(array $blocks): array
     {
@@ -1196,22 +1127,13 @@ class ilLearningPageAssistantLearningModule
         $text = static fn(array $block): string => trim((string) ($block['text'] ?? ''));
         $plain = static fn(array $block): bool => !isset($block['rows']) && empty($block['imageIds'])
             && (int) ($block['heading'] ?? 0) === 0 && empty($block['solution']) && empty($block['solutionText']) && $text($block) !== '';
-        // Task labels such as "Aufgabe 2:" come from vocab_task_labels.
-        $taskLabel = ilLearningPageAssistantVocabulary::pattern('task_labels');
-        $label = '/^\h*' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*[.:]?\h*$/u';
-        $labelPrefix = '/^\h*' . $taskLabel . '(?:\h*\d{1,2}[a-z]?)?\h*:\h*(?=\S)/u';
-        $number = '/^\h*(?:' . $taskLabel . '\h*)?\d{1,2}[a-z]?[.):]\h+(?=\S)/u';
         $placeholder = '/^\h*(?:(?:\d{1,2}|[a-z])[.)]|[_.…\h]{3,})\h*$/u';
         $subtask = '/^\h*[a-z]\)\h+\S/u';
         $scaffold = '/(?:…|\.{3})\s*$|_{4,}/u';
-        // A text asks something if it ends with a question mark or addresses the reader (see ilLearningPageAssistantVocabulary).
-        $asks = '/\?\s*$|\b(?:' . ilLearningPageAssistantVocabulary::pattern('address_words') . '|'
-            . ilLearningPageAssistantVocabulary::pattern('address_word_stems') . '\w*)\b/u';
         $continues = static fn(string $value): bool => preg_match($subtask, $value) === 1 || preg_match($placeholder, $value) === 1
             || preg_match($scaffold, $value) === 1;
-        $anchor = static fn(array $block): bool => $plain($block) && empty($block['listItem'])
-            && (($block['callout'] ?? '') === 'Interaction' || preg_match($label, $text($block)) || preg_match($labelPrefix, $text($block)));
-        $member = static function (array $block, array $previous) use ($plain, $text, $continues, $asks): bool {
+        $anchor = static fn(array $block): bool => $plain($block) && empty($block['listItem']) && ($block['callout'] ?? '') === 'Interaction';
+        $member = static function (array $block, array $previous) use ($plain, $text, $continues): bool {
             if (isset($block['rows'])) {
                 return !empty($block['rows']);
             }
@@ -1223,11 +1145,10 @@ class ilLearningPageAssistantLearningModule
             // The next entry of a numbered list that the task already holds ("2. …" after "1. …").
             $nextEntry = preg_match('/^\h*(\d{1,2})[.)]\h/u', $before, $was) && preg_match('/^\h*(\d{1,2})[.)]\h+\S/u', $value, $is)
                 && (int) $is[1] === (int) $was[1] + 1 && ($previous['callout'] ?? '') === '';
-            return !empty($block['listItem']) || $nextEntry || $continues($value) || str_ends_with($before, ':')
-                || (preg_match($asks, $value) === 1 && preg_match_all('/\S+/u', $value) <= 40);
+            return !empty($block['listItem']) || $nextEntry || $continues($value) || str_ends_with($before, ':');
         };
         $count = count($blocks);
-        // Tasks the AI page plan already marked are taken as they are; only the numbers are handled below.
+        // Tasks the AI page plan already marked are taken as they are.
         $planned = (bool) array_filter(array_column($blocks, 'task'));
         $task = $planned ? 1 : 0;
         for ($i = 0; $i < $count && !$planned; $i++) {
@@ -1257,94 +1178,13 @@ class ilLearningPageAssistantLearningModule
                 $members[] = $j;
                 $last = $j;
             }
-            // A bare label without anything after it is no task.
-            if (count($members) === 1 && preg_match($label, $text($blocks[$i]))) {
-                continue;
-            }
             $task++;
             foreach ($members as $index) {
                 $blocks[$index]['task'] = $task;
             }
             $i = max($members);
         }
-        if ($task === 0) {
-            return $blocks;
-        }
-        // An imported sheet keeps its task numbers and labels as on the original ("asOriginal", see the import).
-        if (array_filter($blocks, static fn(array $block): bool => !empty($block['asOriginal']))) {
-            return $blocks;
-        }
-        $starts = static fn(int $index): bool => isset($blocks[$index]['task'])
-            && ($index === 0 || ($blocks[$index - 1]['task'] ?? null) !== $blocks[$index]['task']);
-        // T5: numbers go, unless the text refers to a task by its number.
-        foreach ($blocks as $index => $block) {
-            $value = $text($block);
-            $rest = !$starts($index) ? $value
-                : (preg_match($label, $value) ? '' : (preg_replace([$labelPrefix, $number], '', $value, 1) ?? $value));
-            foreach (isset($block['rows']) ? array_merge(...$block['rows']) : [$rest] as $part) {
-                if (preg_match('/\b(?:' . $taskLabel . '|' . ilLearningPageAssistantVocabulary::pattern('task_label_variants') . ')\h*\d{1,2}/iu', (string) $part)) {
-                    return $blocks;
-                }
-            }
-        }
-        foreach ($blocks as $index => $block) {
-            if (isset($block['rows']) || !empty($block['imageIds']) || !empty($block['listItem']) || !empty($block['solution']) || !empty($block['solutionText'])) {
-                continue;
-            }
-            $value = $text($block);
-            if ($starts($index)) {
-                $value = preg_match($label, $value) ? '' : (preg_replace([$labelPrefix, $number], '', $value, 1) ?? $value);
-            } elseif (preg_match('/^\h*\d{1,2}[.)]\h*$/u', $value)) {
-                // Answer placeholders ("1)", "2)") and number markers standing alone.
-                $value = '';
-            }
-            $blocks[$index]['text'] = $value;
-        }
         return $blocks;
-    }
-
-    public static function attachTaskNumbers(DOMDocument $document): void
-    {
-        $xpath = new DOMXPath($document);
-        foreach (iterator_to_array($xpath->query('//PageContent[count(*)=1]/Paragraph[not(*)]')) as $number) {
-            $marker = trim($number->textContent);
-            if (!preg_match('/^[1-9][0-9]{0,2}[.)]$/D', $marker)) {
-                continue;
-            }
-            $container = $number->parentNode;
-            $next = $container->nextElementSibling;
-            $section = $next?->firstElementChild;
-            if ($section?->tagName === 'Paragraph' && $next->childElementCount === 1
-                && in_array($section->getAttribute('Characteristic'), ['', 'Standard'], true)
-                // The paragraph is a task if it starts with a work instruction: a formal one such as "Lesen Sie"
-                // (vocab_task_verbs_formal + vocab_formal_address) or an imperative such as "Lies" (vocab_task_verbs_imperative).
-                && preg_match('/^(?:' . ilLearningPageAssistantVocabulary::pattern('task_verbs_formal') . '\h+'
-                    . ilLearningPageAssistantVocabulary::pattern('formal_address') . '\b|'
-                    . ilLearningPageAssistantVocabulary::pattern('task_verbs_imperative') . '\b)/iu', trim($section->textContent))) {
-                $wrapper = $document->createElement('PageContent');
-                $taskSection = $wrapper->appendChild($document->createElement('Section'));
-                $taskSection->setAttribute('Characteristic', 'Interaction');
-                $next->parentNode->insertBefore($wrapper, $next);
-                $taskSection->appendChild($next);
-                $section = $taskSection;
-            }
-            if (!$section instanceof DOMElement || $section->tagName !== 'Section'
-                || $section->getAttribute('Characteristic') !== 'Interaction') {
-                continue;
-            }
-            $task = $section->firstElementChild?->firstElementChild;
-            if (!$task instanceof DOMElement || $task->tagName !== 'Paragraph' || trim($task->textContent) === '') {
-                continue;
-            }
-            if (preg_match('/^\s*([1-9][0-9]{0,2})[.)](?:\s|$)/u', $task->textContent, $existing)) {
-                if ($existing[1] !== substr($marker, 0, -1)) {
-                    continue;
-                }
-            } else {
-                $task->insertBefore($document->createTextNode($marker . ' '), $task->firstChild);
-            }
-            $container->parentNode->removeChild($container);
-        }
     }
 
     /**
@@ -1371,26 +1211,13 @@ class ilLearningPageAssistantLearningModule
         }
     }
 
-    public static function markArticleHeadings(DOMDocument $document): void
-    {
-        $xpath = new DOMXPath($document);
-        foreach ($xpath->query('/PageObject/PageContent[count(*)=1]/Paragraph') as $byline) {
-            // A byline names the author, e.g. "von Anna Muster" (vocab_byline_words).
-            if (!preg_match('/^' . ilLearningPageAssistantVocabulary::pattern('byline_words') . '\h+\p{Lu}[\p{L}.-]+\h+\p{Lu}[\p{L}.-]+/u',
-                trim($byline->textContent))) {
-                continue;
-            }
-            $title = $byline->parentNode->previousElementSibling?->firstElementChild;
-            if ($title?->tagName === 'Paragraph' && in_array($title->getAttribute('Characteristic'), ['', 'Standard'], true)
-                && preg_match('/^\p{Lu}[^\r\n.!?:]{2,79}$/u', trim($title->textContent))) {
-                $title->setAttribute('Characteristic', 'Headline1');
-            }
-        }
-    }
+    /** The label at the start of a caption, by its form in any language: a short word with a number ("Abb. 2", "Fig. 3"). */
+    public const CAPTION_LABEL = '\p{Lu}\p{L}{0,14}\.?\h*\d+[a-z]?\b';
 
     /**
      * A caption paragraph directly above or below an image becomes the caption of the media object, so that ILIAS shows it
-     * under the image and both stay together when the page is rearranged. A caption without label gets "Abb.".
+     * under the image and both stay together when the page is rearranged. A caption is recognised by its form, in any
+     * language: a short label word with a number at its start ("Abb. 2", "Figure 3", "Karte 1").
      */
     public static function embedCaptions(DOMDocument $document): void
     {
@@ -1398,15 +1225,7 @@ class ilLearningPageAssistantLearningModule
         if ($root === null) {
             return;
         }
-        // A caption starts with a figure label such as "Abb. 2" (vocab_figure_labels), a picture label such as "Karte 1"
-        // (vocab_picture_labels) or a chart label such as "Diagramm 3" (vocab_chart_labels).
-        $labelled = '/^(?:' . ilLearningPageAssistantVocabulary::pattern('figure_labels') . '\.?|'
-            . ilLearningPageAssistantVocabulary::pattern('picture_labels') . '|'
-            . ilLearningPageAssistantVocabulary::pattern('chart_labels') . ')\h*\d+[a-z]?\b/iu';
-        $numbered = '/^\d+[a-z]?\h*:?\h+\p{L}/u';
-        // A numbered line that asks for something is a task, not a caption. The words are stems of work instructions,
-        // e.g. "Beschreib" for "Beschreibe" and "Beschreiben" (vocab_task_verb_stems).
-        $task = '/^\d+[a-z]?\h*:?\h+' . ilLearningPageAssistantVocabulary::pattern('task_verb_stems') . '/iu';
+        $labelled = '/^' . self::CAPTION_LABEL . '/u';
         foreach (iterator_to_array($root->childNodes) as $content) {
             if (!$content instanceof DOMElement || $content->tagName !== 'PageContent' || $content->firstElementChild?->tagName !== 'MediaObject') {
                 continue;
@@ -1440,13 +1259,8 @@ class ilLearningPageAssistantLearningModule
                     continue;
                 }
                 $text = trim(preg_replace('/\s+/u', ' ', $paragraph->textContent) ?? '');
-                if ($text === '' || mb_strlen($text) > 200 || preg_match('/[?]$/u', $text) || preg_match($task, $text)
-                    || (!preg_match($labelled, $text) && !(preg_match($numbered, $text) && !str_ends_with($text, ':')))) {
+                if ($text === '' || mb_strlen($text) > 200 || preg_match('/[?:]$/u', $text) || !preg_match($labelled, $text)) {
                     continue;
-                }
-                if (!preg_match($labelled, $text)) {
-                    // A caption without a label gets the figure label of the user's language, e.g. "Abb. ".
-                    $text = ilLearningPageAssistantPlugin::pageText('figure_caption_prefix') . ' ' . $text;
                 }
                 $caption = $document->createElement('Caption');
                 $caption->setAttribute('Align', 'bottom');
@@ -1462,118 +1276,6 @@ class ilLearningPageAssistantLearningModule
                 break;
             }
         }
-    }
-
-    public static function placeCaptionedMaterial(DOMDocument $document): void
-    {
-        $root = $document->documentElement;
-        if ($root === null) {
-            return;
-        }
-        // Captions start with a figure label and a number, e.g. "Abb. 2" (vocab_figure_labels), or with a number and text.
-        $figure = ilLearningPageAssistantVocabulary::pattern('figure_labels');
-        $caption = '/^(?:' . $figure . '\.?\h*\d+\b|\d+\h*:?\h+[^\d])/iu';
-        $figureCaption = '/^(?:' . $figure . '\.?\h*\d+\b|\d+\h*:\h+\p{Lu})/u';
-        // A caption printed below its figure is moved above it, so that figure and following task stay adjacent.
-        foreach (iterator_to_array($root->childNodes) as $candidate) {
-            $next = $candidate instanceof DOMElement ? $candidate->nextElementSibling : null;
-            $paragraph = $next?->firstElementChild;
-            if ($candidate instanceof DOMElement && $candidate->firstElementChild?->tagName === 'MediaObject'
-                && $paragraph?->tagName === 'Paragraph' && $next->childElementCount === 1
-                && in_array($paragraph->getAttribute('Characteristic'), ['', 'Standard'], true)
-                && mb_strlen(trim($paragraph->textContent)) <= 200
-                && preg_match($figureCaption, trim($paragraph->textContent))) {
-                $root->insertBefore($next, $candidate);
-            }
-        }
-        foreach (iterator_to_array($root->childNodes) as $candidate) {
-            if (!$candidate instanceof DOMElement) {
-                continue;
-            }
-            $label = $candidate->firstElementChild;
-            if ($label?->tagName !== 'Paragraph') {
-                continue;
-            }
-            $isHeading = in_array($label->getAttribute('Characteristic'), self::HEADING_STYLES, true);
-            $headingText = $isHeading ? trim($label->textContent) : '';
-            $captionBlock = $isHeading ? $candidate->nextElementSibling : $candidate;
-            $captionParagraph = $captionBlock?->firstElementChild;
-            $captionText = trim($captionParagraph?->textContent ?? '');
-            if ($captionParagraph?->tagName !== 'Paragraph' || !preg_match($caption, $captionText)
-                || ($isHeading
-                    ? ($headingText === '' || mb_stripos($captionText, $headingText) === false)
-                    : !preg_match($figureCaption, $captionText))) {
-                continue;
-            }
-            $image = null;
-            $hasTask = false;
-            for ($block = $captionBlock->nextElementSibling; $block; $block = $block->nextElementSibling) {
-                $content = $block->firstElementChild;
-                if ($content?->tagName === 'Paragraph' && (in_array($content->getAttribute('Characteristic'), self::HEADING_STYLES, true)
-                    || preg_match($caption, trim($content->textContent)))) {
-                    break;
-                }
-                if ($content?->tagName === 'Section' && $content->getAttribute('Characteristic') === 'Interaction') {
-                    if ($hasTask) {
-                        break;
-                    }
-                    $hasTask = true;
-                }
-                if ($content?->tagName === 'MediaObject') {
-                    if ($image !== null) {
-                        $image = null;
-                        break;
-                    }
-                    if ($hasTask) {
-                        $image = $block;
-                    } else {
-                        break;
-                    }
-                }
-            }
-            if ($image !== null) {
-                $root->insertBefore($image, $captionBlock->nextSibling);
-            }
-        }
-        // A captioned figure printed below the task that evaluates it is shown before that task.
-        foreach (iterator_to_array($root->childNodes) as $task) {
-            $section = $task instanceof DOMElement ? $task->firstElementChild : null;
-            if ($section?->tagName !== 'Section' || $section->getAttribute('Characteristic') !== 'Interaction') {
-                continue;
-            }
-            $captionBlock = $task->nextElementSibling;
-            $paragraph = $captionBlock?->firstElementChild;
-            $image = $captionBlock?->nextElementSibling;
-            if ($paragraph?->tagName !== 'Paragraph' || $captionBlock->childElementCount !== 1
-                || !in_array($paragraph->getAttribute('Characteristic'), ['', 'Standard'], true)
-                || mb_strlen(trim($paragraph->textContent)) > 200 || !preg_match($caption, trim($paragraph->textContent))
-                || $image?->firstElementChild?->tagName !== 'MediaObject'
-                || !self::refersToFigure(trim($section->textContent), trim($paragraph->textContent))) {
-                continue;
-            }
-            $root->insertBefore($captionBlock, $task);
-            $root->insertBefore($image, $task);
-        }
-    }
-
-    private static function refersToFigure(string $task, string $caption): bool
-    {
-        // A task refers to a figure by its number, e.g. "Abb. 2" (vocab_figure_labels) or "M2" (vocab_material_markers).
-        $figure = ilLearningPageAssistantVocabulary::pattern('figure_labels');
-        if (preg_match('/^(?:' . $figure . '\.?\h*)?(\d+[a-z]?)\b/iu', $caption, $number)
-            && preg_match('/\b(?:' . $figure . '\.?|' . ilLearningPageAssistantVocabulary::pattern('material_markers') . ')\h*'
-                . preg_quote($number[1], '/') . '\b/iu', $task)) {
-            return true;
-        }
-        // Shared nouns, e.g. "Messreihe" in the task and "Messreihen" in the caption.
-        $nouns = static function (string $text): array {
-            preg_match_all('/\b\p{Lu}\p{Ll}{6,}/u', $text, $words);
-            return array_map(static fn(string $word): string => mb_substr(mb_strtolower($word), 0, 8), $words[0]);
-        };
-        if (array_intersect($nouns($task), $nouns($caption))) {
-            return true;
-        }
-        return false;
     }
 
     public static function normalizeLineBreaks(string $text): string
@@ -1823,8 +1525,8 @@ class ilLearningPageAssistantLearningModule
         return $textLabels === count($rows[0]) || $numericColumns >= 2;
     }
 
-    /** A short label with a colon at the start of a line, also a law reference such as "§ 433 Abs. 1 BGB:". */
-    public const LABEL_PATTERN = '/^(\p{L}[\p{L}\h\/-]{1,30}:|§{1,2}\h*\d+[a-z]?(?:\h+Abs\.\h*\d+)?(?:\h+(?:Satz|Nr\.)\h*\d+)?\h+\p{L}{2,12}:)\h+(?=\S)/u';
+    /** A short label with a colon at the start of a line, also a reference to a law such as "§ 433 Abs. 1 BGB:". */
+    public const LABEL_PATTERN = '/^(\p{L}[\p{L}\h\/-]{1,30}:|§{1,2}\h*\d+[a-z]?[\p{L}\p{N}\h.]{0,30}:)\h+(?=\S)/u';
 
     /** A line that starts with a short label such as "Zeit:" shows the label in bold. */
     public static function appendLabeledText(DOMElement $paragraph, string $line, bool $nativeSuperscripts = false): void

@@ -76,6 +76,251 @@ final class ilLearningPageAssistantPromptSeed
     }
 
     /**
+     * T5: tasks have no numbers (the rule stands once, in "page_guidelines_prompt"). The sentences of the prompts and
+     * texts that asked for numbers, in the wording the plugin shipped; a text the administration reworded keeps it.
+     */
+    public const TASKS_WITHOUT_NUMBERS = [
+        'page_guidelines_prompt' => [
+            'de' => [
+                ['Erhalte Aufgaben, Teilaufgaben, Nummern, fachliches Material, Quellen und Lesereihenfolge.',
+                    'Erhalte Aufgaben, Teilaufgaben, fachliches Material, Quellen und Lesereihenfolge. Aufgaben tragen keine Nummer: Eine Nummer vor einer Aufgabe oder in ihrer Überschrift (etwa „1 Before you watch“, „Aufgabe 3“) entfällt, und Verweise auf eine Aufgabe nennen ihre Überschrift. Die Buchstaben von Teilaufgaben (a), b)) und die Nummern von Materialien (M1, M2) bleiben.'],
+            ],
+            'en' => [
+                ['Preserve tasks, subtasks, numbers, subject-specific material, sources, and reading order.',
+                    'Preserve tasks, subtasks, subject-specific material, sources, and reading order. Tasks carry no number: a number before a task or in its heading (such as "1 Before you watch", "Task 3") goes, and references to a task name its heading. The letters of subtasks (a), b)) and the numbers of materials (M1, M2) stay.'],
+            ],
+        ],
+        'page_form_rules_prompt' => [
+            'de' => [
+                ['4. Aufgaben: Jede Aufgabe behält ihre Überschrift mit Nummer und hat ihren eigenen Kasten Interaction; die nummerierten Aufgaben einer Liste stehen alle gleich.',
+                    '4. Aufgaben: Jede Aufgabe hat eine Überschrift und ihren eigenen Kasten Interaction; die Aufgaben einer Liste stehen alle gleich.'],
+            ],
+            'en' => [
+                ['Tasks: every task keeps its heading with its number and has its own box Interaction; the numbered tasks of a list all stand alike.',
+                    'Tasks: every task has a heading and its own box Interaction; the tasks of a list all stand alike.'],
+            ],
+        ],
+        'worksheet_template_scope_prompt' => [
+            'de' => [
+                ['Jede Aufgabe des Blatts behält ihre Überschrift mit ihrer Nummer (etwa „1 Before you watch“, „2 While you watch“)',
+                    'Jede Aufgabe des Blatts behält ihre Überschrift (etwa „Before you watch“, „While you watch“)'],
+                ['jede in ihrem eigenen Kasten Interaction, mit ihrer Nummer genau einmal.',
+                    'jede genau einmal in ihrem eigenen Kasten Interaction.'],
+            ],
+            'en' => [
+                ['every task of the sheet keeps its heading with its number (such as "1 Before you watch", "2 While you watch")',
+                    'every task of the sheet keeps its heading (such as "Before you watch", "While you watch")'],
+                ['each in its own box Interaction, with its number exactly once.',
+                    'each exactly once in its own box Interaction.'],
+            ],
+        ],
+        'worksheet_fill_scope_prompt' => [
+            'de' => [
+                ['Erhalte vorhandene Inhalte, Aufgaben, Nummern, Materialien und Lösungen',
+                    'Erhalte vorhandene Inhalte, Aufgaben, Materialien und Lösungen'],
+            ],
+            'en' => [
+                ['Keep existing content, tasks, numbers, materials and solutions',
+                    'Keep existing content, tasks, materials and solutions'],
+            ],
+        ],
+        'polish_original_prompt' => [
+            'de' => [
+                ['(etwa „1 Before you watch“, „2 While you watch“, „Aufgabe 3“), beginnt auch jetzt mit dieser Überschrift, mit derselben Nummer, und hat',
+                    '(etwa „Before you watch“, „While you watch“), beginnt auch jetzt mit dieser Überschrift und hat'],
+            ],
+            'en' => [
+                ['(such as "1 Before you watch", "2 While you watch", "Task 3") still begins with this heading, with the same number, and has',
+                    '(such as "Before you watch", "While you watch") still begins with this heading and has'],
+            ],
+        ],
+        'polish_consistency_prompt' => [
+            'de' => [
+                ['Nummerierung: Die Aufgaben sind lückenlos nummeriert (nicht 1, a), 3); Teilaufgaben a), b) gehören zu einer nummerierten Aufgabe.',
+                    'Teilaufgaben: Die Teilaufgaben a), b) einer Aufgabe stehen bei ihr und sind lückenlos durchbuchstabiert.'],
+                ['passt zu den tatsächlichen Nummern und Buchstaben.',
+                    'passt zu den tatsächlichen Überschriften, Materialnummern und Buchstaben.'],
+            ],
+            'en' => [
+                ['Numbering: the tasks are numbered without gaps (not 1, a), 3); parts a), b) belong to a numbered task.',
+                    'Parts of tasks: the parts a), b) of a task stand with it and are lettered without gaps.'],
+                ['fits the actual numbers and letters.',
+                    'fits the actual headings, material numbers and letters.'],
+            ],
+        ],
+        'multi_upload_prompt' => [
+            'de' => [
+                ['in einer sinnvollen Reihenfolge, durchgehend nummeriert, jede Aufgabe',
+                    'in einer sinnvollen Reihenfolge, jede Aufgabe'],
+            ],
+            'en' => [
+                ['in a sensible order, numbered throughout, every task',
+                    'in a sensible order, every task'],
+            ],
+        ],
+        'block_tasks_format_prompt' => [
+            'de' => [
+                ['question enthält die Arbeitsanweisung, davor die Aufgabennummer, falls die Aufgabe eine hat;',
+                    'question enthält die Arbeitsanweisung;'],
+                ['Fragetext wörtlich mit Nummer,',
+                    'Fragetext wörtlich,'],
+            ],
+            'en' => [
+                ['question contains the assignment, preceded by the task number if the task has one;',
+                    'question contains the assignment;'],
+                ['question text verbatim with number,',
+                    'question text verbatim,'],
+            ],
+        ],
+        'import_prompt' => [
+            'de' => [
+                ['Erhalte Aufgaben und Teilaufgaben samt Reihenfolge und Nummern,',
+                    'Erhalte Aufgaben und Teilaufgaben samt Reihenfolge,'],
+            ],
+            'en' => [
+                ['Keep tasks and subtasks in sequence with their numbering,',
+                    'Keep tasks and subtasks in sequence,'],
+            ],
+        ],
+        'page_optimization_prompt' => [
+            'de' => [
+                ['Aufgaben, Nummern, Zahlen,',
+                    'Aufgaben, Zahlen,'],
+            ],
+            'en' => [
+                ['tasks, numbers, figures,',
+                    'tasks, figures,'],
+            ],
+        ],
+        'base_perspective_scope_prompt' => [
+            'de' => [
+                ['Erhalte Aufgaben, Teilaufgaben, Nummern, fachliche Inhalte',
+                    'Erhalte Aufgaben, Teilaufgaben, fachliche Inhalte'],
+            ],
+            'en' => [
+                ['Retain tasks, subtasks, numbering, subject content',
+                    'Retain tasks, subtasks, subject content'],
+            ],
+        ],
+        'level_adapt_prompt' => [
+            'de' => [
+                ['Nummern und Buchstaben am Anfang eines Absatzes (1., 2., a), A –, Aufgabe 3) bleiben',
+                    'Buchstaben und Nummern am Anfang eines Absatzes (a), b), 1., 2., A –) bleiben'],
+            ],
+            'en' => [
+                ['Numbers and letters at the beginning of a paragraph (1., 2., a), A –, Aufgabe 3) must remain',
+                    'Letters and numbers at the beginning of a paragraph (a), b), 1., 2., A –) must remain'],
+            ],
+        ],
+        'inline_page_optimization_prompt' => [
+            'de' => [
+                [' Verbinde eine alleinstehende Aufgabennummer mit dem zugehörigen eindeutig erkennbaren Arbeitsauftrag. Dazu verschiebe die Nummer in den Aufgabentext und entferne den alten Nummernblock im selben Vorschlag.',
+                    ''],
+            ],
+            'en' => [
+                [' Connect a stand-alone task number with the clearly identifiable assignment it belongs to. To do this, move the number into the task text and remove the old number block in the same proposal.',
+                    ''],
+            ],
+        ],
+        'page_logic_review_prompt' => [
+            'de' => [
+                ['7) Nummern von Aufgaben oder Materialien widersprechen sich.',
+                    '7) Nummern von Materialien oder Buchstaben von Teilaufgaben widersprechen sich.'],
+                ['Schlage nie vor, Aufgaben umzunummerieren; fehlt eine Nummer, meldest du nur, dass Aufgabe X fehlt und im Original nachgesehen werden sollte.',
+                    'Schlage nie vor, Aufgaben zu nummerieren; scheint eine Aufgabe zu fehlen, meldest du nur das und dass im Original nachgesehen werden sollte.'],
+            ],
+            'en' => [
+                ['7) Numbers of tasks or materials contradict each other.',
+                    '7) Numbers of materials or letters of subtasks contradict each other.'],
+                ['Never suggest renumbering tasks; if a number is missing, only report that task X is missing and that the original should be checked.',
+                    'Never suggest numbering tasks; if a task seems to be missing, only report that and that the original should be checked.'],
+            ],
+        ],
+        'question_logic_prompt' => [
+            'de' => [
+                ['aber nie mit deren Nummer und nie vor der Aufgabe.',
+                    'aber nie vor der Aufgabe.'],
+            ],
+            'en' => [
+                ['but never with their number and never before the task.',
+                    'but never before the task.'],
+            ],
+        ],
+        'perspective_block_checklist_prompt' => [
+            'de' => [
+                ['Setze vorhandene Material- oder Aufgabennummern nur dort hinzu',
+                    'Setze vorhandene Materialnummern nur dort hinzu'],
+            ],
+            'en' => [
+                ['Add existing material or task numbers only where',
+                    'Add existing material numbers only where'],
+            ],
+        ],
+        'worksheet_fill_school_prompt' => [
+            'de' => [
+                ['Setze zusammengehörige nummerierte Teilaufgaben',
+                    'Setze zusammengehörige Teilaufgaben'],
+            ],
+            'en' => [
+                ['Put related numbered subtasks in one task box.',
+                    'Put related subtasks in one task box.'],
+            ],
+        ],
+        'school_transitions_seed' => [
+            'de' => [
+                ['und nicht gesammelt am Seitenende; ihre Nummer bleibt.',
+                    'und nicht gesammelt am Seitenende.'],
+            ],
+            'en' => [
+                ['Arrange tasks with their related material and retain task numbers.',
+                    'Arrange tasks with their related material.'],
+            ],
+        ],
+    ];
+    /**
+     * Replaces sentences in stored prompts, in every language whose text still holds the old sentence word for word.
+     * A translation the plugin made gets the hash of its new source text, so it does not count as outdated.
+     *
+     * @param array<string, array<string, list<array{0: string, 1: string}>>> $changes keyword => language => [old, new]
+     */
+    public static function reword(ilDBInterface $db, array $changes): void
+    {
+        $source = self::sourceLanguage($db);
+        foreach ($changes as $keyword => $languages) {
+            $rows = [];
+            $result = $db->query('SELECT lang, value, status, source_hash FROM ' . ilLearningPageAssistantPromptStore::TABLE
+                . ' WHERE keyword = ' . $db->quote($keyword, 'text'));
+            while ($row = $db->fetchAssoc($result)) {
+                $rows[(string) $row['lang']] = $row;
+            }
+            $newSource = null;
+            foreach ([$source, ...array_diff(array_keys($rows), [$source])] as $language) {
+                $row = $rows[$language] ?? null;
+                if ($row === null) {
+                    continue;
+                }
+                $value = (string) $row['value'];
+                $changed = false;
+                foreach ($languages[$language] ?? [] as [$old, $new]) {
+                    if (str_contains($value, $old)) {
+                        $value = str_replace($old, $new, $value);
+                        $changed = true;
+                    }
+                }
+                if ($language === $source) {
+                    $newSource = $value;
+                }
+                if (!$changed) {
+                    continue;
+                }
+                $translated = $language !== $source && (string) $row['status'] === ilLearningPageAssistantPromptStore::STATUS_AUTO;
+                self::insert($db, $language, $keyword, $value, (string) $row['status'],
+                    $translated && $newSource !== null ? hash('sha256', $newSource) : (string) $row['source_hash']);
+            }
+        }
+    }
+
+    /**
      * Adds prompts of the prompt file that the database lacks (a new version brought them): in the source language as
      * set by the administration, in the other languages of the files as translations of it. Stored prompts stay.
      *
@@ -101,6 +346,40 @@ final class ilLearningPageAssistantPromptSeed
                     ? self::insert($db, $language, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_MANUAL, '')
                     : self::insert($db, $language, $keyword, $value, ilLearningPageAssistantPromptStore::STATUS_AUTO,
                         hash('sha256', $sourcePrompts[$keyword]));
+            }
+        }
+    }
+
+    /**
+     * Removes texts of the prompt sets that the plugin no longer uses, in every language: the word lists of earlier
+     * versions (keys "vocab_…") and the given keys.
+     *
+     * @param list<string> $keywords
+     */
+    public static function removeTexts(ilDBInterface $db, array $keywords): void
+    {
+        if (!$db->tableExists(ilLearningPageAssistantPromptStore::TABLE)) {
+            return;
+        }
+        $db->manipulate('DELETE FROM ' . ilLearningPageAssistantPromptStore::TABLE . ' WHERE keyword LIKE ' . $db->quote('vocab_%', 'text')
+            . ($keywords ? ' OR ' . $db->in('keyword', $keywords, false, 'text') : ''));
+    }
+
+    /**
+     * Adds chains of the prompt file that the database lacks (a new version brought them). Stored chains stay.
+     *
+     * @param list<string> $chains
+     */
+    public static function addChains(ilDBInterface $db, array $chains, ?string $pluginDirectory = null): void
+    {
+        $pluginDirectory ??= dirname(__DIR__);
+        ilLearningPageAssistantChains::createTable($db);
+        $data = self::bundle($pluginDirectory, self::sourceLanguage($db));
+        foreach ($chains as $chain) {
+            $exists = $db->fetchAssoc($db->query('SELECT chain FROM ' . ilLearningPageAssistantChains::TABLE
+                . ' WHERE chain = ' . $db->quote($chain, 'text')));
+            if (!$exists && is_array($data['chains'][$chain] ?? null)) {
+                ilLearningPageAssistantChains::insert($db, $chain, ilLearningPageAssistantChains::validated($chain, $data['chains'][$chain]));
             }
         }
     }

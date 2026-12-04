@@ -147,7 +147,7 @@ final class ilLearningPageAssistantDocuments
             }
         }
         $versions = [];
-        for ($version = 1; $version <= 5; $version++) {
+        for ($version = 1; $version <= 6; $version++) {
             $versions[] = self::sourceText('school_transitions_legacy_v' . $version);
         }
         foreach (['transitions' => [self::sourceText('school_transitions_title'), ['learner'], $versions]] as $key => [$title, $buttons, $versions]) {
