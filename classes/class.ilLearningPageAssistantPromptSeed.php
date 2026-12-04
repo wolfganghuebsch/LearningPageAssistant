@@ -493,6 +493,20 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /** After a try the workshop sees the page as it is now; the changes tell how it was before. */
+    public const WORKSHOP_TEST_AFTER = [
+        'prompt_workshop_prompt' => [
+            'de' => [
+                ['6. Liegt ein test vor (das Ergebnis, nachdem die Lehrkraft den Prompt an der Seite ausprobiert hat: geaendert, aenderungen, hinweise), bewerte ihn:',
+                    '6. Liegt ein test vor (das Ergebnis, nachdem die Lehrkraft den Prompt an der Seite ausprobiert hat: geaendert, aenderungen, hinweise), zeigt seite die Seite nach dem Versuch; wie sie vorher war, verraten die aenderungen („… wird Beispiel“ heißt: dieser Teil hatte vorher einen anderen Kastenstil). Bewerte den Versuch an den aenderungen:'],
+            ],
+            'en' => [
+                ['6. If there is a test (the result after the teacher tried the prompt on the page: geaendert, aenderungen, hinweise), assess it:',
+                    '6. If there is a test (the result after the teacher tried the prompt on the page: geaendert, aenderungen, hinweise), seite shows the page after the try; how it was before is told by aenderungen (“… becomes Example” means: this part had another box style before). Assess the try by the aenderungen:'],
+            ],
+        ],
+    ];
+
     /** The prompt workshop knows the page, the school's requirements and the result of a try. */
     public const WORKSHOP_CONTEXT = [
         'prompt_workshop_prompt' => [

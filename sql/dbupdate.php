@@ -362,3 +362,9 @@ ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::WORKSHOP_CONTEXT);
 ?>
+<#43>
+<?php
+// After a try the prompt workshop sees the page as it is now; it assesses the try by the list of changes.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::WORKSHOP_TEST_AFTER);
+?>
