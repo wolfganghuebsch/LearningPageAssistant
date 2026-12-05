@@ -746,6 +746,7 @@ ws_block_challenge#:#Zusatzaufgabe für Schnelle
 config_prompt_pdf_cleanup#:#PDF-Import und Texterkennung
 config_prompt_word_rebuild#:#Word-Import und Seitenaufbau
 config_prompt_pdf_page_plan#:#PDF-Seitenplan
+config_prompt_pdf_page_plan_retry#:#PDF-Seitenplan: zweite Anfrage
 config_prompt_draft_review#:#Lernansicht prüfen
 config_prompt_pdf_fidelity_review#:#Quellentreue bei PDF prüfen
 config_prompt_teaching_review#:#Fachliche und didaktische Prüfung
@@ -773,6 +774,7 @@ config_prompt_import_design_info#:#Legt die KI-Anweisungen für diesen Schritt f
 config_prompt_pdf_cleanup_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
 config_prompt_word_rebuild_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
 config_prompt_pdf_page_plan_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
+config_prompt_pdf_page_plan_retry_info#:#Wenn die KI im Seitenplan keine gültigen Stücknummern liefert, fragt das Plugin einmal neu an. Dieser Text steht vor der Liste dessen, was falsch war; die Liste hängt das Plugin selbst an. Scheitert auch die zweite Anfrage, wird das Blatt ohne Seitenplan importiert.
 config_prompt_draft_review_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
 config_prompt_pdf_fidelity_review_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
 config_prompt_teaching_review_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.

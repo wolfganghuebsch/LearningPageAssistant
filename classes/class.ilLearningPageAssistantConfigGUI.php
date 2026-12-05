@@ -102,6 +102,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         'pdf_cleanup_prompt' => ['config_prompt_pdf_cleanup', 8],
         'word_rebuild_prompt' => ['config_prompt_word_rebuild', 8],
         'pdf_page_plan_prompt' => ['config_prompt_pdf_page_plan', 8],
+        'pdf_page_plan_retry_prompt' => ['config_prompt_pdf_page_plan_retry', 8],
         'page_plan_choice_prompt' => ['config_prompt_page_plan_choice', 6],
         'page_check_prompt' => ['config_prompt_page_check', 10],
         'page_solution_detect_prompt' => ['config_prompt_page_solution_detect', 10],

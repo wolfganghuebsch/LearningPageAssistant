@@ -746,6 +746,7 @@ ws_block_challenge#:#Additional task for fast learners
 config_prompt_pdf_cleanup#:#PDF import and text extraction
 config_prompt_word_rebuild#:#Word import and page structure
 config_prompt_pdf_page_plan#:#PDF page plan
+config_prompt_pdf_page_plan_retry#:#PDF page plan: second request
 config_prompt_draft_review#:#Review learner view
 config_prompt_pdf_fidelity_review#:#PDF fidelity review
 config_prompt_teaching_review#:#Subject and teaching review
@@ -773,6 +774,7 @@ config_prompt_import_design_info#:#Controls the AI instructions for this step. L
 config_prompt_pdf_cleanup_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 config_prompt_word_rebuild_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 config_prompt_pdf_page_plan_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
+config_prompt_pdf_page_plan_retry_info#:#If the AI gives no valid piece numbers in the page plan, the plugin asks once more. This text comes before the list of what was wrong; the plugin appends the list itself. If the second request fails as well, the sheet is imported without page plan.
 config_prompt_draft_review_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 config_prompt_pdf_fidelity_review_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 config_prompt_teaching_review_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.

@@ -400,3 +400,11 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::IMPORT_DROPS_LOGOS);
 ?>
+<#49>
+<?php
+// A page plan without valid piece numbers is asked for once more, with what was wrong (prompt pdf_page_plan_retry_prompt
+// and the texts ai_label_plan_*); if that fails as well, the sheet is imported without page plan.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['pdf_page_plan_retry_prompt']);
+ilLearningPageAssistantPromptSeed::addTexts($ilDB);
+?>

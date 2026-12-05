@@ -141,6 +141,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
         'pdf_cleanup_prompt',
         'word_rebuild_prompt',
         'pdf_page_plan_prompt',
+        'pdf_page_plan_retry_prompt',
         'page_plan_choice_prompt',
         'page_check_prompt',
         'page_solution_detect_prompt',
