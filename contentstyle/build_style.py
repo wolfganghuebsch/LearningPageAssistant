@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Builds the content style "Arbeitsblatt modern" from the ILIAS 10 basic style (vendor/ilias/Style/basic_style/style.zip).
 
-Usage: python3 build_brilliant.py <path to basic style.zip> <output zip>
+Usage: python3 build_style.py <path to basic style.zip> <output folder>
+ILIAS imports a style zip only by its export name "<time>__<installation>__sty_<id>.zip" with a top folder of
+the same name (ilObjStyleSheetGUI::importStyleObject, ilImport::unzipFile); the script writes it so.
 The result is imported in ILIAS: Administration > Layout and Styles > Content Styles > Import.
 Only the classes the plugin uses are restyled; everything else stays as in the ILIAS standard style.
 """
-import re, sys, zipfile, io, html
+import re, sys, zipfile, io, html, os, time
 
 SRC, OUT = sys.argv[1], sys.argv[2]
 TITLE = 'Arbeitsblatt modern'
@@ -130,6 +132,10 @@ for (typ, cls, tag) in STYLES:
 first = x.index('<ds:Rec Entity="sty_parameter">')
 x = x[:first] + new + x[first:]
 
+base = '%d__0__sty_%s' % (int(time.time()), style_id)
+OUT = os.path.join(OUT, base + '.zip')
+top = names[0].split('/', 1)[0]
+rename = lambda n: base + n[len(top):] if n.split('/', 1)[0] == top else n
 zout = zipfile.ZipFile(OUT, 'w', zipfile.ZIP_DEFLATED)
 for n in names:
     data = zin.read(n)
@@ -137,12 +143,13 @@ for n in names:
         data = x.encode('utf-8')
     elif n.endswith('manifest.xml'):
         data = re.sub(rb'Title="[^"]*"', ('Title="%s"' % TITLE).encode(), data)
-    zout.writestr(zin.getinfo(n), data)
+    info = zin.getinfo(n); info.filename = rename(n)
+    zout.writestr(info, data)
 dsdir = next(n for n in names if n.endswith('/' + container.rsplit('/', 1)[-1] + '/'))
 colours = {icon: colour for (_, _, colour, icon, _) in BOXES.values()}
 for icon, paths in ICONS.items():
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%s" '
            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">%s</svg>') % (colours[icon], paths)
-    zout.writestr(dsdir + 'lpa_%s.svg' % icon, svg)
+    zout.writestr(rename(dsdir) + 'lpa_%s.svg' % icon, svg)
 zout.close()
 print('style', style_id, 'removed', removed, 'parameters, wrote', len(re.findall('sty_parameter', new)), 'to', OUT)
