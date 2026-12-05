@@ -2212,7 +2212,10 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 . '<td><a href="' . $link($connection['id']) . '">' . $e($connection['name']) . '</a></td>'
                 . '<td>' . $e(ilLearningPageAssistantAi::providerName($connection['provider'])) . '</td>'
                 . '<td><code>' . $e(ilLearningPageAssistantConnections::get($connection['id'])['model'] ?: '–') . '</code></td>'
-                . '<td>' . ($hasKey ? $t('config_key_present_short') : '<span style="color:#c62828">' . $t('config_key_none_short') . '</span>') . '</td>'
+                . '<td>' . ($hasKey ? $t('config_key_present_short') : '<span style="color:#c62828">' . $t('config_key_none_short') . '</span>')
+                . (($problem = ilLearningPageAssistantConnections::problem($connection['id'])) !== null
+                    ? '<br><span style="color:#c62828">' . $e($problem['text']) . ' · ' . date('d.m. H:i', $problem['time']) . '</span>' : '')
+                . '</td>'
                 . '<td style="white-space:nowrap">' . $buttons . '</td></tr>';
         }
         $newLink = count($all) < ilLearningPageAssistantConnections::MAX

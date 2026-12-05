@@ -864,8 +864,8 @@ config_prompt_draft_question_edits#:#Ungespeicherte Fragen überarbeiten
 config_prompt_draft_question_edits_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
 ai_request_timeout#:#OpenAI hat für diese Prüfung zu lange gebraucht. Du kannst sie erneut starten.
 ai_service_unreachable#:#Die ILIAS-Instanz konnte OpenAI nicht erreichen.
-ai_credentials_rejected#:#OpenAI hat den Schlüssel oder seine Berechtigungen abgelehnt.
-ai_quota_reached#:#Das OpenAI-Projekt hat sein Kontingent oder Anfragelimit erreicht.
+ai_credentials_rejected#:#Der KI-Dienst hat den Schlüssel oder seine Berechtigungen abgelehnt.
+ai_quota_reached#:#Guthaben oder Anfragelimit beim KI-Dienst erreicht.
 ai_service_temporarily_unavailable#:#OpenAI meldet eine vorübergehende Störung. Du kannst die Prüfung erneut starten.
 ai_request_failed#:#Die OpenAI-Anfrage konnte nicht abgeschlossen werden.
 word_rebuild_result_incomplete#:#Die KI hat keine vollständige Seitenstruktur geliefert. Du kannst es erneut versuchen oder die Word-Struktur übernehmen.

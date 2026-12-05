@@ -1080,9 +1080,15 @@ class ilLearningPageAssistantChatGUI
                     500, 502, 503, 504 => ilLearningPageAssistantPlugin::text('ai_service_temporarily_unavailable'),
                     default => ilLearningPageAssistantPlugin::text('ai_request_failed'),
                 };
+            // A refused key or an exhausted credit shows in the list of connections of the administration.
+            if (in_array($status, [401, 403, 429, 529], true)) {
+                ilLearningPageAssistantConnections::setProblem(ilLearningPageAssistantConnections::active()['id'],
+                    $error . ($result['error_code'] !== '' ? ' (' . $result['error_code'] . ')' : ''));
+            }
             $failSoft ? throw new RuntimeException($error . ' (HTTP ' . $status . ($result['error_code'] ? ', ' . $result['error_code'] : '')
                 . ($result['parameter'] !== '' ? ', ' . $result['parameter'] : '') . ')') : $this->respond(502, ['error' => $error]);
         }
+        ilLearningPageAssistantConnections::setProblem(ilLearningPageAssistantConnections::active()['id'], null);
         // Successful requests are logged too, with technical data only, so that the log shows the whole activity.
         ilLearningPageAssistantLog::info(sprintf('AI request: model %s, %.1f s, tokens in %d, out %d', (string) $payload['model'],
             $result['seconds'], $result['usage']['input_tokens'], $result['usage']['output_tokens']));

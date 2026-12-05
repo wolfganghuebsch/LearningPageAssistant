@@ -123,7 +123,31 @@ final class ilLearningPageAssistantConnections
         }
         ilLearningPageAssistantPlugin::settings()->delete(self::keyField($id));
         ilLearningPageAssistantPlugin::settings()->delete('ai_models_' . $id);
+        ilLearningPageAssistantPlugin::settings()->delete('ai_problem_' . $id);
         return true;
+    }
+
+    /**
+     * Remembers why the service of a connection refused the last request (key rejected, credit or limit reached), so
+     * that the administration shows it in the list of connections; null clears it after a successful request.
+     */
+    public static function setProblem(string $id, ?string $text): void
+    {
+        $settings = ilLearningPageAssistantPlugin::settings();
+        if ($text === null) {
+            if ($settings->get('ai_problem_' . $id, '') !== '') {
+                $settings->delete('ai_problem_' . $id);
+            }
+            return;
+        }
+        $settings->set('ai_problem_' . $id, (string) json_encode(['text' => $text, 'time' => time()], JSON_UNESCAPED_UNICODE));
+    }
+
+    /** @return ?array{text: string, time: int} the problem of the last request of a connection, null if it worked */
+    public static function problem(string $id): ?array
+    {
+        $stored = json_decode(ilLearningPageAssistantPlugin::settings()->get('ai_problem_' . $id, ''), true);
+        return is_array($stored) && is_string($stored['text'] ?? null) ? ['text' => $stored['text'], 'time' => (int) ($stored['time'] ?? 0)] : null;
     }
 
     /**

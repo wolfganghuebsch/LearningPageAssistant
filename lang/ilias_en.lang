@@ -864,8 +864,8 @@ config_prompt_draft_question_edits#:#Revise unsaved questions
 config_prompt_draft_question_edits_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 ai_request_timeout#:#OpenAI took too long to respond. You can try again.
 ai_service_unreachable#:#ILIAS could not reach OpenAI.
-ai_credentials_rejected#:#OpenAI rejected the key or its permissions.
-ai_quota_reached#:#The OpenAI project has reached its quota or request limit.
+ai_credentials_rejected#:#The AI service rejected the key or its permissions.
+ai_quota_reached#:#Credit or request limit of the AI service reached.
 ai_service_temporarily_unavailable#:#OpenAI reported a temporary problem. You can try again.
 ai_request_failed#:#The OpenAI request could not be completed.
 word_rebuild_result_incomplete#:#The AI returned an incomplete page structure. Try again or keep the Word structure.
