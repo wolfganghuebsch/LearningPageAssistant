@@ -226,7 +226,7 @@ config_provider_openai#:#OpenAI
 config_provider_compatible#:#OpenAI-compatible service (e.g. EU-hosted or school-operated)
 config_provider_noirdoc#:#Noirdoc (European gateway, address preset)
 config_base_url#:#API address
-config_base_url_info#:#Leave empty for OpenAI and Claude. For other services, enter the base address, e.g. https://example.org/v1.
+config_base_url_info#:#Leave empty for OpenAI, Claude and Noirdoc. For other services, enter the base address, e.g. https://example.org/v1.
 config_model#:#Model
 config_key#:#API key
 config_key_info#:#Stored encrypted. Leave empty to keep the current key.
