@@ -52,7 +52,10 @@
     if (config.aiStatus) {
         const status = document.createElement("span");
         status.className = "lpa-ai-status " + (config.aiStatus.ok ? "lpa-ai-ok" : "lpa-ai-failed");
-        status.textContent = config.aiStatus.text;
+        const title = document.createElement("span");
+        title.className = "lpa-ai-title";
+        title.textContent = config.aiStatus.text;
+        status.append(title);
         status.title = config.aiStatus.detail;
         if (!config.aiStatus.ok) {
             const detail = document.createElement("small");

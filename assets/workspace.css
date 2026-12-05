@@ -1248,6 +1248,9 @@ body.lpa-prefs-active .lpa-preview {
     display: inline-flex;
     flex-direction: column;
     justify-content: center;
+    flex-shrink: 0;
+    max-width: 18rem;
+    white-space: nowrap;
     margin-right: .5rem;
     padding: .25rem .6rem;
     border-radius: 4px;
@@ -1255,10 +1258,11 @@ body.lpa-prefs-active .lpa-preview {
     line-height: 1.2;
     color: #fff;
 }
-.lpa-ai-status::before {
+.lpa-ai-title::before {
     content: "● ";
 }
 .lpa-ai-status small {
+    white-space: normal;
     font-size: .75rem;
     opacity: .9;
 }
