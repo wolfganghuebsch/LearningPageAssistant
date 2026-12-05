@@ -710,10 +710,12 @@ final class ilLearningPageAssistantPagePlan
                     $y = ($piece['y0'] + $piece['y1']) / 2;
                     return $x >= $figure['x0'] && $x <= $figure['x1'] && $y >= $figure['y0'] && $y <= $figure['y1'];
                 })));
-                if (isset($media[$id]) && $shown) {
-                    // Plain words: the bold marks of the PDF reading belong to the page, not to the alternative text.
-                    $words = trim((string) preg_replace('/\s+/u', ' ',
-                        str_replace(['[str]', '[/str]'], '', $join(array_values(array_intersect(array_keys($fragments), $shown))))));
+                // Only words of a real text layer: what OCR read (a scan) would be read out as noise. Plain words: the
+                // bold marks of the PDF reading belong to the page, not to the alternative text.
+                $written = array_values(array_filter(array_intersect(array_keys($fragments), $shown),
+                    static fn(string $piece): bool => empty($fragments[$piece]['ocr'])));
+                if (isset($media[$id]) && $written) {
+                    $words = trim((string) preg_replace('/\s+/u', ' ', str_replace(['[str]', '[/str]'], '', $join($written))));
                     $media[$id]['alt'] = trim(trim((string) ($media[$id]['alt'] ?? '')) . ' ' . $words);
                 }
                 $add(['text' => '', 'imageIds' => [$id]] + $base, []);
