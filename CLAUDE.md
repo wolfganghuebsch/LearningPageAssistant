@@ -17,7 +17,7 @@ Imports PDF/Word worksheets into ILIAS learning pages and optimises them with AI
 - This is a backup system, not the live school ILIAS.
 - Commands in the container that need root (composer, apt) run with `docker exec` without `-u`; files of this folder belong to www-data (`sudo -u www-data` for git).
 - PDF tools needed in the container: poppler-utils, tesseract-ocr (+deu, eng), zbar-tools, Imagick (Admin → Info shows what is missing).
-- Git: branch `cleanup-and-rename` on github.com/wolfganghuebsch/LearningPageAssistant.
+- Git: one branch, `main` on github.com/wolfganghuebsch/LearningPageAssistant. Pull before working, push after each finished step; unfinished work goes on a branch of its own and back into `main` when it is done.
 
 ## Testing
 - `php tests/...` is not set up here; the offline harness lived elsewhere. Syntax check every changed PHP file with `php -l` (in the container).
