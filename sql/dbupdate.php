@@ -415,3 +415,9 @@ ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::FIGURE_REGIONS);
 ?>
+<#51>
+<?php
+// Rule A: the most prominent line of the head is the title; "Thema: …" and the like are head information, not H1.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::TITLE_RULE);
+?>

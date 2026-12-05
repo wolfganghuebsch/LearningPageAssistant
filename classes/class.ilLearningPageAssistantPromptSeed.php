@@ -529,6 +529,19 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /**
+     * Rule A: the most prominent line of the head is the title; a line such as "Thema: …" is head information, never the
+     * title. The field title follows the title. German only: the English set is translated from the German one.
+     */
+    public const TITLE_RULE = [
+        'pdf_page_plan_prompt' => [
+            'de' => [['der Untertitel heading level 2.',
+                'der Untertitel heading level 2. Der Titel ist die auffälligste Zeile im Kopf, meist in der größten oder fettesten Schrift. Eine Zeile, die mit einer Angabe und Doppelpunkt beginnt, etwa „Thema: …“, ist Kopfinformation und nie der Titel: Sie wird ein paragraph mit role head und box Information. Hat das Blatt keine andere auffällige Zeile, ist der Text nach dem Doppelpunkt der Titel.'],
+                ['title ist das Thema des Blatts, wie es auf dem Blatt steht.',
+                'title ist der Titel des Blatts, also die auffälligste Zeile im Kopf.']],
+        ],
+    ];
+
     /** The import may leave out pictures that drop out by the rules (a logo) and names them in "entfallen". */
     public const IMPORT_DROPS_LOGOS = [
         'import_response_format_prompt' => [
