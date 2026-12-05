@@ -192,7 +192,6 @@ ws_status_saved#:#Gespeichert
 config_admin_only#:#Diese Einstellung ist der Systemadministration vorbehalten.
 config_session_invalid#:#Die Formularsitzung ist ungültig. Bitte lade die Seite neu.
 config_connection_heading#:#KI-Verbindung
-config_provider_anthropic#:#Claude (Anthropic)
 config_connections_info#:#Du kannst mehrere KI-Verbindungen anlegen, zum Beispiel OpenAI und Claude. Der Lernseiten-Assistent nutzt immer die aktive Verbindung. Zum Bearbeiten klickst du auf den Namen.
 config_connection_name#:#Name
 config_connection_new#:#Neue Verbindung
@@ -222,9 +221,6 @@ config_capability_json#:#JSON-Schema
 config_capability_effort#:#Denktiefe
 config_page_plan_saved#:#Die Einstellung zum KI-Seitenplan wurde gespeichert.
 config_provider#:#Anbieter
-config_provider_openai#:#OpenAI
-config_provider_compatible#:#OpenAI-kompatibler Dienst (z. B. EU-gehostet oder schuleigen)
-config_provider_noirdoc#:#Noirdoc (europäisches Gateway, Adresse ist hinterlegt)
 config_base_url#:#API-Adresse
 config_base_url_info#:#Leer lassen für OpenAI, Claude und Noirdoc. Für andere Dienste die Basisadresse eintragen, z. B. https://beispiel.de/v1.
 config_model#:#Modell
@@ -1536,3 +1532,36 @@ ws_ai_status_unknown#:#KI-Anbindung ungeprüft
 ws_ai_info_unknown#:#noch nicht geprüft – seit der Einrichtung oder dem letzten Update hat noch keine Anfrage geantwortet.
 ws_ai_check#:#Verbindung jetzt prüfen
 ws_ai_checking#:#Prüfe …
+config_tab_models#:#KI-Modelle
+config_catalog_info#:#Was das Plugin über KI-Dienste und ihre Modelle weiß, steht hier statt im Code: welche Dienste es gibt, wie sie angesprochen werden und was ihre Modelle können. Ihr könnt die Listen für eure Dienste ergänzen. Sie gehören zu den Prompt-Dateien und werden mit ihnen exportiert und importiert.
+config_catalog_providers#:#Dienste
+config_catalog_providers_info#:#Jeder Dienst erscheint bei den KI-Verbindungen als Anbieter. „Schnittstelle“ sagt, wie das Plugin mit ihm spricht; „Adresse“ ist die Standardadresse (leer: jede Verbindung trägt ihre eigene ein); „Startmodell“ wählt das Plugin, solange eine Verbindung kein Modell hat. Ein Dienst, den eine Verbindung nutzt, kann nicht entfernt werden. Neue Dienste in die leere letzte Zeile eintragen.
+config_catalog_id#:#Kennung
+config_catalog_name#:#Name
+config_catalog_format#:#Schnittstelle
+config_catalog_format_openai#:#OpenAI (Responses)
+config_catalog_format_anthropic#:#Claude (Messages)
+config_catalog_format_chat#:#OpenAI-kompatibel (Chat Completions)
+config_catalog_format_mixed#:#Gateway: Claude-Modelle als Claude, andere OpenAI-kompatibel
+config_catalog_url#:#Adresse
+config_catalog_model#:#Startmodell
+config_catalog_remove#:#Entfernen
+config_catalog_models#:#Modelle
+config_catalog_models_info#:#Viele Dienste melden nicht, was ihre Modelle können. Dann gelten diese Regeln, von oben nach unten: Für jede Eigenschaft entscheidet die erste Regel, die zum Modell passt und dazu etwas sagt („–“ sagt nichts). Muster: * steht für beliebige Zeichen (z. B. „gpt-5*“, „*claude*“), ein Muster zwischen Schrägstrichen ist ein regulärer Ausdruck (z. B. „/gpt|claude/“). Dienste, die ihre Modelle selbst beschreiben (Claude), haben Vorrang vor diesen Regeln.
+config_catalog_match#:#Muster
+config_catalog_provider#:#Dienst
+config_catalog_all_providers#:#alle
+config_catalog_vision#:#liest Bilder
+config_catalog_json#:#liefert JSON
+config_catalog_effort#:#Denktiefe
+config_catalog_fallback#:#Ersatzmodell
+config_catalog_hide#:#ausblenden
+config_catalog_yes#:#ja
+config_catalog_no#:#nein
+config_catalog_saved#:#Die Dienste und Modellregeln wurden gespeichert.
+config_catalog_invalid#:#Die Liste ist so nicht gültig: Jeder Dienst braucht eine Kennung aus Kleinbuchstaben, Ziffern und Bindestrichen, eine Schnittstelle und eine Adresse mit https:// (oder keine).
+config_catalog_pattern_invalid#:#Das Muster „%s“ ist kein gültiges Muster.
+config_catalog_provider_used#:#Der Dienst „%s“ wird von einer KI-Verbindung genutzt und kann nicht entfernt werden.
+config_catalog_reset_button#:#Mitgelieferte Liste wiederherstellen
+config_catalog_reset_confirm#:#Die Dienste und Modellregeln werden durch die mitgelieferte Liste ersetzt. Fortfahren?
+config_catalog_reset#:#Die mitgelieferte Liste der Dienste und Modellregeln gilt wieder.

@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/class.ilLearningPageAssistantAiCatalog.php';
+
 /**
  * The AI connections of the administration: any number of them can be stored, exactly one is active.
  *
- * A connection names its provider (one of ilLearningPageAssistantAi::PROVIDERS), an optional base address, the model,
+ * A connection names its provider (one of the catalog, see ilLearningPageAssistantAiCatalog), an optional base address, the model,
  * the optional model of the AI page plan and the effort. The models the service offers, with their detected
  * capabilities, are kept in a setting of their own (models()), and so is its encrypted API key (keyField()).
  *
@@ -228,7 +230,8 @@ final class ilLearningPageAssistantConnections
         if (!is_array($connection) || !is_string($connection['id'] ?? null) || !preg_match('/^[a-z0-9]{6,24}$/', $connection['id'])) {
             return null;
         }
-        $provider = in_array($connection['provider'] ?? '', ilLearningPageAssistantAi::PROVIDERS, true) ? $connection['provider'] : 'openai';
+        $providers = ilLearningPageAssistantAiCatalog::providers();
+        $provider = isset($providers[$connection['provider'] ?? '']) ? (string) $connection['provider'] : (string) array_key_first($providers);
         $model = trim((string) ($connection['model'] ?? ''));
         $planModel = trim((string) ($connection['plan_model'] ?? ''));
         $baseUrl = trim((string) ($connection['base_url'] ?? ''));

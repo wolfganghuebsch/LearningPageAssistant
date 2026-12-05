@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/class.ilLearningPageAssistantAiCatalog.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantDocuments.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantFeedback.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantPattern.php';
@@ -188,6 +189,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const SECTIONS = [
         'general' => 'config_tab_general',
         'connection' => 'config_tab_connection',
+        'models' => 'config_tab_models',
         'buttons' => 'config_tab_assignments',
         'prompts' => 'config_tab_prompts',
         'levels' => 'config_tab_levels',
@@ -205,7 +207,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
     private const PROMPT_SET_COMMANDS = ['saveGeneral', 'savePrompts', 'saveTexts', 'saveChain',
         'savePromptGroup', 'saveDocumentButtons', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument',
         'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'importPrompts', 'importBundledPrompts', 'writePromptBundle',
-        'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage'];
+        'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage',
+        'saveCatalog', 'resetCatalog'];
 
     public function performCommand(string $cmd): void
     {
@@ -252,7 +255,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'savePagePlan', 'savePrompts', 'saveChain', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'saveCatalog', 'resetCatalog', 'savePagePlan', 'savePrompts', 'saveChain', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -271,6 +274,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'refreshModels' => $this->refreshModels((string) ($body['connection_id'] ?? '')),
                 'activateConnection' => $this->activateConnection($body),
                 'deleteConnection' => $this->deleteConnection($body),
+                'saveCatalog' => $this->saveCatalog($body),
+                'resetCatalog' => ilLearningPageAssistantAiCatalog::save(ilLearningPageAssistantAiCatalog::shipped())
+                    ? ['success', $this->txt('config_catalog_reset')] : ['failure', $this->txt('config_catalog_invalid')],
                 'savePagePlan' => $this->savePagePlan($settings, $body),
                 'savePrompts' => $this->savePrompts($settings, $body),
                 'saveTexts' => $this->saveTexts($body),
@@ -574,6 +580,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             'texts' => self::contentTexts(),
             'page_check_packages' => ilLearningPageAssistantChecks::exportPackages(),
             'patterns' => ilLearningPageAssistantPattern::exportData(),
+            // Services and rules for their models (tab "KI-Modelle").
+            'ai_catalog' => ilLearningPageAssistantAiCatalog::get(),
             'general' => [
                 'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                 'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
@@ -977,6 +985,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         foreach ($general as $key => $value) {
             $settings->set($key, $value ? '1' : '0');
+        }
+        if (array_key_exists('ai_catalog', $data)) {
+            ilLearningPageAssistantAiCatalog::save($data['ai_catalog']);
         }
         if (array_key_exists('patterns', $data) && is_array($data['patterns']) && ilLearningPageAssistantPattern::validData($data['patterns'])) {
             ilLearningPageAssistantPattern::importData($data['patterns']);
@@ -1547,12 +1558,14 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if ($existing === null && count(ilLearningPageAssistantConnections::all()) >= ilLearningPageAssistantConnections::MAX) {
             return ['failure', sprintf($this->txt('config_connection_limit'), ilLearningPageAssistantConnections::MAX)];
         }
-        $provider = in_array($body['ai_provider'] ?? '', ilLearningPageAssistantAi::PROVIDERS, true) ? $body['ai_provider'] : 'openai';
+        $providers = ilLearningPageAssistantAiCatalog::providers();
+        $provider = isset($providers[$body['ai_provider'] ?? '']) ? (string) $body['ai_provider'] : (string) array_key_first($providers);
         $baseUrl = trim((string) ($body['ai_base_url'] ?? ''));
         if ($baseUrl !== '' && (!filter_var($baseUrl, FILTER_VALIDATE_URL) || !preg_match('~^https://~i', $baseUrl))) {
             return ['failure', $this->txt('config_url_invalid')];
         }
-        if ($provider === 'compatible' && $baseUrl === '') {
+        // A provider without an address in the catalog (an OpenAI-compatible service) needs the address of the connection.
+        if ($baseUrl === '' && $providers[$provider]['url'] === '') {
             return ['failure', $this->txt('config_base_url_required')];
         }
         $model = trim((string) ($body['ai_model'] ?? ''));
@@ -1607,18 +1620,141 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         // Without a chosen model the connection takes the recommended one, if the service offers it.
         $ids = array_column($models, 'id');
         if ($connection['model'] === '' || !in_array($connection['model'], $ids, true)) {
-            $preferred = match ($connection['provider']) {
-                'anthropic' => 'claude-opus-5-5',
-                'noirdoc' => 'claude-sonnet-5-5',
-                default => 'gpt-5-mini',
-            };
-            if ($connection['model'] === '' || $connection['provider'] === 'anthropic') {
+            // The model the catalog names for the provider.
+            $preferred = ilLearningPageAssistantAiCatalog::provider($connection['provider'])['model'];
+            if ($connection['model'] === '' || ilLearningPageAssistantAi::format($connection) === 'anthropic') {
                 $connection['model'] = in_array($preferred, $ids, true) ? $preferred : $ids[0];
                 ilLearningPageAssistantConnections::put($connection);
             }
         }
         ilLearningPageAssistantLog::info('Models of connection "' . $connection['name'] . '" detected: ' . count($models));
         return ['success', sprintf($this->txt('config_models_found'), count($models))];
+    }
+
+    /**
+     * Saves the tab "KI-Modelle": the services (id, name, interface, address, starting model) and the rules for their
+     * models, row by row as in the form; a row marked for removal and an empty new row are left out. A service a
+     * connection uses cannot be removed.
+     */
+    private function saveCatalog(array $body): array
+    {
+        $rows = static fn(string $field): array => is_array($body[$field] ?? null) ? $body[$field] : [];
+        $used = array_column(ilLearningPageAssistantConnections::all(), 'provider');
+        $providers = [];
+        foreach ($rows('catalog_provider') as $row) {
+            if (!is_array($row) || trim((string) ($row['id'] ?? '')) === '') {
+                continue;
+            }
+            if (!empty($row['remove'])) {
+                if (in_array($row['id'], $used, true)) {
+                    return ['failure', sprintf($this->txt('config_catalog_provider_used'), $row['id'])];
+                }
+                continue;
+            }
+            $providers[] = ['id' => $row['id'], 'name' => $row['name'] ?? '', 'format' => $row['format'] ?? '',
+                'url' => $row['url'] ?? '', 'model' => $row['model'] ?? ''];
+        }
+        $flag = static fn(mixed $value): ?bool => match ((string) $value) { 'yes' => true, 'no' => false, default => null };
+        $models = [];
+        foreach ($rows('catalog_model') as $row) {
+            if (!is_array($row) || trim((string) ($row['match'] ?? '')) === '' || !empty($row['remove'])) {
+                continue;
+            }
+            if (!ilLearningPageAssistantAiCatalog::validPattern(trim((string) $row['match']))) {
+                return ['failure', sprintf($this->txt('config_catalog_pattern_invalid'), $row['match'])];
+            }
+            $rule = ['match' => $row['match'], 'provider' => $row['provider'] ?? ''];
+            foreach (ilLearningPageAssistantAiCatalog::PROPERTIES as $property) {
+                $rule[$property] = $flag($row[$property] ?? '');
+            }
+            $models[] = $rule;
+        }
+        $catalog = ilLearningPageAssistantAiCatalog::normalize(['providers' => $providers, 'models' => $models]);
+        if ($catalog === null || count($catalog['providers']) !== count($providers) || array_diff($used, array_column($catalog['providers'], 'id'))) {
+            return ['failure', $this->txt('config_catalog_invalid')];
+        }
+        ilLearningPageAssistantAiCatalog::save($catalog);
+        return ['success', $this->txt('config_catalog_saved')];
+    }
+
+    /** The tab "KI-Modelle": services and rules for their models, each list with an empty row for a new entry. */
+    private function renderCatalog(Closure $e, Closure $t, string $box, string $action, string $token): string
+    {
+        $catalog = ilLearningPageAssistantAiCatalog::get();
+        // Patterns are often regular expressions; braces, dollar signs and backslashes go to the page as character
+        // references, so that the template of ILIAS takes none of them for its own placeholders.
+        $value = static fn(string $text): string => strtr($e($text), ['{' => '&#123;', '}' => '&#125;', '$' => '&#36;', '\\' => '&#92;']);
+        $providerRows = '';
+        foreach ([...$catalog['providers'], ['id' => '', 'name' => '', 'format' => 'chat', 'url' => '', 'model' => '']] as $index => $provider) {
+            $options = '';
+            foreach (ilLearningPageAssistantAiCatalog::FORMATS as $format) {
+                $options .= '<option value="' . $format . '"' . ($provider['format'] === $format ? ' selected' : '') . '>'
+                    . $t('config_catalog_format_' . $format) . '</option>';
+            }
+            $name = 'catalog_provider[' . $index . ']';
+            $providerRows .= '<tr>'
+                . '<td><input class="form-control input-sm" name="' . $name . '[id]" maxlength="24" value="' . $e($provider['id']) . '"' . ($provider['id'] !== '' ? ' readonly' : '') . '></td>'
+                . '<td><input class="form-control input-sm" name="' . $name . '[name]" maxlength="80" value="' . $e($provider['name']) . '"></td>'
+                . '<td><select class="form-control input-sm" name="' . $name . '[format]">' . $options . '</select></td>'
+                . '<td><input class="form-control input-sm" name="' . $name . '[url]" maxlength="300" value="' . $e($provider['url']) . '"></td>'
+                . '<td><input class="form-control input-sm" name="' . $name . '[model]" maxlength="100" value="' . $e($provider['model']) . '"></td>'
+                . '<td>' . ($provider['id'] !== '' ? '<input type="checkbox" name="' . $name . '[remove]" value="1" aria-label="' . $t('config_catalog_remove') . '">' : '') . '</td></tr>';
+        }
+        $providerChoice = static function (string $chosen) use ($catalog, $e, $t): string {
+            $options = '<option value="">' . $t('config_catalog_all_providers') . '</option>';
+            foreach ($catalog['providers'] as $provider) {
+                $options .= '<option value="' . $e($provider['id']) . '"' . ($provider['id'] === $chosen ? ' selected' : '') . '>' . $e($provider['name']) . '</option>';
+            }
+            return $options;
+        };
+        $flag = static function (string $name, ?bool $value) use ($t): string {
+            $html = '<select class="form-control input-sm" name="' . $name . '">';
+            foreach (['' => '–', 'yes' => $t('config_catalog_yes'), 'no' => $t('config_catalog_no')] as $key => $label) {
+                $selected = ($key === '' && $value === null) || ($key === 'yes' && $value === true) || ($key === 'no' && $value === false);
+                $html .= '<option value="' . $key . '"' . ($selected ? ' selected' : '') . '>' . $label . '</option>';
+            }
+            return $html . '</select>';
+        };
+        $modelRows = '';
+        $empty = array_fill_keys(ilLearningPageAssistantAiCatalog::PROPERTIES, null);
+        foreach ([...$catalog['models'], ['match' => '', 'provider' => ''] + $empty] as $index => $rule) {
+            $name = 'catalog_model[' . $index . ']';
+            $cells = '';
+            foreach (ilLearningPageAssistantAiCatalog::PROPERTIES as $property) {
+                $cells .= '<td>' . $flag($name . '[' . $property . ']', $rule[$property]) . '</td>';
+            }
+            $modelRows .= '<tr>'
+                . '<td><input class="form-control input-sm" name="' . $name . '[match]" maxlength="300" value="' . $value($rule['match']) . '"></td>'
+                . '<td><select class="form-control input-sm" name="' . $name . '[provider]">' . $providerChoice($rule['provider']) . '</select></td>'
+                . $cells
+                . '<td>' . ($rule['match'] !== '' ? '<input type="checkbox" name="' . $name . '[remove]" value="1" aria-label="' . $t('config_catalog_remove') . '">' : '') . '</td></tr>';
+        }
+        $propertyHeads = '';
+        foreach (ilLearningPageAssistantAiCatalog::PROPERTIES as $property) {
+            $propertyHeads .= '<th>' . $t('config_catalog_' . $property) . '</th>';
+        }
+        return <<<HTML
+            <h2>{$t('config_tab_models')}</h2>
+            <p class="help-block">{$t('config_catalog_info')}</p>
+            <form method="post" action="{$action}" style="{$box}">
+                <input type="hidden" name="csrf" value="{$token}">
+                <h3 style="margin-top:0">{$t('config_catalog_providers')}</h3>
+                <p class="help-block">{$t('config_catalog_providers_info')}</p>
+                <div class="table-responsive"><table class="table table-condensed">
+                    <thead><tr><th>{$t('config_catalog_id')}</th><th>{$t('config_catalog_name')}</th><th>{$t('config_catalog_format')}</th>
+                        <th>{$t('config_catalog_url')}</th><th>{$t('config_catalog_model')}</th><th>{$t('config_catalog_remove')}</th></tr></thead>
+                    <tbody>{$providerRows}</tbody>
+                </table></div>
+                <h3>{$t('config_catalog_models')}</h3>
+                <p class="help-block">{$t('config_catalog_models_info')}</p>
+                <div class="table-responsive"><table class="table table-condensed">
+                    <thead><tr><th>{$t('config_catalog_match')}</th><th>{$t('config_catalog_provider')}</th>{$propertyHeads}<th>{$t('config_catalog_remove')}</th></tr></thead>
+                    <tbody>{$modelRows}</tbody>
+                </table></div>
+                <button class="btn btn-primary" name="cmd[saveCatalog]" type="submit">{$t('config_save')}</button>
+                <button class="btn btn-default" name="cmd[resetCatalog]" type="submit" onclick="return confirm('{$t('config_catalog_reset_confirm')}');">{$t('config_catalog_reset_button')}</button>
+            </form>
+            HTML;
     }
 
     private function activateConnection(array $body): array
@@ -2242,9 +2378,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $known = $chosen === 'new' ? ['checked' => 0, 'models' => []] : ilLearningPageAssistantConnections::models($chosen);
         $hasKey = $chosen !== 'new' && ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($chosen)) !== null;
         $providers = '';
-        foreach (ilLearningPageAssistantAi::PROVIDERS as $provider) {
-            $providers .= '<option value="' . $provider . '"' . ($connection['provider'] === $provider ? ' selected' : '') . '>'
-                . $e(ilLearningPageAssistantAi::providerName($provider)) . '</option>';
+        foreach (ilLearningPageAssistantAiCatalog::providers() as $provider) {
+            $providers .= '<option value="' . $e($provider['id']) . '"' . ($connection['provider'] === $provider['id'] ? ' selected' : '') . '>'
+                . $e($provider['name']) . '</option>';
         }
         // Models as a list with their capabilities; each option names the effort levels it takes for the effort list.
         $modelField = function (string $name, string $id, string $value, bool $optional) use ($known, $e, $t): string {
@@ -2769,6 +2905,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $promptLimit = self::PROMPT_LIMIT;
         $sections = [];
         $sections['connection'] = $section === 'connection' ? $this->renderConnections($e, $t, $box, $action, $token, $settings) : '';
+        $sections['models'] = $section === 'models' ? $this->renderCatalog($e, $t, $box, $action, $token) : '';
         $groupForms = '';
         if ($section === 'buttons') {
             $primaryLabels = array_intersect_key($labels, array_flip(self::STANDARD_PROMPTS))

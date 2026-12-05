@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 // Classes added after the autoloader of the installation was last built.
 require_once __DIR__ . '/class.ilLearningPageAssistantPromptStore.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantAiCatalog.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantPromptSeed.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantChains.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantContentLanguage.php';
@@ -332,11 +333,7 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     {
         $connection = ilLearningPageAssistantConnections::active();
         return $connection['model'] !== '' ? $connection['model']
-            : match ($connection['provider']) {
-                'anthropic' => 'claude-opus-5-5',
-                'noirdoc' => 'claude-sonnet-5-5',
-                default => 'gpt-5-mini',
-            };
+            : ilLearningPageAssistantAiCatalog::provider($connection['provider'])['model'];
     }
 
     /** The model for the AI page plan; without an own choice the general model. */

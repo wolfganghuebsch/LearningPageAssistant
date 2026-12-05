@@ -2,52 +2,44 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/class.ilLearningPageAssistantAiCatalog.php';
+
 /**
  * The connection to the AI services: sends a request to the active connection in the interface of its provider and
  * asks a service which models it offers and what they can do.
  *
  * The plugin builds every request in the format of the OpenAI Responses API (model, instructions, input as text or as
  * messages with text and images, text.format for JSON answers, reasoning.effort, max_output_tokens). send() translates
- * it for the provider of the connection:
+ * it for the interface ("format") the provider of the connection has in the catalog (ilLearningPageAssistantAiCatalog):
  * - "openai": the OpenAI Responses API, as built.
- * - "anthropic": the Claude Messages API (POST /v1/messages) of Anthropic.
- * - "compatible": the widespread chat completions interface (EU-hosted or school-operated models).
+ * - "anthropic": the Claude Messages API (POST /v1/messages).
+ * - "chat": the widespread chat completions interface (EU-hosted or school-operated models).
+ * - "mixed": a gateway that takes Claude models in the format of the Claude API and all others as chat completions.
+ * Which services there are and what their models can do is kept in the catalog, not here.
  */
 final class ilLearningPageAssistantAi
 {
-    public const PROVIDERS = ['openai', 'anthropic', 'compatible', 'noirdoc'];
-
-    /** Noirdoc, a European gateway: Claude models in the format of the Claude API, all others in the format of OpenAI. */
-    private const NOIRDOC_URL = 'https://api.noirdoc.de/v1';
-
-    /** OpenAI models that think before answering and take an effort (gpt-5 and later, o models). */
-    private const OPENAI_REASONING = '/^(?:gpt-(?:[5-9]|\d{2})|o\d)/i';
-
     /** Version of the Claude API the requests are written for (header anthropic-version). */
     private const ANTHROPIC_VERSION = '2026-10-21';
-
-    /**
-     * Claude models that take the server-side fallback: if the model declines a request for safety reasons, the API
-     * answers it with a fallback model it chooses, instead of returning no answer.
-     */
-    private const ANTHROPIC_FALLBACK_MODELS = ['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'];
 
     /** Output room of a Claude request: thinking counts towards it, so it must not be as tight as for other models. */
     private const ANTHROPIC_MIN_OUTPUT = 16000;
 
     public static function providerName(string $provider): string
     {
-        return ilLearningPageAssistantPlugin::text('config_provider_' . (in_array($provider, self::PROVIDERS, true) ? $provider : 'openai'));
+        return ilLearningPageAssistantAiCatalog::provider($provider)['name'];
     }
 
+    /** The interface of the provider of a connection (see ilLearningPageAssistantAiCatalog::FORMATS). */
+    public static function format(array $connection): string
+    {
+        return ilLearningPageAssistantAiCatalog::provider($connection['provider'])['format'];
+    }
+
+    /** The address of a connection: its own, or that of its provider in the catalog. */
     public static function baseUrl(array $connection): string
     {
-        return rtrim($connection['base_url'] !== '' ? $connection['base_url']
-            : match ($connection['provider']) {
-                'anthropic' => 'https://api.anthropic.com/v1',
-                'noirdoc' => self::NOIRDOC_URL,
-                default => 'https://api.openai.com/v1',
-            }, '/');
+        return rtrim($connection['base_url'] !== '' ? $connection['base_url'] : ilLearningPageAssistantAiCatalog::provider($connection['provider'])['url'], '/');
     }
 
     /**
@@ -60,10 +52,10 @@ final class ilLearningPageAssistantAi
     {
         $connection ??= ilLearningPageAssistantConnections::active();
         $key ??= (string) ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($connection['id']));
-        return match ($connection['provider']) {
+        return match (self::format($connection)) {
             'anthropic' => self::sendAnthropic($payload, $timeout, $connection, $key),
-            'compatible' => self::sendCompatible($payload, $timeout, $connection, $key),
-            'noirdoc' => self::isClaude((string) ($payload['model'] ?? ''))
+            'chat' => self::sendCompatible($payload, $timeout, $connection, $key),
+            'mixed' => self::isClaude((string) ($payload['model'] ?? ''))
                 ? self::sendAnthropic($payload, $timeout, $connection, $key)
                 : self::sendCompatible($payload, $timeout, $connection, $key),
             default => self::sendOpenAi($payload, $timeout, $connection, $key),
@@ -74,8 +66,8 @@ final class ilLearningPageAssistantAi
 
     private static function sendOpenAi(array $payload, int $timeout, array $connection, string $key): array
     {
-        // Only reasoning models of OpenAI take an effort.
-        if (!preg_match(self::OPENAI_REASONING, (string) $payload['model'])) {
+        // Only models that think before answering take an effort (see the catalog).
+        if ((self::capabilities($connection, (string) $payload['model'])['effort'] ?? []) === []) {
             unset($payload['reasoning']);
         }
         if (($payload['reasoning']['effort'] ?? null) === 'low' && preg_match('/^gpt-5\.5-pro(?:-\d{4}-\d{2}-\d{2})?$/i', (string) $payload['model'])) {
@@ -179,7 +171,7 @@ final class ilLearningPageAssistantAi
             $request['output_config']['format'] = ['type' => 'json_schema', 'schema' => $format['schema']];
         }
         $headers = ['Content-Type: application/json', 'x-api-key: ' . $key, 'anthropic-version: ' . self::ANTHROPIC_VERSION];
-        $fallback = in_array($model, self::ANTHROPIC_FALLBACK_MODELS, true);
+        $fallback = ilLearningPageAssistantAiCatalog::model($connection['provider'], $model)['fallback'];
         if ($fallback) {
             $request['fallbacks'] = 'default';
             $headers[] = 'anthropic-beta: server-side-fallback-2026-07-01';
@@ -264,7 +256,7 @@ final class ilLearningPageAssistantAi
      */
     public static function models(array $connection, string $key): ?array
     {
-        $anthropic = $connection['provider'] === 'anthropic';
+        $anthropic = self::format($connection) === 'anthropic';
         $headers = $anthropic ? ['x-api-key: ' . $key, 'anthropic-version: ' . self::ANTHROPIC_VERSION] : ['Authorization: Bearer ' . $key];
         $models = [];
         $after = '';
@@ -287,9 +279,8 @@ final class ilLearningPageAssistantAi
                 }
                 if ($anthropic) {
                     $models[] = self::anthropicModel($entry);
-                } elseif (!preg_match('/-\d{4}-\d{2}-\d{2}$|-\d{4}$/', $id) && !preg_match('/audio|realtime|tts|transcribe|whisper|dall-e|image|embed|rerank|(?<![a-z0-9])bge|(?<![a-z0-9])e5-|moderation|search|davinci|babbage|codex/i', $id)) {
-                    // Text models only: no audio, image, speech, embedding, reranker or moderation models (gateways list
-                    // embedding models such as BAAI/bge-m3 or intfloat/e5-mistral-7b-instruct), and no dated snapshots.
+                } elseif (!ilLearningPageAssistantAiCatalog::model($connection['provider'], $id)['hide']) {
+                    // Models the catalog hides (speech, embeddings, dated snapshots, …) do not come into the list.
                     $models[] = self::guess($connection['provider'], $id);
                 }
             }
@@ -335,19 +326,12 @@ final class ilLearningPageAssistantAi
         return str_starts_with(strtolower($model), 'claude');
     }
 
-    /** Capabilities derived from a model name, for services that do not report them. */
+    /** Capabilities of a model whose service does not report them: the rules of the catalog. */
     private static function guess(string $provider, string $model): array
     {
-        $reasoning = $provider === 'openai' && preg_match(self::OPENAI_REASONING, $model);
-        $claude = $provider === 'anthropic' || ($provider === 'noirdoc' && self::isClaude($model));
-        return [
-            'id' => $model,
-            'label' => $model,
-            // Gateways in front of several services (OpenAI-compatible) name Claude and Gemini models as well.
-            'vision' => $provider === 'anthropic' || (bool) preg_match('/gpt-4o|gpt-4\.1|gpt-(?:[5-9]|\d{2})|^o[34]|claude|gemini|gemma-[3-9]|vision|vl\b|pixtral|llava/i', $model),
-            'json' => !in_array($provider, ['compatible', 'noirdoc'], true) || (bool) preg_match('/gpt|claude|gemini|gemma|mistral|qwen|llama-3|deepseek/i', $model),
-            'effort' => $reasoning || $claude ? ['low', 'medium', 'high'] : [],
-        ];
+        $capabilities = ilLearningPageAssistantAiCatalog::model($provider, $model);
+        unset($capabilities['fallback'], $capabilities['hide']);
+        return $capabilities;
     }
 
     /* ---------- HTTP ---------- */

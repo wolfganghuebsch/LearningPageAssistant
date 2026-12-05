@@ -3061,5 +3061,120 @@
                 }
             }
         }
-    ]
+    ],
+    "ai_catalog": {
+        "providers": [
+            {
+                "id": "openai",
+                "name": "OpenAI",
+                "format": "openai",
+                "url": "https://api.openai.com/v1",
+                "model": "gpt-5-mini"
+            },
+            {
+                "id": "anthropic",
+                "name": "Claude (Anthropic)",
+                "format": "anthropic",
+                "url": "https://api.anthropic.com/v1",
+                "model": "claude-opus-5-5"
+            },
+            {
+                "id": "compatible",
+                "name": "OpenAI-kompatibler Dienst (z. B. EU-gehostet oder schuleigen)",
+                "format": "chat",
+                "url": "",
+                "model": ""
+            },
+            {
+                "id": "noirdoc",
+                "name": "Noirdoc (europäisches Gateway)",
+                "format": "mixed",
+                "url": "https://api.noirdoc.de/v1",
+                "model": "claude-sonnet-5-5"
+            }
+        ],
+        "models": [
+            {
+                "match": "/-\\d{4}-\\d{2}-\\d{2}$|-\\d{4}$/",
+                "provider": "",
+                "vision": null,
+                "json": null,
+                "effort": null,
+                "fallback": null,
+                "hide": true
+            },
+            {
+                "match": "/audio|realtime|tts|transcribe|whisper|dall-e|image|embedding|embed|moderation|search|davinci|babbage|codex|rerank|bge|e5-/",
+                "provider": "",
+                "vision": null,
+                "json": null,
+                "effort": null,
+                "fallback": null,
+                "hide": true
+            },
+            {
+                "match": "*",
+                "provider": "anthropic",
+                "vision": true,
+                "json": true,
+                "effort": true,
+                "fallback": null,
+                "hide": null
+            },
+            {
+                "match": "claude*",
+                "provider": "noirdoc",
+                "vision": null,
+                "json": null,
+                "effort": true,
+                "fallback": null,
+                "hide": null
+            },
+            {
+                "match": "/^(gpt-([5-9]|\\d{2})|o\\d)/",
+                "provider": "openai",
+                "vision": null,
+                "json": null,
+                "effort": true,
+                "fallback": null,
+                "hide": null
+            },
+            {
+                "match": "/gpt-4o|gpt-4\\.1|gpt-([5-9]|\\d{2})|^o[34]|claude|gemini|gemma-[3-9]|vision|vl\\b|pixtral|llava/",
+                "provider": "",
+                "vision": true,
+                "json": null,
+                "effort": null,
+                "fallback": null,
+                "hide": null
+            },
+            {
+                "match": "*",
+                "provider": "openai",
+                "vision": null,
+                "json": true,
+                "effort": null,
+                "fallback": null,
+                "hide": null
+            },
+            {
+                "match": "/gpt|claude|gemini|gemma|mistral|qwen|llama-3|deepseek/",
+                "provider": "",
+                "vision": null,
+                "json": true,
+                "effort": null,
+                "fallback": null,
+                "hide": null
+            },
+            {
+                "match": "/^claude-(fable-5-[12]|opus-5|opus-5-5|sonnet-5-5)$/",
+                "provider": "",
+                "vision": null,
+                "json": null,
+                "effort": null,
+                "fallback": true,
+                "hide": null
+            }
+        ]
+    }
 }

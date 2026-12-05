@@ -192,7 +192,6 @@ ws_status_saved#:#Saved
 config_admin_only#:#This setting is reserved for system administrators.
 config_session_invalid#:#The form session is invalid. Please reload the page.
 config_connection_heading#:#AI connection
-config_provider_anthropic#:#Claude (Anthropic)
 config_connections_info#:#You can create several AI connections, for example OpenAI and Claude. The learning page assistant always uses the active connection. Click a name to edit it.
 config_connection_name#:#Name
 config_connection_new#:#New connection
@@ -222,9 +221,6 @@ config_capability_json#:#JSON schema
 config_capability_effort#:#effort
 config_page_plan_saved#:#The AI page plan setting has been saved.
 config_provider#:#Provider
-config_provider_openai#:#OpenAI
-config_provider_compatible#:#OpenAI-compatible service (e.g. EU-hosted or school-operated)
-config_provider_noirdoc#:#Noirdoc (European gateway, address preset)
 config_base_url#:#API address
 config_base_url_info#:#Leave empty for OpenAI, Claude and Noirdoc. For other services, enter the base address, e.g. https://example.org/v1.
 config_model#:#Model
@@ -1536,3 +1532,36 @@ ws_ai_status_unknown#:#AI connection not checked
 ws_ai_info_unknown#:#not checked yet – no request has been answered since the setup or the last update.
 ws_ai_check#:#Check the connection now
 ws_ai_checking#:#Checking …
+config_tab_models#:#AI models
+config_catalog_info#:#What the plugin knows about AI services and their models is kept here instead of in the code: which services there are, how they are addressed and what their models can do. You can complete the lists for your services. They belong to the prompt files and are exported and imported with them.
+config_catalog_providers#:#Services
+config_catalog_providers_info#:#Each service appears as provider of the AI connections. „Interface“ says how the plugin talks to it; „Address“ is the default address (empty: each connection enters its own); the plugin takes the „Starting model“ while a connection has no model. A service a connection uses cannot be removed. Enter new services in the empty last row.
+config_catalog_id#:#Key
+config_catalog_name#:#Name
+config_catalog_format#:#Interface
+config_catalog_format_openai#:#OpenAI (Responses)
+config_catalog_format_anthropic#:#Claude (Messages)
+config_catalog_format_chat#:#OpenAI-compatible (chat completions)
+config_catalog_format_mixed#:#Gateway: Claude models as Claude, others OpenAI-compatible
+config_catalog_url#:#Address
+config_catalog_model#:#Starting model
+config_catalog_remove#:#Remove
+config_catalog_models#:#Models
+config_catalog_models_info#:#Many services do not report what their models can do. Then these rules apply, from top to bottom: for each property the first rule that fits the model and says something about it decides („–“ says nothing). Patterns: * stands for any characters (e.g. „gpt-5*“, „*claude*“), a pattern between slashes is a regular expression (e.g. „/gpt|claude/“). Services that describe their models themselves (Claude) take precedence over these rules.
+config_catalog_match#:#Pattern
+config_catalog_provider#:#Service
+config_catalog_all_providers#:#all
+config_catalog_vision#:#reads images
+config_catalog_json#:#gives JSON
+config_catalog_effort#:#Effort
+config_catalog_fallback#:#Fallback model
+config_catalog_hide#:#hide
+config_catalog_yes#:#yes
+config_catalog_no#:#no
+config_catalog_saved#:#The services and model rules were saved.
+config_catalog_invalid#:#The list is not valid like this: each service needs a key of lower-case letters, digits and hyphens, an interface and an address with https:// (or none).
+config_catalog_pattern_invalid#:#The pattern „%s“ is no valid pattern.
+config_catalog_provider_used#:#The service „%s“ is used by an AI connection and cannot be removed.
+config_catalog_reset_button#:#Restore the shipped list
+config_catalog_reset_confirm#:#The services and model rules are replaced by the shipped list. Continue?
+config_catalog_reset#:#The shipped list of services and model rules applies again.

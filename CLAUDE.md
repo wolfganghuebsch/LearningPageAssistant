@@ -4,6 +4,7 @@ Imports PDF/Word worksheets into ILIAS learning pages and optimises them with AI
 
 ## Working rules
 - Code and prompts are strictly separate. Every instruction to the AI lives in the prompt store (database, editable in the plugin administration). No word lists in code; code only protects against content loss.
+- What the plugin knows about AI services and their models (providers, addresses, which models read images, give JSON, take an effort, are hidden) lives in the catalog, tab "KI-Modelle" (`ilLearningPageAssistantAiCatalog`, key `ai_catalog` of the prompt files), not in code.
 - No redundancy. The pattern page dictates the structure, the prompts follow it.
 - Discuss concept changes with the user before making them. The automatic choice of page plan and pattern page stays.
 - Nothing that works may break. Prove each change on the test collection before and after.
