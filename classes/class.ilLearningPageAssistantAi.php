@@ -287,8 +287,9 @@ final class ilLearningPageAssistantAi
                 }
                 if ($anthropic) {
                     $models[] = self::anthropicModel($entry);
-                } elseif (!preg_match('/-\d{4}-\d{2}-\d{2}$|-\d{4}$/', $id) && !preg_match('/audio|realtime|tts|transcribe|whisper|dall-e|image|embedding|moderation|search|davinci|babbage|codex/i', $id)) {
-                    // Text models only: no audio, image, speech, embedding or moderation models, and no dated snapshots.
+                } elseif (!preg_match('/-\d{4}-\d{2}-\d{2}$|-\d{4}$/', $id) && !preg_match('/audio|realtime|tts|transcribe|whisper|dall-e|image|embed|rerank|(?<![a-z0-9])bge|(?<![a-z0-9])e5-|moderation|search|davinci|babbage|codex/i', $id)) {
+                    // Text models only: no audio, image, speech, embedding, reranker or moderation models (gateways list
+                    // embedding models such as BAAI/bge-m3 or intfloat/e5-mistral-7b-instruct), and no dated snapshots.
                     $models[] = self::guess($connection['provider'], $id);
                 }
             }
