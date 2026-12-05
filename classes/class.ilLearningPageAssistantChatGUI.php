@@ -5075,19 +5075,28 @@ class ilLearningPageAssistantChatGUI
             'trace' => ilLearningPageAssistantTrace::enabled(),
         ];
         $escape = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
-        $styleLinks = implode("\n", array_map(static fn(string $href): string => '<link rel="stylesheet" href="' . $escape($href) . '">', $styles));
-        header('Content-Type: text/html; charset=utf-8');
-        header('Cache-Control: no-store');
-        header('X-Frame-Options: SAMEORIGIN');
-        echo strtr((string) file_get_contents(dirname(__DIR__) . '/templates/workspace.html'), [
-            '{{LANG}}' => $escape($DIC->user()->getLanguage() ?: 'de'),
-            '{{TITLE}}' => $escape(ilLearningPageAssistantPlugin::text('tool_name') . ' · ' . $pageTitle),
-            '{{STYLES}}' => $styleLinks,
-            '{{CSS}}' => $escape($version('workspace.css')),
+        // The workspace is a page of ILIAS like any other: main bar, meta bar, title and breadcrumbs come from ILIAS.
+        $tpl = $DIC->ui()->mainTemplate();
+        $tpl->loadStandardTemplate();
+        $tpl->setTitle(ilLearningPageAssistantPlugin::text('tool_name'));
+        $tpl->setDescription(ilObject::_lookupTitle(ilObject::_lookupObjId($refId)) . ' › ' . $pageTitle);
+        $tpl->setTitleIcon($assets . 'icon.svg');
+        try {
+            $DIC['ilLocator']->addRepositoryItems($refId);
+            $tpl->setLocator();
+        } catch (Throwable) {
+            // Without breadcrumbs the workspace works all the same.
+        }
+        foreach ($styles as $href) {
+            $tpl->addCss($href);
+        }
+        $tpl->addCss($version('workspace.css'));
+        $tpl->setContent(strtr((string) file_get_contents(dirname(__DIR__) . '/templates/workspace.html'), [
             '{{JS}}' => $escape($version('workspace.js')),
             '{{ICON}}' => $escape($assets . 'icon.svg'),
             '{{CONFIG}}' => $escape(json_encode($config, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)),
-        ]);
+        ]));
+        $tpl->printToStdout();
         exit;
     }
 

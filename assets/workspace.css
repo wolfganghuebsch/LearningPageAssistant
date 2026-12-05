@@ -1,15 +1,7 @@
-html,
-body.lpa {
-    height: 100%;
-}
-
-body.lpa {
-    margin: 0;
+/* The workspace sits in the content area of ILIAS and takes the look of ILIAS: no own background, fonts or colours. */
+.lpa {
     display: flex;
     flex-direction: column;
-    background: #eef2f6;
-    color: #1d2b36;
-    font-size: 15px;
 }
 
 .lpa-visually-hidden {
@@ -24,11 +16,11 @@ body.lpa {
 .lpa-header {
     display: flex;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem 1.25rem;
-    background: #fff;
-    border-bottom: 1px solid #d6dde5;
+    gap: 0.5rem;
+    padding: 0 0 0.75rem;
 }
+
+
 
 .lpa-logo {
     width: 2.25rem;
@@ -54,11 +46,11 @@ body.lpa {
 
 .lpa-main {
     display: grid;
-    flex: 1 1 auto;
     grid-template-columns: minmax(20rem, 28rem) minmax(0, 1fr);
     gap: 1rem;
-    min-height: 0;
-    padding: 1rem 1.25rem;
+    /* Chat and preview fill the visible height below the title of ILIAS and scroll inside. */
+    height: calc(100dvh - 15rem);
+    min-height: 32rem;
 }
 
 .lpa-chat,
@@ -331,15 +323,15 @@ body.lpa {
     opacity: 0.55;
 }
 
-body.lpa-busy .lpa-perspective,
-body.lpa-busy .lpa-draft-actions .btn {
+.lpa.lpa-busy .lpa-perspective,
+.lpa.lpa-busy .lpa-draft-actions .btn {
     cursor: progress;
 }
 
 @media (max-width: 900px) {
     .lpa-main {
         grid-template-columns: 1fr;
-        grid-template-rows: minmax(22rem, 1fr) minmax(24rem, 1fr);
+        grid-template-rows: minmax(24rem, 75dvh) minmax(24rem, 85dvh);
         overflow: auto;
     }
 }
@@ -378,8 +370,8 @@ body.lpa-busy .lpa-draft-actions .btn {
 }
 
 /* While "My prompts" is open, chat and preview step aside. */
-body.lpa-prefs-active .lpa-chat,
-body.lpa-prefs-active .lpa-preview {
+.lpa.lpa-prefs-active .lpa-chat,
+.lpa.lpa-prefs-active .lpa-preview {
     display: none;
 }
 
@@ -1282,19 +1274,13 @@ body.lpa-prefs-active .lpa-preview {
     white-space: nowrap;
 }
 @media (max-width: 1100px) {
-    .lpa-header {
-        padding: .5rem .75rem;
-    }
-    .lpa-heading {
-        flex-basis: calc(100% - 3rem);
-    }
     .lpa-header .lpa-prefs-open {
         margin-inline-start: 0;
     }
 }
 @media (max-width: 900px) {
     .lpa-main {
-        padding: .5rem;
+        height: auto;
         gap: .5rem;
     }
 }
@@ -1306,4 +1292,10 @@ body.lpa-prefs-active .lpa-preview {
     .lpa-ai-status small {
         display: none;
     }
+}
+
+/* Title, icon and the module › page line are those of ILIAS above the content; the plugin's own stay hidden. */
+.lpa-header .lpa-logo,
+.lpa-header .lpa-heading {
+    display: none;
 }

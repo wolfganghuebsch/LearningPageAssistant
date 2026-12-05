@@ -1,7 +1,9 @@
 (() => {
     "use strict";
 
-    const config = JSON.parse(document.body.dataset.config || "{}");
+    /* The workspace inside the page of ILIAS; its state classes (busy, "My prompts" open) sit on this element. */
+    const root = document.querySelector(".lpa");
+    const config = JSON.parse(root?.dataset.config || "{}");
     const t = (key, ...values) => {
         let text = config.labels?.[key] ?? key;
         for (const value of values) text = text.replace(/%[sd]/u, () => String(value));
@@ -18,7 +20,6 @@
     const badge = $(".lpa-badge");
     const status = $(".lpa-status");
 
-    document.title = t("tool_name") + " · " + config.pageTitle;
     $(".lpa-name").textContent = t("tool_name");
     $(".lpa-context").textContent = config.moduleTitle + " › " + config.pageTitle;
     $("#lpa-chat-title").textContent = t("tool_name");
@@ -176,7 +177,7 @@
         busy = value;
         sendButton.disabled = value;
         for (const button of actions.querySelectorAll("button")) button.disabled = value;
-        document.body.classList.toggle("lpa-busy", value);
+        root.classList.toggle("lpa-busy", value);
     }
 
     /*
@@ -2905,7 +2906,7 @@
             feedbackStatus.textContent = "";
         }
         feedbackPanel.hidden = !open;
-        document.body.classList.toggle("lpa-prefs-active", open);
+        root.classList.toggle("lpa-prefs-active", open);
         feedbackButton.setAttribute("aria-pressed", String(open));
     }
 
@@ -2915,7 +2916,7 @@
             if (!feedbackPanel.hidden) setFeedbackOpen(false);
         }
         guidePanel.hidden = !open;
-        document.body.classList.toggle("lpa-prefs-active", open);
+        root.classList.toggle("lpa-prefs-active", open);
         guideButton.setAttribute("aria-pressed", String(open));
     }
 
@@ -2923,7 +2924,7 @@
         if (open && !guidePanel.hidden) setGuideOpen(false);
         if (open && !feedbackPanel.hidden) setFeedbackOpen(false);
         prefsPanel.hidden = !open;
-        document.body.classList.toggle("lpa-prefs-active", open);
+        root.classList.toggle("lpa-prefs-active", open);
         prefsButton.setAttribute("aria-pressed", String(open));
         if (open) {
             preferences("prefs_list");
