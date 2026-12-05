@@ -48,6 +48,20 @@
     }
     editorLink.before(moduleLinks);
 
+    /* The AI connection in the top bar: green when it works, red with the reason of the last refusal. */
+    if (config.aiStatus) {
+        const status = document.createElement("span");
+        status.className = "lpa-ai-status " + (config.aiStatus.ok ? "lpa-ai-ok" : "lpa-ai-failed");
+        status.textContent = config.aiStatus.text;
+        status.title = config.aiStatus.detail;
+        if (!config.aiStatus.ok) {
+            const detail = document.createElement("small");
+            detail.textContent = config.aiStatus.detail;
+            status.append(detail);
+        }
+        moduleLinks.before(status);
+    }
+
     const chatKey = "lpa.chat." + config.pageId;
     /* The target level of this page, stored by the plugin (suggested at the import or confirmed in the chat). */
     let pageLevel = config.pageLevel?.level ?? "";

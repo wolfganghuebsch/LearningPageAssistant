@@ -1081,7 +1081,7 @@ class ilLearningPageAssistantChatGUI
                     default => ilLearningPageAssistantPlugin::text('ai_request_failed'),
                 };
             // A refused key or an exhausted credit shows in the list of connections of the administration.
-            if (in_array($status, [401, 403, 429, 529], true)) {
+            if (in_array($status, [401, 403, 429, 529], true) || ($status === 0 && $result['curl_error'] !== CURLE_OPERATION_TIMEDOUT)) {
                 ilLearningPageAssistantConnections::setProblem(ilLearningPageAssistantConnections::active()['id'],
                     $error . ($result['error_code'] !== '' ? ' (' . $result['error_code'] . ')' : ''));
             }
@@ -1100,6 +1100,27 @@ class ilLearningPageAssistantChatGUI
                 : $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('ai_text_reply_missing')]);
         }
         return $result['text'];
+    }
+
+    /**
+     * The state of the active AI connection for the top bar of the workspace: no key stored, or what the service said
+     * when it last refused a request (key rejected, credit or limit reached, unreachable); otherwise fine.
+     *
+     * @return array{ok: bool, text: string, detail: string}
+     */
+    private static function aiStatus(): array
+    {
+        $connection = ilLearningPageAssistantConnections::active();
+        $name = $connection['name'] . ' · ' . ilLearningPageAssistantPlugin::aiModel();
+        if (ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($connection['id'])) === null) {
+            return ['ok' => false, 'text' => ilLearningPageAssistantPlugin::text('ws_ai_status_no_key'), 'detail' => $name];
+        }
+        $problem = ilLearningPageAssistantConnections::problem($connection['id']);
+        if ($problem !== null) {
+            return ['ok' => false, 'text' => ilLearningPageAssistantPlugin::text('ws_ai_status_failed'),
+                'detail' => $problem['text'] . ' · ' . date('d.m. H:i', $problem['time']) . ' · ' . $name];
+        }
+        return ['ok' => true, 'text' => ilLearningPageAssistantPlugin::text('ws_ai_status_ok'), 'detail' => $name];
     }
 
     private function createModule(mixed $token): never
@@ -5021,6 +5042,8 @@ class ilLearningPageAssistantChatGUI
         $editUrl = $root . '/ilias.php?' . http_build_query(['baseClass' => 'ilLMEditorGUI', 'ref_id' => $refId, 'obj_id' => $pageId, 'to_page' => 1]);
         $config = [
             'endpoint' => $endpoint, 'csrf' => self::csrfToken(), 'refId' => $refId, 'pageId' => $pageId,
+            // State of the AI connection for the top bar: green, or red with the reason of the last refusal.
+            'aiStatus' => self::aiStatus(),
             // The stored target level of the page (see ilLearningPageAssistantPageLevel).
             'pageLevel' => $pageId > 0 ? ilLearningPageAssistantPageLevel::get((int) $pageId) : null,
             // Only an imported page can go back to its import version (null for pages made by hand).

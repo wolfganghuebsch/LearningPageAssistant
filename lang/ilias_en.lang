@@ -863,7 +863,7 @@ config_prompt_building_block_scope_info#:#Controls the AI instructions for this 
 config_prompt_draft_question_edits#:#Revise unsaved questions
 config_prompt_draft_question_edits_info#:#Controls the AI instructions for this step. Leave empty to use the default prompt.
 ai_request_timeout#:#OpenAI took too long to respond. You can try again.
-ai_service_unreachable#:#ILIAS could not reach OpenAI.
+ai_service_unreachable#:#The ILIAS instance could not reach the AI service.
 ai_credentials_rejected#:#The AI service rejected the key or its permissions.
 ai_quota_reached#:#Credit or request limit of the AI service reached.
 ai_service_temporarily_unavailable#:#OpenAI reported a temporary problem. You can try again.
@@ -1517,3 +1517,6 @@ ws_ilias_folder_empty#:#There are no folders and no PDF or Word files here that 
 ws_ilias_repository#:#Repository
 opt_table_kept#:#Table put back as it was (rows and columns stay): “%s”
 import_images_dropped#:#%s picture(s) left out by the rules, such as a logo.
+ws_ai_status_ok#:#AI connection
+ws_ai_status_failed#:#AI connection failing
+ws_ai_status_no_key#:#AI connection: no API key

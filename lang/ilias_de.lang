@@ -863,7 +863,7 @@ config_prompt_building_block_scope_info#:#Legt die KI-Anweisungen für diesen Sc
 config_prompt_draft_question_edits#:#Ungespeicherte Fragen überarbeiten
 config_prompt_draft_question_edits_info#:#Legt die KI-Anweisungen für diesen Schritt fest. Ein leeres Feld verwendet den Standardprompt.
 ai_request_timeout#:#OpenAI hat für diese Prüfung zu lange gebraucht. Du kannst sie erneut starten.
-ai_service_unreachable#:#Die ILIAS-Instanz konnte OpenAI nicht erreichen.
+ai_service_unreachable#:#Die ILIAS-Instanz konnte den KI-Dienst nicht erreichen.
 ai_credentials_rejected#:#Der KI-Dienst hat den Schlüssel oder seine Berechtigungen abgelehnt.
 ai_quota_reached#:#Guthaben oder Anfragelimit beim KI-Dienst erreicht.
 ai_service_temporarily_unavailable#:#OpenAI meldet eine vorübergehende Störung. Du kannst die Prüfung erneut starten.
@@ -1517,3 +1517,6 @@ ws_ilias_folder_empty#:#Hier liegen keine Ordner und keine PDF- oder Word-Dateie
 ws_ilias_repository#:#Magazin
 opt_table_kept#:#Tabelle wieder eingesetzt, wie sie war (Zeilen und Spalten bleiben): „%s“
 import_images_dropped#:#%s Bild(er) nach den Regeln weggelassen, etwa ein Logo.
+ws_ai_status_ok#:#KI-Anbindung
+ws_ai_status_failed#:#KI-Anbindung gestört
+ws_ai_status_no_key#:#KI-Anbindung: kein API-Schlüssel
