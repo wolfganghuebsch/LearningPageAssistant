@@ -61,9 +61,9 @@ OVERRIDES = {
 
 STYLES = {}  # (type, class, tag) -> {parameter: value}, replaces the standard parameters of the class
 STYLES[('section', 'Interaction:hover', 'div')] = {'background-color': '#EDF2F9 !important'}
-STYLES[('heading1', 'Headline1', 'h1')] = {'font-size': '1.75em', 'font-weight': '700', 'line-height': '1.2',
+STYLES[('heading1', 'Headline1', 'h1')] = {'font-size': '1.75em', 'font-weight': '600', 'line-height': '1.2',
     'letter-spacing': '-0.01em', 'margin-top': '24px', 'margin-bottom': '16px', 'padding-top': '0', 'color': INK}
-STYLES[('page_title', 'PageTitle', 'h1')] = {'font-size': '2.1em', 'font-weight': '700', 'line-height': '1.15',
+STYLES[('page_title', 'PageTitle', 'h1')] = {'font-size': '2.1em', 'font-weight': '600', 'line-height': '1.15',
     'letter-spacing': '-0.015em', 'margin-top': '16px', 'margin-bottom': '16px', 'padding-bottom': '0', 'border-style': 'none',
     'text-align': 'left', 'white-space': 'normal', 'color': INK}
 STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.35em', 'font-weight': '600', 'line-height': '1.25',
