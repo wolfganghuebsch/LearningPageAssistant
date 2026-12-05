@@ -655,6 +655,10 @@ final class ilLearningPageAssistantPagePlan
                     foreach ($ids as $position => $id) {
                         $piece = $fragments[$id];
                         $others = array_diff($ids, [$id]);
+                        // The pieces before were all taken as margin notes: this one is the paragraph itself.
+                        if (!$others) {
+                            continue;
+                        }
                         $edge = max(array_map(static fn(string $other): float => $fragments[$other]['x1'], $others));
                         $width = (float) ($plan['pages'][$piece['page']]['width'] ?? 0);
                         if ($width > 0 && $piece['x0'] > 0.55 * $width && $piece['x0'] >= $edge - 15 && preg_match_all('/\S+/u', $piece['text']) <= 4
