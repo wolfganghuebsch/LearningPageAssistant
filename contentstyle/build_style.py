@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Builds the content style "Arbeitsblatt modern" from the ILIAS 10 basic style (vendor/ilias/Style/basic_style/style.zip).
 
-Usage: python3 build_style.py <path to basic style.zip> <output folder>
+Usage: python3 build_style.py <path to basic style.zip> <output folder> [buch|ilias]
+  buch (default): body text in a book serif; ilias: body text in the font of the ILIAS skin.
+Every build gets its own title with variant and time, so imported versions can be told apart in ILIAS.
 ILIAS imports a style zip only by its export name "<time>__<installation>__sty_<id>.zip" with a top folder of
 the same name (ilObjStyleSheetGUI::importStyleObject, ilImport::unzipFile); the script writes it so.
 The result is imported in ILIAS: Administration > Layout and Styles > Content Styles > Import.
@@ -10,11 +12,15 @@ Only the classes the plugin uses are restyled; everything else stays as in the I
 import re, sys, zipfile, io, html, os, time
 
 SRC, OUT = sys.argv[1], sys.argv[2]
-TITLE = 'Arbeitsblatt modern'
+VARIANT = sys.argv[3] if len(sys.argv) > 3 else 'buch'
+assert VARIANT in ('buch', 'ilias'), 'variant must be buch or ilias'
+TITLE = 'Arbeitsblatt %s – %s' % ('Buchschrift' if VARIANT == 'buch' else 'ILIAS-Schrift', time.strftime('%d.%m.%Y %H:%M'))
 INK, MUTED, LINE = '#1A1A1A', '#4A4A47', '#E8E8E4'
 # Headings, tables and labels keep the font of the ILIAS skin (Open Sans); body text is set in a book serif that every
 # device has (Iowan Old Style / Charter on Apple, Sitka on Windows, Georgia everywhere), as in a novel.
 SERIF = '"Iowan Old Style", "Sitka Text", Charter, "Bitstream Charter", Georgia, Cambria, serif'
+if VARIANT == 'ilias':
+    SERIF = 'inherit'
 
 # The boxes keep everything of the ILIAS standard style (round symbol at the top, the hand of Interaction, padding):
 # only frame, corners and background change. OVERRIDES are merged into the standard parameters of a class.
