@@ -15,61 +15,29 @@ INK, MUTED, LINE = '#1A1A1A', '#4A4A47', '#E8E8E4'
 # Headings in the system's display font (Segoe UI on Windows, San Francisco on Apple), body text stays the ILIAS font.
 DISPLAY = '"Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'
 
-ICONS = {  # stroke icons (24x24), coloured per box
-    'information': '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
-    'mnemonic': '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
-    'example': '<path d="M4 19V5a2 2 0 0 1 2-2h12v18H6a2 2 0 0 1-2-2zM8 7h6"/>',
-    'attention': '<path d="M12 3 2 20h20L12 3zM12 10v4M12 17h.01"/>',
-    'excursus': '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/>',
-    'confirmation': '<path d="m5 12 5 5 9-10"/>',
-    'citation': '<path d="M7 17c-2 0-3-1.5-3-3.5C4 10 6 7 9 6M17 17c-2 0-3-1.5-3-3.5 0-3.5 2-6.5 5-7.5"/>',
-    'advknowledge': '<path d="M3 8l9-4 9 4-9 4-9-4zM7 10v5c0 1.5 2.5 3 5 3s5-1.5 5-3v-5"/>',
-    'remark': '<path d="M4 5h16v11H9l-5 4V5z"/>',
-    'literature': '<path d="M4 4h5v16H4zM10 4h5v16h-5zM16 5l4 1-3 14-4-1z"/>',
+# The boxes keep everything of the ILIAS standard style (round symbol at the top, the hand of Interaction, padding):
+# only frame, corners and background change. OVERRIDES are merged into the standard parameters of a class.
+SOFT_BOX = {'border-style': 'none', 'border-width': '0', 'border-radius': '16px'}
+OVERRIDES = {
+    ('section', 'Information', 'div'): {**SOFT_BOX, 'background-color': '#EEF4FF'},
+    ('section', 'Mnemonic', 'div'): {**SOFT_BOX, 'background-color': '#FFF5D6', 'font-weight': '600'},
+    # the standard style gives Example no top padding, so its symbol would cover the first line
+    ('section', 'Example', 'div'): {**SOFT_BOX, 'background-color': '#F3EEFF', 'padding-top': '35px'},
+    ('section', 'Attention', 'div'): {**SOFT_BOX, 'background-color': '#FFEDE7'},
+    ('section', 'Excursus', 'div'): {**SOFT_BOX, 'background-color': '#F4F4F1'},
+    ('section', 'Confirmation', 'div'): {**SOFT_BOX, 'background-color': '#E7F6EE'},
+    ('section', 'Citation', 'div'): {**SOFT_BOX, 'background-color': '#F4F4F1'},
+    ('section', 'AdvancedKnowledge', 'div'): {**SOFT_BOX, 'background-color': '#E6F5F7'},
+    ('section', 'Remark', 'div'): {**SOFT_BOX, 'background-color': '#F4F4F1'},
+    ('section', 'Literature', 'div'): {**SOFT_BOX, 'background-color': '#F4F4F1'},
+    # task card: white, light frame with a thicker lower edge, the hand symbol stays
+    ('section', 'Interaction', 'div'): {'background-color': '#FFFFFF', 'border-style': 'solid', 'border-width': '2px 2px 5px 2px',
+        'border-color': LINE, 'border-radius': '16px'},
+    ('section', 'Additional', 'div'): {'background-color': '#FFFFFF', 'border-style': 'dashed', 'border-width': '2px',
+        'border-color': '#C9C9C3', 'border-radius': '16px'},
 }
 
-# box: (label, background, label colour, icon, extra parameters of the box)
-BOXES = {
-    'Information': ('Information', '#EEF4FF', '#1F4FB8', 'information', {}),
-    'Mnemonic': ('Merksatz', '#FFF5D6', '#7A5200', 'mnemonic', {'font-size': '1.1em', 'font-weight': '600'}),
-    'Example': ('Beispiel', '#F3EEFF', '#5B2DC2', 'example', {}),
-    'Attention': ('Achtung', '#FFEDE7', '#A8321A', 'attention', {}),
-    'Excursus': ('Exkurs', '#F4F4F1', '#55554F', 'excursus', {}),
-    'Confirmation': ('Das nimmst du mit', '#E7F6EE', '#0E6B4E', 'confirmation', {}),
-    'Citation': ('Zitat', '#F4F4F1', '#55554F', 'citation', {'font-style': 'italic'}),
-    'AdvancedKnowledge': ('Vertiefung', '#E6F5F7', '#0B6470', 'advknowledge', {}),
-    'Remark': ('Hinweis', '#F4F4F1', '#55554F', 'remark', {}),
-    'Literature': ('Literatur', '#F4F4F1', '#55554F', 'literature', {}),
-}
-
-def label(text, colour, icon):
-    return {'content': '"%s"' % text, 'display': 'block', 'position': 'absolute', 'top': '18px', 'left': '24px',
-            'right': 'auto', 'width': 'auto', 'height': '20px', 'line-height': '20px', 'padding-left': '26px',
-            'font-size': '13px', 'font-weight': '700', 'font-style': 'normal', 'letter-spacing': '0.06em',
-            'text-transform': 'uppercase', 'color': colour, 'background-color': 'transparent',
-            'background-image': icon, 'background-repeat': 'no-repeat', 'background-position': 'left center',
-            'background-size': '18px 18px', 'border-style': 'none', 'border-width': '0', 'border-radius': '0'}
-
-# The paragraphs inside a box keep their own margin (10px), so the box adds less padding at top and bottom.
-BOX = {'position': 'relative', 'margin-top': '24px', 'margin-bottom': '24px', 'padding-top': '42px', 'padding-right': '24px',
-       'padding-bottom': '10px', 'padding-left': '24px', 'border-style': 'none', 'border-width': '0', 'border-radius': '16px',
-       'line-height': '1.6'}
-
-STYLES = {}  # (type, class, tag) -> {parameter: value}
-for cls, (text, bg, colour, icon, extra) in BOXES.items():
-    STYLES[('section', cls, 'div')] = {**BOX, 'background-color': bg, 'background-image': 'none', **extra}
-    STYLES[('section', cls + ':before', 'div')] = label(text, colour, 'lpa_%s.svg' % icon)
-STYLES[('section', 'Interaction', 'div')] = {**BOX, 'padding-top': '6px', 'padding-right': '28px', 'padding-bottom': '14px',
-    'padding-left': '28px', 'background-color': '#FFFFFF', 'background-image': 'none', 'border-style': 'solid',
-    'border-width': '2px 2px 5px 2px', 'border-color': LINE, 'border-radius': '20px'}
-STYLES[('section', 'Additional', 'div')] = {**BOX, 'padding-top': '44px', 'padding-right': '28px', 'padding-bottom': '14px',
-    'padding-left': '28px', 'background-color': '#FFFFFF', 'background-image': 'none', 'border-style': 'dashed',
-    'border-width': '2px', 'border-color': '#D6D6D1', 'border-radius': '20px'}
-STYLES[('section', 'Additional:before', 'div')] = {'content': '"Zusatz"', 'display': 'block', 'position': 'absolute',
-    'top': '20px', 'left': '28px', 'right': 'auto', 'width': 'auto', 'height': 'auto', 'padding': '4px 12px',
-    'font-size': '13px', 'font-weight': '700', 'line-height': '20px', 'color': '#FFFFFF', 'background-color': INK,
-    'background-image': 'none', 'border-style': 'none', 'border-width': '0', 'border-radius': '999px'}
-# Open Sans of ILIAS looks clumsy in bold headings; Headline1 also stands inside boxes, so it stays moderate.
+STYLES = {}  # (type, class, tag) -> {parameter: value}, replaces the standard parameters of the class
 STYLES[('heading1', 'Headline1', 'h1')] = {'font-family': DISPLAY, 'font-size': '1.75em', 'font-weight': '700', 'line-height': '1.2',
     'letter-spacing': '-0.01em', 'margin-top': '24px', 'margin-bottom': '16px', 'padding-top': '0', 'color': INK}
 STYLES[('page_title', 'PageTitle', 'h1')] = {'font-family': DISPLAY, 'font-size': '2.1em', 'font-weight': '700', 'line-height': '1.15',
@@ -108,8 +76,7 @@ names = zin.namelist()
 xml_name = next(n for n in names if n.endswith('/export.xml'))
 x = zin.read(xml_name).decode('utf-8')
 style_id = re.search(r'<Sty><Title>.*?</Title><Description>.*?</Description><Id>(\d+)</Id>', x).group(1)
-container = re.search(r'<StyleContainer>(.*?)</StyleContainer>', x).group(1)
-x = re.sub(r'(<Sty><Title>).*?(</Title><Description>).*?(</Description>)', r'\g<1>%s\g<2>Ruhige Karten, viel Weißraum, klare Kästen für Arbeitsblätter.\g<3>' % TITLE, x, count=1)
+x = re.sub(r'(<Sty><Title>).*?(</Title><Description>).*?(</Description>)', r'\g<1>%s\g<2>ILIAS-Standardstil mit ruhigen, abgerundeten Kästen und klaren Überschriften.\g<3>' % TITLE, x, count=1)
 x = re.sub(r'<ds:Rec Entity="sty_usage">.*?</ds:Rec>', '', x)
 
 def key(rec):
@@ -121,6 +88,14 @@ removed = 0
 for rec in recs:
     if key(rec) in STYLES:
         x = x.replace(rec, '', 1); removed += 1
+for k, pars in OVERRIDES.items():
+    merged = {}
+    for rec in recs:
+        if key(rec) == k:
+            f = dict(re.findall(r'<(Parameter|Value)>(.*?)</\1>', rec))
+            merged.setdefault(f['Parameter'], html.unescape(f['Value']))
+            x = x.replace(rec, '', 1)
+    STYLES[k] = {**merged, **pars}
 new = ''
 for (typ, cls, tag), pars in STYLES.items():
     for par, val in pars.items():
@@ -148,11 +123,5 @@ for n in names:
         data = re.sub(rb'Title="[^"]*"', ('Title="%s"' % TITLE).encode(), data)
     info = zin.getinfo(n); info.filename = rename(n)
     zout.writestr(info, data)
-dsdir = next(n for n in names if n.endswith('/' + container.rsplit('/', 1)[-1] + '/'))
-colours = {icon: colour for (_, _, colour, icon, _) in BOXES.values()}
-for icon, paths in ICONS.items():
-    svg = ('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="%s" '
-           'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">%s</svg>') % (colours[icon], paths)
-    zout.writestr(rename(dsdir) + 'lpa_%s.svg' % icon, svg)
 zout.close()
 print('style', style_id, 'removed', removed, 'parameters, wrote', len(re.findall('sty_parameter', new)), 'to', OUT)
