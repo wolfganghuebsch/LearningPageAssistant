@@ -67,14 +67,15 @@ STYLES[('section', 'Additional:before', 'div')] = {'content': '"Zusatz"', 'displ
     'top': '20px', 'left': '28px', 'right': 'auto', 'width': 'auto', 'height': 'auto', 'padding': '4px 12px',
     'font-size': '13px', 'font-weight': '700', 'line-height': '20px', 'color': '#FFFFFF', 'background-color': INK,
     'background-image': 'none', 'border-style': 'none', 'border-width': '0', 'border-radius': '999px'}
-STYLES[('heading1', 'Headline1', 'h1')] = {'font-size': '2.2em', 'font-weight': '800', 'line-height': '1.15',
-    'letter-spacing': '-0.02em', 'margin-top': '24px', 'margin-bottom': '16px', 'padding-top': '0', 'color': INK}
-STYLES[('page_title', 'PageTitle', 'h1')] = {'font-size': '2.2em', 'font-weight': '800', 'line-height': '1.15',
-    'letter-spacing': '-0.02em', 'margin-top': '16px', 'margin-bottom': '16px', 'padding-bottom': '0', 'border-style': 'none',
+# ILIAS shows Open Sans: at 800 and with tight spacing it looks clumsy, so headings stay at 700/600 with normal spacing.
+STYLES[('heading1', 'Headline1', 'h1')] = {'font-size': '1.9em', 'font-weight': '700', 'line-height': '1.2',
+    'letter-spacing': '-0.005em', 'margin-top': '24px', 'margin-bottom': '16px', 'padding-top': '0', 'color': INK}
+STYLES[('page_title', 'PageTitle', 'h1')] = {'font-size': '1.9em', 'font-weight': '700', 'line-height': '1.2',
+    'letter-spacing': '-0.005em', 'margin-top': '16px', 'margin-bottom': '16px', 'padding-bottom': '0', 'border-style': 'none',
     'text-align': 'left', 'white-space': 'normal', 'color': INK}
-STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.6em', 'font-weight': '700', 'line-height': '1.2',
-    'letter-spacing': '-0.01em', 'margin-top': '40px', 'margin-bottom': '12px', 'color': INK}
-STYLES[('heading3', 'Headline3', 'h3')] = {'font-size': '1.25em', 'font-weight': '700', 'line-height': '1.3',
+STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.45em', 'font-weight': '600', 'line-height': '1.25',
+    'letter-spacing': '0', 'margin-top': '40px', 'margin-bottom': '12px', 'color': INK}
+STYLES[('heading3', 'Headline3', 'h3')] = {'font-size': '1.15em', 'font-weight': '600', 'line-height': '1.3',
     'margin-top': '24px', 'margin-bottom': '8px', 'color': INK}
 STYLES[('text_block', 'Standard', 'p')] = {'margin-top': '10px', 'margin-bottom': '10px', 'line-height': '1.6'}
 STYLES[('text_inline', 'Attention', 'span')] = {'color': '#0E7A5A', 'font-weight': '600'}
