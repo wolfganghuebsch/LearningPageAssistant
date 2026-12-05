@@ -202,7 +202,7 @@ config_connection_activated#:#The connection "%s" is now active.
 config_connection_delete#:#Delete
 config_connection_delete_confirm#:#Really delete this connection with its API key?
 config_connection_deleted#:#The connection has been deleted.
-config_connection_delete_denied#:#The active connection cannot be deleted.
+config_connection_delete_denied#:#The last connection cannot be deleted.
 config_connection_unknown#:#This connection no longer exists.
 config_connection_limit#:#At most %s connections can be created.
 config_key_present_short#:#stored

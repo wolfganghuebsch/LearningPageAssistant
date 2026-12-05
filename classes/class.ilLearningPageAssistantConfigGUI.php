@@ -2201,12 +2201,13 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $isActive = $connection['id'] === $active['id'];
             $hasKey = ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($connection['id'])) !== null;
             $id = $e($connection['id']);
-            $buttons = $isActive ? '<span class="label label-success">' . $t('config_connection_active') . '</span>'
+            $buttons = ($isActive ? '<span class="label label-success">' . $t('config_connection_active') . '</span> '
                 : '<button class="btn btn-default btn-sm" name="cmd[activateConnection]" type="submit" value="1"'
-                    . ' formaction="' . $action . '" onclick="this.form.connection_id.value=\'' . $id . '\'">' . $t('config_connection_activate') . '</button> '
-                    . '<button class="btn btn-default btn-sm" name="cmd[deleteConnection]" type="submit" value="1"'
+                    . ' formaction="' . $action . '" onclick="this.form.connection_id.value=\'' . $id . '\'">' . $t('config_connection_activate') . '</button> ')
+                // Any connection but the last can be deleted; for the active one, the first of the others takes over.
+                . (count($all) > 1 ? '<button class="btn btn-default btn-sm" name="cmd[deleteConnection]" type="submit" value="1"'
                     . ' onclick="this.form.connection_id.value=\'' . $id . '\';return confirm(\'' . $t('config_connection_delete_confirm') . '\');">'
-                    . $t('config_connection_delete') . '</button>';
+                    . $t('config_connection_delete') . '</button>' : '');
             $rows .= '<tr' . ($connection['id'] === $chosen ? ' class="info"' : '') . '>'
                 . '<td><a href="' . $link($connection['id']) . '">' . $e($connection['name']) . '</a></td>'
                 . '<td>' . $e(ilLearningPageAssistantAi::providerName($connection['provider'])) . '</td>'

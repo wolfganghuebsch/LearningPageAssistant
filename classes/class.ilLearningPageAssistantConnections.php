@@ -105,14 +105,22 @@ final class ilLearningPageAssistantConnections
         return true;
     }
 
-    /** Deletes a connection and its key; the active connection and the last one cannot be deleted. */
+    /**
+     * Deletes a connection and its key; the last one cannot be deleted. Deleting the active connection makes the first
+     * of the others active.
+     */
     public static function delete(string $id): bool
     {
         $all = self::all();
-        if (count($all) < 2 || self::active()['id'] === $id) {
+        if (count($all) < 2 || self::get($id) === null) {
             return false;
         }
-        self::store(array_filter($all, static fn(array $connection): bool => $connection['id'] !== $id));
+        $wasActive = self::active()['id'] === $id;
+        $rest = array_values(array_filter($all, static fn(array $connection): bool => $connection['id'] !== $id));
+        self::store($rest);
+        if ($wasActive) {
+            ilLearningPageAssistantPlugin::settings()->set(self::ACTIVE, $rest[0]['id']);
+        }
         ilLearningPageAssistantPlugin::settings()->delete(self::keyField($id));
         ilLearningPageAssistantPlugin::settings()->delete('ai_models_' . $id);
         return true;
