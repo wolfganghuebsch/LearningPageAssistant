@@ -444,7 +444,8 @@
     },
     "general": {
         "learner_chat_enabled": false,
-        "pattern_enabled": true
+        "pattern_enabled": true,
+        "page_plan": true
     },
     "source_sha256": "976ad55a43088cb45e1cef26f8a8f801b322b0393d6b3e529a73e0e268a7b85f",
     "translations": {

@@ -96,7 +96,7 @@ final class ilLearningPageAssistantPdf
             // Text read from a picture (usedOcr 'image') is no scan: the plan sees that picture as a picture.
             $plan = null;
             $planNotice = '';
-            if (ilLearningPageAssistantPlugin::settings()->get('page_plan', '0') === '1') {
+            if (ilLearningPageAssistantPlugin::settings()->get('page_plan', '1') === '1') {
                 $plan = $layout !== null ? self::planInput($path, $directory, $layout, $images) : null;
                 $referenced = array_merge($referenced, array_keys($plan['images'] ?? []));
                 $planNotice = ' ' . ilLearningPageAssistantPlugin::text($plan !== null ? 'pdf_plan_ready' : 'pdf_plan_unavailable');

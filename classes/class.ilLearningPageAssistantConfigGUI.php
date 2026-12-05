@@ -577,6 +577,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             'general' => [
                 'learner_chat_enabled' => $settings->get('learner_chat_enabled', '0') === '1',
                 'pattern_enabled' => $settings->get('pattern_enabled', '1') === '1',
+                'page_plan' => $settings->get('page_plan', '1') === '1',
             ]];
     }
 
@@ -903,7 +904,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $general = $data['general'] ?? [];
         if (!is_array($assignments) || array_diff(array_keys($assignments), self::assignmentSettings())
-            || !is_array($general) || array_diff(array_keys($general), ['learner_chat_enabled', 'pattern_enabled'])) {
+            || !is_array($general) || array_diff(array_keys($general), ['learner_chat_enabled', 'pattern_enabled', 'page_plan'])) {
             return $invalid;
         }
         foreach ($general as $value) {
@@ -2348,7 +2349,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             HTML;
 
         // The AI page plan of the PDF import applies to every connection.
-        $pagePlanChecked = $settings->get('page_plan', '0') === '1' ? ' checked' : '';
+        $pagePlanChecked = $settings->get('page_plan', '1') === '1' ? ' checked' : '';
         // The comparison of a draft with the saved page before saving; on by default.
         $lossCheckChecked = $settings->get('loss_check', '1') === '1' ? ' checked' : '';
         $lastPlan = is_file(ilLearningPageAssistantPlugin::lastPlanFile())

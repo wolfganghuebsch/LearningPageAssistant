@@ -444,7 +444,8 @@
     },
     "general": {
         "learner_chat_enabled": false,
-        "pattern_enabled": true
+        "pattern_enabled": true,
+        "page_plan": true
     },
     "texts": {
         "ai_label_building_block_prompt": "Prompt des Bausteins:",
