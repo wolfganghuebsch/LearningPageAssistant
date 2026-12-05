@@ -18,8 +18,10 @@ INK, MUTED, LINE = '#1A1A1A', '#4A4A47', '#E8E8E4'
 # only frame, corners and background change. OVERRIDES are merged into the standard parameters of a class.
 SOFT_BOX = {'border-style': 'none', 'border-width': '0', 'border-radius': '16px'}
 OVERRIDES = {
+    # a reading column as on news sites: about 70 characters a line instead of the full screen width
+    ('page', 'Page', 'div'): {'max-width': '48rem', 'margin-left': 'auto', 'margin-right': 'auto'},
     ('section', 'Information', 'div'): {**SOFT_BOX, 'background-color': '#EEF4FF'},
-    ('section', 'Mnemonic', 'div'): {**SOFT_BOX, 'background-color': '#FFF5D6', 'font-weight': '600'},
+    ('section', 'Mnemonic', 'div'): {**SOFT_BOX, 'background-color': '#FFF5D6'},
     # the standard style gives Example no top padding, so its symbol would cover the first line
     ('section', 'Example', 'div'): {**SOFT_BOX, 'background-color': '#F3EEFF', 'padding-top': '35px'},
     ('section', 'Attention', 'div'): {**SOFT_BOX, 'background-color': '#FFEDE7'},
@@ -46,7 +48,8 @@ STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.35em', 'font-weight':
     'letter-spacing': '-0.005em', 'margin-top': '40px', 'margin-bottom': '12px', 'color': INK}
 STYLES[('heading3', 'Headline3', 'h3')] = {'font-size': '1.1em', 'font-weight': '600', 'line-height': '1.3',
     'margin-top': '24px', 'margin-bottom': '8px', 'color': INK}
-STYLES[('text_block', 'Standard', 'p')] = {'margin-top': '10px', 'margin-bottom': '10px', 'line-height': '1.6'}
+STYLES[('text_block', 'Standard', 'p')] = {'font-size': '1.0625rem', 'margin-top': '12px', 'margin-bottom': '12px', 'line-height': '1.7',
+    'hyphens': 'manual'}
 STYLES[('text_inline', 'Attention', 'span')] = {'color': '#0E7A5A', 'font-weight': '600'}
 STYLES[('table', 'StandardTable', 'table')] = {'border-collapse': 'separate', 'border-spacing': '0', 'margin-top': '16px',
     'margin-bottom': '16px', 'background-color': '#FFFFFF', 'border-style': 'solid', 'border-width': '2px',
