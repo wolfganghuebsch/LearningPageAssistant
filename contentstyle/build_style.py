@@ -61,15 +61,17 @@ OVERRIDES = {
 
 STYLES = {}  # (type, class, tag) -> {parameter: value}, replaces the standard parameters of the class
 STYLES[('section', 'Interaction:hover', 'div')] = {'background-color': '#EDF2F9 !important'}
-STYLES[('heading1', 'Headline1', 'h1')] = {'font-size': '1.75em', 'font-weight': '600', 'line-height': '1.2',
-    'letter-spacing': '-0.01em', 'margin-top': '24px', 'margin-bottom': '16px', 'padding-top': '0', 'color': INK}
-STYLES[('page_title', 'PageTitle', 'h1')] = {'font-size': '2.1em', 'font-weight': '600', 'line-height': '1.15',
-    'letter-spacing': '-0.015em', 'margin-top': '16px', 'margin-bottom': '16px', 'padding-bottom': '0', 'border-style': 'none',
+# Heading sizes in rem, i.e. measured against the body text (19px) and not against the smaller ILIAS default:
+# clearly larger than the text, but semibold and with air above, so they look light.
+STYLES[('page_title', 'PageTitle', 'h1')] = {'font-size': '2.375rem', 'font-weight': '600', 'line-height': '1.15',
+    'letter-spacing': '-0.015em', 'margin-top': '16px', 'margin-bottom': '24px', 'padding-bottom': '0', 'border-style': 'none',
     'text-align': 'left', 'white-space': 'normal', 'color': INK}
-STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.35em', 'font-weight': '600', 'line-height': '1.25',
-    'letter-spacing': '-0.005em', 'margin-top': '40px', 'margin-bottom': '12px', 'color': INK}
-STYLES[('heading3', 'Headline3', 'h3')] = {'font-size': '1.1em', 'font-weight': '600', 'line-height': '1.3',
-    'margin-top': '24px', 'margin-bottom': '8px', 'color': INK}
+STYLES[('heading1', 'Headline1', 'h1')] = {'font-size': '2rem', 'font-weight': '600', 'line-height': '1.2',
+    'letter-spacing': '-0.01em', 'margin-top': '48px', 'margin-bottom': '16px', 'padding-top': '0', 'color': INK}
+STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.625rem', 'font-weight': '600', 'line-height': '1.25',
+    'letter-spacing': '-0.01em', 'margin-top': '40px', 'margin-bottom': '12px', 'color': INK}
+STYLES[('heading3', 'Headline3', 'h3')] = {'font-size': '1.3125rem', 'font-weight': '600', 'line-height': '1.3',
+    'margin-top': '28px', 'margin-bottom': '8px', 'color': INK}
 STYLES[('text_block', 'Standard', 'p')] = {'font-family': SERIF, 'font-size': BODY_SIZE, 'color': '#222222',
     'margin-top': '14px', 'margin-bottom': '14px', 'line-height': '1.75', 'text-rendering': 'optimizeLegibility',
     'hyphens': 'manual'}
