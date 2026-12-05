@@ -3104,7 +3104,7 @@
                 "hide": true
             },
             {
-                "match": "/audio|realtime|tts|transcribe|whisper|dall-e|image|embedding|embed|moderation|search|davinci|babbage|codex|rerank|bge|e5-/",
+                "match": "/audio|realtime|tts|transcribe|whisper|dall-e|image|embedding|embed|moderation|search|davinci|babbage|codex|rerank|(?<![a-z0-9])bge|(?<![a-z0-9])e5-/",
                 "provider": "",
                 "vision": null,
                 "json": null,
