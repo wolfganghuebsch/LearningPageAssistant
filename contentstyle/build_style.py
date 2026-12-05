@@ -19,7 +19,7 @@ INK, MUTED, LINE = '#1A1A1A', '#4A4A47', '#E8E8E4'
 # Headings, tables and labels keep the font of the ILIAS skin (Open Sans); body text is set in a book serif that every
 # device has (Iowan Old Style / Charter on Apple, Sitka on Windows, Georgia everywhere), as in a novel.
 SERIF = '"Iowan Old Style", "Sitka Text", Charter, "Bitstream Charter", Georgia, Cambria, serif'
-BODY_SIZE = '1.125rem'  # a serif needs a little more size than Open Sans
+BODY_SIZE = '1.1875rem'  # about 19px as in news articles; a serif needs a little more size than Open Sans
 if VARIANT == 'ilias':
     SERIF, BODY_SIZE = 'inherit', '1.0625rem'
 
@@ -27,11 +27,14 @@ if VARIANT == 'ilias':
 # only frame, corners and background change. OVERRIDES are merged into the standard parameters of a class.
 SOFT_BOX = {'border-style': 'none', 'border-width': '0', 'border-radius': '16px'}
 OVERRIDES = {
+    # links as in news articles: text colour with a thin grey underline
+    **{('link', cls, 'a'): {'color': 'inherit', 'text-decoration': 'underline', 'text-decoration-thickness': '1px',
+        'text-decoration-color': '#9A9A94', 'text-underline-offset': '4px'} for cls in ('IntLink', 'ExtLink', 'FileLink')},
     # every paragraph format for running text gets the same font and size; without one ILIAS shows its smaller default
-    **{('text_block', cls, 'p'): {'font-family': SERIF, 'font-size': BODY_SIZE, 'line-height': '1.65'}
+    **{('text_block', cls, 'p'): {'font-family': SERIF, 'font-size': BODY_SIZE, 'line-height': '1.75'}
        for cls in ('List', 'Citation', 'Remark', 'Book', 'Verse', 'Numbers', 'Example', 'Additional', 'Mnemonic')},
     # a reading column as on news sites: about 70 characters a line instead of the full screen width
-    ('page', 'Page', 'div'): {'max-width': '48rem', 'margin-left': 'auto', 'margin-right': 'auto'},
+    ('page', 'Page', 'div'): {'max-width': '46rem', 'margin-left': 'auto', 'margin-right': 'auto'},
     ('section', 'Information', 'div'): {**SOFT_BOX, 'background-color': '#EEF4FF'},
     ('section', 'Mnemonic', 'div'): {**SOFT_BOX, 'background-color': '#FFF5D6'},
     # the standard style gives Example no top padding, so its symbol would cover the first line
@@ -67,7 +70,7 @@ STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.35em', 'font-weight':
 STYLES[('heading3', 'Headline3', 'h3')] = {'font-size': '1.1em', 'font-weight': '600', 'line-height': '1.3',
     'margin-top': '24px', 'margin-bottom': '8px', 'color': INK}
 STYLES[('text_block', 'Standard', 'p')] = {'font-family': SERIF, 'font-size': BODY_SIZE, 'color': '#222222',
-    'margin-top': '12px', 'margin-bottom': '12px', 'line-height': '1.65', 'text-rendering': 'optimizeLegibility',
+    'margin-top': '14px', 'margin-bottom': '14px', 'line-height': '1.75', 'text-rendering': 'optimizeLegibility',
     'hyphens': 'manual'}
 STYLES[('text_inline', 'Attention', 'span')] = {'color': '#0E7A5A', 'font-weight': '600'}
 STYLES[('table', 'StandardTable', 'table')] = {'border-collapse': 'separate', 'border-spacing': '0', 'margin-top': '16px',
