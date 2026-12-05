@@ -209,6 +209,12 @@ text PDFs as well as for scans (see P-9).
   already has are left out. These pieces are marked for the AI as recognised text. For text inside a picture the
   AI decides: a diagram whose meaning lies in its arrangement stays a picture, a text box or list becomes text.
   On scanned pages the drawings are cut out as pictures with their position; the page picture itself is not used.
+  Drawings that the PDF draws with lines and shapes have no picture of the file: the AI marks them as region
+  "figure" with their page and frame in percent of the page, and the plugin cuts them out of the rendered page. The
+  plugin fits the frame only to the drawn lines at its edge; whether something is a drawing, decoration or a table
+  is decided by the AI alone (prompt `pdf_page_plan_prompt`). Labels inside the frame are shown by the picture,
+  labels outside it come back as text (P-4). The PDF is kept in the data directory until the plan is built and
+  removed then; copies older than an hour are removed with the next import.
 - **P-7 After the plan** the rules of T (task boxes) and G6 apply as for every import.
 
 ## Verification

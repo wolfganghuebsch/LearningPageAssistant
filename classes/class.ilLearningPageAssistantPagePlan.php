@@ -10,7 +10,7 @@ declare(strict_types=1);
  */
 final class ilLearningPageAssistantPagePlan
 {
-    private const TYPES = ['heading', 'paragraph', 'list', 'table', 'image', 'note', 'solution', 'skip'];
+    private const TYPES = ['heading', 'paragraph', 'list', 'table', 'image', 'figure', 'note', 'solution', 'skip'];
     private const BOXES = ['', 'Information', 'Mnemonic', 'Attention', 'Example', 'Citation', 'Block'];
     private const ROLES = ['head', 'intro', 'material', 'instruction', 'subtask', 'answer', 'solution', 'other'];
 
@@ -59,7 +59,7 @@ final class ilLearningPageAssistantPagePlan
                 ]],
                 'regions' => ['type' => 'array', 'items' => [
                     'type' => 'object', 'additionalProperties' => false,
-                    'required' => ['type', 'level', 'task', 'box', 'entries', 'rows', 'note_for', 'role', 'uses', 'rewrite'],
+                    'required' => ['type', 'level', 'task', 'box', 'entries', 'rows', 'note_for', 'role', 'uses', 'rewrite', 'page', 'frame'],
                     'properties' => [
                         'type' => ['type' => 'string', 'enum' => self::TYPES],
                         'level' => ['type' => 'integer'],
@@ -71,6 +71,9 @@ final class ilLearningPageAssistantPagePlan
                         'role' => ['type' => 'string', 'enum' => self::ROLES],
                         'uses' => ['type' => 'array', 'items' => ['type' => 'string']],
                         'rewrite' => ['type' => 'string'],
+                        // A drawing without a picture of the PDF ("figure"): its page and its frame in percent of the page.
+                        'page' => ['type' => 'integer'],
+                        'frame' => ['type' => 'array', 'items' => ['type' => 'number']],
                     ],
                 ]],
             ],
@@ -575,6 +578,7 @@ final class ilLearningPageAssistantPagePlan
         $notes = [];
         $tasks = [];
         $placedImages = [];
+        $figures = [];
         $regions = array_values(array_filter($answer['regions'], 'is_array'));
         // Text that OCR read inside a picture which the page shows as a picture (the caption or the axis labels
         // of a diagram) is already in the picture; written once more it would stand twice.
@@ -647,6 +651,28 @@ final class ilLearningPageAssistantPagePlan
                         }
                     }
                 }
+                continue;
+            }
+            if ($type === 'figure') {
+                // A drawing that the PDF draws with lines and shapes has no picture of its own (rule C): the AI names
+                // its page and frame, the plugin cuts it out of the rendered page (ilLearningPageAssistantPdf::cutFigures).
+                // Labels inside the frame are shown by the picture; labels outside it come back as text (rule P-4).
+                $figure = self::figureFrame($region, $plan);
+                if ($figure === null) {
+                    continue;
+                }
+                $id = 'pdf-figure-' . (count($figures) + 1);
+                $figures[$id] = $figure;
+                $take(array_values(array_filter(array_merge([], ...$entries), static function (mixed $label) use ($fragments, $figure): bool {
+                    $piece = is_string($label) ? ($fragments[$label] ?? null) : null;
+                    if ($piece === null || $piece['page'] !== $figure['page']) {
+                        return false;
+                    }
+                    $x = ($piece['x0'] + $piece['x1']) / 2;
+                    $y = ($piece['y0'] + $piece['y1']) / 2;
+                    return $x >= $figure['x0'] && $x <= $figure['x1'] && $y >= $figure['y0'] && $y <= $figure['y1'];
+                })));
+                $add(['text' => '', 'imageIds' => [$id]] + $base, []);
                 continue;
             }
             if ($type === 'table') {
@@ -885,7 +911,7 @@ final class ilLearningPageAssistantPagePlan
         if (!array_filter(array_column($result, 'text'))) {
             return null;
         }
-        $result = self::pictureRows($result, $plan['images']);
+        $result = self::pictureRows($result, $plan['images'] + $figures);
         $result = self::joinPageBreakTables($result);
         // Solutions get a part of their own under the heading "Lösungen": a second copy of the sheet with its answers,
         // a solution part that the sheet already has at its end, or else the answers filled in on the sheet itself
@@ -918,7 +944,31 @@ final class ilLearningPageAssistantPagePlan
             return $block;
         }, $result);
         return ['title' => $title, 'text' => implode("\n", array_column($result, 'text')), 'blocks' => $result,
-            'restored' => $restored, 'planned' => true, 'spelling' => $corrected];
+            'restored' => $restored, 'planned' => true, 'spelling' => $corrected, 'figures' => $figures];
+    }
+
+    /**
+     * The place of a region "figure" on its page, in the coordinates of the pieces: its frame in percent of the page
+     * ([x, y, width, height]) taken onto the page. Null for a frame that names no page of the plan or no area.
+     */
+    private static function figureFrame(array $region, array $plan): ?array
+    {
+        $number = is_int($region['page'] ?? null) ? $region['page'] : 0;
+        $frame = is_array($region['frame'] ?? null) ? array_values($region['frame']) : [];
+        $page = $plan['pages'][$number] ?? null;
+        if (!is_array($page) || count($frame) !== 4 || array_filter($frame, static fn(mixed $value): bool => !is_int($value) && !is_float($value))) {
+            return null;
+        }
+        $clamp = static fn(float $value): float => max(0.0, min(100.0, $value));
+        $x0 = $clamp((float) $frame[0]);
+        $y0 = $clamp((float) $frame[1]);
+        $x1 = $clamp($x0 + (float) $frame[2]);
+        $y1 = $clamp($y0 + (float) $frame[3]);
+        if ($x1 <= $x0 || $y1 <= $y0) {
+            return null;
+        }
+        return ['page' => $number, 'link' => null, 'x0' => $x0 * $page['width'] / 100, 'y0' => $y0 * $page['height'] / 100,
+            'x1' => $x1 * $page['width'] / 100, 'y1' => $y1 * $page['height'] / 100];
     }
 
     /**

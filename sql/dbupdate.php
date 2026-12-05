@@ -408,3 +408,10 @@ class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::addPrompts($ilDB, ['pdf_page_plan_retry_prompt']);
 ilLearningPageAssistantPromptSeed::addTexts($ilDB);
 ?>
+<#50>
+<?php
+// Rule C: the page plan marks drawings that the PDF draws with lines and shapes as regions "figure" with page and
+// frame; the plugin cuts them out of the rendered page. A drawing that only decorates is left out.
+class_exists(ilLearningPageAssistantPlugin::class);
+ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::FIGURE_REGIONS);
+?>

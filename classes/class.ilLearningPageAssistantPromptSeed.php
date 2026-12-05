@@ -539,6 +539,22 @@ final class ilLearningPageAssistantPromptSeed
         ],
     ];
 
+    /**
+     * Rule C (P-9): the page plan marks drawings without a picture of the PDF as regions "figure" with their page and
+     * frame; the plugin cuts them out of the rendered page. Decoration stays out. German only: the English set is
+     * translated from the German one.
+     */
+    public const FIGURE_REGIONS = [
+        'pdf_page_plan_prompt' => [
+            'de' => [['image (ein Bild der Datei, entries enthält seine Bild-ID), ',
+                'image (ein Bild der Datei, entries enthält seine Bild-ID), figure (eine Zeichnung, Skizze, ein Diagramm oder Schaubild, das auf der Seite zu sehen ist, aber keine Bild-ID hat, weil die Datei es aus Linien und Formen zeichnet; page nennt die Seite, frame den Rahmen um die ganze Zeichnung in Prozent der Seite als [x, y, Breite, Höhe] wie bei den Stücken; entries enthält die IDs der Beschriftungen, die in der Zeichnung stehen und nur mit ihr Sinn ergeben), '],
+                ['Felder für level, note_for, rows und entries, die nicht passen: 0, -1, leere Listen.',
+                'Felder für level, note_for, rows und entries, die nicht passen: 0, -1, leere Listen; page und frame außerhalb von figure: 0 und eine leere Liste.'],
+                ['oder in skip, wenn es Logo oder Schmuck ist.',
+                'oder in skip, wenn es Logo oder Schmuck ist. Eine figure steht wie ein Bild bei dem Text oder der Aufgabe, zu der sie gehört. Linien von Tabellen, Kästen, Rahmen und Antwortzeilen sind keine figure. Eine Zeichnung, die nur schmückt und nichts zum Inhalt beiträgt, ist skip, wie ein Zierbild.']],
+        ],
+    ];
+
     /** "Feinschliff" looks at clean boxes, text remnants of the paper and language; box functions are the pattern's. */
     public const POLISH_REMNANTS = [
         'polish_prompt' => [

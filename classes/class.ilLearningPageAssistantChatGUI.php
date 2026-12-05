@@ -1220,6 +1220,10 @@ class ilLearningPageAssistantChatGUI
             $title = mb_substr($title ?: strtoupper($format), 0, 120);
             if ($format === 'pdf') {
                 $draft = ilLearningPageAssistantPdf::readText($temporary, $title);
+                // The drawings of the page plan are cut out of the PDF later (rule C): it is kept until then.
+                if (is_array($draft['plan'] ?? null)) {
+                    $draft['plan']['pdfCopy'] = ilLearningPageAssistantPdf::keepForPlan($temporary);
+                }
             } else {
                 $draft = ilLearningPageAssistantLearningModule::readWord($temporary, $title);
             }
@@ -1417,7 +1421,7 @@ class ilLearningPageAssistantChatGUI
      * @return array{0: ?array, 1: string, 2: string, 3: ?string, 4: mixed, 5: int} draft (null on failure), page plan,
      *         its reason, the error, the answer of the AI, the number of requests
      */
-    private function pagePlanDraft(array $plan, array $single): array
+    private function pagePlanDraft(array $plan, array $single, ?string $pdf = null): array
     {
         $draft = null;
         $reason = null;
@@ -1453,13 +1457,20 @@ class ilLearningPageAssistantChatGUI
         } catch (Throwable $error) {
             $reason = mb_substr($error->getMessage(), 0, 200);
         }
+        // The drawings the plan marked (regions "figure") are cut out of the page; one that cannot be cut is left out.
+        if (is_array($draft) && !empty($draft['figures'])) {
+            $draft['media'] = ilLearningPageAssistantPdf::cutFigures($pdf, $draft['figures'], $plan['pages']);
+            $draft['blocks'] = array_values(array_filter($draft['blocks'], static fn(array $block): bool
+                => !array_diff(array_filter($block['imageIds'] ?? [], static fn(string $id): bool => str_starts_with($id, 'pdf-figure-')),
+                    array_keys($draft['media']))));
+        }
         // The last plan is kept for diagnosis: the numbered pieces, the answer of the AI and what was built from it.
         @file_put_contents(ilLearningPageAssistantPlugin::lastPlanFile(), json_encode([
             'time' => date('c'), 'model' => ilLearningPageAssistantPlugin::planModel(),
             'pagePlan' => $pagePlan, 'pagePlanReason' => $pagePlanReason,
             'fragments' => $plan['fragments'], 'images' => array_map(static fn(array $image): array => $image, $plan['images']),
             'answer' => $answer ?? null, 'error' => $reason ?? null, 'attempts' => $attempts, 'faults' => $faults,
-            'blocks' => $draft['blocks'] ?? null, 'restored' => $draft['restored'] ?? null,
+            'blocks' => $draft['blocks'] ?? null, 'restored' => $draft['restored'] ?? null, 'figures' => $draft['figures'] ?? null,
         ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         return [$draft, $pagePlan, $pagePlanReason, $reason, $answer ?? null, $attempts];
     }
@@ -1514,13 +1525,16 @@ class ilLearningPageAssistantChatGUI
         } catch (Throwable $error) {
             $read = null;
             $readError = $error->getMessage();
-        } finally {
+        }
+        // The copy of a repository file stays until the drawings of the plan are cut out of it (rule C).
+        $removeTemporary = static function () use ($temporary): void {
             if ($temporary !== null && is_file($temporary)) {
                 unlink($temporary);
             }
-        }
+        };
         $plan = $read['plan'] ?? null;
         if (!is_array($plan)) {
+            $removeTemporary();
             $comparison = ['ok' => false, 'error' => $readError ?? 'no text or no page plan'];
             @file_put_contents(ilLearningPageAssistantImportTest::resultFile($name), json_encode(['file' => $name, 'comparison' => $comparison],
                 JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
@@ -1529,7 +1543,11 @@ class ilLearningPageAssistantChatGUI
         $single = $read['single'][0] ?? [];
         ilLearningPageAssistantContentLanguage::use(ilLearningPageAssistantContentLanguage::detect(implode("\n",
             array_map(static fn(array $block): string => trim((string) ($block['text'] ?? '')), $single['blocks'] ?? []))));
-        [$draft, $pagePlan, $pagePlanReason, $reason, $answer, $attempts] = $this->pagePlanDraft($plan, $single);
+        try {
+            [$draft, $pagePlan, $pagePlanReason, $reason, $answer, $attempts] = $this->pagePlanDraft($plan, $single, $path);
+        } finally {
+            $removeTemporary();
+        }
         // Without a usable plan the sheet is imported without page plan (see respondWithPagePlan): the test compares
         // the draft of that import before the AI cleanup.
         $fallback = $draft === null;
@@ -1548,6 +1566,7 @@ class ilLearningPageAssistantChatGUI
             'pagePlan' => $pagePlan, 'pagePlanReason' => $pagePlanReason, 'comparison' => $comparison,
             'blocks' => $draft['blocks'] ?? null, 'answer' => $answer,
             'fragments' => $plan['fragments'], 'images' => $plan['images'],
+            'figures' => $draft['figures'] ?? [], 'figureMedia' => $draft['media'] ?? [],
         ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
         $this->respond(200, ['file' => $name, 'comparison' => $comparison, 'blocks' => $draft['blocks'] ?? null]);
     }
@@ -1562,7 +1581,10 @@ class ilLearningPageAssistantChatGUI
         $plan = $pending['draft']['plan'];
         $single = $pending['draft']['single'][0] ?? [];
         self::importLanguage($pending);
-        [$draft, $pagePlan, $pagePlanReason, $reason] = $this->pagePlanDraft($plan, $single);
+        [$draft, $pagePlan, $pagePlanReason, $reason] = $this->pagePlanDraft($plan, $single,
+            ilLearningPageAssistantPdf::planCopy($plan['pdfCopy'] ?? null));
+        // The kept PDF is no longer needed once the plan is built, or once the import goes on without it.
+        ilLearningPageAssistantPdf::removePlanCopy($plan['pdfCopy'] ?? null);
         if (empty($draft)) {
             unset($pending['draft']['plan']);
             $pending['draft']['planFallback'] = ilLearningPageAssistantPlugin::text('pdf_plan_fallback', (string) ($reason ?? ''));
@@ -1585,6 +1607,8 @@ class ilLearningPageAssistantChatGUI
         $current['draft']['pagePlanSource'] = ilLearningPageAssistantPagePlans::active() !== ilLearningPageAssistantPagePlans::AUTO
             ? ilLearningPageAssistantPageLevel::PLAN_SETTING : ilLearningPageAssistantPageLevel::PLAN_AI;
         $current['draft']['pdfCleanupComplete'] = true;
+        // The drawings cut out of the PDF (rule C) join the pictures of the draft.
+        $current['draft']['media'] = ($current['draft']['media'] ?? []) + ($draft['media'] ?? []);
         $current['draft']['importNotice'] = ilLearningPageAssistantPlugin::text('pdf_plan_used');
         unset($current['draft']['plan']);
         ilSession::set('xlpa_word_draft', $current);

@@ -137,6 +137,8 @@ final class ilLearningPageAssistantImportTest
                 array_filter($blocks, static fn(array $block): bool => isset($block['rows'])))),
             'images' => count($images),
             'imagesPlaced' => count(array_intersect($placed, $images)),
+            // Drawings the plan marked and the plugin cut out of the page (regions "figure", rule C).
+            'figures' => count(array_intersect($placed, array_keys(is_array($draft['figures'] ?? null) ? $draft['figures'] : []))),
             'blocks' => count($blocks),
             'boldMarksInHeadings' => count(array_filter($blocks, static fn(array $block): bool
                 => (int) ($block['heading'] ?? 0) > 0 && str_contains((string) $block['text'], '[str]'))),

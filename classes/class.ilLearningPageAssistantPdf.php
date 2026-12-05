@@ -288,6 +288,180 @@ final class ilLearningPageAssistantPdf
         return $crops;
     }
 
+    /**
+     * Drawings of the page plan (regions "figure", rule C): each frame is cut out of the rendered page. The frame
+     * only follows the drawn lines: it grows where a line runs over its edge (by at most a small part of the page)
+     * and shrinks to the drawing where its edge is blank. Without the PDF the page picture of the plan is used.
+     * Returns media entries (PNG) by the id of the figure.
+     *
+     * @param array<string, array{page: int, x0: float, y0: float, x1: float, y1: float}> $figures
+     * @param array<int, array{width: float, height: float, image: string}> $pages the pages of the plan
+     */
+    public static function cutFigures(?string $path, array $figures, array $pages): array
+    {
+        if (!$figures || !function_exists('imagecreatefromstring')) {
+            return [];
+        }
+        $directory = sys_get_temp_dir() . '/ilias-figure-' . bin2hex(random_bytes(12));
+        if (!mkdir($directory, 0700)) {
+            return [];
+        }
+        $renderings = [];
+        $media = [];
+        try {
+            foreach ($figures as $id => $figure) {
+                $number = $figure['page'];
+                $page = $pages[$number] ?? null;
+                if ($page === null) {
+                    continue;
+                }
+                if (!array_key_exists($number, $renderings)) {
+                    $renderings[$number] = null;
+                    if ($path !== null && is_file($path)) {
+                        try {
+                            self::runTool(['pdftoppm', '-f', (string) $number, '-l', (string) $number, '-scale-to', '2200', '-png', '-singlefile',
+                                $path, $directory . '/figure'], $directory . '/figure.log', 15);
+                            $renderings[$number] = @imagecreatefrompng($directory . '/figure.png') ?: null;
+                        } catch (RuntimeException) {
+                            $renderings[$number] = null;
+                        }
+                        @unlink($directory . '/figure.png');
+                    }
+                    $renderings[$number] ??= @imagecreatefromstring((string) base64_decode($page['image'], true)) ?: null;
+                }
+                $rendering = $renderings[$number];
+                if ($rendering === null) {
+                    continue;
+                }
+                $crop = self::cutFigure($rendering, $figure, (float) $page['width'], (float) $page['height']);
+                if ($crop !== null) {
+                    $media[$id] = $crop + ['alt' => '', 'align' => 'Left', 'sourcePage' => $number];
+                }
+            }
+        } finally {
+            foreach ($renderings as $rendering) {
+                if ($rendering !== null) {
+                    imagedestroy($rendering);
+                }
+            }
+            self::removeDirectory($directory);
+        }
+        return $media;
+    }
+
+    /** One frame of a drawing cut out of the rendered page, fitted to its drawn lines (see cutFigures). */
+    private static function cutFigure(GdImage $rendering, array $figure, float $pageWidth, float $pageHeight): ?array
+    {
+        $width = imagesx($rendering);
+        $height = imagesy($rendering);
+        // The pieces of a turned page lie on the turned page, its size is that of the unturned one.
+        if (($width > $height) !== ($pageWidth > $pageHeight)) {
+            [$pageWidth, $pageHeight] = [$pageHeight, $pageWidth];
+        }
+        $scale = $width / max(1.0, $pageWidth);
+        $box = [(int) floor($figure['x0'] * $scale), (int) floor($figure['y0'] * $scale),
+            (int) ceil($figure['x1'] * $scale), (int) ceil($figure['y1'] * $scale)];
+        $box = [max(0, $box[0]), max(0, $box[1]), min($width - 1, $box[2]), min($height - 1, $box[3])];
+        if ($box[2] - $box[0] < 4 || $box[3] - $box[1] < 4) {
+            return null;
+        }
+        $dark = static function (int $x, int $y) use ($rendering): bool {
+            $colour = imagecolorat($rendering, $x, $y);
+            return (($colour >> 16 & 0xFF) * 299 + ($colour >> 8 & 0xFF) * 587 + ($colour & 0xFF) * 114) / 1000 < 160;
+        };
+        // Whether the edge of the box on one side (0 left, 1 top, 2 right, 3 bottom) holds a drawn pixel.
+        $inked = static function (array $box, int $side) use ($dark): bool {
+            $vertical = $side % 2 === 0;
+            $fixed = $box[$side];
+            [$from, $to] = $vertical ? [$box[1], $box[3]] : [$box[0], $box[2]];
+            for ($position = $from; $position <= $to; $position++) {
+                if ($vertical ? $dark($fixed, $position) : $dark($position, $fixed)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        // Lines that run over the edge are followed outward, by at most a small part of the page.
+        $reach = [(int) ceil(0.03 * $width), (int) ceil(0.03 * $height)];
+        $limit = [max(0, $box[0] - $reach[0]), max(0, $box[1] - $reach[1]), min($width - 1, $box[2] + $reach[0]), min($height - 1, $box[3] + $reach[1])];
+        for ($side = 0; $side < 4; $side++) {
+            $step = $side < 2 ? -1 : 1;
+            while ($box[$side] !== $limit[$side] && $inked($box, $side)) {
+                $box[$side] += $step;
+            }
+        }
+        // Blank edges are taken in to the drawing.
+        for ($side = 0; $side < 4; $side++) {
+            $step = $side < 2 ? 1 : -1;
+            $other = ($side + 2) % 4;
+            while (abs($box[$other] - $box[$side]) > 4 && !$inked($box, $side)) {
+                $box[$side] += $step;
+            }
+        }
+        $margin = (int) ceil(0.004 * $width);
+        $x = max(0, $box[0] - $margin);
+        $y = max(0, $box[1] - $margin);
+        $w = min($width - $x, $box[2] - $box[0] + 1 + 2 * $margin);
+        $h = min($height - $y, $box[3] - $box[1] + 1 + 2 * $margin);
+        $crop = imagecrop($rendering, ['x' => $x, 'y' => $y, 'width' => $w, 'height' => $h]);
+        if ($crop === false) {
+            return null;
+        }
+        ob_start();
+        imagepng($crop, null, 6);
+        $data = (string) ob_get_clean();
+        imagedestroy($crop);
+        // The picture keeps the size it has on the sheet (points to screen pixels, 96/72).
+        $displayWidth = max(40, min(720, (int) round($w / $scale * 4 / 3)));
+        return ['mime' => 'image/png', 'width' => $w, 'height' => $h, 'data' => base64_encode($data),
+            'displayWidth' => $displayWidth, 'displayHeight' => max(1, (int) round($h * $displayWidth / $w))];
+    }
+
+    /**
+     * The PDF of an import is kept until its page plan is built, so that the drawings of the plan can be cut out of
+     * it (rule C). The copy lies in the data directory of ILIAS; copies older than an hour are removed.
+     * Returns the name of the copy.
+     */
+    public static function keepForPlan(string $path): ?string
+    {
+        $folder = self::planCopyFolder();
+        if ($folder === null) {
+            return null;
+        }
+        foreach (glob($folder . '/*.pdf') ?: [] as $old) {
+            if (filemtime($old) < time() - 3600) {
+                @unlink($old);
+            }
+        }
+        $name = bin2hex(random_bytes(16)) . '.pdf';
+        return @copy($path, $folder . '/' . $name) ? $name : null;
+    }
+
+    /** The path of a kept PDF (see keepForPlan), or null. */
+    public static function planCopy(mixed $name): ?string
+    {
+        $folder = self::planCopyFolder();
+        return $folder !== null && is_string($name) && preg_match('/^[0-9a-f]{32}\.pdf$/', $name) && is_file($folder . '/' . $name)
+            ? $folder . '/' . $name : null;
+    }
+
+    public static function removePlanCopy(mixed $name): void
+    {
+        $path = self::planCopy($name);
+        if ($path !== null) {
+            @unlink($path);
+        }
+    }
+
+    private static function planCopyFolder(): ?string
+    {
+        $folder = rtrim(ilFileUtils::getDataDir(), '/') . '/xlpa_plan_pdf';
+        if (!is_dir($folder) && !@mkdir($folder, 0770, true)) {
+            return null;
+        }
+        return $folder;
+    }
+
     private static function ocrPage(string $path, int $page, string $output, string $directory, float $deadline): string
     {
         $remaining = (int) floor($deadline - microtime(true));
