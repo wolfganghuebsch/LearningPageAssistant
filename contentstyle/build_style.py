@@ -43,6 +43,12 @@ OVERRIDES = {
     ('section', 'AdvancedKnowledge', 'div'): {**SOFT_BOX, 'background-color': '#E6F5F7'},
     ('section', 'Remark', 'div'): {**SOFT_BOX, 'background-color': '#F4F4F1'},
     ('section', 'Literature', 'div'): {**SOFT_BOX, 'background-color': '#F4F4F1'},
+    # plain boxes without a symbol get a colour too
+    ('section', 'Block', 'div'): {**SOFT_BOX, 'background-color': '#FFF8E1', 'padding-top': '14px', 'padding-bottom': '14px',
+        'padding-left': '24px', 'padding-right': '24px'},
+    ('section', 'Special', 'div'): {**SOFT_BOX, 'background-color': '#FFEFF3'},
+    ('section', 'Background', 'div'): {**SOFT_BOX, 'background-color': '#EEF2F7'},
+    ('section', 'Link', 'div'): {**SOFT_BOX, 'background-color': '#EAF6F1'},
     # task card: white, light frame with a thicker lower edge, the hand symbol stays
     ('section', 'Interaction', 'div'): {'background-color': '#FFFFFF', 'border-style': 'solid', 'border-width': '2px 2px 5px 2px',
         'border-color': LINE, 'border-radius': '16px'},
