@@ -12,12 +12,15 @@ import re, sys, zipfile, io, html, os, time
 SRC, OUT = sys.argv[1], sys.argv[2]
 TITLE = 'Arbeitsblatt modern'
 INK, MUTED, LINE = '#1A1A1A', '#4A4A47', '#E8E8E4'
-# All text keeps the font of the ILIAS skin (Open Sans), so the pages look like the rest of ILIAS.
+# Headings, tables and labels keep the font of the ILIAS skin (Open Sans); body text is set in a book serif that every
+# device has (Iowan Old Style / Charter on Apple, Sitka on Windows, Georgia everywhere), as in a novel.
+SERIF = '"Iowan Old Style", "Sitka Text", Charter, "Bitstream Charter", Georgia, Cambria, serif'
 
 # The boxes keep everything of the ILIAS standard style (round symbol at the top, the hand of Interaction, padding):
 # only frame, corners and background change. OVERRIDES are merged into the standard parameters of a class.
 SOFT_BOX = {'border-style': 'none', 'border-width': '0', 'border-radius': '16px'}
 OVERRIDES = {
+    ('text_block', 'List', 'p'): {'font-family': SERIF, 'font-size': '1.125rem'},
     # a reading column as on news sites: about 70 characters a line instead of the full screen width
     ('page', 'Page', 'div'): {'max-width': '48rem', 'margin-left': 'auto', 'margin-right': 'auto'},
     ('section', 'Information', 'div'): {**SOFT_BOX, 'background-color': '#EEF4FF'},
@@ -48,7 +51,8 @@ STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.35em', 'font-weight':
     'letter-spacing': '-0.005em', 'margin-top': '40px', 'margin-bottom': '12px', 'color': INK}
 STYLES[('heading3', 'Headline3', 'h3')] = {'font-size': '1.1em', 'font-weight': '600', 'line-height': '1.3',
     'margin-top': '24px', 'margin-bottom': '8px', 'color': INK}
-STYLES[('text_block', 'Standard', 'p')] = {'font-size': '1.0625rem', 'margin-top': '12px', 'margin-bottom': '12px', 'line-height': '1.7',
+STYLES[('text_block', 'Standard', 'p')] = {'font-family': SERIF, 'font-size': '1.125rem', 'color': '#222222',
+    'margin-top': '12px', 'margin-bottom': '12px', 'line-height': '1.65', 'text-rendering': 'optimizeLegibility',
     'hyphens': 'manual'}
 STYLES[('text_inline', 'Attention', 'span')] = {'color': '#0E7A5A', 'font-weight': '600'}
 STYLES[('table', 'StandardTable', 'table')] = {'border-collapse': 'separate', 'border-spacing': '0', 'margin-top': '16px',
