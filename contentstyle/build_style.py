@@ -12,18 +12,12 @@ import re, sys, zipfile, io, html, os, time
 SRC, OUT = sys.argv[1], sys.argv[2]
 TITLE = 'Arbeitsblatt modern'
 INK, MUTED, LINE = '#1A1A1A', '#4A4A47', '#E8E8E4'
-# Headings in the system's display font (Segoe UI on Windows, San Francisco on Apple), body text stays the ILIAS font.
-DISPLAY = '"Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'
-# Body text in the system font too (Segoe UI Variable on Windows 11, San Francisco on Apple, Roboto on Chromebooks):
-# Open Sans of ILIAS looks dated next to it. A content style cannot load web fonts.
-TEXT = '"Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif'
+# All text keeps the font of the ILIAS skin (Open Sans), so the pages look like the rest of ILIAS.
 
 # The boxes keep everything of the ILIAS standard style (round symbol at the top, the hand of Interaction, padding):
 # only frame, corners and background change. OVERRIDES are merged into the standard parameters of a class.
 SOFT_BOX = {'border-style': 'none', 'border-width': '0', 'border-radius': '16px'}
 OVERRIDES = {
-    ('page', 'Page', 'div'): {'font-family': TEXT},
-    ('text_block', 'List', 'p'): {'font-family': TEXT},
     ('section', 'Information', 'div'): {**SOFT_BOX, 'background-color': '#EEF4FF'},
     ('section', 'Mnemonic', 'div'): {**SOFT_BOX, 'background-color': '#FFF5D6', 'font-weight': '600'},
     # the standard style gives Example no top padding, so its symbol would cover the first line
@@ -43,16 +37,16 @@ OVERRIDES = {
 }
 
 STYLES = {}  # (type, class, tag) -> {parameter: value}, replaces the standard parameters of the class
-STYLES[('heading1', 'Headline1', 'h1')] = {'font-family': DISPLAY, 'font-size': '1.75em', 'font-weight': '700', 'line-height': '1.2',
+STYLES[('heading1', 'Headline1', 'h1')] = {'font-size': '1.75em', 'font-weight': '700', 'line-height': '1.2',
     'letter-spacing': '-0.01em', 'margin-top': '24px', 'margin-bottom': '16px', 'padding-top': '0', 'color': INK}
-STYLES[('page_title', 'PageTitle', 'h1')] = {'font-family': DISPLAY, 'font-size': '2.1em', 'font-weight': '700', 'line-height': '1.15',
+STYLES[('page_title', 'PageTitle', 'h1')] = {'font-size': '2.1em', 'font-weight': '700', 'line-height': '1.15',
     'letter-spacing': '-0.015em', 'margin-top': '16px', 'margin-bottom': '16px', 'padding-bottom': '0', 'border-style': 'none',
     'text-align': 'left', 'white-space': 'normal', 'color': INK}
-STYLES[('heading2', 'Headline2', 'h2')] = {'font-family': DISPLAY, 'font-size': '1.35em', 'font-weight': '600', 'line-height': '1.25',
+STYLES[('heading2', 'Headline2', 'h2')] = {'font-size': '1.35em', 'font-weight': '600', 'line-height': '1.25',
     'letter-spacing': '-0.005em', 'margin-top': '40px', 'margin-bottom': '12px', 'color': INK}
-STYLES[('heading3', 'Headline3', 'h3')] = {'font-family': DISPLAY, 'font-size': '1.1em', 'font-weight': '600', 'line-height': '1.3',
+STYLES[('heading3', 'Headline3', 'h3')] = {'font-size': '1.1em', 'font-weight': '600', 'line-height': '1.3',
     'margin-top': '24px', 'margin-bottom': '8px', 'color': INK}
-STYLES[('text_block', 'Standard', 'p')] = {'font-family': TEXT, 'margin-top': '10px', 'margin-bottom': '10px', 'line-height': '1.6'}
+STYLES[('text_block', 'Standard', 'p')] = {'margin-top': '10px', 'margin-bottom': '10px', 'line-height': '1.6'}
 STYLES[('text_inline', 'Attention', 'span')] = {'color': '#0E7A5A', 'font-weight': '600'}
 STYLES[('table', 'StandardTable', 'table')] = {'border-collapse': 'separate', 'border-spacing': '0', 'margin-top': '16px',
     'margin-bottom': '16px', 'background-color': '#FFFFFF', 'border-style': 'solid', 'border-width': '2px',
@@ -64,7 +58,7 @@ for cell in ('StandardCell1', 'StandardCell2'):
     STYLES[('table_cell', cell, 'td')] = {'background-color': '#FFFFFF', 'font-weight': 'normal', 'padding-top': '4px',
         'padding-right': '8px', 'padding-bottom': '4px', 'padding-left': '8px', 'border-style': 'none none solid none',
         'border-width': '0 0 1px 0', 'border-color': '#EFEFEC'}
-STYLES[('text_block', 'TableContent', 'p')] = {'font-family': TEXT, 'line-height': '1.5', 'padding-top': '10px', 'padding-right': '10px',
+STYLES[('text_block', 'TableContent', 'p')] = {'line-height': '1.5', 'padding-top': '10px', 'padding-right': '10px',
     'padding-bottom': '10px', 'padding-left': '10px', 'margin-top': '0px', 'margin-bottom': '0px', 'margin-right': '0px',
     'margin-left': '0px'}
 
