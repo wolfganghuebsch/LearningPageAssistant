@@ -443,14 +443,14 @@ final class ilLearningPageAssistantPagePlan
      * @param callable(array): string $ask
      * @return array{draft: ?array, answer: mixed, attempts: int, faults: array{unknown: list<string>, doubled: list<string>, unplaced: int, pieces: int}}
      */
-    public static function plan(callable $ask, array $plan, string $fallbackTitle): array
+    public static function plan(callable $ask, array $plan, string $fallbackTitle, ?callable $fit = null): array
     {
         $input = self::input($plan);
         $faults = ['unknown' => [], 'doubled' => [], 'unplaced' => 0, 'pieces' => count($plan['fragments'])];
         for ($attempt = 1; ; $attempt++) {
             $raw = $ask($input);
             $answer = json_decode($raw, true) ?? $raw;
-            $draft = self::build($answer, $plan, $fallbackTitle);
+            $draft = self::build($answer, $plan, $fallbackTitle, $fit);
             if ($draft !== null) {
                 break;
             }
@@ -523,7 +523,12 @@ final class ilLearningPageAssistantPagePlan
      * Builds the import draft from the plan: the blocks of the learning page, each with the original text of its
      * pieces. Returns null if the answer is no plan at all.
      */
-    public static function build(mixed $answer, array $plan, string $fallbackTitle): ?array
+    /**
+     * @param ?callable $fit fits the frames of the drawings to the page and cuts them out (ilLearningPageAssistantPdf::fitFigures):
+     *        gets the drawings by id, returns per id "frame" and "media"; without it the frames of the AI are used and
+     *        nothing is cut (the caller cuts later)
+     */
+    public static function build(mixed $answer, array $plan, string $fallbackTitle, ?callable $fit = null): ?array
     {
         if (!is_array($answer) || !is_array($answer['regions'] ?? null) || !$answer['regions']) {
             return null;
@@ -578,8 +583,6 @@ final class ilLearningPageAssistantPagePlan
         $notes = [];
         $tasks = [];
         $placedImages = [];
-        $figures = [];
-        $figureRegion = [];
         $regions = array_values(array_filter($answer['regions'], 'is_array'));
         // Text that OCR read inside a picture which the page shows as a picture (the caption or the axis labels
         // of a diagram) is already in the picture; written once more it would stand twice.
@@ -607,6 +610,35 @@ final class ilLearningPageAssistantPagePlan
             }
             return false;
         };
+        // The drawings (rule C) are known before the page is built: their frames, what may and may not join them and,
+        // with $fit, their frames fitted to the page, so that the words inside a fitted frame are shown by its picture
+        // and not once more as text.
+        $figures = [];
+        $figureRegion = [];
+        foreach (self::readingOrder($regions) as $index) {
+            if (($regions[$index]['type'] ?? null) === 'figure' && ($frame = self::figureFrame($regions[$index], $plan)) !== null) {
+                $figureRegion[$index] = 'pdf-figure-' . (count($figures) + 1);
+                $figures[$figureRegion[$index]] = $frame;
+            }
+        }
+        $surroundings = [];
+        foreach ($figureRegion as $index => $figureId) {
+            $surroundings[$figureId] = self::figureSurroundings($regions, $index, $figureId, $figures, $plan);
+        }
+        foreach ($surroundings as $figureId => $around) {
+            $figures[$figureId] += $around;
+        }
+        $media = [];
+        foreach ($fit !== null && $figures ? $fit($figures) : [] as $figureId => $fitted) {
+            $frame = $fitted['frame'] ?? null;
+            if (!isset($figures[$figureId]) || !is_array($frame) || !is_array($fitted['media'] ?? null)) {
+                continue;
+            }
+            $figure = $figures[$figureId];
+            $figures[$figureId] = ['aiFrame' => [$figure['x0'], $figure['y0'], $figure['x1'], $figure['y1']]]
+                + array_replace($figure, ['x0' => $frame[0], 'y0' => $frame[1], 'x1' => $frame[2], 'y1' => $frame[3]]);
+            $media[$figureId] = $fitted['media'];
+        }
         foreach (self::readingOrder($regions) as $index) {
             $region = $regions[$index];
             if (!in_array($region['type'] ?? null, self::TYPES, true)) {
@@ -658,14 +690,18 @@ final class ilLearningPageAssistantPagePlan
                 // A drawing that the PDF draws with lines and shapes has no picture of its own (rule C): the AI names
                 // its page and frame, the plugin cuts it out of the rendered page (ilLearningPageAssistantPdf::cutFigures).
                 // Labels inside the frame are shown by the picture; labels outside it come back as text (rule P-4).
-                $figure = self::figureFrame($region, $plan);
-                if ($figure === null) {
+                // A frame fitted to the page also takes in the words there that the plan gave to no region; the words
+                // the picture shows go into its alternative text, in reading order (screen readers, search).
+                $id = $figureRegion[$index] ?? null;
+                if ($id === null) {
                     continue;
                 }
-                $id = 'pdf-figure-' . (count($figures) + 1);
-                $figures[$id] = $figure;
-                $figureRegion[$id] = $index;
-                $take(array_values(array_filter(array_merge([], ...$entries), static function (mixed $label) use ($fragments, $figure): bool {
+                $figure = $figures[$id];
+                $candidates = array_merge([], ...$entries);
+                if (isset($media[$id])) {
+                    $candidates = array_merge($candidates, $figure['loose'] ?? []);
+                }
+                $shown = $take(array_values(array_filter($candidates, static function (mixed $label) use ($fragments, $figure): bool {
                     $piece = is_string($label) ? ($fragments[$label] ?? null) : null;
                     if ($piece === null || $piece['page'] !== $figure['page']) {
                         return false;
@@ -674,6 +710,12 @@ final class ilLearningPageAssistantPagePlan
                     $y = ($piece['y0'] + $piece['y1']) / 2;
                     return $x >= $figure['x0'] && $x <= $figure['x1'] && $y >= $figure['y0'] && $y <= $figure['y1'];
                 })));
+                if (isset($media[$id]) && $shown) {
+                    // Plain words: the bold marks of the PDF reading belong to the page, not to the alternative text.
+                    $words = trim((string) preg_replace('/\s+/u', ' ',
+                        str_replace(['[str]', '[/str]'], '', $join(array_values(array_intersect(array_keys($fragments), $shown))))));
+                    $media[$id]['alt'] = trim(trim((string) ($media[$id]['alt'] ?? '')) . ' ' . $words);
+                }
                 $add(['text' => '', 'imageIds' => [$id]] + $base, []);
                 continue;
             }
@@ -880,14 +922,6 @@ final class ilLearningPageAssistantPagePlan
             }
         }
         $flush();
-        // What the frame of each drawing may grow over when it is fitted to the page (ilLearningPageAssistantPdf::cutFigures).
-        $surroundings = [];
-        foreach ($figures as $figureId => $figure) {
-            $surroundings[$figureId] = self::figureSurroundings($regions, $figureRegion[$figureId], $figureId, $figures, $plan);
-        }
-        foreach ($surroundings as $figureId => $around) {
-            $figures[$figureId] += $around;
-        }
         // A picture of the PDF that lies with its frame wholly inside the frame of a drawing is part of the cut-out already
         // (rule C): it is not shown a second time, neither where the plan put it nor as a picture the plan left out.
         $covered = [];
@@ -984,7 +1018,7 @@ final class ilLearningPageAssistantPagePlan
         }, $result);
         return ['title' => $title, 'text' => implode("\n", array_column($result, 'text')), 'blocks' => $result,
             'restored' => $restored, 'planned' => true, 'spelling' => $corrected, 'figures' => $figures,
-            'coveredImages' => $covered];
+            'coveredImages' => $covered] + ($fit !== null ? ['media' => $media] : []);
     }
 
     /**
@@ -995,9 +1029,10 @@ final class ilLearningPageAssistantPagePlan
      * another drawing. "labels" are the words and pictures of that page that the plan gave to no other region: those
      * of the drawing, those the plan left out and words it skipped, each with how far off it may stand and still join:
      * a word by its own line height, a picture only where it touches the frame. Pictures the plan skipped on purpose
-     * (a logo) are neither.
+     * (a logo) are neither. "loose" are the words of that page that no region holds, not even as skipped; inside a
+     * fitted frame they are shown by the picture.
      *
-     * @return array{walls: list<array{float, float, float, float}>, labels: list<array{float, float, float, float, float}>}
+     * @return array{walls: list<array{float, float, float, float}>, labels: list<array{float, float, float, float, float}>, loose: list<string>}
      */
     private static function figureSurroundings(array $regions, int $self, string $selfId, array $figures, array $plan): array
     {
@@ -1006,6 +1041,7 @@ final class ilLearningPageAssistantPagePlan
         $box = static fn(array $item): array => [(float) $item['x0'], (float) $item['y0'], (float) $item['x1'], (float) $item['y1']];
         $walls = [];
         $assigned = [];
+        $held = [];
         foreach ($regions as $index => $region) {
             $type = $region['type'] ?? '';
             if ($index === $self || !in_array($type, self::TYPES, true)) {
@@ -1023,6 +1059,7 @@ final class ilLearningPageAssistantPagePlan
             }
             if ($type === 'skip') {
                 foreach ($ids as $id) {
+                    $held[$id] = true;
                     if (isset($plan['images'][$id])) {
                         $assigned[$id] = true;
                     }
@@ -1056,9 +1093,13 @@ final class ilLearningPageAssistantPagePlan
             }
         }
         $labels = [];
+        $loose = [];
         foreach ($plan['fragments'] as $id => $item) {
             if (!isset($assigned[$id]) && $item['page'] === $page) {
                 $labels[] = [...$box($item), (float) $item['y1'] - (float) $item['y0']];
+                if (!isset($held[$id])) {
+                    $loose[] = (string) $id;
+                }
             }
         }
         foreach ($plan['images'] as $id => $item) {
@@ -1066,47 +1107,7 @@ final class ilLearningPageAssistantPagePlan
                 $labels[] = [...$box($item), 0.0];
             }
         }
-        return ['walls' => $walls, 'labels' => $labels];
-    }
-
-    /**
-     * After the drawings are cut out (rule C): a picture of the PDF whose frame lies wholly inside the fitted frame of a
-     * drawing (ilLearningPageAssistantPdf::cutFigures) is part of the cut-out and is not shown a second time; a block
-     * left without picture, text and rows goes. Pure geometry, nothing is lost: the picture is in the cut-out.
-     */
-    public static function hideInFigures(array $draft, array $images): array
-    {
-        $hidden = [];
-        foreach ($draft['media'] ?? [] as $figureId => $media) {
-            $frame = $media['frame'] ?? null;
-            $figure = $draft['figures'][$figureId] ?? null;
-            if (!is_array($frame) || !is_array($figure)) {
-                continue;
-            }
-            foreach ($images as $id => $image) {
-                if ($image['page'] === $figure['page'] && $image['x0'] >= $frame[0] - 0.5 && $image['x1'] <= $frame[2] + 0.5
-                    && $image['y0'] >= $frame[1] - 0.5 && $image['y1'] <= $frame[3] + 0.5) {
-                    $hidden[$id] = true;
-                }
-            }
-        }
-        if (!$hidden) {
-            return $draft;
-        }
-        $kept = [];
-        foreach ($draft['blocks'] as $block) {
-            $ids = array_values(array_filter($block['imageIds'] ?? [], static fn(mixed $id): bool => !is_string($id) || !isset($hidden[$id])));
-            if ($ids !== ($block['imageIds'] ?? [])) {
-                $block['imageIds'] = $ids;
-                if ($ids === [] && trim((string) ($block['text'] ?? '')) === '' && !isset($block['rows'])) {
-                    continue;
-                }
-            }
-            $kept[] = $block;
-        }
-        $draft['blocks'] = $kept;
-        $draft['hiddenImages'] = array_map('strval', array_keys($hidden));
-        return $draft;
+        return ['walls' => $walls, 'labels' => $labels, 'loose' => $loose];
     }
 
     /**

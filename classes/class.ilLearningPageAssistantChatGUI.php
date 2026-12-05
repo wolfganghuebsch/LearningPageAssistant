@@ -1447,7 +1447,9 @@ class ilLearningPageAssistantChatGUI
                     'store' => false,
                     'max_output_tokens' => 32000,
                 ], 360, false, true);
-            }, $plan, (string) ($single['title'] ?? ''));
+            }, $plan, (string) ($single['title'] ?? ''),
+                // The drawings are fitted to the page and cut out while the page is built (rule C, P-9).
+                static fn(array $figures): array => ilLearningPageAssistantPdf::fitFigures($pdf, $figures, $plan['pages']));
             $draft = $result['draft'];
             $answer = $result['answer'];
             if ($draft === null) {
@@ -1459,8 +1461,7 @@ class ilLearningPageAssistantChatGUI
         }
         // The drawings the plan marked (regions "figure") are cut out of the page; one that cannot be cut is left out.
         if (is_array($draft) && !empty($draft['figures'])) {
-            $draft['media'] = ilLearningPageAssistantPdf::cutFigures($pdf, $draft['figures'], $plan['pages']);
-            $draft = ilLearningPageAssistantPagePlan::hideInFigures($draft, $plan['images']);
+            $draft['media'] ??= ilLearningPageAssistantPdf::cutFigures($pdf, $draft['figures'], $plan['pages']);
             // A drawing that cannot be cut out gives back the pictures of the PDF inside its frame (see
             // ilLearningPageAssistantPagePlan::build); a block left without picture and text goes.
             $kept = [];

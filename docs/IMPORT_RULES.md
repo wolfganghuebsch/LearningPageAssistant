@@ -222,9 +222,13 @@ text PDFs as well as for scans (see P-9).
   of the AI and the fitted frame in pt and how much the area grew (`figureFrames`). Labels inside the frame are shown by the picture,
   labels outside it come back as text (P-4). The PDF is kept in the data directory until the plan is built and
   removed then; copies older than an hour are removed with the next import.
-  A picture of the PDF whose frame lies wholly inside the frame of a drawing (the frame of the AI, and again the fitted
-  frame after cutting) is part of the cut-out and is not shown a second time (pure geometry, nothing is lost); if the
-  drawing cannot be cut out, the pictures inside the frame of the AI come back instead.
+  The frame is fitted while the page is built, so the words inside the fitted frame that the plan gave to no other
+  region (labels of the drawing, words it left out) are shown by the picture and not once more as text; they go into
+  the alternative text of the picture in reading order, after an alternative text the picture already has, so that
+  screen readers and search keep them. Words of another region never lie inside the frame.
+  A picture of the PDF whose frame lies wholly inside the fitted frame of a drawing is part of the cut-out and is not
+  shown a second time (pure geometry, nothing is lost). If the drawing cannot be cut out, the frame of the AI applies
+  and the pictures inside it come back instead.
 - **P-7 After the plan** the rules of T (task boxes) and G6 apply as for every import.
 
 ## Verification

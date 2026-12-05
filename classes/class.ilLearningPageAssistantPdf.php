@@ -289,6 +289,21 @@ final class ilLearningPageAssistantPdf
     }
 
     /**
+     * The drawings of the page plan fitted to the page and cut out (see cutFigures), for the page plan while it builds
+     * the page: per id the fitted frame ("frame", x0, y0, x1, y1 in the coordinates of the pieces) and the picture.
+     *
+     * @return array<string, array{frame: array{float, float, float, float}, media: array}>
+     */
+    public static function fitFigures(?string $path, array $figures, array $pages): array
+    {
+        $fitted = [];
+        foreach (self::cutFigures($path, $figures, $pages) as $id => $media) {
+            $fitted[$id] = ['frame' => $media['frame'], 'media' => $media];
+        }
+        return $fitted;
+    }
+
+    /**
      * Drawings of the page plan (regions "figure", rule C): each frame is cut out of the rendered page, fitted to the
      * drawing (see cutFigure). Without the PDF the page picture of the plan is used. Returns media entries (PNG) by the
      * id of the figure, each with the fitted frame in the coordinates of the pieces ("frame": x0, y0, x1, y1).

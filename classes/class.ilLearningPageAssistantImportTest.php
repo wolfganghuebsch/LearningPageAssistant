@@ -71,7 +71,8 @@ final class ilLearningPageAssistantImportTest
         $area = static fn(array $box): float => max(0.0, $box[2] - $box[0]) * max(0.0, $box[3] - $box[1]);
         $frames = [];
         foreach ($draft['figures'] ?? [] as $id => $figure) {
-            $ai = array_map(static fn(float|int $value): float => round((float) $value, 1), [$figure['x0'], $figure['y0'], $figure['x1'], $figure['y1']]);
+            $ai = array_map(static fn(float|int $value): float => round((float) $value, 1),
+                $figure['aiFrame'] ?? [$figure['x0'], $figure['y0'], $figure['x1'], $figure['y1']]);
             $cut = $draft['media'][$id]['frame'] ?? null;
             $cut = is_array($cut) ? array_map(static fn(float|int $value): float => round((float) $value, 1), $cut) : null;
             $frames[$id] = ['page' => $figure['page'], 'ai' => $ai, 'cut' => $cut,
