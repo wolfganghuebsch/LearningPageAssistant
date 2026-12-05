@@ -1700,10 +1700,10 @@
 
     /* The next step of the template button; without the named prompt "Fehlende Inhalte ergänzen" it stays "anwenden". */
     function templateStep() {
-        const fill = { block: "colleague", document: "school:" + config.templateEntries?.fill, label: t("ws_template_fill") };
+        const fill = { kind: "fill", block: "colleague", document: "school:" + config.templateEntries?.fill, label: t("ws_template_fill") };
         if (templateState === TEMPLATE_FILLED && config.templateEntries?.fill) return { ...fill, label: t("ws_template_finetune"), finetune: true };
         if (templateState === TEMPLATE_APPLIED && config.templateEntries?.fill) return fill;
-        return { block: "colleague", document: "school:" + config.templateEntries?.apply, label: t("ws_template_apply") };
+        return { kind: "apply", block: "colleague", document: "school:" + config.templateEntries?.apply, label: t("ws_template_apply") };
     }
 
     /*
@@ -1729,7 +1729,8 @@
             ], [pattern]);
             return;
         }
-        const applying = step.block === "colleague";
+        // Both steps run as the colleague's view; what tells them apart is the step itself.
+        const applying = step.kind === "apply";
         message("assistant", t(applying ? "ws_template_apply_confirm" : "ws_template_fill_confirm", pattern), [
             [t(applying ? "ws_template_apply_run" : "ws_template_fill_run"), () =>
                 runTemplateStep(step, applying ? TEMPLATE_APPLIED : TEMPLATE_FILLED), true],
