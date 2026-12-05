@@ -62,6 +62,24 @@ final class ilLearningPageAssistantImportTest
      * @param mixed $answer the answer of the AI (regions)
      * @param ?array $draft the built draft (blocks), null when the import failed
      */
+    /**
+     * Per drawing (rule C): the frame of the AI and the frame fitted to the page, in pt, and how much the area grew in
+     * percent, so that a frame that suddenly takes half the page shows at a glance. No limit is applied anywhere.
+     */
+    public static function figureFrames(array $draft): array
+    {
+        $area = static fn(array $box): float => max(0.0, $box[2] - $box[0]) * max(0.0, $box[3] - $box[1]);
+        $frames = [];
+        foreach ($draft['figures'] ?? [] as $id => $figure) {
+            $ai = array_map(static fn(float|int $value): float => round((float) $value, 1), [$figure['x0'], $figure['y0'], $figure['x1'], $figure['y1']]);
+            $cut = $draft['media'][$id]['frame'] ?? null;
+            $cut = is_array($cut) ? array_map(static fn(float|int $value): float => round((float) $value, 1), $cut) : null;
+            $frames[$id] = ['page' => $figure['page'], 'ai' => $ai, 'cut' => $cut,
+                'growth' => $cut === null || $area($ai) <= 0 ? null : round(100 * ($area($cut) / $area($ai) - 1), 1)];
+        }
+        return $frames;
+    }
+
     public static function compare(array $plan, mixed $answer, ?array $draft): array
     {
         $skipped = [];

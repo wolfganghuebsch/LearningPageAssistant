@@ -210,13 +210,21 @@ text PDFs as well as for scans (see P-9).
   AI decides: a diagram whose meaning lies in its arrangement stays a picture, a text box or list becomes text.
   On scanned pages the drawings are cut out as pictures with their position; the page picture itself is not used.
   Drawings that the PDF draws with lines and shapes have no picture of the file: the AI marks them as region
-  "figure" with their page and frame in percent of the page, and the plugin cuts them out of the rendered page. The
-  plugin fits the frame only to the drawn lines at its edge; whether something is a drawing, decoration or a table
-  is decided by the AI alone (prompt `pdf_page_plan_prompt`). Labels inside the frame are shown by the picture,
+  "figure" with their page and frame in percent of the page, and the plugin cuts them out of the rendered page.
+  Whether something is a drawing, decoration or a table is decided by the AI alone (prompt `pdf_page_plan_prompt`);
+  the exact edge comes from the page. Blank edges are taken in. Then, until nothing changes any more: a line that
+  runs over the edge is followed until it ends, and words and pictures that the plan gave to no other region and
+  that lie in or at the frame join the drawing (a word no farther off than its own line height, a picture where it
+  touches the frame), such as dimensions, axis labels and part names that do not touch the lines. The frame never
+  grows into what the plan gave to another region: a line of text or a picture of another region, a table or a
+  region in a box as a whole, another drawing; a line that leads there (to a table grid, a writing line, a task box)
+  is cut off at that border. There is no limit in pixels or percent; the import test reports per drawing the frame
+  of the AI and the fitted frame in pt and how much the area grew (`figureFrames`). Labels inside the frame are shown by the picture,
   labels outside it come back as text (P-4). The PDF is kept in the data directory until the plan is built and
   removed then; copies older than an hour are removed with the next import.
-  A picture of the PDF whose frame lies wholly inside the frame of a drawing is part of the cut-out and is not shown a
-  second time (pure geometry, nothing is lost); if the drawing cannot be cut out, those pictures come back instead.
+  A picture of the PDF whose frame lies wholly inside the frame of a drawing (the frame of the AI, and again the fitted
+  frame after cutting) is part of the cut-out and is not shown a second time (pure geometry, nothing is lost); if the
+  drawing cannot be cut out, the pictures inside the frame of the AI come back instead.
 - **P-7 After the plan** the rules of T (task boxes) and G6 apply as for every import.
 
 ## Verification

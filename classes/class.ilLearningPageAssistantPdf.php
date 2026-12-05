@@ -289,10 +289,9 @@ final class ilLearningPageAssistantPdf
     }
 
     /**
-     * Drawings of the page plan (regions "figure", rule C): each frame is cut out of the rendered page. The frame
-     * only follows the drawn lines: it grows where a line runs over its edge (by at most a small part of the page)
-     * and shrinks to the drawing where its edge is blank. Without the PDF the page picture of the plan is used.
-     * Returns media entries (PNG) by the id of the figure.
+     * Drawings of the page plan (regions "figure", rule C): each frame is cut out of the rendered page, fitted to the
+     * drawing (see cutFigure). Without the PDF the page picture of the plan is used. Returns media entries (PNG) by the
+     * id of the figure, each with the fitted frame in the coordinates of the pieces ("frame": x0, y0, x1, y1).
      *
      * @param array<string, array{page: int, x0: float, y0: float, x1: float, y1: float}> $figures
      * @param array<int, array{width: float, height: float, image: string}> $pages the pages of the plan
@@ -349,7 +348,11 @@ final class ilLearningPageAssistantPdf
         return $media;
     }
 
-    /** One frame of a drawing cut out of the rendered page, fitted to its drawn lines (see cutFigures). */
+    /**
+     * One frame of a drawing cut out of the rendered page (see cutFigures). The AI decides what the drawing is and
+     * roughly where; its exact edge comes from the page: blank edges are taken in, lines that run over the edge are
+     * followed and labels next to it are taken in, but never into what the plan gave to another region (rule C, P-9).
+     */
     private static function cutFigure(GdImage $rendering, array $figure, float $pageWidth, float $pageHeight): ?array
     {
         $width = imagesx($rendering);
@@ -381,22 +384,76 @@ final class ilLearningPageAssistantPdf
             }
             return false;
         };
-        // Lines that run over the edge are followed outward, by at most a small part of the page.
-        $reach = [(int) ceil(0.03 * $width), (int) ceil(0.03 * $height)];
-        $limit = [max(0, $box[0] - $reach[0]), max(0, $box[1] - $reach[1]), min($width - 1, $box[2] + $reach[0]), min($height - 1, $box[3] + $reach[1])];
-        for ($side = 0; $side < 4; $side++) {
-            $step = $side < 2 ? -1 : 1;
-            while ($box[$side] !== $limit[$side] && $inked($box, $side)) {
-                $box[$side] += $step;
+        // What the plan gave to other regions stops the frame ("walls"); words and pictures it gave to no other
+        // region may join the drawing ("labels", see ilLearningPageAssistantPagePlan::figureSurroundings).
+        $pixels = static fn(array $area): array => [(int) floor($area[0] * $scale), (int) floor($area[1] * $scale),
+            (int) ceil($area[2] * $scale), (int) ceil($area[3] * $scale)];
+        $walls = array_map($pixels, is_array($figure['walls'] ?? null) ? $figure['walls'] : []);
+        $labels = array_map(static fn(array $label): array => [...$pixels($label), (int) ceil(($label[4] ?? 0) * $scale)],
+            is_array($figure['labels'] ?? null) ? $figure['labels'] : []);
+        $meets = static fn(array $a, array $b): bool => $a[0] <= $b[2] && $b[0] <= $a[2] && $a[1] <= $b[3] && $b[1] <= $a[3];
+        $walled = static function (array $area, array $walls) use ($meets): bool {
+            foreach ($walls as $wall) {
+                if ($meets($area, $wall)) {
+                    return true;
+                }
             }
-        }
+            return false;
+        };
+        $page = [0, 0, $width - 1, $height - 1];
         // Blank edges are taken in to the drawing.
-        for ($side = 0; $side < 4; $side++) {
-            $step = $side < 2 ? 1 : -1;
-            $other = ($side + 2) % 4;
-            while (abs($box[$other] - $box[$side]) > 4 && !$inked($box, $side)) {
-                $box[$side] += $step;
+        $tighten = static function (array $box) use ($inked): array {
+            for ($side = 0; $side < 4; $side++) {
+                $step = $side < 2 ? 1 : -1;
+                $other = ($side + 2) % 4;
+                while (abs($box[$other] - $box[$side]) > 4 && !$inked($box, $side)) {
+                    $box[$side] += $step;
+                }
             }
+            return $box;
+        };
+        $box = $tighten($box);
+        // What was taken in stays inside: a picture with a blank margin is not cut again by the last tightening.
+        $taken = null;
+        // The frame grows as long as anything changes: a line that runs over its edge is followed until it ends or
+        // reaches a wall (there it is cut off), and a label in or at the frame (no farther off than its own line
+        // height; a picture only where it touches the frame) is taken in, unless that would take in a wall.
+        do {
+            $before = $box;
+            for ($side = 0; $side < 4; $side++) {
+                $step = $side < 2 ? -1 : 1;
+                while ($box[$side] !== $page[$side] && $inked($box, $side)) {
+                    $next = $box;
+                    $next[$side] += $step;
+                    $edge = $side % 2 === 0 ? [$next[$side], $next[1], $next[$side], $next[3]] : [$next[0], $next[$side], $next[2], $next[$side]];
+                    if ($walled($edge, $walls)) {
+                        break;
+                    }
+                    $box = $next;
+                }
+            }
+            $outside = array_values(array_filter($walls, static fn(array $wall): bool => !$meets($wall, $box)));
+            foreach ($labels as $index => $label) {
+                $reach = $label[4];
+                $gapX = max(0, $label[0] - $box[2], $box[0] - $label[2]);
+                $gapY = max(0, $label[1] - $box[3], $box[1] - $label[3]);
+                if ($gapX > $reach || $gapY > $reach) {
+                    continue;
+                }
+                $joined = [min($box[0], $label[0]), min($box[1], $label[1]), max($box[2], $label[2]), max($box[3], $label[3])];
+                $joined = [max($page[0], $joined[0]), max($page[1], $joined[1]), min($page[2], $joined[2]), min($page[3], $joined[3])];
+                if (!$walled($joined, $outside)) {
+                    $box = $joined;
+                    $taken = $taken === null ? array_slice($label, 0, 4)
+                        : [min($taken[0], $label[0]), min($taken[1], $label[1]), max($taken[2], $label[2]), max($taken[3], $label[3])];
+                    unset($labels[$index]);
+                }
+            }
+        } while ($box !== $before);
+        $box = $tighten($box);
+        if ($taken !== null) {
+            $box = [max($page[0], min($box[0], $taken[0])), max($page[1], min($box[1], $taken[1])),
+                min($page[2], max($box[2], $taken[2])), min($page[3], max($box[3], $taken[3]))];
         }
         $margin = (int) ceil(0.004 * $width);
         $x = max(0, $box[0] - $margin);
@@ -414,7 +471,8 @@ final class ilLearningPageAssistantPdf
         // The picture keeps the size it has on the sheet (points to screen pixels, 96/72).
         $displayWidth = max(40, min(720, (int) round($w / $scale * 4 / 3)));
         return ['mime' => 'image/png', 'width' => $w, 'height' => $h, 'data' => base64_encode($data),
-            'displayWidth' => $displayWidth, 'displayHeight' => max(1, (int) round($h * $displayWidth / $w))];
+            'displayWidth' => $displayWidth, 'displayHeight' => max(1, (int) round($h * $displayWidth / $w)),
+            'frame' => [$box[0] / $scale, $box[1] / $scale, ($box[2] + 1) / $scale, ($box[3] + 1) / $scale]];
     }
 
     /**

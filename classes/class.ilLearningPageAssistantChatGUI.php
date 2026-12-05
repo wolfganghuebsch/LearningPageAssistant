@@ -1460,6 +1460,7 @@ class ilLearningPageAssistantChatGUI
         // The drawings the plan marked (regions "figure") are cut out of the page; one that cannot be cut is left out.
         if (is_array($draft) && !empty($draft['figures'])) {
             $draft['media'] = ilLearningPageAssistantPdf::cutFigures($pdf, $draft['figures'], $plan['pages']);
+            $draft = ilLearningPageAssistantPagePlan::hideInFigures($draft, $plan['images']);
             // A drawing that cannot be cut out gives back the pictures of the PDF inside its frame (see
             // ilLearningPageAssistantPagePlan::build); a block left without picture and text goes.
             $kept = [];
@@ -1571,6 +1572,7 @@ class ilLearningPageAssistantChatGUI
         }
         $comparison = ilLearningPageAssistantImportTest::compare($plan, $fallback ? null : $answer, $draft)
             + ['pagePlan' => $pagePlan, 'error' => $reason, 'attempts' => $attempts, 'planFallback' => $fallback,
+                'figureFrames' => $fallback ? [] : ilLearningPageAssistantImportTest::figureFrames($draft),
                 'seconds' => round(microtime(true) - $started, 1)];
         if (!$fallback) {
             $draft = self::asInOriginal($draft,
