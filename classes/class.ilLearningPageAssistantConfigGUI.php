@@ -1580,6 +1580,10 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if ($apiKey !== '' && (strlen($apiKey) > 1024 || preg_match('/\s/', $apiKey))) {
             return ['failure', $this->txt('config_key_invalid')];
         }
+        // The id of a key ("Tracking ID", key_…) is no key: requests with it would only be refused.
+        if (str_starts_with($apiKey, 'key_')) {
+            return ['failure', $this->txt('config_key_is_id')];
+        }
         // A model of another provider does not fit any more.
         $providerChanged = $existing !== null && $existing['provider'] !== $provider;
         $connection = ilLearningPageAssistantConnections::put([
@@ -1600,6 +1604,10 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         // as current; the next request or "Verbindung jetzt prüfen" tells the state again.
         ilLearningPageAssistantConnections::clearProblem($connection['id']);
         $message = $this->txt('config_connection_saved');
+        if ($apiKey !== '') {
+            $message .= ' ' . sprintf($this->txt('config_key_saved'),
+                (string) ilLearningPageAssistantCredential::hint(ilLearningPageAssistantConnections::keyField($connection['id'])));
+        }
         if ($existing === null || $providerChanged || $apiKey !== '' || $existing['base_url'] !== $baseUrl
             || ilLearningPageAssistantConnections::models($connection['id'])['models'] === []) {
             $message .= ' ' . $this->refreshModels($connection['id'])[1];
@@ -2340,7 +2348,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         $rows = '';
         foreach ($all as $connection) {
             $isActive = $connection['id'] === $active['id'];
-            $hasKey = ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($connection['id'])) !== null;
+            $keyHint = ilLearningPageAssistantCredential::hint(ilLearningPageAssistantConnections::keyField($connection['id']));
+            $hasKey = $keyHint !== null;
             $id = $e($connection['id']);
             $buttons = ($isActive ? '<span class="label label-success">' . $t('config_connection_active') . '</span> '
                 : '<button class="btn btn-default btn-sm" name="cmd[activateConnection]" type="submit" value="1"'
@@ -2353,7 +2362,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 . '<td><a href="' . $link($connection['id']) . '">' . $e($connection['name']) . '</a></td>'
                 . '<td>' . $e(ilLearningPageAssistantAi::providerName($connection['provider'])) . '</td>'
                 . '<td><code>' . $e(ilLearningPageAssistantConnections::get($connection['id'])['model'] ?: '–') . '</code></td>'
-                . '<td>' . ($hasKey ? $t('config_key_present_short') : '<span style="color:#c62828">' . $t('config_key_none_short') . '</span>')
+                // Which key is stored, as the service lists it under "Secret key".
+                . '<td>' . ($hasKey ? $t('config_key_present_short') . ' <code>' . $e($keyHint) . '</code>' : '<span style="color:#c62828">' . $t('config_key_none_short') . '</span>')
                 . (($problem = ilLearningPageAssistantConnections::problem($connection['id'])) !== null
                     ? '<br><span style="color:#c62828">' . $e($problem['text']) . ' · ' . date('d.m. H:i', $problem['time']) . '</span>' : '')
                 . '</td>'
@@ -2380,7 +2390,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             ? ['id' => 'new', 'name' => '', 'provider' => 'anthropic', 'base_url' => '', 'model' => '', 'plan_model' => '', 'effort' => '']
             : ilLearningPageAssistantConnections::get($chosen);
         $known = $chosen === 'new' ? ['checked' => 0, 'models' => []] : ilLearningPageAssistantConnections::models($chosen);
-        $hasKey = $chosen !== 'new' && ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($chosen)) !== null;
+        $chosenHint = $chosen === 'new' ? null : ilLearningPageAssistantCredential::hint(ilLearningPageAssistantConnections::keyField($chosen));
+        $hasKey = $chosenHint !== null;
         $providers = '';
         foreach (ilLearningPageAssistantAiCatalog::providers() as $provider) {
             $providers .= '<option value="' . $e($provider['id']) . '"' . ($connection['provider'] === $provider['id'] ? ' selected' : '') . '>'
@@ -2422,7 +2433,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $efforts .= '<option value="' . $value . '"' . ($connection['effort'] === $value ? ' selected' : '') . '>' . $t($label) . '</option>';
         }
         $heading = $chosen === 'new' ? $t('config_connection_new') : $e($connection['name']);
-        $keyStatus = $chosen === 'new' ? '' : '<p>' . ($hasKey ? $t('config_key_present') : $t('config_key_none')) . '</p>';
+        $keyStatus = $chosen === 'new' ? '' : '<p>' . ($hasKey ? sprintf($this->txt('config_key_present'), '<code>' . $e((string) $chosenHint) . '</code>') : $t('config_key_none')) . '</p>';
         $modelsStatus = $known['checked'] > 0
             ? sprintf($this->txt('config_models_checked'), count($known['models']), date('d.m.Y H:i', $known['checked']))
             : $this->txt('config_models_unknown');

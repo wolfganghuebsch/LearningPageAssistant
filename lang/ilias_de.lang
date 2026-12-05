@@ -224,11 +224,13 @@ config_provider#:#Anbieter
 config_base_url#:#API-Adresse
 config_base_url_info#:#Leer lassen für OpenAI, Claude und Noirdoc. Für andere Dienste die Basisadresse eintragen, z. B. https://beispiel.de/v1.
 config_model#:#Modell
-config_key#:#API-Schlüssel
-config_key_info#:#Wird verschlüsselt gespeichert. Leer lassen, um den vorhandenen Schlüssel zu behalten.
+config_key#:#Geheimer API-Schlüssel
+config_key_info#:#Der geheime Schlüssel, den der Anbieter nur beim Anlegen vollständig anzeigt (bei OpenAI beginnt er mit „sk-“). Nicht die Kennung des Schlüssels („Tracking ID“, beginnt mit „key_“). Wird verschlüsselt gespeichert. Leer lassen, um den gespeicherten Schlüssel zu behalten.
 config_key_none#:#Es ist noch kein verwendbarer Schlüssel hinterlegt.
-config_key_present#:#Ein Schlüssel ist hinterlegt.
+config_key_present#:#Gespeichert ist der geheime Schlüssel %s. Beim Anbieter steht er unter „Secret key“ mit demselben Ende.
 config_key_invalid#:#Bitte trage einen API-Schlüssel ohne Leerzeichen ein.
+config_key_saved#:#Gespeichert ist jetzt der geheime Schlüssel %s.
+config_key_is_id#:#Das ist die Kennung des Schlüssels („Tracking ID“, beginnt mit „key_“), nicht der geheime Schlüssel. Trage den geheimen Schlüssel ein; der Anbieter zeigt ihn nur beim Anlegen vollständig (bei OpenAI beginnt er mit „sk-“).
 config_key_encryption_missing#:#Die serverseitige Verschlüsselung fehlt (XLPA_CONFIG_KEY).
 config_url_invalid#:#Bitte trage eine gültige https-Adresse ein.
 config_model_invalid#:#Der Modellname enthält ungültige Zeichen.

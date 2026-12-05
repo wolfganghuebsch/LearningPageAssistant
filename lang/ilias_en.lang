@@ -224,11 +224,13 @@ config_provider#:#Provider
 config_base_url#:#API address
 config_base_url_info#:#Leave empty for OpenAI, Claude and Noirdoc. For other services, enter the base address, e.g. https://example.org/v1.
 config_model#:#Model
-config_key#:#API key
-config_key_info#:#Stored encrypted. Leave empty to keep the current key.
+config_key#:#Secret API key
+config_key_info#:#The secret key that the service shows in full only when it is created (at OpenAI it starts with “sk-”). Not the id of the key (“Tracking ID”, starts with “key_”). Stored encrypted. Leave empty to keep the stored key.
 config_key_none#:#No usable key has been saved yet.
-config_key_present#:#A key is saved.
+config_key_present#:#The stored secret key is %s. At the service it is listed under “Secret key” with the same ending.
 config_key_invalid#:#Please enter an API key without spaces.
+config_key_saved#:#The stored secret key is now %s.
+config_key_is_id#:#This is the id of the key (“Tracking ID”, starts with “key_”), not the secret key. Enter the secret key; the service shows it in full only when it is created (at OpenAI it starts with “sk-”).
 config_key_encryption_missing#:#Server-side encryption is missing (XLPA_CONFIG_KEY).
 config_url_invalid#:#Please enter a valid https address.
 config_model_invalid#:#The model name contains invalid characters.

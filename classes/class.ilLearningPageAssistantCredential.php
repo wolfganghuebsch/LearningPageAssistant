@@ -68,6 +68,22 @@ class ilLearningPageAssistantCredential
         return $value === false ? null : $value;
     }
 
+    /**
+     * The stored key shortened as the services list it under "Secret key" (e.g. "sk-…XC4A"), so that the administration
+     * can tell which key is stored; null without a key.
+     */
+    public static function hint(?string $field = null): ?string
+    {
+        $value = self::load($field);
+        if ($value === null) {
+            return null;
+        }
+        if (strlen($value) < 12) {
+            return '…';
+        }
+        return (preg_match('/^[a-z]+-/i', $value, $match) ? $match[0] : '') . '…' . substr($value, -4);
+    }
+
     /** Stores an API key encrypted in a setting; false if the server has no encryption key. */
     public static function save(string $value, string $field): bool
     {
