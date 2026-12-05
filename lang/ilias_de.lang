@@ -598,7 +598,8 @@ config_page_plan_info#:#Die KI sieht jede Seite als Bild und legt fest, was zusa
 config_plan_model#:#Modell für den KI-Seitenplan
 config_plan_model_info#:#Der Seitenplan muss ganze Seiten als Bilder verstehen; ein größeres Modell (z. B. gpt-5) arbeitet dabei meist deutlich genauer als ein kleines, kostet aber mehr. Leer lassen, um das allgemeine Modell zu verwenden. Die Liste kommt vom KI-Dienst dieser Verbindung.
 config_last_plan#:#Letzten Seitenplan ansehen (JSON, zur Fehlersuche)
-pdf_plan_failed#:#Der KI-Seitenplan konnte nicht erstellt werden. Versuche es erneut oder schalte den Seitenplan in der Administration aus.
+pdf_plan_fallback#:#Der KI-Seitenplan war nicht verwendbar (%s). Die Seite wird deshalb ohne Seitenplan aufgebaut, wie bei ausgeschaltetem Seitenplan.
+pdf_plan_invalid#:#auch nach einer zweiten Anfrage keine gültigen Stücknummern, %s von %s Textstücken nicht eingeordnet
 pdf_plan_restored#:#Text, den der Seitenplan nicht zugeordnet hatte, wurde an passender Stelle ergänzt.
 pdf_plan_ready#:#KI-Seitenplan ist eingeschaltet: Beim nächsten Schritt sieht die KI die Seiten als Bilder.
 pdf_plan_unavailable#:#KI-Seitenplan ist eingeschaltet, für diese Datei aber nicht möglich (gescannte Seiten oder keine Textebene) – es läuft der bisherige Import.

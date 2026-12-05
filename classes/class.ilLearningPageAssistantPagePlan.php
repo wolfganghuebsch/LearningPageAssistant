@@ -432,6 +432,91 @@ final class ilLearningPageAssistantPagePlan
     }
 
     /**
+     * Asks the AI for the plan and builds the draft from it. An answer that gives no plan (unknown or doubled piece
+     * numbers, text instead of numbers, most pieces left out) is asked for once more, together with what was wrong
+     * (prompt pdf_page_plan_retry_prompt). $ask sends the input to the AI and returns its raw answer; a failed request
+     * is not repeated.
+     *
+     * @param callable(array): string $ask
+     * @return array{draft: ?array, answer: mixed, attempts: int, faults: array{unknown: list<string>, doubled: list<string>, unplaced: int, pieces: int}}
+     */
+    public static function plan(callable $ask, array $plan, string $fallbackTitle): array
+    {
+        $input = self::input($plan);
+        $faults = ['unknown' => [], 'doubled' => [], 'unplaced' => 0, 'pieces' => count($plan['fragments'])];
+        for ($attempt = 1; ; $attempt++) {
+            $raw = $ask($input);
+            $answer = json_decode($raw, true) ?? $raw;
+            $draft = self::build($answer, $plan, $fallbackTitle);
+            if ($draft !== null) {
+                break;
+            }
+            $faults = self::faults($answer, $plan);
+            if ($attempt === 2) {
+                break;
+            }
+            $input = self::withFeedback($input, $faults);
+        }
+        return ['draft' => $draft, 'answer' => $answer, 'attempts' => $attempt, 'faults' => $faults];
+    }
+
+    /**
+     * What makes an answer no plan: entries that are no piece or picture of the list (also text written instead of a
+     * number), pieces that stand more than once, and how many pieces no region holds.
+     *
+     * @return array{unknown: list<string>, doubled: list<string>, unplaced: int, pieces: int}
+     */
+    public static function faults(mixed $answer, array $plan): array
+    {
+        $ids = [];
+        $collect = static function (mixed $value) use (&$collect, &$ids): void {
+            if (is_string($value)) {
+                $ids[] = $value;
+            } elseif (is_array($value)) {
+                array_map($collect, $value);
+            }
+        };
+        foreach (is_array($answer) && is_array($answer['regions'] ?? null) ? $answer['regions'] : [] as $region) {
+            if (is_array($region)) {
+                $collect($region['entries'] ?? []);
+                $collect($region['rows'] ?? []);
+            }
+        }
+        $unknown = [];
+        $doubled = [];
+        $seen = [];
+        foreach ($ids as $id) {
+            if (!isset($plan['fragments'][$id]) && !isset($plan['images'][$id])) {
+                $unknown[$id] = true;
+            } elseif (isset($seen[$id])) {
+                $doubled[$id] = true;
+            }
+            $seen[$id] = true;
+        }
+        return ['unknown' => array_map('strval', array_keys($unknown)), 'doubled' => array_map('strval', array_keys($doubled)),
+            'unplaced' => count(array_diff_key($plan['fragments'], $seen)), 'pieces' => count($plan['fragments'])];
+    }
+
+    /** The input of the second request: the first one and, after it, what was wrong with the answer. */
+    private static function withFeedback(array $input, array $faults): array
+    {
+        $list = static fn(array $ids): string => implode(', ', array_map(
+            static fn(string $id): string => '"' . mb_strimwidth($id, 0, 60, '…') . '"', array_slice($ids, 0, 20)));
+        $lines = [ilLearningPageAssistantPlugin::prompt('pdf_page_plan_retry_prompt')];
+        if ($faults['unknown']) {
+            $lines[] = ilLearningPageAssistantPlugin::content('ai_label_plan_unknown', $list($faults['unknown']));
+        }
+        if ($faults['doubled']) {
+            $lines[] = ilLearningPageAssistantPlugin::content('ai_label_plan_doubled', $list($faults['doubled']));
+        }
+        if ($faults['unplaced'] > 0) {
+            $lines[] = ilLearningPageAssistantPlugin::content('ai_label_plan_unplaced', $faults['unplaced'], $faults['pieces']);
+        }
+        $input[0]['content'][] = ['type' => 'input_text', 'text' => implode("\n", $lines)];
+        return $input;
+    }
+
+    /**
      * Builds the import draft from the plan: the blocks of the learning page, each with the original text of its
      * pieces. Returns null if the answer is no plan at all.
      */

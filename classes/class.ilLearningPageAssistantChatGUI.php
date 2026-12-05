@@ -459,7 +459,7 @@ class ilLearningPageAssistantChatGUI
                     $pendingImport['draft']['pdfCleanupStarted'] = true;
                     ilSession::set('xlpa_word_draft', $pendingImport);
                     if (is_array($pendingImport['draft']['plan'] ?? null)) {
-                        $this->respondWithPagePlan($pendingImport, (string) $body['token']);
+                        $pendingImport = $this->respondWithPagePlan($pendingImport, (string) $body['token']);
                     }
                 }
                 // The import follows the administration only; the teacher's own preferences come in after it.
@@ -692,7 +692,9 @@ class ilLearningPageAssistantChatGUI
             }
             $this->respond(200, ['preview' => $pending['draft'], 'suggestions' => $hints, 'level' => $pending['draft']['level'],
                 'restored' => array_map(static fn(string $line): string => mb_strimwidth($line, 0, 160, '…'), array_slice($draft['restored'] ?? [], 0, 12)),
-                'openPoints' => array_slice($this->openReviewPoints, 0, 3)]);
+                'openPoints' => array_slice($this->openReviewPoints, 0, 3),
+                // Why the page plan was not used (see respondWithPagePlan).
+                'notice' => (string) ($pending['draft']['planFallback'] ?? '')]);
         }
         if ($reviseMode) {
             $result = json_decode($text, true);
@@ -1412,8 +1414,8 @@ class ilLearningPageAssistantChatGUI
      * The draft of a PDF from the page plan of the AI: the page plan (kind of sheet) is chosen, the AI plans the regions
      * and the draft is built from them (see ilLearningPageAssistantPagePlan). Used by the import and the import test.
      *
-     * @return array{0: ?array, 1: string, 2: string, 3: ?string, 4: mixed} draft (null on failure), page plan, its
-     *         reason, the error, the answer of the AI
+     * @return array{0: ?array, 1: string, 2: string, 3: ?string, 4: mixed, 5: int} draft (null on failure), page plan,
+     *         its reason, the error, the answer of the AI, the number of requests
      */
     private function pagePlanDraft(array $plan, array $single): array
     {
@@ -1423,20 +1425,31 @@ class ilLearningPageAssistantChatGUI
         @set_time_limit(420);
         // The page plan of the administration, or the one the AI picks for this document (see choosePagePlan).
         [$pagePlan, $pagePlanReason] = $this->choosePagePlan($plan);
+        $attempts = 0;
+        $faults = null;
         try {
-            $raw = $this->requestModel([
-                '_phase' => 'page_plan',
-                '_model' => ilLearningPageAssistantPlugin::planModel(),
-                'instructions' => ilLearningPageAssistantChains::build('import_pdf_plan', self::designData(0, $pagePlan)
-                    + ['page_plan_rules' => ilLearningPageAssistantPagePlans::rules($pagePlan)]),
-                'input' => ilLearningPageAssistantPagePlan::input($plan),
-                'text' => ['format' => ilLearningPageAssistantPagePlan::format()],
-                'reasoning' => ['effort' => 'medium'],
-                'store' => false,
-                'max_output_tokens' => 32000,
-            ], 360, false, true);
-            $answer = json_decode($raw, true);
-            $draft = ilLearningPageAssistantPagePlan::build($answer, $plan, (string) ($single['title'] ?? ''));
+            $instructions = ilLearningPageAssistantChains::build('import_pdf_plan', self::designData(0, $pagePlan)
+                + ['page_plan_rules' => ilLearningPageAssistantPagePlans::rules($pagePlan)]);
+            // An answer without valid piece numbers is asked for once more (see ilLearningPageAssistantPagePlan::plan).
+            $result = ilLearningPageAssistantPagePlan::plan(function (array $input) use ($instructions, &$attempts): string {
+                $attempts++;
+                return $this->requestModel([
+                    '_phase' => 'page_plan',
+                    '_model' => ilLearningPageAssistantPlugin::planModel(),
+                    'instructions' => $instructions,
+                    'input' => $input,
+                    'text' => ['format' => ilLearningPageAssistantPagePlan::format()],
+                    'reasoning' => ['effort' => 'medium'],
+                    'store' => false,
+                    'max_output_tokens' => 32000,
+                ], 360, false, true);
+            }, $plan, (string) ($single['title'] ?? ''));
+            $draft = $result['draft'];
+            $answer = $result['answer'];
+            if ($draft === null) {
+                $faults = $result['faults'];
+                $reason = ilLearningPageAssistantPlugin::text('pdf_plan_invalid', (string) $faults['unplaced'], (string) $faults['pieces']);
+            }
         } catch (Throwable $error) {
             $reason = mb_substr($error->getMessage(), 0, 200);
         }
@@ -1445,10 +1458,10 @@ class ilLearningPageAssistantChatGUI
             'time' => date('c'), 'model' => ilLearningPageAssistantPlugin::planModel(),
             'pagePlan' => $pagePlan, 'pagePlanReason' => $pagePlanReason,
             'fragments' => $plan['fragments'], 'images' => array_map(static fn(array $image): array => $image, $plan['images']),
-            'answer' => $answer ?? ($raw ?? null), 'error' => $reason ?? null,
+            'answer' => $answer ?? null, 'error' => $reason ?? null, 'attempts' => $attempts, 'faults' => $faults,
             'blocks' => $draft['blocks'] ?? null, 'restored' => $draft['restored'] ?? null,
         ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
-        return [$draft, $pagePlan, $pagePlanReason, $reason, $answer ?? ($raw ?? null)];
+        return [$draft, $pagePlan, $pagePlanReason, $reason, $answer ?? null, $attempts];
     }
 
     /**
@@ -1516,10 +1529,17 @@ class ilLearningPageAssistantChatGUI
         $single = $read['single'][0] ?? [];
         ilLearningPageAssistantContentLanguage::use(ilLearningPageAssistantContentLanguage::detect(implode("\n",
             array_map(static fn(array $block): string => trim((string) ($block['text'] ?? '')), $single['blocks'] ?? []))));
-        [$draft, $pagePlan, $pagePlanReason, $reason, $answer] = $this->pagePlanDraft($plan, $single);
-        $comparison = ilLearningPageAssistantImportTest::compare($plan, $answer, $draft)
-            + ['pagePlan' => $pagePlan, 'error' => $reason, 'seconds' => round(microtime(true) - $started, 1)];
-        if ($draft !== null) {
+        [$draft, $pagePlan, $pagePlanReason, $reason, $answer, $attempts] = $this->pagePlanDraft($plan, $single);
+        // Without a usable plan the sheet is imported without page plan (see respondWithPagePlan): the test compares
+        // the draft of that import before the AI cleanup.
+        $fallback = $draft === null;
+        if ($fallback) {
+            $draft = $single;
+        }
+        $comparison = ilLearningPageAssistantImportTest::compare($plan, $fallback ? null : $answer, $draft)
+            + ['pagePlan' => $pagePlan, 'error' => $reason, 'attempts' => $attempts, 'planFallback' => $fallback,
+                'seconds' => round(microtime(true) - $started, 1)];
+        if (!$fallback) {
             $draft = self::asInOriginal($draft,
                 ilLearningPageAssistantPattern::boxesTasks(ilLearningPageAssistantPattern::forPage(0, $pagePlan)['key']));
         }
@@ -1532,16 +1552,22 @@ class ilLearningPageAssistantChatGUI
         $this->respond(200, ['file' => $name, 'comparison' => $comparison, 'blocks' => $draft['blocks'] ?? null]);
     }
 
-    private function respondWithPagePlan(array $pending, string $token): never
+    /**
+     * The import of a PDF with the page plan of the AI. Without a usable plan, also after the second request, the sheet
+     * is not lost: the import goes on without page plan, as with the page plan switched off, and the chat says why.
+     * Returns the pending import for that path.
+     */
+    private function respondWithPagePlan(array $pending, string $token): array
     {
         $plan = $pending['draft']['plan'];
         $single = $pending['draft']['single'][0] ?? [];
         self::importLanguage($pending);
         [$draft, $pagePlan, $pagePlanReason, $reason] = $this->pagePlanDraft($plan, $single);
         if (empty($draft)) {
-            $pending['draft']['pdfCleanupStarted'] = false;
+            unset($pending['draft']['plan']);
+            $pending['draft']['planFallback'] = ilLearningPageAssistantPlugin::text('pdf_plan_fallback', (string) ($reason ?? ''));
             ilSession::set('xlpa_word_draft', $pending);
-            $this->respond(502, ['error' => ilLearningPageAssistantPlugin::text('pdf_plan_failed') . (isset($reason) ? ' (' . $reason . ')' : '')]);
+            return $pending;
         }
         $current = ilSession::get('xlpa_word_draft');
         if (!is_array($current) || !hash_equals($current['token'], $token)) {

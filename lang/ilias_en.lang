@@ -598,7 +598,8 @@ config_page_plan_info#:#The AI sees each page as an image and decides what belon
 config_plan_model#:#Model for the AI page plan
 config_plan_model_info#:#The page plan has to understand whole pages as images; a larger model (e.g. gpt-5) is usually much more accurate than a small one, but costs more. Leave empty to use the general model. The list comes from the AI service of this connection.
 config_last_plan#:#View the last page plan (JSON, for diagnosis)
-pdf_plan_failed#:#The AI page plan could not be made. Try again or switch the page plan off in the administration.
+pdf_plan_fallback#:#The AI page plan was not usable (%s). The page is therefore built without page plan, as with the page plan switched off.
+pdf_plan_invalid#:#no valid piece numbers even after a second request, %s of %s text pieces not placed
 pdf_plan_restored#:#Text that the page plan had not placed was added where it belongs.
 pdf_plan_ready#:#AI page plan is on: in the next step the AI sees the pages as images.
 pdf_plan_unavailable#:#AI page plan is on but not possible for this file (scanned pages or no text layer) – the previous import is used.

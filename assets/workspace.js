@@ -721,6 +721,8 @@
                     suggestions = result.suggestions ?? [];
                     openPoints = result.openPoints ?? [];
                     restored = result.restored ?? [];
+                    // Why the page plan of the AI was not used: the sheet was imported without it.
+                    if (result.notice) message("assistant", result.notice);
                     importState.level = result.level?.level ?? "";
                     if (result.level) showImportLevel(result.level);
                     showFrame(draftHtml(result.preview.single[0], result.preview.media));
