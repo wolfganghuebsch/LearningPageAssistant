@@ -215,6 +215,8 @@ text PDFs as well as for scans (see P-9).
   is decided by the AI alone (prompt `pdf_page_plan_prompt`). Labels inside the frame are shown by the picture,
   labels outside it come back as text (P-4). The PDF is kept in the data directory until the plan is built and
   removed then; copies older than an hour are removed with the next import.
+  A picture of the PDF whose frame lies wholly inside the frame of a drawing is part of the cut-out and is not shown a
+  second time (pure geometry, nothing is lost); if the drawing cannot be cut out, those pictures come back instead.
 - **P-7 After the plan** the rules of T (task boxes) and G6 apply as for every import.
 
 ## Verification

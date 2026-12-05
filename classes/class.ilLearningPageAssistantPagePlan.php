@@ -878,6 +878,18 @@ final class ilLearningPageAssistantPagePlan
             }
         }
         $flush();
+        // A picture of the PDF that lies with its frame wholly inside the frame of a drawing is part of the cut-out already
+        // (rule C): it is not shown a second time, neither where the plan put it nor as a picture the plan left out.
+        $covered = [];
+        foreach ($figures as $figureId => $figure) {
+            foreach ($plan['images'] as $id => $image) {
+                if ($image['page'] === $figure['page'] && $image['x0'] >= $figure['x0'] - 0.5 && $image['x1'] <= $figure['x1'] + 0.5
+                    && $image['y0'] >= $figure['y0'] - 0.5 && $image['y1'] <= $figure['y1'] + 0.5) {
+                    $covered[$figureId][] = $id;
+                    $placedImages[$id] = true;
+                }
+            }
+        }
         // Pictures the plan did not place follow the text above them on their page.
         foreach ($plan['images'] as $id => $image) {
             if (isset($placedImages[$id])) {
@@ -904,6 +916,23 @@ final class ilLearningPageAssistantPagePlan
                 }
                 $result[] = $inserted;
             }
+        }
+        $hidden = array_flip(array_merge([], ...array_values($covered)));
+        if ($hidden) {
+            $kept = [];
+            foreach ($result as $block) {
+                $ids = $block['imageIds'] ?? [];
+                $shown = array_values(array_filter($ids, static fn(mixed $id): bool => !is_string($id) || !isset($hidden[$id])));
+                if ($shown !== $ids) {
+                    $block['imageIds'] = $shown;
+                    // A block that held only such pictures goes with them.
+                    if ($shown === [] && trim((string) ($block['text'] ?? '')) === '' && !isset($block['rows'])) {
+                        continue;
+                    }
+                }
+                $kept[] = $block;
+            }
+            $result = $kept;
         }
         // QR codes become links (rule A7).
         $result = ilLearningPageAssistantPdf::linkQrCodes($result, array_filter(array_map(
@@ -944,7 +973,8 @@ final class ilLearningPageAssistantPagePlan
             return $block;
         }, $result);
         return ['title' => $title, 'text' => implode("\n", array_column($result, 'text')), 'blocks' => $result,
-            'restored' => $restored, 'planned' => true, 'spelling' => $corrected, 'figures' => $figures];
+            'restored' => $restored, 'planned' => true, 'spelling' => $corrected, 'figures' => $figures,
+            'coveredImages' => $covered];
     }
 
     /**

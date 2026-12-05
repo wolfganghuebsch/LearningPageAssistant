@@ -1460,9 +1460,24 @@ class ilLearningPageAssistantChatGUI
         // The drawings the plan marked (regions "figure") are cut out of the page; one that cannot be cut is left out.
         if (is_array($draft) && !empty($draft['figures'])) {
             $draft['media'] = ilLearningPageAssistantPdf::cutFigures($pdf, $draft['figures'], $plan['pages']);
-            $draft['blocks'] = array_values(array_filter($draft['blocks'], static fn(array $block): bool
-                => !array_diff(array_filter($block['imageIds'] ?? [], static fn(string $id): bool => str_starts_with($id, 'pdf-figure-')),
-                    array_keys($draft['media']))));
+            // A drawing that cannot be cut out gives back the pictures of the PDF inside its frame (see
+            // ilLearningPageAssistantPagePlan::build); a block left without picture and text goes.
+            $kept = [];
+            foreach ($draft['blocks'] as $block) {
+                $ids = [];
+                foreach ($block['imageIds'] ?? [] as $id) {
+                    $lost = is_string($id) && str_starts_with($id, 'pdf-figure-') && !isset($draft['media'][$id]);
+                    $ids = [...$ids, ...($lost ? ($draft['coveredImages'][$id] ?? []) : [$id])];
+                }
+                if ($ids !== ($block['imageIds'] ?? [])) {
+                    $block['imageIds'] = $ids;
+                    if ($ids === [] && trim((string) ($block['text'] ?? '')) === '' && !isset($block['rows'])) {
+                        continue;
+                    }
+                }
+                $kept[] = $block;
+            }
+            $draft['blocks'] = $kept;
         }
         // The last plan is kept for diagnosis: the numbered pieces, the answer of the AI and what was built from it.
         @file_put_contents(ilLearningPageAssistantPlugin::lastPlanFile(), json_encode([
