@@ -1596,10 +1596,9 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         if ($apiKey !== '' && !ilLearningPageAssistantCredential::save($apiKey, ilLearningPageAssistantConnections::keyField($connection['id']))) {
             return ['failure', $this->txt('config_key_encryption_missing')];
         }
-        // A new key or another service: what the service refused before no longer applies.
-        if ($apiKey !== '' || $providerChanged || ($existing !== null && $existing['base_url'] !== $baseUrl)) {
-            ilLearningPageAssistantConnections::clearProblem($connection['id']);
-        }
+        // Saving the connection starts afresh: what the service refused before (key, credit, limit) is no longer shown
+        // as current; the next request or "Verbindung jetzt prüfen" tells the state again.
+        ilLearningPageAssistantConnections::clearProblem($connection['id']);
         $message = $this->txt('config_connection_saved');
         if ($existing === null || $providerChanged || $apiKey !== '' || $existing['base_url'] !== $baseUrl
             || ilLearningPageAssistantConnections::models($connection['id'])['models'] === []) {
