@@ -179,6 +179,8 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     public const LEVEL_PROMPT_LIMIT = 2000;
 
     public const WORKSPACE_TEXTS = [
+        'ws_module_title', 'ws_style_module_label', 'ws_style_module_hint', 'ws_style_user_heading', 'ws_style_user_info',
+        'ws_style_not_installed', 'ws_style_fixed', 'ws_style_own', 'ws_style_user_saved', 'ws_style_module_saved',
         'run_feedback_question', 'run_feedback_good', 'run_feedback_bad', 'run_feedback_comment_good', 'run_feedback_comment_bad',
         'run_feedback_send', 'run_feedback_thanks', 'run_feedback_failed',
         'tool_name', 'ws_back', 'ws_preview_title', 'ws_preview_empty', 'ws_preview_loading', 'ws_drop_title', 'ws_drop_hint',

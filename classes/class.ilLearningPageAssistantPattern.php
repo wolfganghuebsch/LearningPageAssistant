@@ -1019,8 +1019,8 @@ final class ilLearningPageAssistantPattern
         return $lines;
     }
 
-    /** The pattern page as learners see it, rendered by ILIAS from the stored XML with the default content style. */
-    public static function render(string $kind = self::WORKSHEET): string
+    /** The pattern page as learners see it, rendered by ILIAS from the stored XML with a content style (0: the default). */
+    public static function render(string $kind = self::WORKSHEET, int $styleId = 0): string
     {
         $page = new class (0) extends ilLMPage {
             public function getRenderedTime(): string
@@ -1047,7 +1047,7 @@ final class ilLearningPageAssistantPattern
         $gui->setFileDownloadLink('#');
         $gui->setFullscreenLink('#');
         $gui->setSourcecodeDownloadScript('#');
-        $gui->setStyleId(0);
+        $gui->setStyleId($styleId);
         return $gui->showPage();
     }
 

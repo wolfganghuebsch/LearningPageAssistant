@@ -1570,3 +1570,35 @@ config_catalog_provider_used#:#The service „%s“ is used by an AI connection 
 config_catalog_reset_button#:#Restore the shipped list
 config_catalog_reset_confirm#:#The services and model rules are replaced by the shipped list. Continue?
 config_catalog_reset#:#The shipped list of services and model rules applies again.
+style_variant_label#:#%s style (%s)
+style_standard#:#ILIAS default style
+style_heading#:#Content style of the plugin
+style_info#:#The plugin ships the worksheet style in variants (folder contentstyle/). Installing adds it to the content styles of ILIAS; updating moves all objects to the new version of the same variant and deletes the old one.
+style_column_variant#:#Variant
+style_column_installed#:#Installed (version)
+style_column_objects#:#Objects
+style_column_package#:#Package
+style_not_installed#:#not installed
+style_update_available#:#newer version in package
+style_no_packages#:#There is no style package in the folder contentstyle/.
+style_install_button#:#Install / update worksheet style
+style_manual_heading#:#Fallback: import by hand
+style_manual_1#:#Download the package above.
+style_manual_2#:#Administration → Layout and Styles → Content Styles → Import, choose the file (do not rename it).
+style_manual_3#:#Activate the imported style there; the plugin does not treat a style imported by hand as its own.
+style_installed#:#%s installed.
+style_updated#:#%s updated, %s objects moved.
+style_install_current#:#%s is up to date.
+style_install_failed#:#%s could not be imported.
+style_install_error#:#The content style could not be installed.
+style_choice_invalid#:#This style choice does not exist.
+ws_module_title#:#This learning module
+ws_style_module_label#:#Style of this learning module
+ws_style_module_hint#:#Applies to all pages of this learning module and takes effect at once. A style of the module’s own is not replaced.
+ws_style_user_heading#:#Style when applying the worksheet pattern page
+ws_style_user_info#:#Applies when you apply the worksheet pattern page in a learning module for the first time and nothing is chosen there yet.
+ws_style_not_installed#:#Style not installed – ask the administrator.
+ws_style_fixed#:#The administration sets one style for all learning modules.
+ws_style_own#:#This learning module has a style of its own; it stays.
+ws_style_user_saved#:#Your style choice is saved.
+ws_style_module_saved#:#The style of this learning module is saved.

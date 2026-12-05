@@ -6,6 +6,7 @@ require_once __DIR__ . '/class.ilLearningPageAssistantAiCatalog.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantDocuments.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantFeedback.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantPattern.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantContentStyle.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantSavedPage.php';
 
 /**
@@ -256,7 +257,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'saveCatalog', 'resetCatalog', 'savePagePlan', 'savePrompts', 'saveChain', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'saveCatalog', 'resetCatalog', 'savePagePlan', 'savePrompts', 'saveChain', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'installStyles', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -290,6 +291,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'saveLevelPrompt' => $this->saveLevelPrompt($settings, $body),
                 'saveLevel', 'addLevel', 'deleteLevel' => $this->changeLevel($cmd, $body),
                 'clearFeedback' => $this->clearFeedback(),
+                'installStyles' => $this->installStyles(),
                 'clearLog' => $this->clearLog(),
                 'saveTrace' => $this->saveTrace($settings, $body),
                 'exportTraces' => $this->exportTraces(),
@@ -2114,6 +2116,60 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             HTML;
     }
 
+    /** Installs or updates the content styles the plugin ships (contentstyle/). */
+    private function installStyles(): array
+    {
+        try {
+            return ['success', implode(' ', ilLearningPageAssistantContentStyle::installAll())];
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant installStyles: ' . $error->getMessage());
+            return ['failure', $this->txt('style_install_error') . ' (' . mb_substr($error->getMessage(), 0, 240) . ')'];
+        }
+    }
+
+    /**
+     * The content styles of the plugin above the pattern pages: per variant whether it is installed, its version (title)
+     * and how many objects use it; one button installs or updates all, and every package can be downloaded for an
+     * import by hand.
+     */
+    private function renderStyles(Closure $e, Closure $t, string $box, string $action, string $token): string
+    {
+        $rows = '';
+        $update = false;
+        try {
+            $status = ilLearningPageAssistantContentStyle::status();
+        } catch (Throwable $error) {
+            return '<div style="' . $box . '"><p>' . $e($error->getMessage()) . '</p></div>';
+        }
+        $base = dirname(ilLearningPageAssistantPlugin::assetsUrl()) . '/contentstyle/';
+        foreach ($status as $row) {
+            $update = $update || $row['update'];
+            $state = $row['installed'] === null ? '<span style="color:#c62828">' . $t('style_not_installed') . '</span>'
+                : $e($row['installed']) . ($row['update'] ? ' <span class="label label-warning">' . $t('style_update_available') . '</span>' : '');
+            $rows .= '<tr><td>' . $e($row['label']) . '</td><td>' . $state . '</td><td>'
+                . ($row['installed'] === null ? '–' : (string) $row['objects']) . '</td><td><a href="' . $e($base . rawurlencode(basename($row['file'])))
+                . '" download>' . $e(basename($row['file'])) . '</a><br><small>' . $e($row['package']) . '</small></td></tr>';
+        }
+        if ($rows === '') {
+            $rows = '<tr><td colspan="4">' . $t('style_no_packages') . '</td></tr>';
+        }
+        $button = $update ? '<button class="btn btn-primary" name="cmd[installStyles]" type="submit">' . $t('style_install_button') . '</button>' : '';
+        return <<<HTML
+            <form method="post" action="{$action}" style="{$box}">
+                <input type="hidden" name="csrf" value="{$token}">
+                <h3>{$t('style_heading')}</h3>
+                <p class="help-block">{$t('style_info')}</p>
+                <table class="table table-condensed">
+                    <thead><tr><th>{$t('style_column_variant')}</th><th>{$t('style_column_installed')}</th><th>{$t('style_column_objects')}</th><th>{$t('style_column_package')}</th></tr></thead>
+                    <tbody>{$rows}</tbody>
+                </table>
+                {$button}
+                <details style="margin-top:8px"><summary>{$t('style_manual_heading')}</summary><ol>
+                    <li>{$t('style_manual_1')}</li><li>{$t('style_manual_2')}</li><li>{$t('style_manual_3')}</li></ol></details>
+            </form>
+            HTML;
+    }
+
     private function renderPattern(Closure $e, Closure $t, string $box, string $action, string $token, ilSetting $settings): string
     {
         $patterns = ilLearningPageAssistantPattern::all();
@@ -2157,7 +2213,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
 
         $styleLinks = '';
         try {
-            foreach ([ilObjStyleSheet::getContentStylePath(0), ilObjStyleSheet::getSyntaxStylePath()] as $path) {
+            // The preview shows the worksheet style of the plugin when it is installed (see ilLearningPageAssistantContentStyle).
+            foreach ([ilLearningPageAssistantContentStyle::cssPath(ilLearningPageAssistantContentStyle::previewStyleId()), ilObjStyleSheet::getSyntaxStylePath()] as $path) {
                 if ($path !== '') {
                     $styleLinks .= '<link rel="stylesheet" href="' . $e($path) . '">';
                 }
@@ -2191,7 +2248,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             $activeBadge = $patternOn && $activeKey === $key
                 ? ' <span class="label label-success" style="font-size:.6em;vertical-align:middle">' . $t('config_pattern_active_badge') . '</span>' : '';
             try {
-                $presentation = ilLearningPageAssistantPattern::render($key);
+                $presentation = ilLearningPageAssistantPattern::render($key, ilLearningPageAssistantContentStyle::previewStyleId());
             } catch (Throwable $error) {
                 $presentation = '<p>' . $t('config_pattern_render_failed') . '</p><p class="help-block">'
                     . $e($error::class . ': ' . mb_substr($error->getMessage(), 0, 300) . ' (' . basename($error->getFile()) . ':' . $error->getLine() . ')') . '</p>';
@@ -3059,7 +3116,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 <button class="btn btn-default" name="cmd[clearFeedback]" type="submit">{$t('config_feedback_clear')}</button>
             </form>
             HTML;
-        $sections['pattern'] = $section === 'pattern' ? $this->renderPattern($e, $t, $box, $action, $token, $settings) : '';
+        $sections['pattern'] = $section === 'pattern'
+            ? $this->renderStyles($e, $t, $box, $action, $token) . $this->renderPattern($e, $t, $box, $action, $token, $settings) : '';
         $sections['page_plans'] = $section === 'page_plans' ? $this->renderPagePlans($e, $t, $box, $action, $token) : '';
         $sections['checks'] = $section === 'checks' ? $this->renderChecks($e, $t, $box, $action, $token) : '';
         $sections['help'] = <<<HTML

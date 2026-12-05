@@ -3162,6 +3162,97 @@
 
     prefsButton.addEventListener("click", () => setPrefsOpen(prefsPanel.hidden));
 
+    /* ---------- content style for the worksheet pattern page ---------- */
+
+    /* A select of the style choices (installed variants of the plugin and the ILIAS default style). */
+    function styleSelect(value, onChange) {
+        const select = document.createElement("select");
+        select.className = "form-control";
+        for (const choice of config.contentStyle?.choices ?? []) {
+            const option = document.createElement("option");
+            option.value = choice.key;
+            option.textContent = choice.label;
+            option.selected = choice.key === value;
+            select.append(option);
+        }
+        select.addEventListener("change", () => onChange(select.value, select));
+        return select;
+    }
+
+    async function saveStyle(action, choice, select) {
+        select.disabled = true;
+        try {
+            const result = await request({ action, choice });
+            config.contentStyle = result.contentStyle;
+            renderModuleStyle();
+            renderUserStyle();
+            message("assistant", t(action === "style_choice_save" ? "ws_style_user_saved" : "ws_style_module_saved"));
+        } catch (error) {
+            message("assistant", error.message);
+        } finally {
+            select.disabled = false;
+        }
+    }
+
+    /* "Meine Prompts": the personal choice for the first application of the worksheet pattern page in a module. */
+    const userStyleBox = document.createElement("div");
+    userStyleBox.className = "lpa-card lpa-style-card";
+    sideColumn.prepend(userStyleBox);
+    function renderUserStyle() {
+        userStyleBox.replaceChildren();
+        const state = config.contentStyle;
+        const heading = document.createElement("h3");
+        heading.textContent = t("ws_style_user_heading");
+        const info = document.createElement("p");
+        info.className = "lpa-prefs-info";
+        info.textContent = t(state?.installed ? "ws_style_user_info" : "ws_style_not_installed");
+        userStyleBox.append(heading, info);
+        if (state?.installed) {
+            userStyleBox.append(styleSelect(state.userChoice, (choice, select) => saveStyle("style_choice_save", choice, select)));
+        }
+    }
+    renderUserStyle();
+
+    /* "Dieses Lernmodul": the style of this learning module, for all its pages; it applies at once. */
+    const moduleButton = document.createElement("button");
+    moduleButton.type = "button";
+    moduleButton.className = "btn btn-default lpa-module-open";
+    moduleButton.textContent = t("ws_module_title");
+    prefsButton.after(moduleButton);
+    const modulePanel = document.createElement("div");
+    modulePanel.className = "lpa-card lpa-module-panel";
+    modulePanel.hidden = true;
+    modulePanel.style.cssText = "position:absolute;z-index:20;max-width:420px;padding:12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2)";
+    moduleButton.after(modulePanel);
+    function renderModuleStyle() {
+        modulePanel.replaceChildren();
+        const state = config.contentStyle;
+        const label = document.createElement("label");
+        label.textContent = t("ws_style_module_label");
+        const hint = document.createElement("p");
+        hint.className = "lpa-prefs-info";
+        hint.textContent = t("ws_style_module_hint");
+        modulePanel.append(label, hint);
+        const note = (key) => {
+            const line = document.createElement("p");
+            line.className = "lpa-prefs-info";
+            line.textContent = t(key);
+            modulePanel.append(line);
+        };
+        if (!state?.installed) {
+            note("ws_style_not_installed");
+        } else if (state.fixed) {
+            note("ws_style_fixed");
+        } else {
+            const value = state.choice ?? (state.current === "" ? state.userChoice : state.current);
+            modulePanel.append(styleSelect(value, (choice, select) => saveStyle("module_style_save", choice, select)));
+            if (state.current === "") note("ws_style_own");
+        }
+        modulePanel.append(button(t("prefs_close"), "btn-link", () => { modulePanel.hidden = true; }));
+    }
+    renderModuleStyle();
+    moduleButton.addEventListener("click", () => { modulePanel.hidden = !modulePanel.hidden; });
+
     /* ---------- composer ---------- */
 
     /*

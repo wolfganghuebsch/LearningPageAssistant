@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/class.ilLearningPageAssistantEditorCatalog.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantPreferences.php';
+require_once __DIR__ . '/class.ilLearningPageAssistantContentStyle.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantOptimizer.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantDocuments.php';
 require_once __DIR__ . '/class.ilLearningPageAssistantFeedback.php';
@@ -152,6 +153,15 @@ class ilLearningPageAssistantChatGUI
             ilLearningPageAssistantPageLevel::captureBase($pageId, ilLearningPageAssistantPageLevel::get($pageId)['level'] ?? $level);
             ilLearningPageAssistantPageLevel::set($pageId, $level, '', ilLearningPageAssistantPageLevel::SOURCE_TEACHER, $DIC->user()->getId());
             $this->respond(200, ['level' => ilLearningPageAssistantPageLevel::get($pageId)]);
+        }
+        if ($action === 'style_choice_save' || $action === 'module_style_save') {
+            // The content style for the worksheet pattern page: the personal choice ("Meine Prompts") or that of this
+            // learning module ("Dieses Lernmodul"), which applies at once (see ilLearningPageAssistantContentStyle).
+            $choice = is_string($body['choice'] ?? null) ? $body['choice'] : '';
+            $saved = $action === 'style_choice_save' ? ilLearningPageAssistantContentStyle::setUserChoice($choice)
+                : ilLearningPageAssistantContentStyle::setModuleChoice((int) $body['contextRef'], $choice);
+            $this->respond($saved ? 200 : 400, $saved ? ['contentStyle' => ilLearningPageAssistantContentStyle::moduleState((int) $body['contextRef'])]
+                : ['error' => ilLearningPageAssistantPlugin::text('style_choice_invalid')]);
         }
         if ($action === 'page_pattern_save') {
             // The teacher chooses the pattern page for this page in the chat; '' follows the page plan again.
@@ -4144,6 +4154,17 @@ class ilLearningPageAssistantChatGUI
         return $cache[$hash];
     }
 
+    /** The style state of a learning module for the workspace; null if it cannot be read (the workspace works without). */
+    private static function contentStyleSafe(int $refId): ?array
+    {
+        try {
+            return ilLearningPageAssistantContentStyle::moduleState($refId);
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant content style state: ' . $error->getMessage());
+            return null;
+        }
+    }
+
     private function saveOptimized(array $body): never
     {
         $snapshot = $this->savedPageSnapshot($body, true);
@@ -4177,6 +4198,19 @@ class ilLearningPageAssistantChatGUI
         }
         $history = $this->rememberSave($body, $before);
         ilLearningPageAssistantPageLevel::addSteps((int) $body['pageId'], is_array($stored['steps'] ?? null) ? $stored['steps'] : []);
+        // The first time the worksheet pattern page is applied in a learning module, the module gets its content style.
+        // A failure there never touches the saved page.
+        try {
+            foreach (is_array($stored['steps'] ?? null) ? $stored['steps'] : [] as $step) {
+                if (is_int($step['document'] ?? null) && ilLearningPageAssistantDocuments::isWorksheetPatternEntry($step['document'])
+                    && ilLearningPageAssistantPattern::forPage((int) $body['pageId'])['key'] === ilLearningPageAssistantPattern::WORKSHEET) {
+                    ilLearningPageAssistantContentStyle::onPatternApplied((int) $body['target']);
+                    break;
+                }
+            }
+        } catch (Throwable $error) {
+            ilLearningPageAssistantLog::error('LearningPageAssistant content style: ' . $error->getMessage());
+        }
         // Back at the import version: it is the starting version again, and the steps since are gone with it.
         if (!empty($stored['reset'])) {
             ilLearningPageAssistantPageLevel::captureBase((int) $body['pageId'], ilLearningPageAssistantPageLevel::get((int) $body['pageId'])['level'] ?? '', true);
@@ -5170,6 +5204,8 @@ class ilLearningPageAssistantChatGUI
             'links' => self::moduleLinks($root, $refId, $pageId),
             'ownPrompts' => self::ownPromptsSafe($DIC->user()->getId()),
             'learnerChat' => ilLearningPageAssistantPlugin::settings()->get('learner_chat_enabled', '0') === '1',
+            // The content style for the worksheet pattern page: choices, personal choice and that of this module.
+            'contentStyle' => self::contentStyleSafe($refId),
             // Whether the chat offers a rating of each result (run history of the administration).
             'trace' => ilLearningPageAssistantTrace::enabled(),
         ];

@@ -421,3 +421,10 @@ ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSe
 class_exists(ilLearningPageAssistantPlugin::class);
 ilLearningPageAssistantPromptSeed::reword($ilDB, ilLearningPageAssistantPromptSeed::TITLE_RULE);
 ?>
+<#52>
+<?php
+// The content styles of the plugin: per learning module the chosen style and whether it was set on the first
+// application of the worksheet pattern page (see ilLearningPageAssistantContentStyle).
+require_once __DIR__ . '/../classes/class.ilLearningPageAssistantContentStyle.php';
+ilLearningPageAssistantContentStyle::createTable($ilDB);
+?>
