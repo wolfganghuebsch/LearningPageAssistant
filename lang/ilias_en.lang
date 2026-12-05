@@ -1532,3 +1532,7 @@ ws_ai_info_last#:#Last successful request: %s
 ws_ai_info_never#:#none yet
 ws_ai_info_data#:#Data processing: %s
 ws_ai_info_data_none#:#not stated in the administration.
+ws_ai_status_unknown#:#AI connection not checked
+ws_ai_info_unknown#:#not checked yet – no request has been answered since the setup or the last update.
+ws_ai_check#:#Check the connection now
+ws_ai_checking#:#Checking …

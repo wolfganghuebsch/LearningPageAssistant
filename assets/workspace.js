@@ -49,19 +49,40 @@
     }
     editorLink.before(moduleLinks);
 
-    /* The AI connection in the top bar: green when it works, red with the reason of the last refusal. */
+    /*
+     * The AI connection in the top bar: green when it works, red with the reason of the last refusal, grey while nothing
+     * is known yet. A click answers in the chat with the details and offers a check with a short request.
+     */
     if (config.aiStatus) {
         const status = document.createElement("span");
-        status.className = "lpa-ai-status " + (config.aiStatus.ok ? "lpa-ai-ok" : "lpa-ai-failed");
-        const title = document.createElement("span");
-        title.className = "lpa-ai-title";
-        title.textContent = config.aiStatus.text;
-        status.append(title);
-        status.title = config.aiStatus.detail;
-        // A click answers in the chat with the details: connection, models, state and the processing of the data.
         status.setAttribute("role", "button");
         status.tabIndex = 0;
-        const showInfo = () => message("assistant", config.aiStatus.info);
+        const draw = state => {
+            config.aiStatus = state;
+            status.className = "lpa-ai-status lpa-ai-" + (state.state || (state.ok ? "ok" : "failed"));
+            const title = document.createElement("span");
+            title.className = "lpa-ai-title";
+            title.textContent = state.text;
+            status.replaceChildren(title);
+            status.title = state.detail;
+            if (state.state === "failed") {
+                const detail = document.createElement("small");
+                detail.textContent = state.detail;
+                status.append(detail);
+            }
+        };
+        const check = async () => {
+            status.querySelector(".lpa-ai-title").textContent = t("ws_ai_checking");
+            try {
+                draw((await request({ action: "ai_check" }, false)).aiStatus);
+                showInfo();
+            } catch (error) {
+                draw(config.aiStatus);
+                message("assistant", error.message);
+            }
+        };
+        const showInfo = () => message("assistant", config.aiStatus.info, [[t("ws_ai_check"), check]]);
+        draw(config.aiStatus);
         status.addEventListener("click", showInfo);
         status.addEventListener("keydown", event => {
             if (event.key === "Enter" || event.key === " ") {
@@ -69,11 +90,6 @@
                 showInfo();
             }
         });
-        if (!config.aiStatus.ok) {
-            const detail = document.createElement("small");
-            detail.textContent = config.aiStatus.detail;
-            status.append(detail);
-        }
         moduleLinks.before(status);
     }
 

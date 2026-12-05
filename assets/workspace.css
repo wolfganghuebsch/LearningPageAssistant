@@ -1261,6 +1261,9 @@
 .lpa-ai-ok .lpa-ai-title::before {
     color: #2e7d32;
 }
+.lpa-ai-unknown .lpa-ai-title::before {
+    color: #8a8a8a;
+}
 .lpa-ai-failed,
 .lpa-ai-failed .lpa-ai-title::before {
     color: #c62828;

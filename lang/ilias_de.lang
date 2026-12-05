@@ -1532,3 +1532,7 @@ ws_ai_info_last#:#Letzte erfolgreiche Anfrage: %s
 ws_ai_info_never#:#noch keine
 ws_ai_info_data#:#Datenverarbeitung: %s
 ws_ai_info_data_none#:#in der Administration nicht angegeben.
+ws_ai_status_unknown#:#KI-Anbindung ungeprüft
+ws_ai_info_unknown#:#noch nicht geprüft – seit der Einrichtung oder dem letzten Update hat noch keine Anfrage geantwortet.
+ws_ai_check#:#Verbindung jetzt prüfen
+ws_ai_checking#:#Prüfe …

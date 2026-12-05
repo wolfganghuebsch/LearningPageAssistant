@@ -216,6 +216,9 @@ class ilLearningPageAssistantChatGUI
         if ($action === 'ilias_files') {
             $this->iliasFiles($body);
         }
+        if ($action === 'ai_check') {
+            $this->aiCheck();
+        }
         if ($action === 'ilias_browse') {
             $this->iliasBrowse($body);
         }
@@ -1109,7 +1112,7 @@ class ilLearningPageAssistantChatGUI
      * The click on it gives the details in the chat ("info"): connection, service, models, state, last success and
      * what the administration states about the processing of the data.
      *
-     * @return array{ok: bool, text: string, detail: string, info: string}
+     * @return array{ok: bool, state: string, text: string, detail: string, info: string}
      */
     private static function aiStatus(): array
     {
@@ -1122,6 +1125,9 @@ class ilLearningPageAssistantChatGUI
             $noKey => [false, $text('ws_ai_status_no_key'), $name, $text('ws_ai_info_no_key')],
             $problem !== null => [false, $text('ws_ai_status_failed'), $problem['text'] . ' · ' . date('d.m. H:i', $problem['time']) . ' · ' . $name,
                 $text('ws_ai_info_failed', $problem['text'], date('d.m.Y H:i', $problem['time']))],
+            // Nothing known yet since the last update: no request failed, but none succeeded either.
+            ilLearningPageAssistantConnections::lastSuccess($connection['id']) === 0
+                => [null, $text('ws_ai_status_unknown'), $name, $text('ws_ai_info_unknown')],
             default => [true, $text('ws_ai_status_ok'), $name, $text('ws_ai_info_ok')],
         };
         $lastSuccess = ilLearningPageAssistantConnections::lastSuccess($connection['id']);
@@ -1133,7 +1139,22 @@ class ilLearningPageAssistantChatGUI
             $text('ws_ai_info_last', $lastSuccess > 0 ? date('d.m.Y H:i', $lastSuccess) : $text('ws_ai_info_never')),
             $text('ws_ai_info_data', $note !== '' ? $note : $text('ws_ai_info_data_none')),
         ]);
-        return ['ok' => $ok, 'text' => $label, 'detail' => $detail, 'info' => $info];
+        return ['ok' => $ok === true, 'state' => match ($ok) { true => 'ok', false => 'failed', null => 'unknown' },
+            'text' => $label, 'detail' => $detail, 'info' => $info];
+    }
+
+    /**
+     * "Verbindung jetzt prüfen": a short request to the active connection. Its answer (or refusal: key rejected, credit
+     * or limit reached) is recorded like that of any other request; the new state goes back to the top bar.
+     */
+    private function aiCheck(): never
+    {
+        try {
+            $this->requestModel(['input' => 'OK', 'max_output_tokens' => 64], 30, false, true);
+        } catch (Throwable) {
+            // A refusal is recorded by requestModel; an answer without text still shows that the service works.
+        }
+        $this->respond(200, ['aiStatus' => self::aiStatus()]);
     }
 
     private function createModule(mixed $token): never
