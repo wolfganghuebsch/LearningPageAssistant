@@ -27,7 +27,9 @@ if VARIANT == 'ilias':
 # only frame, corners and background change. OVERRIDES are merged into the standard parameters of a class.
 SOFT_BOX = {'border-style': 'none', 'border-width': '0', 'border-radius': '16px'}
 OVERRIDES = {
-    ('text_block', 'List', 'p'): {'font-family': SERIF, 'font-size': BODY_SIZE},
+    # every paragraph format for running text gets the same font and size; without one ILIAS shows its smaller default
+    **{('text_block', cls, 'p'): {'font-family': SERIF, 'font-size': BODY_SIZE, 'line-height': '1.65'}
+       for cls in ('List', 'Citation', 'Remark', 'Book', 'Verse', 'Numbers', 'Example', 'Additional', 'Mnemonic')},
     # a reading column as on news sites: about 70 characters a line instead of the full screen width
     ('page', 'Page', 'div'): {'max-width': '48rem', 'margin-left': 'auto', 'margin-right': 'auto'},
     ('section', 'Information', 'div'): {**SOFT_BOX, 'background-color': '#EEF4FF'},
