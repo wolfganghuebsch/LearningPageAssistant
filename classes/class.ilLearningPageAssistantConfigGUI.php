@@ -257,7 +257,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         }
         $tabs->activateSubTab('xlpa_' . $section);
         $ctrl->setParameter($this, 'xlpa_section', $section);
-        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'saveCatalog', 'resetCatalog', 'savePagePlan', 'savePrompts', 'saveChain', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'installStyles', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
+        if (in_array($cmd, ['saveGeneral', 'translatePromptSet', 'saveTexts', 'retranslatePrompt', 'saveConnection', 'refreshModels', 'activateConnection', 'deleteConnection', 'saveCatalog', 'resetCatalog', 'savePagePlan', 'savePrompts', 'saveChain', 'savePromptGroup', 'saveDocumentButtons', 'refreshIliasHelp', 'uploadDocument', 'saveDocument', 'rebuildDocument', 'deleteDocument', 'saveLevelPrompt', 'saveLevel', 'addLevel', 'deleteLevel', 'clearFeedback', 'createPattern', 'resetPattern', 'editPattern', 'commitPattern', 'discardPattern', 'savePattern', 'savePatternMeta', 'deletePattern', 'saveStyles', 'importStylePackage', 'savePagePlanChoice', 'savePagePlanVariant', 'createPagePlanVariant', 'deletePagePlanVariant', 'saveCheck', 'createCheck', 'deleteCheck', 'savePackage', 'exportPrompts', 'importPrompts', 'importBundledPrompts', 'writePromptBundle', 'clearLog', 'saveTrace', 'exportTraces', 'clearTraces'], true)) {
             $request = $DIC->http()->request();
             $body = (array) $request->getParsedBody();
             $submittedToken = $body['csrf'] ?? null;
@@ -291,7 +291,8 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                 'saveLevelPrompt' => $this->saveLevelPrompt($settings, $body),
                 'saveLevel', 'addLevel', 'deleteLevel' => $this->changeLevel($cmd, $body),
                 'clearFeedback' => $this->clearFeedback(),
-                'installStyles' => $this->installStyles(),
+                'saveStyles' => $this->saveStyles($body),
+                'importStylePackage' => $this->importStylePackage($body),
                 'clearLog' => $this->clearLog(),
                 'saveTrace' => $this->saveTrace($settings, $body),
                 'exportTraces' => $this->exportTraces(),
@@ -2116,57 +2117,96 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             HTML;
     }
 
-    /** Installs or updates the content styles the plugin ships (contentstyle/). */
-    private function installStyles(): array
+    /** Which content styles of ILIAS the plugin offers and which one is the default; a hint names older versions in use. */
+    private function saveStyles(array $body): array
+    {
+        $ids = is_array($body['style_offered'] ?? null) ? $body['style_offered'] : [];
+        ilLearningPageAssistantContentStyle::saveOffered($ids, (int) ($body['style_default'] ?? 0));
+        return ['success', implode(' ', [$this->txt('style_saved'), ...$this->outdatedHints()])];
+    }
+
+    /** Imports a package the plugin ships into ILIAS and offers it; nothing else changes (contentstyle/). */
+    private function importStylePackage(array $body): array
     {
         try {
-            return ['success', implode(' ', ilLearningPageAssistantContentStyle::installAll())];
+            return ['success', implode(' ', [ilLearningPageAssistantContentStyle::importPackage((string) ($body['style_package'] ?? '')),
+                ...$this->outdatedHints()])];
         } catch (Throwable $error) {
-            ilLearningPageAssistantLog::error('LearningPageAssistant installStyles: ' . $error->getMessage());
+            ilLearningPageAssistantLog::error('LearningPageAssistant importStylePackage: ' . $error->getMessage());
             return ['failure', $this->txt('style_install_error') . ' (' . mb_substr($error->getMessage(), 0, 240) . ')'];
         }
     }
 
+    /** @return list<string> per older version of an offered style that objects still use: how to move them in ILIAS */
+    private function outdatedHints(): array
+    {
+        return array_map(fn(array $old): string => sprintf($this->txt('style_outdated'), $old['old'], (string) $old['objects'], $old['old'], $old['new']),
+            ilLearningPageAssistantContentStyle::outdated());
+    }
+
     /**
-     * The content styles of the plugin above the pattern pages: per variant whether it is installed, its version (title)
-     * and how many objects use it; one button installs or updates all, and every package can be downloaded for an
-     * import by hand.
+     * The content styles above the pattern pages: the active content styles of the ILIAS administration, each with
+     * whether the plugin offers it, whether it is the default and how many objects use it; the hint on older versions
+     * still in use; the packages the plugin ships, to import into ILIAS (greyed out when the style is there already).
      */
     private function renderStyles(Closure $e, Closure $t, string $box, string $action, string $token): string
     {
-        $rows = '';
-        $update = false;
         try {
-            $status = ilLearningPageAssistantContentStyle::status();
+            $available = ilLearningPageAssistantContentStyle::available();
+            $offered = ilLearningPageAssistantContentStyle::offered();
+            $default = ilLearningPageAssistantContentStyle::defaultId();
+            $packages = ilLearningPageAssistantContentStyle::packages();
+            $hints = $this->outdatedHints();
         } catch (Throwable $error) {
             return '<div style="' . $box . '"><p>' . $e($error->getMessage()) . '</p></div>';
         }
-        $base = dirname(ilLearningPageAssistantPlugin::assetsUrl()) . '/contentstyle/';
-        foreach ($status as $row) {
-            $update = $update || $row['update'];
-            $state = $row['installed'] === null ? '<span style="color:#c62828">' . $t('style_not_installed') . '</span>'
-                : $e($row['installed']) . ($row['update'] ? ' <span class="label label-warning">' . $t('style_update_available') . '</span>' : '');
-            $rows .= '<tr><td>' . $e($row['label']) . '</td><td>' . $state . '</td><td>'
-                . ($row['installed'] === null ? '–' : (string) $row['objects']) . '</td><td><a href="' . $e($base . rawurlencode(basename($row['file'])))
-                . '" download>' . $e(basename($row['file'])) . '</a><br><small>' . $e($row['package']) . '</small></td></tr>';
+        $rows = '';
+        foreach ($available as $id => $title) {
+            $checked = isset($offered[$id]) ? ' checked' : '';
+            $isDefault = $id === $default ? ' checked' : '';
+            $rows .= '<tr><td><input type="checkbox" name="style_offered[]" value="' . $id . '"' . $checked . ' aria-label="' . $t('style_column_offered') . '"></td>'
+                . '<td><input type="radio" name="style_default" value="' . $id . '"' . $isDefault . ' aria-label="' . $t('style_column_default') . '"></td>'
+                . '<td>' . $e($title) . '</td><td>' . ilLearningPageAssistantContentStyle::objectCount($id) . '</td></tr>';
         }
         if ($rows === '') {
-            $rows = '<tr><td colspan="4">' . $t('style_no_packages') . '</td></tr>';
+            $rows = '<tr><td colspan="4">' . $t('style_none_in_ilias') . '</td></tr>';
         }
-        $button = $update ? '<button class="btn btn-primary" name="cmd[installStyles]" type="submit">' . $t('style_install_button') . '</button>' : '';
+        $hintBox = $hints === [] ? '' : '<div class="alert alert-warning">' . implode('<br>', array_map($e, $hints)) . '</div>';
+        $base = dirname(ilLearningPageAssistantPlugin::assetsUrl()) . '/contentstyle/';
+        $packageRows = '';
+        foreach ($packages as $variant => $package) {
+            $disabled = $package['present'] ? ' disabled title="' . $t('style_package_present_short') . '"' : '';
+            $packageRows .= '<tr><td>' . $e($package['title']) . '</td><td><a href="' . $e($base . rawurlencode(basename($package['file']))) . '" download>'
+                . $e(basename($package['file'])) . '</a></td><td><button class="btn btn-default btn-sm" name="cmd[importStylePackage]" type="submit"'
+                . ' value="1" onclick="this.form.style_package.value=' . $e((string) json_encode($variant, JSON_UNESCAPED_UNICODE)) . '"' . $disabled . '>'
+                . $t('style_import_button') . '</button></td></tr>';
+        }
+        if ($packageRows === '') {
+            $packageRows = '<tr><td colspan="3">' . $t('style_no_packages') . '</td></tr>';
+        }
         return <<<HTML
-            <form method="post" action="{$action}" style="{$box}">
-                <input type="hidden" name="csrf" value="{$token}">
+            <div style="{$box}">
                 <h3>{$t('style_heading')}</h3>
                 <p class="help-block">{$t('style_info')}</p>
-                <table class="table table-condensed">
-                    <thead><tr><th>{$t('style_column_variant')}</th><th>{$t('style_column_installed')}</th><th>{$t('style_column_objects')}</th><th>{$t('style_column_package')}</th></tr></thead>
-                    <tbody>{$rows}</tbody>
-                </table>
-                {$button}
-                <details style="margin-top:8px"><summary>{$t('style_manual_heading')}</summary><ol>
-                    <li>{$t('style_manual_1')}</li><li>{$t('style_manual_2')}</li><li>{$t('style_manual_3')}</li></ol></details>
-            </form>
+                {$hintBox}
+                <form method="post" action="{$action}">
+                    <input type="hidden" name="csrf" value="{$token}">
+                    <table class="table table-condensed">
+                        <thead><tr><th>{$t('style_column_offered')}</th><th>{$t('style_column_default')}</th><th>{$t('style_column_title')}</th><th>{$t('style_column_objects')}</th></tr></thead>
+                        <tbody>{$rows}</tbody>
+                    </table>
+                    <button class="btn btn-primary" name="cmd[saveStyles]" type="submit">{$t('style_save_button')}</button>
+                </form>
+                <form method="post" action="{$action}" style="margin-top:16px">
+                    <input type="hidden" name="csrf" value="{$token}">
+                    <input type="hidden" name="style_package" value="">
+                    <h4>{$t('style_packages_heading')}</h4>
+                    <p class="help-block">{$t('style_packages_info')}</p>
+                    <table class="table table-condensed"><tbody>{$packageRows}</tbody></table>
+                    <details><summary>{$t('style_manual_heading')}</summary><ol>
+                        <li>{$t('style_manual_1')}</li><li>{$t('style_manual_2')}</li><li>{$t('style_manual_3')}</li></ol></details>
+                </form>
+            </div>
             HTML;
     }
 

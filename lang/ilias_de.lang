@@ -1573,22 +1573,13 @@ config_catalog_reset#:#Die mitgelieferte Liste der Dienste und Modellregeln gilt
 style_variant_label#:#%s-Stil (%s)
 style_standard#:#ILIAS-Standardstil
 style_heading#:#Inhaltsstil des Plugins
-style_info#:#Das Plugin bringt den Arbeitsblatt-Stil in Varianten mit (Ordner contentstyle/). Installieren legt ihn in den Inhaltsstilen von ILIAS an; Aktualisieren stellt alle Objekte auf die neue Version derselben Variante um und löscht die alte.
-style_column_variant#:#Variante
-style_column_installed#:#Installiert (Version)
+style_info#:#Die Inhaltsstile verwaltet die ILIAS-Administration (Layout und Styles → Inhaltsstile): dort werden sie importiert, ausgetauscht, Objekte umgestellt und alte Stile gelöscht. Hier wählst du, welche davon das Plugin anbietet (in „Meine Prompts“ und bei „Dieses Lernmodul“) und welcher die Vorgabe ist.
 style_column_objects#:#Objekte
-style_column_package#:#Paket
-style_not_installed#:#nicht installiert
-style_update_available#:#neuere Version im Paket
 style_no_packages#:#Im Ordner contentstyle/ liegt kein Stilpaket.
-style_install_button#:#Arbeitsblatt-Stil installieren / aktualisieren
 style_manual_heading#:#Notlösung: von Hand importieren
 style_manual_1#:#Paket oben herunterladen.
 style_manual_2#:#Administration → Layout und Styles → Inhaltsstile → Importieren, Datei wählen (Dateinamen nicht ändern).
-style_manual_3#:#Den importierten Stil dort aktivieren; das Plugin erkennt einen von Hand importierten Stil nicht als seinen.
-style_installed#:#%s installiert.
-style_updated#:#%s aktualisiert, %s Objekte umgestellt.
-style_install_current#:#%s ist aktuell.
+style_manual_3#:#Den importierten Stil dort aktivieren und hier anhaken.
 style_install_failed#:#%s ließ sich nicht importieren.
 style_install_error#:#Der Inhaltsstil ließ sich nicht installieren.
 style_choice_invalid#:#Diese Stilauswahl gibt es nicht.
@@ -1602,3 +1593,17 @@ ws_style_fixed#:#Die Administration gibt einen Stil für alle Lernmodule vor.
 ws_style_own#:#Dieses Lernmodul hat einen eigenen Stil; er bleibt.
 ws_style_user_saved#:#Deine Stilauswahl ist gespeichert.
 ws_style_module_saved#:#Der Stil dieses Lernmoduls ist gespeichert.
+style_column_offered#:#Im Plugin anbieten
+style_column_default#:#Vorgabe
+style_column_title#:#Inhaltsstil (ILIAS)
+style_none_in_ilias#:#In der ILIAS-Administration gibt es keinen aktiven Inhaltsstil.
+style_save_button#:#Auswahl speichern
+style_saved#:#Die Stilauswahl des Plugins ist gespeichert.
+style_outdated#:#Es gibt eine ältere Version dieses Stils („%s“), die noch in %s Objekten verwendet wird. Umstellen: Administration → Layout und Styles → Inhaltsstile → „Stylesheets der Objekte ändern“ (Von „%s“ → Nach „%s“). Den alten Stil danach dort löschen.
+style_packages_heading#:#Mitgelieferte Stile
+style_packages_info#:#Das Plugin bringt den Arbeitsblatt-Stil als Paket mit. Importieren legt ihn in ILIAS an und hakt ihn hier an; sonst ändert sich nichts.
+style_import_button#:#Mitgelieferten Stil in ILIAS importieren
+style_package_present_short#:#Dieser Stil ist schon in ILIAS vorhanden.
+style_package_present#:#„%s“ ist schon in ILIAS vorhanden.
+style_package_missing#:#Dieses Paket gibt es nicht.
+style_imported#:#„%s“ ist in ILIAS importiert und angehakt.

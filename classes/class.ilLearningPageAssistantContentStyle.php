@@ -3,34 +3,155 @@
 declare(strict_types=1);
 
 /**
- * The content styles the plugin ships (folder contentstyle/): installing and updating them, the choice of a teacher
- * and of a learning module, and setting the style of a learning module when the worksheet pattern page is applied.
+ * The content styles the plugin works with. The styles themselves belong to the ILIAS administration (Layout and
+ * Styles → Content Styles): there they are imported, replaced, moved and deleted. The plugin reads that list and keeps
+ * only which of them it offers and which one is the default; besides it can import the packages it ships
+ * (folder contentstyle/) into ILIAS. It never moves objects to another style and never deletes a style.
  *
- * A style package is an ILIAS style export ("<time>__0__sty_<id>.zip"); its file name changes with every build. A
- * package is known by the title in its export ("Arbeitsblatt Buchschrift – 05.12.2026 15:35"): the part before the
- * dash names the variant, the time after it its version. Every variant is one entry of the choices; a further variant
- * is only a further package.
+ * A style is known by its title "<variant> – dd.mm.yyyy hh:mm" (as the packages are built): the part before the dash
+ * names the variant, the time after it its version. Two styles of one variant are two versions of the same style.
  */
 final class ilLearningPageAssistantContentStyle
 {
-    /** The variant a teacher gets unless they or the learning module choose otherwise. */
+    /** The variant that becomes the default when its package is imported and no default is set yet. */
     public const DEFAULT_VARIANT = 'Arbeitsblatt Buchschrift';
     /** The choice "ILIAS default style" (style 0 of the learning module). */
     public const STANDARD = 'standard';
     /** Per user: the style for applying the worksheet pattern page (ILIAS user preference). */
     private const USER_PREF = 'xlpa_pattern_style';
+    private const OFFERED = 'content_styles_offered';
+    private const DEFAULT = 'content_style_default';
     private const MODULE_TABLE = 'xlpa_module';
 
-    /** The folder of the packages. */
+    /** @return array<int, string> the active standard content styles of the ILIAS administration by id */
+    public static function available(): array
+    {
+        $styles = [];
+        foreach (ilObjStyleSheet::_getStandardStyles(false, false, 0) as $id => $title) {
+            $styles[(int) $id] = (string) $title;
+        }
+        return $styles;
+    }
+
+    /** @return ?array{string, int} the variant and the time of a title "<variant> – dd.mm.yyyy hh:mm" */
+    public static function parseTitle(string $title): ?array
+    {
+        if (!preg_match('/^(.+?)\s+[–-]\s+(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})\s*$/u', trim($title), $m)) {
+            return null;
+        }
+        $time = mktime((int) $m[5], (int) $m[6], 0, (int) $m[3], (int) $m[2], (int) $m[4]);
+        return [trim($m[1]), $time === false ? 0 : $time];
+    }
+
+    /** The variant of a title (the whole title if it has no time). */
+    private static function variant(string $title): string
+    {
+        return self::parseTitle($title)[0] ?? trim($title);
+    }
+
+    /** The name of a style for the teacher: "Arbeitsblatt Buchschrift – …" becomes "Arbeitsblatt-Stil (Buchschrift)". */
+    public static function label(string $title): string
+    {
+        $variant = self::variant($title);
+        if (preg_match('/^(\S+)\s+(.+)$/u', $variant, $m)) {
+            return ilLearningPageAssistantPlugin::text('style_variant_label', $m[1], $m[2]);
+        }
+        return $variant;
+    }
+
+    /** @return array<int, string> the styles the plugin offers (still active in ILIAS), by id */
+    public static function offered(): array
+    {
+        $stored = json_decode(ilLearningPageAssistantPlugin::settings()->get(self::OFFERED, '[]'), true);
+        $available = self::available();
+        $offered = [];
+        foreach (is_array($stored) ? $stored : [] as $id) {
+            if (isset($available[(int) $id])) {
+                $offered[(int) $id] = $available[(int) $id];
+            }
+        }
+        return $offered;
+    }
+
+    /** Stores the offered styles and the default (0: the first offered one); ids that are no active style are dropped. */
+    public static function saveOffered(array $ids, int $default): void
+    {
+        $available = self::available();
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn(int $id): bool => isset($available[$id]))));
+        $settings = ilLearningPageAssistantPlugin::settings();
+        $settings->set(self::OFFERED, (string) json_encode($ids));
+        $settings->set(self::DEFAULT, (string) (in_array($default, $ids, true) ? $default : ($ids[0] ?? 0)));
+    }
+
+    /** The id of the default style (0 if the plugin offers none). */
+    public static function defaultId(): int
+    {
+        $offered = self::offered();
+        $default = (int) ilLearningPageAssistantPlugin::settings()->get(self::DEFAULT, '0');
+        return isset($offered[$default]) ? $default : (int) (array_key_first($offered) ?? 0);
+    }
+
+    /**
+     * The ids of styles the plugin counts as its own when it sets or resets the style of a module: the offered ones and
+     * every other version of their variants (a module may still use an older version).
+     *
+     * @return list<int>
+     */
+    private static function ownIds(): array
+    {
+        $variants = array_map([self::class, 'variant'], self::offered());
+        $ids = [];
+        foreach (self::available() as $id => $title) {
+            if (in_array(self::variant($title), $variants, true)) {
+                $ids[] = $id;
+            }
+        }
+        return $ids;
+    }
+
+    /** How many objects use a style. */
+    public static function objectCount(int $id): int
+    {
+        global $DIC;
+        return (int) $DIC->contentStyle()->internal()->domain()->object(0)->countObjSelected($id);
+    }
+
+    /**
+     * Older versions of offered styles that objects still use: per offered style the older styles of its variant
+     * with their number of objects. Moving the objects and deleting the old style is done in the ILIAS administration.
+     *
+     * @return list<array{old: string, new: string, objects: int}>
+     */
+    public static function outdated(): array
+    {
+        $found = [];
+        $available = self::available();
+        foreach (self::offered() as $newId => $newTitle) {
+            [$variant, $time] = self::parseTitle($newTitle) ?? [self::variant($newTitle), 0];
+            foreach ($available as $oldId => $oldTitle) {
+                $old = self::parseTitle($oldTitle);
+                if ($oldId === $newId || $old === null || $old[0] !== $variant || $old[1] >= $time) {
+                    continue;
+                }
+                $objects = self::objectCount($oldId);
+                if ($objects > 0) {
+                    $found[] = ['old' => $oldTitle, 'new' => $newTitle, 'objects' => $objects];
+                }
+            }
+        }
+        return $found;
+    }
+
+    /** The folder of the packages the plugin ships. */
     public static function folder(): string
     {
         return dirname(__DIR__) . '/contentstyle';
     }
 
     /**
-     * The packages of the folder, the newest per variant.
+     * The packages the plugin ships, the newest per variant, and whether a style of that title is in ILIAS already.
      *
-     * @return array<string, array{key: string, label: string, title: string, time: int, file: string}>
+     * @return array<string, array{variant: string, label: string, title: string, time: int, file: string, present: bool}>
      */
     public static function packages(): array
     {
@@ -41,13 +162,29 @@ final class ilLearningPageAssistantContentStyle
             if ($parsed === null) {
                 continue;
             }
-            [$key, $time] = $parsed;
-            if (!isset($packages[$key]) || $packages[$key]['time'] < $time) {
-                $packages[$key] = ['key' => $key, 'label' => self::label($key), 'title' => $title, 'time' => $time, 'file' => $file];
+            [$variant, $time] = $parsed;
+            if (!isset($packages[$variant]) || $packages[$variant]['time'] < $time) {
+                $packages[$variant] = ['variant' => $variant, 'label' => self::label($title), 'title' => $title, 'time' => $time, 'file' => $file];
             }
         }
         ksort($packages);
+        $titles = self::allTitles();
+        foreach ($packages as $variant => $package) {
+            $packages[$variant]['present'] = in_array($package['title'], $titles, true);
+        }
         return $packages;
+    }
+
+    /** @return list<string> the titles of all content styles in ILIAS (also inactive ones) */
+    private static function allTitles(): array
+    {
+        global $DIC;
+        $titles = [];
+        $result = $DIC->database()->query("SELECT title FROM object_data WHERE type = 'sty'");
+        while ($row = $DIC->database()->fetchAssoc($result)) {
+            $titles[] = (string) $row['title'];
+        }
+        return $titles;
     }
 
     /** The title in the export of a package, null if it has none. */
@@ -59,11 +196,8 @@ final class ilLearningPageAssistantContentStyle
         }
         try {
             for ($index = 0; $index < $zip->numFiles; $index++) {
-                $name = (string) $zip->getNameIndex($index);
-                if (!str_ends_with($name, '.xml')) {
-                    continue;
-                }
-                if (preg_match('#<Title>\s*([^<]+?)\s*</Title>#u', (string) $zip->getFromIndex($index), $match)) {
+                if (str_ends_with((string) $zip->getNameIndex($index), '.xml')
+                    && preg_match('#<Title>\s*([^<]+?)\s*</Title>#u', (string) $zip->getFromIndex($index), $match)) {
                     return html_entity_decode($match[1], ENT_QUOTES | ENT_XML1, 'UTF-8');
                 }
             }
@@ -73,149 +207,62 @@ final class ilLearningPageAssistantContentStyle
         return null;
     }
 
-    /** @return ?array{string, int} the variant and the time of a title "<variant> – dd.mm.yyyy hh:mm" */
-    private static function parseTitle(string $title): ?array
-    {
-        if (!preg_match('/^(.+?)\s+[–-]\s+(\d{2})\.(\d{2})\.(\d{4})\s+(\d{2}):(\d{2})\s*$/u', trim($title), $m)) {
-            return null;
-        }
-        $time = mktime((int) $m[5], (int) $m[6], 0, (int) $m[3], (int) $m[2], (int) $m[4]);
-        return [trim($m[1]), $time === false ? 0 : $time];
-    }
-
-    /** The name of a variant for the teacher: "Arbeitsblatt Buchschrift" becomes "Arbeitsblatt-Stil (Buchschrift)". */
-    public static function label(string $key): string
-    {
-        if (preg_match('/^(\S+)\s+(.+)$/u', $key, $m)) {
-            return ilLearningPageAssistantPlugin::text('style_variant_label', $m[1], $m[2]);
-        }
-        return $key;
-    }
-
-    private static function settingKey(string $key): string
-    {
-        return 'content_style_' . substr(md5($key), 0, 16);
-    }
-
-    /** @return ?array{id: int, title: string, time: int} the installed style of a variant, null if there is none */
-    public static function installed(string $key): ?array
-    {
-        $stored = json_decode(ilLearningPageAssistantPlugin::settings()->get(self::settingKey($key), ''), true);
-        $id = is_array($stored) ? (int) ($stored['id'] ?? 0) : 0;
-        if ($id <= 0 || ilObject::_lookupType($id) !== 'sty') {
-            return null;
-        }
-        return ['id' => $id, 'title' => ilObject::_lookupTitle($id), 'time' => (int) ($stored['time'] ?? 0)];
-    }
-
-    /** @return array<string, int> the ids of all installed styles of the plugin by variant */
-    public static function installedIds(): array
-    {
-        $ids = [];
-        foreach (array_keys(self::packages()) as $key) {
-            $installed = self::installed($key);
-            if ($installed !== null) {
-                $ids[$key] = $installed['id'];
-            }
-        }
-        return $ids;
-    }
-
     /**
-     * Installs the newest package of every variant that is not installed or older. An updated variant replaces its
-     * old style: every object that uses the old one moves to the new one (as "change the style of the objects" of
-     * the administration), then the old style is deleted.
-     *
-     * @return list<string> one line per variant: what happened
+     * Imports a shipped package into ILIAS as the content style settings do after an import (a standard style,
+     * active) and offers it; the default variant becomes the default if none is set. Nothing else changes.
      */
-    public static function installAll(): array
+    public static function importPackage(string $variant): string
     {
-        $lines = [];
-        foreach (self::packages() as $key => $package) {
-            $old = self::installed($key);
-            if ($old !== null && $old['time'] >= $package['time']) {
-                $lines[] = ilLearningPageAssistantPlugin::text('style_install_current', $package['label']);
-                continue;
-            }
-            $lines[] = self::install($package, $old);
+        $package = self::packages()[$variant] ?? null;
+        if ($package === null) {
+            throw new RuntimeException(ilLearningPageAssistantPlugin::text('style_package_missing'));
         }
-        return $lines;
-    }
-
-    private static function install(array $package, ?array $old): string
-    {
-        global $DIC;
+        if ($package['present']) {
+            return ilLearningPageAssistantPlugin::text('style_package_present', $package['title']);
+        }
         // ILIAS imports a style export only under its export name ("<time>__0__sty_<id>.zip"); the file is copied.
         $id = (int) (new ilImport())->importObject(null, $package['file'], basename($package['file']), 'sty', '', true);
         if ($id <= 0 || ilObject::_lookupType($id) !== 'sty') {
             throw new RuntimeException(ilLearningPageAssistantPlugin::text('style_install_failed', $package['label']));
         }
-        // As the content style settings of the administration do after an import: a standard style, active.
         $settings = new ilContentStyleSettings();
         $settings->addStyle($id);
         $settings->update();
         ilObjStyleSheet::_writeStandard($id, true);
         ilObjStyleSheet::_writeActive($id, true);
-        ilLearningPageAssistantPlugin::settings()->set(self::settingKey($package['key']),
-            (string) json_encode(['id' => $id, 'time' => $package['time']]));
-        if ($old === null) {
-            ilLearningPageAssistantLog::info('Content style installed: ' . $package['title'] . ' (' . $id . ')');
-            return ilLearningPageAssistantPlugin::text('style_installed', $package['label']);
+        // The imported style becomes the default if there is none yet, if it is the default variant, or if the default
+        // is another version of its variant.
+        $offered = self::offered();
+        $default = (int) ilLearningPageAssistantPlugin::settings()->get(self::DEFAULT, '0');
+        if (!isset($offered[$default]) || $variant === self::DEFAULT_VARIANT || self::variant($offered[$default]) === $variant) {
+            $default = $id;
         }
-        $objects = self::objectCount($old['id']);
-        $DIC->contentStyle()->internal()->domain()->object(0)->move($old['id'], $id);
-        $settings = new ilContentStyleSettings();
-        $settings->removeStyle($old['id']);
-        $settings->update();
-        ilObjectFactory::getInstanceByObjId($old['id'])->delete();
-        ilLearningPageAssistantLog::info('Content style updated: ' . $package['title'] . ' (' . $old['id'] . ' -> ' . $id . ', ' . $objects . ' objects)');
-        return ilLearningPageAssistantPlugin::text('style_updated', $package['label'], (string) $objects);
+        self::saveOffered([...array_keys($offered), $id], $default);
+        ilLearningPageAssistantLog::info('Content style imported: ' . $package['title'] . ' (' . $id . ')');
+        return ilLearningPageAssistantPlugin::text('style_imported', $package['title']);
     }
 
-    /** How many objects use a style. */
-    public static function objectCount(int $id): int
-    {
-        global $DIC;
-        return (int) $DIC->contentStyle()->internal()->domain()->object(0)->countObjSelected($id);
-    }
-
-    /**
-     * The state of every variant for the administration.
-     *
-     * @return list<array{key: string, label: string, package: string, installed: ?string, objects: int, update: bool, file: string}>
-     */
-    public static function status(): array
-    {
-        $rows = [];
-        foreach (self::packages() as $key => $package) {
-            $installed = self::installed($key);
-            $rows[] = ['key' => $key, 'label' => $package['label'], 'package' => $package['title'],
-                'installed' => $installed['title'] ?? null, 'objects' => $installed === null ? 0 : self::objectCount($installed['id']),
-                'update' => $installed === null || $installed['time'] < $package['time'], 'file' => $package['file']];
-        }
-        return $rows;
-    }
-
-    /** @return array<string, string> the choices: every installed variant, then the ILIAS default style */
+    /** @return array<string, string> the choices: every offered style (by id), then the ILIAS default style */
     public static function choices(): array
     {
         $choices = [];
-        foreach (self::packages() as $key => $package) {
-            if (self::installed($key) !== null) {
-                $choices[$key] = $package['label'];
-            }
+        $labels = [];
+        foreach (self::offered() as $id => $title) {
+            $labels[$id] = self::label($title);
+        }
+        $counts = array_count_values($labels);
+        foreach (self::offered() as $id => $title) {
+            // Two versions of one variant are told apart by their title.
+            $choices[(string) $id] = $counts[$labels[$id]] > 1 ? $title : $labels[$id];
         }
         return $choices + [self::STANDARD => ilLearningPageAssistantPlugin::text('style_standard')];
     }
 
-    /** The choice of a teacher who chose nothing: the default variant if it is installed, else the first installed one. */
+    /** The choice of a teacher who chose nothing: the default style, else the ILIAS default style. */
     public static function defaultChoice(): string
     {
-        $installed = array_keys(self::installedIds());
-        if (in_array(self::DEFAULT_VARIANT, $installed, true)) {
-            return self::DEFAULT_VARIANT;
-        }
-        return $installed[0] ?? self::STANDARD;
+        $id = self::defaultId();
+        return $id > 0 ? (string) $id : self::STANDARD;
     }
 
     /** The personal choice of the current user ("Meine Prompts"). */
@@ -244,31 +291,32 @@ final class ilLearningPageAssistantContentStyle
     }
 
     /**
-     * The state of a learning module for the workspace: its choice (null: none yet, the personal choice applies on the
-     * first application of the pattern page), the variant its style is now (STANDARD for the default style, '' for
-     * another style of its own), whether the style is fixed by the administration and the choices.
+     * The state of a learning module for the workspace: its choice (null: none yet; the personal choice applies on the
+     * first application of the pattern page), its style now (an offered id, STANDARD for the default style, '' for
+     * another style), whether the administration fixes one style for all, and the choices.
      */
     public static function moduleState(int $refId): array
     {
         global $DIC;
         $row = self::moduleRow(ilObject::_lookupObjId($refId));
         $current = $DIC->contentStyle()->domain()->styleForRefId($refId)->getStyleId();
-        $variant = array_search($current, self::installedIds(), true);
+        $choices = self::choices();
         return [
-            'choice' => $row['choice'] ?? null,
-            'current' => $current === 0 ? self::STANDARD : ($variant === false ? '' : (string) $variant),
+            'choice' => isset($choices[$row['choice'] ?? '']) ? $row['choice'] : null,
+            'current' => $current === 0 ? self::STANDARD : (isset($choices[(string) $current]) ? (string) $current : ''),
             'fixed' => self::fixedByAdministration(),
-            'installed' => self::installedIds() !== [],
+            'installed' => self::offered() !== [],
             'choices' => array_map(static fn(string $key, string $label): array => ['key' => $key, 'label' => $label],
-                array_keys(self::choices()), self::choices()),
+                array_map('strval', array_keys($choices)), $choices),
             'userChoice' => self::userChoice(),
         ];
     }
 
     /**
      * Sets the style of a learning module to a choice, under the rules: never against a style the administration
-     * fixes for all, a variant only in place of the default style or of another variant of the plugin (a style of
-     * its own stays), the default style only in place of a variant of the plugin. Returns whether the style is so now.
+     * fixes for all; an offered style only in place of the default style or of a style of the plugin (a style of the
+     * module's own or another one stays); the default style only in place of a style of the plugin. Returns whether
+     * the module has the chosen style now.
      */
     public static function applyToModule(int $refId, string $choice): bool
     {
@@ -278,15 +326,15 @@ final class ilLearningPageAssistantContentStyle
         }
         $facade = $DIC->contentStyle()->domain()->styleForRefId($refId);
         $current = $facade->getStyleId();
-        $ours = in_array($current, self::installedIds(), true);
+        $ours = in_array($current, self::ownIds(), true);
         if ($choice === self::STANDARD) {
             if ($ours) {
                 $facade->updateStyleId(0);
             }
             return $current === 0 || $ours;
         }
-        $target = self::installed($choice)['id'] ?? null;
-        if ($target === null || ($current !== 0 && !$ours)) {
+        $target = (int) $choice;
+        if (!isset(self::offered()[$target]) || ($current !== 0 && !$ours)) {
             return false;
         }
         if ($current !== $target) {
@@ -317,7 +365,8 @@ final class ilLearningPageAssistantContentStyle
         if (!empty($row['applied'])) {
             return;
         }
-        self::applyToModule($refId, $row['choice'] ?? self::userChoice());
+        $choice = isset(self::choices()[$row['choice'] ?? '']) ? (string) $row['choice'] : self::userChoice();
+        self::applyToModule($refId, $choice);
         self::writeModuleRow($objId, $row['choice'] ?? null, true);
     }
 
@@ -358,11 +407,10 @@ final class ilLearningPageAssistantContentStyle
         $db->addPrimaryKey(self::MODULE_TABLE, ['obj_id']);
     }
 
-    /** The style of the pattern page preview: the default variant if installed, else the default style (0). */
+    /** The style of the pattern page preview: the default style of the plugin, else the ILIAS default style (0). */
     public static function previewStyleId(): int
     {
-        $ids = self::installedIds();
-        return $ids[self::DEFAULT_VARIANT] ?? (reset($ids) ?: 0);
+        return self::defaultId();
     }
 
     /** The CSS file of a style, also when the administration fixes another style for all (pattern page preview). */

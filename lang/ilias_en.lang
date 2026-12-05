@@ -1573,22 +1573,13 @@ config_catalog_reset#:#The shipped list of services and model rules applies agai
 style_variant_label#:#%s style (%s)
 style_standard#:#ILIAS default style
 style_heading#:#Content style of the plugin
-style_info#:#The plugin ships the worksheet style in variants (folder contentstyle/). Installing adds it to the content styles of ILIAS; updating moves all objects to the new version of the same variant and deletes the old one.
-style_column_variant#:#Variant
-style_column_installed#:#Installed (version)
+style_info#:#Content styles are managed in the ILIAS administration (Layout and Styles → Content Styles): there they are imported, replaced, objects are moved and old styles deleted. Here you choose which of them the plugin offers (in “My prompts” and “This learning module”) and which one is the default.
 style_column_objects#:#Objects
-style_column_package#:#Package
-style_not_installed#:#not installed
-style_update_available#:#newer version in package
 style_no_packages#:#There is no style package in the folder contentstyle/.
-style_install_button#:#Install / update worksheet style
 style_manual_heading#:#Fallback: import by hand
 style_manual_1#:#Download the package above.
 style_manual_2#:#Administration → Layout and Styles → Content Styles → Import, choose the file (do not rename it).
-style_manual_3#:#Activate the imported style there; the plugin does not treat a style imported by hand as its own.
-style_installed#:#%s installed.
-style_updated#:#%s updated, %s objects moved.
-style_install_current#:#%s is up to date.
+style_manual_3#:#Activate the imported style there and tick it here.
 style_install_failed#:#%s could not be imported.
 style_install_error#:#The content style could not be installed.
 style_choice_invalid#:#This style choice does not exist.
@@ -1602,3 +1593,17 @@ ws_style_fixed#:#The administration sets one style for all learning modules.
 ws_style_own#:#This learning module has a style of its own; it stays.
 ws_style_user_saved#:#Your style choice is saved.
 ws_style_module_saved#:#The style of this learning module is saved.
+style_column_offered#:#Offer in plugin
+style_column_default#:#Default
+style_column_title#:#Content style (ILIAS)
+style_none_in_ilias#:#There is no active content style in the ILIAS administration.
+style_save_button#:#Save choice
+style_saved#:#The style choice of the plugin is saved.
+style_outdated#:#There is an older version of this style (“%s”) that %s objects still use. To move them: Administration → Layout and Styles → Content Styles → “Change style sheets of objects” (from “%s” → to “%s”). Then delete the old style there.
+style_packages_heading#:#Shipped styles
+style_packages_info#:#The plugin ships the worksheet style as a package. Importing adds it to ILIAS and ticks it here; nothing else changes.
+style_import_button#:#Import shipped style into ILIAS
+style_package_present_short#:#This style is already in ILIAS.
+style_package_present#:#“%s” is already in ILIAS.
+style_package_missing#:#This package does not exist.
+style_imported#:#“%s” has been imported into ILIAS and ticked.
