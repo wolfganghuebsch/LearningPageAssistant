@@ -15,7 +15,10 @@ declare(strict_types=1);
  */
 final class ilLearningPageAssistantAi
 {
-    public const PROVIDERS = ['openai', 'anthropic', 'compatible'];
+    public const PROVIDERS = ['openai', 'anthropic', 'compatible', 'noirdoc'];
+
+    /** Noirdoc, a European gateway: Claude models in the format of the Claude API, all others in the format of OpenAI. */
+    private const NOIRDOC_URL = 'https://api.noirdoc.de/v1';
 
     /** OpenAI models that think before answering and take an effort (gpt-5 and later, o models). */
     private const OPENAI_REASONING = '/^(?:gpt-(?:[5-9]|\d{2})|o\d)/i';
@@ -40,7 +43,11 @@ final class ilLearningPageAssistantAi
     public static function baseUrl(array $connection): string
     {
         return rtrim($connection['base_url'] !== '' ? $connection['base_url']
-            : ($connection['provider'] === 'anthropic' ? 'https://api.anthropic.com/v1' : 'https://api.openai.com/v1'), '/');
+            : match ($connection['provider']) {
+                'anthropic' => 'https://api.anthropic.com/v1',
+                'noirdoc' => self::NOIRDOC_URL,
+                default => 'https://api.openai.com/v1',
+            }, '/');
     }
 
     /**
@@ -56,6 +63,9 @@ final class ilLearningPageAssistantAi
         return match ($connection['provider']) {
             'anthropic' => self::sendAnthropic($payload, $timeout, $connection, $key),
             'compatible' => self::sendCompatible($payload, $timeout, $connection, $key),
+            'noirdoc' => self::isClaude((string) ($payload['model'] ?? ''))
+                ? self::sendAnthropic($payload, $timeout, $connection, $key)
+                : self::sendCompatible($payload, $timeout, $connection, $key),
             default => self::sendOpenAi($payload, $timeout, $connection, $key),
         };
     }
@@ -319,17 +329,23 @@ final class ilLearningPageAssistantAi
         return $model;
     }
 
+    private static function isClaude(string $model): bool
+    {
+        return str_starts_with(strtolower($model), 'claude');
+    }
+
     /** Capabilities derived from a model name, for services that do not report them. */
     private static function guess(string $provider, string $model): array
     {
         $reasoning = $provider === 'openai' && preg_match(self::OPENAI_REASONING, $model);
+        $claude = $provider === 'anthropic' || ($provider === 'noirdoc' && self::isClaude($model));
         return [
             'id' => $model,
             'label' => $model,
             // Gateways in front of several services (OpenAI-compatible) name Claude and Gemini models as well.
             'vision' => $provider === 'anthropic' || (bool) preg_match('/gpt-4o|gpt-4\.1|gpt-(?:[5-9]|\d{2})|^o[34]|claude|gemini|vision|vl\b|pixtral|llava/i', $model),
-            'json' => $provider !== 'compatible' || (bool) preg_match('/gpt|claude|gemini|mistral|qwen|llama-3/i', $model),
-            'effort' => $reasoning || $provider === 'anthropic' ? ['low', 'medium', 'high'] : [],
+            'json' => !in_array($provider, ['compatible', 'noirdoc'], true) || (bool) preg_match('/gpt|claude|gemini|mistral|qwen|llama-3/i', $model),
+            'effort' => $reasoning || $claude ? ['low', 'medium', 'high'] : [],
         ];
     }
 

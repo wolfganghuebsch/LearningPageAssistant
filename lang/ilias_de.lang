@@ -224,6 +224,7 @@ config_page_plan_saved#:#Die Einstellung zum KI-Seitenplan wurde gespeichert.
 config_provider#:#Anbieter
 config_provider_openai#:#OpenAI
 config_provider_compatible#:#OpenAI-kompatibler Dienst (z. B. EU-gehostet oder schuleigen)
+config_provider_noirdoc#:#Noirdoc (europäisches Gateway, Adresse ist hinterlegt)
 config_base_url#:#API-Adresse
 config_base_url_info#:#Leer lassen für OpenAI und Claude. Für andere Dienste die Basisadresse eintragen, z. B. https://beispiel.de/v1.
 config_model#:#Modell

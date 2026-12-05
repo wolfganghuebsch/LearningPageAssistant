@@ -332,7 +332,11 @@ class ilLearningPageAssistantPlugin extends ilUserInterfaceHookPlugin
     {
         $connection = ilLearningPageAssistantConnections::active();
         return $connection['model'] !== '' ? $connection['model']
-            : ($connection['provider'] === 'anthropic' ? 'claude-opus-5-5' : 'gpt-5-mini');
+            : match ($connection['provider']) {
+                'anthropic' => 'claude-opus-5-5',
+                'noirdoc' => 'claude-sonnet-5-5',
+                default => 'gpt-5-mini',
+            };
     }
 
     /** The model for the AI page plan; without an own choice the general model. */

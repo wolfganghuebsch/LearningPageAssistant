@@ -1606,7 +1606,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
         // Without a chosen model the connection takes the recommended one, if the service offers it.
         $ids = array_column($models, 'id');
         if ($connection['model'] === '' || !in_array($connection['model'], $ids, true)) {
-            $preferred = $connection['provider'] === 'anthropic' ? 'claude-opus-5-5' : 'gpt-5-mini';
+            $preferred = match ($connection['provider']) {
+                'anthropic' => 'claude-opus-5-5',
+                'noirdoc' => 'claude-sonnet-5-5',
+                default => 'gpt-5-mini',
+            };
             if ($connection['model'] === '' || $connection['provider'] === 'anthropic') {
                 $connection['model'] = in_array($preferred, $ids, true) ? $preferred : $ids[0];
                 ilLearningPageAssistantConnections::put($connection);
