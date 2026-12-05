@@ -1234,34 +1234,35 @@
     color: #5a6b7b;
 }
 
-/* State of the AI connection in the top bar. */
+/* State of the AI connection in the top bar: an information, not a button. Plain text with a coloured dot at the end of
+   the bar, so that it does not look like something to click. */
 .lpa-ai-status {
     display: inline-flex;
     flex-direction: column;
     justify-content: center;
     flex-shrink: 0;
+    order: 99;
+    margin-inline-start: auto;
     max-width: 18rem;
     white-space: nowrap;
-    /* Same size and form as the buttons of ILIAS beside it. */
-    padding: 3px 8px;
-    border-radius: 0;
     font-size: .75rem;
-    line-height: 1.2;
-    color: #fff;
+    line-height: 1.3;
+    cursor: default;
 }
 .lpa-ai-title::before {
-    content: "● ";
+    content: "●";
+    margin-inline-end: .35em;
 }
 .lpa-ai-status small {
     white-space: normal;
     font-size: .75rem;
-    opacity: .9;
 }
-.lpa-ai-ok {
-    background: #2e7d32;
+.lpa-ai-ok .lpa-ai-title::before {
+    color: #2e7d32;
 }
-.lpa-ai-failed {
-    background: #c62828;
+.lpa-ai-failed,
+.lpa-ai-failed .lpa-ai-title::before {
+    color: #c62828;
 }
 
 /* Narrow screens, following ILIAS: the buttons of the top bar keep their labels on one line and move to a row of their
