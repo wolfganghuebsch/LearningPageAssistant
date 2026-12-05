@@ -52,14 +52,15 @@ OVERRIDES = {
     ('section', 'Special', 'div'): {**SOFT_BOX, 'background-color': '#FFEFF3'},
     ('section', 'Background', 'div'): {**SOFT_BOX, 'background-color': '#EEF2F7'},
     ('section', 'Link', 'div'): {**SOFT_BOX, 'background-color': '#EAF6F1'},
-    # task card: white, light frame with a thicker lower edge, the hand symbol stays
-    ('section', 'Interaction', 'div'): {'background-color': '#FFFFFF', 'border-style': 'solid', 'border-width': '2px 2px 5px 2px',
+    # task card: always light blue (ILIAS otherwise highlights it only on mouse-over), light frame with a thicker lower edge, the hand symbol stays
+    ('section', 'Interaction', 'div'): {'background-color': '#EDF2F9 !important', 'border-style': 'solid', 'border-width': '2px 2px 5px 2px',
         'border-color': LINE, 'border-radius': '16px'},
     ('section', 'Additional', 'div'): {'background-color': '#FFFFFF', 'border-style': 'dashed', 'border-width': '2px',
         'border-color': '#C9C9C3', 'border-radius': '16px'},
 }
 
 STYLES = {}  # (type, class, tag) -> {parameter: value}, replaces the standard parameters of the class
+STYLES[('section', 'Interaction:hover', 'div')] = {'background-color': '#EDF2F9 !important'}
 STYLES[('heading1', 'Headline1', 'h1')] = {'font-size': '1.75em', 'font-weight': '700', 'line-height': '1.2',
     'letter-spacing': '-0.01em', 'margin-top': '24px', 'margin-bottom': '16px', 'padding-top': '0', 'color': INK}
 STYLES[('page_title', 'PageTitle', 'h1')] = {'font-size': '2.1em', 'font-weight': '700', 'line-height': '1.15',
