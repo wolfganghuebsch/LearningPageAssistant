@@ -343,8 +343,8 @@ final class ilLearningPageAssistantAi
             'id' => $model,
             'label' => $model,
             // Gateways in front of several services (OpenAI-compatible) name Claude and Gemini models as well.
-            'vision' => $provider === 'anthropic' || (bool) preg_match('/gpt-4o|gpt-4\.1|gpt-(?:[5-9]|\d{2})|^o[34]|claude|gemini|vision|vl\b|pixtral|llava/i', $model),
-            'json' => !in_array($provider, ['compatible', 'noirdoc'], true) || (bool) preg_match('/gpt|claude|gemini|mistral|qwen|llama-3/i', $model),
+            'vision' => $provider === 'anthropic' || (bool) preg_match('/gpt-4o|gpt-4\.1|gpt-(?:[5-9]|\d{2})|^o[34]|claude|gemini|gemma-[3-9]|vision|vl\b|pixtral|llava/i', $model),
+            'json' => !in_array($provider, ['compatible', 'noirdoc'], true) || (bool) preg_match('/gpt|claude|gemini|gemma|mistral|qwen|llama-3|deepseek/i', $model),
             'effort' => $reasoning || $claude ? ['low', 'medium', 'high'] : [],
         ];
     }
