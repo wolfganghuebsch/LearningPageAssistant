@@ -173,6 +173,12 @@ final class ilLearningPageAssistantConnections
         $settings->set('ai_problem_' . $id, (string) json_encode(['text' => $text, 'time' => time()], JSON_UNESCAPED_UNICODE));
     }
 
+    /** Forgets the refusal of the last request, without counting as a success (a new key: the old refusal says nothing). */
+    public static function clearProblem(string $id): void
+    {
+        ilLearningPageAssistantPlugin::settings()->delete('ai_problem_' . $id);
+    }
+
     /** @return ?array{text: string, time: int} the problem of the last request of a connection, null if it worked */
     public static function problem(string $id): ?array
     {
