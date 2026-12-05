@@ -1115,7 +1115,6 @@ body.lpa-prefs-active .lpa-preview {
     display: contents;
 }
 .lpa-module-links .btn {
-    white-space: normal;
     flex-shrink: 0;
 }
 
@@ -1271,4 +1270,40 @@ body.lpa-prefs-active .lpa-preview {
 }
 .lpa-ai-failed {
     background: #c62828;
+}
+
+/* Narrow screens, following ILIAS: the buttons of the top bar keep their labels on one line and move to a row of their
+   own below the title instead of being squeezed; chat and preview stand below each other. */
+.lpa-header {
+    flex-wrap: wrap;
+    row-gap: .5rem;
+}
+.lpa-header .btn {
+    white-space: nowrap;
+}
+@media (max-width: 1100px) {
+    .lpa-header {
+        padding: .5rem .75rem;
+    }
+    .lpa-heading {
+        flex-basis: calc(100% - 3rem);
+    }
+    .lpa-header .lpa-prefs-open {
+        margin-inline-start: 0;
+    }
+}
+@media (max-width: 900px) {
+    .lpa-main {
+        padding: .5rem;
+        gap: .5rem;
+    }
+}
+@media (max-width: 600px) {
+    .lpa-header .btn {
+        padding: .25rem .5rem;
+        font-size: .8125rem;
+    }
+    .lpa-ai-status small {
+        display: none;
+    }
 }
