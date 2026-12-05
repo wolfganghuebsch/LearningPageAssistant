@@ -536,7 +536,7 @@ final class ilLearningPageAssistantPromptSeed
     public const TITLE_RULE = [
         'pdf_page_plan_prompt' => [
             'de' => [['der Untertitel heading level 2.',
-                'der Untertitel heading level 2. Der Titel ist die auffälligste Zeile im Kopf, meist in der größten oder fettesten Schrift. Eine Zeile, die mit einer Angabe und Doppelpunkt beginnt, etwa „Thema: …“, ist Kopfinformation und nie der Titel: Sie wird ein paragraph mit role head und box Information. Hat das Blatt keine andere auffällige Zeile, ist der Text nach dem Doppelpunkt der Titel.'],
+                'der Untertitel heading level 2. Der Titel ist die auffälligste Zeile im Kopf, meist in der größten oder fettesten Schrift, auch wenn sie einen Doppelpunkt enthält (etwa „Übung 1: Mängelarten“). Steht im Kopf eine weniger auffällige Zeile, die mit einer Angabe und Doppelpunkt beginnt, etwa „Thema: …“, ist sie Kopfinformation: ein paragraph mit role head und box Information. Hat das Blatt keine andere auffällige Zeile, ist der Text nach dem Doppelpunkt der Titel.'],
                 ['title ist das Thema des Blatts, wie es auf dem Blatt steht.',
                 'title ist der Titel des Blatts, also die auffälligste Zeile im Kopf.']],
         ],
