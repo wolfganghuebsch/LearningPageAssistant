@@ -124,7 +124,32 @@ final class ilLearningPageAssistantConnections
         ilLearningPageAssistantPlugin::settings()->delete(self::keyField($id));
         ilLearningPageAssistantPlugin::settings()->delete('ai_models_' . $id);
         ilLearningPageAssistantPlugin::settings()->delete('ai_problem_' . $id);
+        ilLearningPageAssistantPlugin::settings()->delete('ai_ok_' . $id);
+        ilLearningPageAssistantPlugin::settings()->delete('ai_data_note_' . $id);
         return true;
+    }
+
+    /**
+     * What the administration states about a connection: where the data are processed, what the contract says. The
+     * plugin cannot find this out by itself; the chat shows it as written. Kept apart from the connections, which share
+     * one setting.
+     */
+    public static function dataNote(string $id): string
+    {
+        return ilLearningPageAssistantPlugin::settings()->get('ai_data_note_' . $id, '');
+    }
+
+    public static function setDataNote(string $id, string $note): void
+    {
+        $note = mb_substr(trim($note), 0, 1000);
+        $note === '' ? ilLearningPageAssistantPlugin::settings()->delete('ai_data_note_' . $id)
+            : ilLearningPageAssistantPlugin::settings()->set('ai_data_note_' . $id, $note);
+    }
+
+    /** When a request of the connection last succeeded (0 if never); written at most once a minute. */
+    public static function lastSuccess(string $id): int
+    {
+        return (int) ilLearningPageAssistantPlugin::settings()->get('ai_ok_' . $id, '0');
     }
 
     /**
@@ -137,6 +162,9 @@ final class ilLearningPageAssistantConnections
         if ($text === null) {
             if ($settings->get('ai_problem_' . $id, '') !== '') {
                 $settings->delete('ai_problem_' . $id);
+            }
+            if (time() - self::lastSuccess($id) >= 60) {
+                $settings->set('ai_ok_' . $id, (string) time());
             }
             return;
         }

@@ -58,6 +58,17 @@
         title.textContent = config.aiStatus.text;
         status.append(title);
         status.title = config.aiStatus.detail;
+        // A click answers in the chat with the details: connection, models, state and the processing of the data.
+        status.setAttribute("role", "button");
+        status.tabIndex = 0;
+        const showInfo = () => message("assistant", config.aiStatus.info);
+        status.addEventListener("click", showInfo);
+        status.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                showInfo();
+            }
+        });
         if (!config.aiStatus.ok) {
             const detail = document.createElement("small");
             detail.textContent = config.aiStatus.detail;

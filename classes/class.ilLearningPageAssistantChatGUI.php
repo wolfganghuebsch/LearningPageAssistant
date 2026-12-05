@@ -1106,21 +1106,34 @@ class ilLearningPageAssistantChatGUI
      * The state of the active AI connection for the top bar of the workspace: no key stored, or what the service said
      * when it last refused a request (key rejected, credit or limit reached, unreachable); otherwise fine.
      *
-     * @return array{ok: bool, text: string, detail: string}
+     * The click on it gives the details in the chat ("info"): connection, service, models, state, last success and
+     * what the administration states about the processing of the data.
+     *
+     * @return array{ok: bool, text: string, detail: string, info: string}
      */
     private static function aiStatus(): array
     {
+        $text = static fn(string $key, ...$values): string => ilLearningPageAssistantPlugin::text($key, ...$values);
         $connection = ilLearningPageAssistantConnections::active();
         $name = $connection['name'] . ' · ' . ilLearningPageAssistantPlugin::aiModel();
-        if (ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($connection['id'])) === null) {
-            return ['ok' => false, 'text' => ilLearningPageAssistantPlugin::text('ws_ai_status_no_key'), 'detail' => $name];
-        }
         $problem = ilLearningPageAssistantConnections::problem($connection['id']);
-        if ($problem !== null) {
-            return ['ok' => false, 'text' => ilLearningPageAssistantPlugin::text('ws_ai_status_failed'),
-                'detail' => $problem['text'] . ' · ' . date('d.m. H:i', $problem['time']) . ' · ' . $name];
-        }
-        return ['ok' => true, 'text' => ilLearningPageAssistantPlugin::text('ws_ai_status_ok'), 'detail' => $name];
+        $noKey = ilLearningPageAssistantCredential::load(ilLearningPageAssistantConnections::keyField($connection['id'])) === null;
+        [$ok, $label, $detail, $state] = match (true) {
+            $noKey => [false, $text('ws_ai_status_no_key'), $name, $text('ws_ai_info_no_key')],
+            $problem !== null => [false, $text('ws_ai_status_failed'), $problem['text'] . ' · ' . date('d.m. H:i', $problem['time']) . ' · ' . $name,
+                $text('ws_ai_info_failed', $problem['text'], date('d.m.Y H:i', $problem['time']))],
+            default => [true, $text('ws_ai_status_ok'), $name, $text('ws_ai_info_ok')],
+        };
+        $lastSuccess = ilLearningPageAssistantConnections::lastSuccess($connection['id']);
+        $note = ilLearningPageAssistantConnections::dataNote($connection['id']);
+        $info = implode("\n", [
+            $text('ws_ai_info_title', $state),
+            $text('ws_ai_info_connection', $connection['name'], ilLearningPageAssistantAi::providerName($connection['provider'])),
+            $text('ws_ai_info_models', ilLearningPageAssistantPlugin::aiModel(), ilLearningPageAssistantPlugin::planModel()),
+            $text('ws_ai_info_last', $lastSuccess > 0 ? date('d.m.Y H:i', $lastSuccess) : $text('ws_ai_info_never')),
+            $text('ws_ai_info_data', $note !== '' ? $note : $text('ws_ai_info_data_none')),
+        ]);
+        return ['ok' => $ok, 'text' => $label, 'detail' => $detail, 'info' => $info];
     }
 
     private function createModule(mixed $token): never

@@ -1247,7 +1247,8 @@
     white-space: nowrap;
     font-size: .75rem;
     line-height: 1.3;
-    cursor: default;
+    /* No button, but a click gives the details in the chat. */
+    cursor: help;
 }
 .lpa-ai-title::before {
     content: "●";

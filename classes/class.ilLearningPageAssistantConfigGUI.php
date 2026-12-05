@@ -1578,6 +1578,7 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
             'effort' => (string) ($body['ai_effort'] ?? ''),
         ]);
         $this->keepConnection($connection['id']);
+        ilLearningPageAssistantConnections::setDataNote($connection['id'], (string) ($body['ai_data_note'] ?? ''));
         if ($apiKey !== '' && !ilLearningPageAssistantCredential::save($apiKey, ilLearningPageAssistantConnections::keyField($connection['id']))) {
             return ['failure', $this->txt('config_key_encryption_missing')];
         }
@@ -2308,6 +2309,11 @@ class ilLearningPageAssistantConfigGUI extends ilPluginConfigGUI
                     <label for="xlpa-ai-base-url">{$t('config_base_url')}</label>
                     <p class="help-block">{$t('config_base_url_info')}</p>
                     <input class="form-control" id="xlpa-ai-base-url" name="ai_base_url" type="url" maxlength="300" value="{$e($connection['base_url'])}">
+                </div>
+                <div class="form-group">
+                    <label for="xlpa-ai-data-note">{$t('config_data_note')}</label>
+                    <p class="help-block">{$t('config_data_note_info')}</p>
+                    <textarea class="form-control" id="xlpa-ai-data-note" name="ai_data_note" rows="3" maxlength="1000">{$e($chosen === 'new' ? '' : ilLearningPageAssistantConnections::dataNote($connection['id']))}</textarea>
                 </div>
                 <div class="form-group">
                     <label for="xlpa-ai-key">{$t('config_key')}</label>

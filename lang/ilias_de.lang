@@ -1520,3 +1520,15 @@ import_images_dropped#:#%s Bild(er) nach den Regeln weggelassen, etwa ein Logo.
 ws_ai_status_ok#:#KI-Anbindung
 ws_ai_status_failed#:#KI-Anbindung gestört
 ws_ai_status_no_key#:#KI-Anbindung: kein API-Schlüssel
+config_data_note#:#Datenverarbeitung
+config_data_note_info#:#Was ihr über diesen Dienst wisst, etwa wo die Daten verarbeitet werden (EU, USA, Land oder Rechenzentrum), ob der Anbieter sie speichert oder zum Training nutzt und welcher Vertrag gilt. Das Plugin kann das nicht selbst herausfinden; Lehrkräfte sehen den Text so, wie er hier steht, wenn sie im Arbeitsbereich auf „KI-Anbindung“ klicken.
+ws_ai_info_title#:#KI-Anbindung: %s
+ws_ai_info_ok#:#in Ordnung
+ws_ai_info_failed#:#gestört – %s (zuletzt am %s). Bei einem aufgebrauchten Guthaben hilft Aufladen beim Anbieter, bei einem abgelehnten Schlüssel ein neuer Schlüssel in der Administration.
+ws_ai_info_no_key#:#kein API-Schlüssel hinterlegt. Die Administration muss bei der aktiven Verbindung einen Schlüssel eintragen.
+ws_ai_info_connection#:#Verbindung: %s (%s)
+ws_ai_info_models#:#Modell für Chat und Optimierung: %s · für den Seitenplan beim PDF-Import: %s
+ws_ai_info_last#:#Letzte erfolgreiche Anfrage: %s
+ws_ai_info_never#:#noch keine
+ws_ai_info_data#:#Datenverarbeitung: %s
+ws_ai_info_data_none#:#in der Administration nicht angegeben.

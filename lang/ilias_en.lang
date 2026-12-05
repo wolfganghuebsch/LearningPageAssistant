@@ -1520,3 +1520,15 @@ import_images_dropped#:#%s picture(s) left out by the rules, such as a logo.
 ws_ai_status_ok#:#AI connection
 ws_ai_status_failed#:#AI connection failing
 ws_ai_status_no_key#:#AI connection: no API key
+config_data_note#:#Data processing
+config_data_note_info#:#What you know about this service, such as where the data are processed (EU, USA, country or data centre), whether the provider stores them or trains on them and which contract applies. The plugin cannot find this out by itself; teachers see the text as written here when they click „AI connection“ in the workspace.
+ws_ai_info_title#:#AI connection: %s
+ws_ai_info_ok#:#fine
+ws_ai_info_failed#:#failing – %s (last on %s). An exhausted credit needs a top-up at the provider, a rejected key a new key in the administration.
+ws_ai_info_no_key#:#no API key stored. The administration has to enter a key for the active connection.
+ws_ai_info_connection#:#Connection: %s (%s)
+ws_ai_info_models#:#Model for chat and optimisation: %s · for the page plan of the PDF import: %s
+ws_ai_info_last#:#Last successful request: %s
+ws_ai_info_never#:#none yet
+ws_ai_info_data#:#Data processing: %s
+ws_ai_info_data_none#:#not stated in the administration.
